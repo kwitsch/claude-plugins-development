@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
 
 /** The repository root. */
@@ -1210,7 +1211,7 @@ describe("review-task stage script", () => {
         calls.push(o);
         return answers.shift();
       };
-      const fns = new Function("agent", "MODELS", `${body}; return { parseReview, codeReview };`)(agent, { codeReviewer: "opus" }) as {
+      const fns = runInNewContext(`${body}; ({ parseReview, codeReview })`, { agent, MODELS: { codeReviewer: "opus" } }) as {
         parseReview: (t: unknown) => { status: string; reason: string; findings: unknown[] } | null;
         codeReview: (p: string) => Promise<{ status: string; reason: string; findings: unknown[] }>;
       };
