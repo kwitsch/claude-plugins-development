@@ -1253,7 +1253,8 @@ describe("review-task stage script", () => {
     expect(fn).toBeGreaterThan(-1);
     expect(fn).toBeLessThan(org);
     expect(call).toBeGreaterThan(org);
-    expect(call).toBeLessThan(src.indexOf("if (!r.treeClean)"));
+    // a dirty tree is reported with its paths first: the organize job may stop before it reads branch/head/tip
+    expect(call).toBeGreaterThan(src.indexOf("if (!r.treeClean)", org));
     // `git switch`: once in the header exception comment, twice in the fixer prompt, nowhere else
     expect(src.match(/git switch/g)).toHaveLength(3);
     expect(src.slice(0, src.indexOf("export const meta")).match(/git switch/g)).toHaveLength(1);
