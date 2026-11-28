@@ -228,7 +228,7 @@ test("--fix with nothing to add still migrates the root file byte-identically", 
   write(join(p, "a.py"), "x\n");
   const c = {
     pylsp: { command: "pylsp", args: [], extensionToLanguage: { ".py": "python" }, startupTimeout: 60000 },
-    jsonls: { command: "vscode-json-languageserver", args: ["--stdio"], extensionToLanguage: { ".json": "json" }, startupTimeout: 60000 },
+    jsonls: { command: "vscode-json-language-server", args: ["--stdio"], extensionToLanguage: { ".json": "json" }, startupTimeout: 60000 },
   };
   const text = JSON.stringify(c, null, 2) + "\n";
   write(join(p, ".lsp.json"), text);
