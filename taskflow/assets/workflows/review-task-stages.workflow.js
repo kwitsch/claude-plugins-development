@@ -194,7 +194,7 @@ You run the Simplify stage of a branch review on branch ${BRANCH} in ${REPO_PATH
 4. dirty: the paths \`git status --porcelain\` still lists after step 2 ([] when the tree is clean). Leave a failed run's edits in the tree.
 ${BASH_SHAPE_HINT}`;
 
-// no schema: with a schema the fork answered into StructuredOutput and returned no report in 2 of 5 live jobs; the answer is parsed here and the job dispatched once more unless it is a parsed ok
+// no schema: the schema is the likely cause, not a proven one, of the fork answering into StructuredOutput and returning no report (live 2.1.332, 2026-11-28, 2 of 5 jobs failed, the fork called StructuredOutput); the answer is parsed here and the job dispatched once more unless it is a parsed ok
 const codeReviewPrompt = () =>
   `${NO_NARRATION}${gmHint("to check callers and signatures of the changed code")}
 
