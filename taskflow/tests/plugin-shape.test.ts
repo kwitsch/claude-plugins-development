@@ -1163,3 +1163,19 @@ describe("review-task stage script", () => {
     expect(assets).toContain("skills/review-task/workflows/review.md");
   });
 });
+
+describe("review-task stage workflow and get-environment documentation", () => {
+  test("README documents the stage workflow, --spec and the get-environment tool without a permission check", () => {
+    expectHas(`${PLUGIN}/README.md`, ["review-task-stages.workflow.js", "--spec=<path>", "`mcp__taskflow__get-environment`", "it answers before Claude Code's permission check: there is no permission prompt and `ask` rules do not apply", "A `permissions.deny` rule for `mcp__taskflow__get-environment` removes it", "workflows/review.md", "## Tools"]);
+    expectLacks(`${PLUGIN}/README.md`, ["--fix", "--use-credits", "ponytailReview", "review fixes that reverse the spec here"]);
+  });
+
+  test("CLAUDE.md names both tools, the helper files, the stage script and the six workflow scripts", () => {
+    expectHas(DEV_NOTES, ["tools `size-task` and `get-environment`", "pure helpers in `size.ts` and `environment.ts`", "Five of the six scripts in `assets/workflows/`", "review-task-stages.workflow.js", "`taskflow:review-task-stages`", "assets/skills/review-task/workflows/review.md", "with `--spec=<SPEC_PATH>`"]);
+    expectLacks(DEV_NOTES, ["SKILL.md only (no workflow script)", "ponytailReview"]);
+  });
+
+  test("the workflow rule covers the stage script's models and the ENV arg", () => {
+    expectHas(WF_RULE, ["review-task-stages.workflow.js", "`get-environment`", "passes it as `ENV`", "`taskflow:branch-reviewer`", "every fixed role in a build-task script's `MODELS`"]);
+  });
+});
