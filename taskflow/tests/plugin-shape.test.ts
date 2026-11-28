@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.3", () => {
-    expect(pkg.version).toBe("3.5.3");
+  test("package.json and plugin.json versions agree and are 3.5.4", () => {
+    expect(pkg.version).toBe("3.5.4");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -1153,6 +1153,17 @@ describe("review-task wiki page", () => {
     expectHas("development/wiki/plugins/taskflow/index.md", ["(design/review-task.md)"]);
     expectHas("development/wiki/plugins/index.md", ["dispatch-task and review-task"]);
     expectLacks("development/wiki/plugins/taskflow/design/workflows.md", ["copies the review engine", "Lean (ponytail) review", "the 15 files"]);
+  });
+
+  test("the page records that code-review's sub-agents can detach HEAD and what 3.5.4 does about it; the log has the entry", () => {
+    expectHas(PAGE, [
+      "code-review's general-purpose sub-agents can detach HEAD during the Review stage",
+      "git checkout -q --detach <target>",
+      "Since 3.5.4 a HEAD detached at exactly the branch tip is re-attached",
+      "The skill text (steps 8a, 10a, 11) is not run.",
+      "before the run (and, since 3.5.4, stops or re-attaches when HEAD leaves the branch during it)",
+    ]);
+    expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.5.4: review-task re-attaches a tip-detached HEAD and stops on any other moved HEAD"]);
   });
 
   test("the page records the 3.5.2 decision, the evidence and the narrowed Agent-tool finding; the log has the entry", () => {
