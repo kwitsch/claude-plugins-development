@@ -24,12 +24,14 @@
       "skills/build-task/workflows/ship.md",
       "skills/design-task/workflows/design.md",
       "skills/plan-task/workflows/plan.md",
+      "skills/review-task/workflows/review.md",
       "skills/spec-task/workflows/spec.md",
       "workflows/build-task-design.workflow.js",
       "workflows/build-task-implement.workflow.js",
       "workflows/build-task-plan.workflow.js",
       "workflows/build-task-ship.workflow.js",
-      "workflows/build-task-spec.workflow.js"
+      "workflows/build-task-spec.workflow.js",
+      "workflows/review-task-stages.workflow.js"
     ]
   }
 }
