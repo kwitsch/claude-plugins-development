@@ -17,7 +17,7 @@
  * @packageDocumentation
  */
 
-import { binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, listedTools, pluginEnabled } from "./environment.js";
+import { binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.js";
 import type { Environment } from "./environment.js";
 import { FALLBACK_MODEL, MIN_PROBABILITY, MODEL_SYSTEM, modelPrompt, parseInput, QUESTION, readAnswer, readModelSize, textOf } from "./size.js";
 import type { Pick, Size } from "./size.js";
@@ -39,7 +39,7 @@ const ENV_TOOL = "get-environment";
 const ENV_FULL = `mcp__taskflow__${ENV_TOOL}`;
 
 /** jev-api's tool. */
-const JEV_REQUEST = "mcp__jev-api__request";
+const JEV_REQUEST = TOOL_NAMES.jevApi;
 
 /** jev-api's own timeout for the request, in seconds. */
 const JEV_TIMEOUT_S = 20;
@@ -208,14 +208,15 @@ async function askModel($: Engine, state: string, signal: AbortSignal): Promise<
 }
 
 /**
- * Bounds one environment probe: `false` when it rejects or takes longer than {@link PROBE_MS}.
+ * Bounds one environment probe: `fallback` when it rejects or takes longer than {@link PROBE_MS}.
  *
  * @param $ - The engine.
  * @param p - The probe.
- * @returns The probe's answer, or `false`.
+ * @param fallback - The answer when the probe fails.
+ * @returns The probe's answer, or `fallback`.
  */
-function bounded($: Engine, p: Promise<boolean>): Promise<boolean> {
-  return within($, PROBE_MS, p, false).catch(() => false);
+function bounded<T>($: Engine, p: Promise<T>, fallback: T): Promise<T> {
+  return within($, PROBE_MS, p, fallback).catch(() => fallback);
 }
 
 /**
@@ -276,10 +277,14 @@ async function coderabbitReady($: Engine): Promise<boolean> {
  * @returns The flags as JSON, or a refusal when the call was abandoned.
  */
 async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal }): Promise<{ result: string } | { deny: string }> {
-  const listed = within($, PROBE_MS, $.tool.list().then((tools) => listedTools(tools.map((t) => t.name))), undefined).catch(() => undefined);
-  const [tools, ponytail, coderabbit] = await Promise.all([listed, bounded($, ponytailEnabled($)), bounded($, coderabbitReady($))]);
+  const none = { jevApi: false, advisor: false, graphmind: false };
+  const [tools, ponytail, coderabbit] = await Promise.all([
+    bounded($, $.tool.list().then((list) => listedTools(list.map((t) => t.name))), none),
+    bounded($, ponytailEnabled($), false),
+    bounded($, coderabbitReady($), false),
+  ]);
   if (next.signal.aborted) return { deny: `${ENV_TOOL}: the call was abandoned` };
-  const env: Environment = { jevApi: tools?.jevApi ?? false, advisor: tools?.advisor ?? false, graphmind: tools?.graphmind ?? false, ponytail, coderabbit };
+  const env: Environment = { ...tools, ponytail, coderabbit };
   return { result: JSON.stringify(env) };
 }
 
