@@ -12,6 +12,7 @@ The constraints that follow load by themselves with [claude-code-hook-facts.md](
 - Registrations survive a hot reload of the plugin: the reload loads a fresh module, but the tool registry forgets a plugin's tools only when the plugin unloads. There is no `$.tool.unregister` (binary 2.1.322).
 - A registered tool that no hook answers gets core's permission step and then the error text `<plugin> registered the tool <name> but no tool.call hook answered this call`. A plugin must therefore answer its registered tools in every state, also "inactive" (binary 2.1.322).
 - `$.tool.list()` builds each description through the tool's own prompt function, cached per tool; it raises no `agent.offer` (binary 2.1.322).
+- `$.tool.list()` does not list the `advisor` tool even when the session has it: a mod cannot detect the advisor through the tool list (live 2.1.332, taskflow's `get-environment` answered `advisor: false`).
 - `$.tool.register` rejects until the session is bound, that is before `session.start`. A memoized failure then lasts for the whole session: retry per hook with back-off, and bound the wait for a registration that never answers, paying it once per tool (typings and an in-process harness, not measured live).
 - Input schemas are not enforced: `enum`, `required`, `type`, `minItems`, `maxItems` and bounds only describe the tool to the model; a call that breaks them reaches the `tool.call` hook unchanged (live 2.1.325).
 
