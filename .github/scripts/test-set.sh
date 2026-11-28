@@ -15,7 +15,7 @@ pkg_dir() {
 }
 is_pkg() { git cat-file -e "$from:$1/package.json" 2>/dev/null || git cat-file -e "$to:$1/package.json" 2>/dev/null; }
 removed=$(git diff --numstat "$from...$to" -- development/wiki/log.md | cut -f2) # empty when log.md is unchanged
-files=$(git diff --no-renames --name-only "$from...$to")                         # both paths of a rename
+files=$(git -c core.quotePath=false diff --no-renames --name-only "$from...$to") # both paths of a rename
 docs=()
 while IFS= read -r f; do
   [ -n "$f" ] || continue

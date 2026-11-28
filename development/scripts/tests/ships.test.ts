@@ -14,9 +14,11 @@ const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const tmp = mkdtempSync(path.join(os.tmpdir(), "ships-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-// The real wiki log's repo path, built from parts on purpose: test-set.sh searches every file under a package's tests/
-// folder for the literal path of a changed docs page, so a literal here would make this file a reader of the real log.
-// Every other *.md path in this file is a fixture path that does not exist in the repo.
+/**
+ * The real wiki log's repo path, built from parts on purpose: test-set.sh searches every file under a package's tests/
+ * folder for the literal path of a changed docs page, so a literal here would make this file a reader of the real log.
+ * Every other *.md path in this file is a fixture path that does not exist in the repo.
+ */
 const LOG = ["development", "wiki", "log.md"].join("/");
 
 // the caller's git state (a hook's GIT_DIR, user or system config) must not reach the throwaway repo
