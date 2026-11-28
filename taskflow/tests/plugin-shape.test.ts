@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.2", () => {
-    expect(pkg.version).toBe("3.5.2");
+  test("package.json and plugin.json versions agree and are 3.5.3", () => {
+    expect(pkg.version).toBe("3.5.3");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -323,6 +323,14 @@ describe("build-task skill", () => {
     expectLacks(F, ["User decisions go through `AskUserQuestion`", "separate, mandatory", "\"id\": \"intent\"", "\"id\": \"changes\"", "(step 3's Keypoints are shown by its decide call)", "headless design did not converge after 3 resumes", "reversal-"]);
     // AskUserQuestion survives only in allowed-tools, the description and the never-call sentence
     for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) expect(l).toMatch(/^allowed-tools:|decide skill \(AskUserQuestion|never call `AskUserQuestion` directly/);
+  });
+
+  test("build-task takes the task text from $ARGUMENTS, not a named argument", () => {
+    const fm = /^---\r?\n[\s\S]*?\r?\n---/.exec(read(F))?.[0] ?? "";
+    expect(fm.length).toBeGreaterThan(0);
+    expect(fm).not.toMatch(/^arguments:/m);
+    expect(read(F)).not.toContain("$task_description");
+    expect(read(F).split("$ARGUMENTS")).toHaveLength(2); // exactly one occurrence
   });
 });
 
@@ -539,11 +547,19 @@ describe("dispatch-task skill", () => {
     expect(nonEmpty(F)).toBe(true);
   });
 
-  test("dispatch-task frontmatter declares name, arguments and the minimal allowed-tools", () => {
+  test("dispatch-task frontmatter declares name and the minimal allowed-tools", () => {
     const fm = /^---\r?\n[\s\S]*?\r?\n---/.exec(read(F))?.[0] ?? "";
     expect(fm.length).toBeGreaterThan(0);
-    for (const p of ["name: dispatch-task", "arguments: task_description", "\"Bash\"", "\"AskUserQuestion\""]) expect(fm, p).toContain(p);
+    for (const p of ["name: dispatch-task", "\"Bash\"", "\"AskUserQuestion\""]) expect(fm, p).toContain(p);
     for (const p of ["\"Agent\"", "\"Skill\"", "\"Bash(git:*)\"", "TaskCreate"]) expect(fm, p).not.toContain(p);
+  });
+
+  test("dispatch-task takes the task text from $ARGUMENTS, not a named argument", () => {
+    const fm = /^---\r?\n[\s\S]*?\r?\n---/.exec(read(F))?.[0] ?? "";
+    expect(fm.length).toBeGreaterThan(0);
+    expect(fm).not.toMatch(/^arguments:/m);
+    expect(read(F)).not.toContain("$task_description");
+    expect(read(F).split("$ARGUMENTS")).toHaveLength(2); // exactly one occurrence
   });
 
   test("dispatch-task is user-only (disable-model-invocation: true)", () => {

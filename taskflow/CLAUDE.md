@@ -43,7 +43,7 @@ No `userConfig`: `claudePlugin` in `package.json` is `{}`, deliberately. Neither
 
 ## Generated pipeline artifacts are always English
 
-- Covered: the pipeline files `explore-<slug>.md`, `draft-<slug>.md`, `spec-<slug>.md`, `plan-<slug>.md`, `implement-<slug>.json` and `review-<slug>.json` (written by the skill itself in step 4.3), plus every agent's final report/structured output — always English, regardless of `$task_description`'s language.
+- Covered: the pipeline files `explore-<slug>.md`, `draft-<slug>.md`, `spec-<slug>.md`, `plan-<slug>.md`, `implement-<slug>.json` and `review-<slug>.json` (written by the skill itself in step 4.3), plus every agent's final report/structured output — always English, regardless of the task text's language.
 - Enforced by the final-message rule ("Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered."): `NO_NARRATION` in every workflow script, and the opening paragraph of every `assets/agents/*.md` except `pr-author.md`. Plus the explicit English instructions in `agents/designer.md`, `agents/planner.md` and `agents/spec-writer.md` plus its prompt in `assets/workflows/build-task-spec.workflow.js`. The explore file holds only the explorer and memory-recall reports (no raw task text); the explore scribe (`assets/workflows/build-task-design.workflow.js`) adds no prose of its own; the lens header/footer lines come from the script.
 - Not covered (human-facing, keep the repo/user language): `pr-body-<slug>.md` and the PR/MR title (`agents/pr-author.md` "Match the repo's documentation language"), commit messages, and the final human-facing report (`SKILL.md` step 5). Code and code comments written into the user's repo are not covered either.
 
