@@ -23,6 +23,7 @@ Why build-task, review-task, spec-task and plan-task ask through the `decide` sk
 
 ## Not verified
 
-- Advisor detection through the tool list, and that the pick can be read from the advice (docs). Manual check: one `--headless` decide call in a session with the advisor and one without, plus `/taskflow:review-task --headless` on a scratch branch.
+- Verified live (2.1.332, 2026-11-28, installed taskflow 3.5.0, headless build-task with the advisor): the Skill tool loaded decide, called from design-task, spec-task and plan-task; the other decisions followed the loaded text, each answered by the advisor with the pick read from the advice. Not run: the `taskflow:decider` agent path (headless without the advisor). Manual check left: one `--headless` decide call in a session without the advisor, plus `/taskflow:review-task --headless` on a scratch branch.
+- No stage reads `get-environment`'s `advisor` flag; decide detects the advisor from the session's tool list. What `$.tool.list()` omits: [mods-engine-tools.md](../../../facts/mods-engine-tools.md) (open finding in [review-task.md](review-task.md)).
 - That `effort: high` in plugin agent frontmatter is honoured at run time (docs); `claude plugin validate --strict` accepted the key in the build.
 - Out of scope: dispatch-task does not pass `--headless` (its rule keeps the payload free of autonomy nudging).
