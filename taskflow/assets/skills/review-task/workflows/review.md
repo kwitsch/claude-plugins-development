@@ -93,9 +93,8 @@ In `fix` mode a spec conflict that a rereview finds goes to `fix.unresolved`
 
 - The script writes no files, reads no clock and uses no randomness;
   commits are its only side effect, never a reset, stash or checkout.
-- A null result is retried once for the read-only jobs only (the code-review
-  job is dispatched once more on any first answer that is not a parsed `ok`,
-  see Agents). The simplify
+- A null result is retried once for the read-only jobs only (code-review: see
+  Agents). The simplify
   job and the fixer commit, so a retry would find the first attempt's commit
   in place and report nothing to commit: they are not retried, and a null
   result is recorded as `failed` (simplify) or as unresolved findings (fixer).

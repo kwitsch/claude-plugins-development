@@ -190,11 +190,11 @@ const simplifyPrompt = () =>
 You run the Simplify stage of a branch review on branch ${BRANCH} in ${REPO_PATH}.
 1. Run Skill(skill: "simplify", args: "the changes of git diff ${BASE}...HEAD on branch ${BRANCH}") and follow it to its end. Never ask the user: where it would ask, take the conservative choice (change less) and say so in summary.
 2. Run \`git status --porcelain\`. Non-empty → \`git add -A\`, then \`git commit -m "Simplify branch changes"\` (no Co-Authored-By trailer, no "Generated with" footer). Never reset, stash or check out anything.
-3. Answer status "committed" with commit = the output of \`git log -1 --format="%h %s"\`; "unchanged" when there was nothing to commit (commit ""); "failed" when the skill was unavailable or errored, returned only a completion message such as "Skill execution completed" without a result, or the commit failed (error = the reason, or git's output verbatim). summary: what simplify changed, at most two sentences. error is "" unless failed.
+3. Answer status "committed" with commit = the output of \`git log -1 --format="%h %s"\`; "unchanged" when there was nothing to commit (commit ""); "failed" when the skill was unavailable or errored, returned only a completion message such as "Skill execution completed" without a result, or the commit failed (error = the reason, or git's output verbatim). A failed answer still carries commit = the output of \`git log -1 --format="%h %s"\` when step 2 made a commit, and "" when no commit was made or the commit itself failed. summary: what simplify changed, at most two sentences. error is "" unless failed.
 4. dirty: the paths \`git status --porcelain\` still lists after step 2 ([] when the tree is clean). Leave a failed run's edits in the tree.
 ${BASH_SHAPE_HINT}`;
 
-// no schema: the schema is the likely cause, not a proven one, of the fork answering into StructuredOutput and returning no report (live 2.1.332, 2026-11-28, 2 of 5 jobs failed, the fork called StructuredOutput); the answer is parsed here and the job dispatched once more unless it is a parsed ok
+// no schema: a schema'd fork answered into StructuredOutput and returned no report; parsed in parseReview, see the review-task wiki page
 const codeReviewPrompt = () =>
   `${NO_NARRATION}${gmHint("to check callers and signatures of the changed code")}
 
@@ -454,7 +454,7 @@ if (MODE === "full") {
   const org = await organize(raw, "organize");
   if (org.error) return { status: "error", stage: org.stage, error: org.error };
   toFix = org.fixable;
-  const simplifyCommit = simplify.status === "committed" ? simplify.commit : "";
+  const simplifyCommit = simplify.commit || "";
   if (SPEC_PATH && (toFix.length > 0 || simplifyCommit)) {
     const sc = await specCheck(toFix, simplifyCommit);
     toFix = sc.clean;

@@ -1200,6 +1200,45 @@ describe("review-task stage script", () => {
     expect(read(F)).not.toMatch(/codeReviewOpts[^\n]*schema/);
   });
 
+  test("parseReview and codeReview behave: fenced and plain ok, fail-closed parse, one re-dispatch, no schema", async () => {
+    const src = read(F);
+    const body = src.slice(src.indexOf("function parseReview"), src.indexOf("const unresolvedOf"));
+    expect(body).not.toContain("schema");
+    const load = (answers: unknown[]) => {
+      const calls: unknown[] = [];
+      const agent = async (_p: string, o: unknown) => {
+        calls.push(o);
+        return answers.shift();
+      };
+      const fns = new Function("agent", "MODELS", `${body}; return { parseReview, codeReview };`)(agent, { codeReviewer: "opus" }) as {
+        parseReview: (t: unknown) => { status: string; reason: string; findings: unknown[] } | null;
+        codeReview: (p: string) => Promise<{ status: string; reason: string; findings: unknown[] }>;
+      };
+      return { ...fns, calls };
+    };
+    const f = { file: "a.ts", line: 3, title: "t", detail: "d", fix: "x" };
+    const ok = JSON.stringify({ status: "ok", reason: "", findings: [f] });
+    const failed = JSON.stringify({ status: "failed", reason: "boom", findings: [] });
+    const { parseReview } = load([]);
+    expect(parseReview(ok)?.findings).toHaveLength(1);
+    expect(parseReview("```json\n" + ok + "\n```")?.status).toBe("ok");
+    expect(parseReview("Skill execution completed")).toBeNull();
+    expect(parseReview(JSON.stringify({ status: "ok", findings: [{ ...f, line: "3" }] }))).toBeNull();
+    expect(parseReview(JSON.stringify({ status: "ok", findings: ["a string"] }))).toBeNull();
+    const a = load([ok]);
+    expect((await a.codeReview("p")).status).toBe("ok");
+    expect(a.calls).toHaveLength(1);
+    const b = load([failed, "garbage"]);
+    const rb = await b.codeReview("p");
+    expect(rb.status).toBe("failed");
+    expect(rb.reason).toBe("boom");
+    expect(b.calls).toHaveLength(2);
+    const c = load(["garbage", ok]);
+    expect((await c.codeReview("p")).findings).toHaveLength(1);
+    const d = load(["x", "y"]);
+    expect((await d.codeReview("p")).reason).toBe("no parsable report after one retry");
+  });
+
   test("review.md documents the script contract", () => {
     expect(nonEmpty(REF)).toBe(true);
     expectHas(REF, ["taskflow:review-task-stages", "args global is undefined", "const args = { … }", "stage: 'args'", "`MODE`", "`BASE`", "`BRANCH`", "`LEVEL`", "`SPEC_PATH`", "`ENV`", "`REPO_PATH`", "`FINDINGS`", "`specFindings`", "`simplifySpecConflict`", "`unresolved`", "taskflow:branch-reviewer", "## Invocation", "## Parameters", "## Result (exit contract)"]);
