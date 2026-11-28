@@ -1169,8 +1169,7 @@ describe("review-task wiki page", () => {
   test("the page records the 3.5.2 decision, the evidence and the narrowed Agent-tool finding; the log has the entry", () => {
     expectHas(PAGE, [
       "## Decision (2026-11-28, taskflow 3.5.2; user decision after probes, not a user choice between listed alternatives)",
-      "with a schema 2 of 6 workflow jobs failed",
-      "without a schema 0 of 10 failed",
+      "in every failure the fork called the job's `StructuredOutput` tool",
       "StructuredOutput",
       "the schema is the likely cause, not a proven one",
       "level `medium`",
