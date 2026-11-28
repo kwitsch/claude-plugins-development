@@ -244,7 +244,7 @@ if (!prText) {
       + "PR/MR body file (absolute path, already written): "
       + prText.bodyPath
       + "\n"
-      + "Mergeability script (absolute path): "
+      + "Mergeability script (absolute path, a Node file: run it with node, never bash): "
       + (PLUGIN_ROOT ? PLUGIN_ROOT + "/bin/ship-ensure-mergeable.mjs" : "(none — skip the mergeability step and report mergeState 'unknown')")
       + "\n"
       + "Structured output only.",

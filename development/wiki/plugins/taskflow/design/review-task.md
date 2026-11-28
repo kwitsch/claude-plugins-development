@@ -69,6 +69,7 @@ Minor findings of the design, spec and implement reviews (all non-blocking):
 
 ## Not verified
 
+- The shipper's `node "<resolved bin path>"` call (3.5.1) has not run in a real Ship yet (docs and plugin-shape tests only); the first build-task run on 3.5.1 settles it.
 - Live check not run in this change: `/taskflow:review-task --spec=<spec> main` on a scratch branch with a fix that contradicts the spec should show the four stages, a spec decide question, a `MODE: "fix"` re-entry after "Fix against the spec" and a report with the `Environment:` line. Record the result and the Claude Code version here when it is run.
 - The same run settles: (a) whether workflow agents can run `simplify`, `code-review` and `ponytail:ponytail-review` through the Skill tool (they may dispatch agents of their own); (b) whether `$.tool.list()` lists `advisor` when the advisor is enabled.
 

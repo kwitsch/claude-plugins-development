@@ -737,9 +737,10 @@ describe("ship merge-state remediation wiring", () => {
   });
 
   test("shipper runs the Node mergeability script with node, never bash", () => {
-    expectHas(`${AGENTS}/shipper.md`, ["`node <resolved bin path> <platform> <branch> <base> <pr-id>`"]);
-    expectLacks(`${AGENTS}/shipper.md`, ["bash <resolved bin path>", "`bash "]);
-    expectHas(`${BT_WF}/ship.md`, ["`node bin/ship-ensure-mergeable.mjs`"]);
+    expectHas(`${AGENTS}/shipper.md`, ["`node \"<resolved bin path>\" <platform> <branch> <base> <pr-id>`"]);
+    // any shell interpreter before the script path, quoted or not, brings the bug back
+    expect(read(`${AGENTS}/shipper.md`)).not.toMatch(/\b(ba)?sh\s+"?<resolved bin path>/);
+    expectHas(`${BT_WF}/ship.md`, ["`node \"<PLUGIN_ROOT>/bin/ship-ensure-mergeable.mjs\"`"]);
   });
 
   test("build-task injects CLAUDE_PLUGIN_ROOT and passes PLUGIN_ROOT to the delivery workflow", () => {
