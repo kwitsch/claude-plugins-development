@@ -318,3 +318,9 @@ Source: user decision 2026-11-20 (task spec), PR stacked on `feature/tsdown-plug
 ## [2026-11-28] ingest | taskflow 3.5.3: build-task and dispatch-task read the task text from $ARGUMENTS
 
 - `plugins/taskflow/design/dispatch-task.md`: new bullet. build-task and dispatch-task declared `arguments: task_description`, which binds only the first word (live 2.1.332, taskflow 3.5.0: `--headless` rendered as the task text); both skills now read `$ARGUMENTS` (once each) like design-task; tests pin the absent key. Source: user report, branch `feature/fix-skill-named-arguments`.
+
+## [2026-11-28] ingest | taskflow 3.5.4: review-task re-attaches a tip-detached HEAD and stops on any other moved HEAD
+
+- `plugins/taskflow/design/review-task.md`: accepted-losses bullet. code-review's sub-agents ran `git checkout -q --detach <target>` during Review (live 2.1.332); the organize job (`branch`, `head`, `tip`, decided by `organizeBranchError`), the fixer (`branch`, `git switch` in the lossless state, check before any edit) and SKILL steps 8a/10a (re-attach after each workflow return) re-attach only a HEAD detached at the branch tip; step 11 refuses a commit off the branch; everything else fails closed. Skill text not run live.
+
+Source: build-task run, branch `feature/review-branch-guard`.

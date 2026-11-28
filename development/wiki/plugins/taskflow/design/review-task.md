@@ -46,6 +46,7 @@ Why `review-task` reviews a branch with the bundled `simplify` and `code-review`
 - More agent dispatches per review than 3.0.0 (simplify, one to three reviewers, the organizer, spec checkers, up to two fix and two rereview rounds), bounded by the 2-round cap and 8 findings per spec-check job.
 - A branch target is reviewed by `code-review` against the repository's default branch, so a non-default base may widen its scope (docs, not run).
 - `git add -A` commits every untracked, non-ignored file, as the task demands; the report lists the commits, so a stray file is visible.
+- code-review's general-purpose sub-agents can detach HEAD during the Review stage (`git checkout -q --detach <target>` in the shared worktree; live 2.1.332, 2026-11-28): seen in one review run (run 3's first review, 21:06:14) plus code-review probe runs whose target was not the checked-out branch. Since 3.5.4 a HEAD detached at exactly the branch tip is re-attached (`git switch`: the fixer, and the skill's steps 8a and 10a after each workflow return) and every other off-branch state stops the run or refuses the commit (step 11). The cause is not removed; other code-review target forms are not probed. Checked live (2.1.332, 2026-11-28) with the built 3.5.4 script via `Workflow({scriptPath})`, `MODE: "fix"`, one trivial finding on a scratch branch: HEAD detached at the tip → re-attached, commit on the branch; detached at the parent → no commit, finding unresolved; detached one commit ahead → no switch, no commit, the extra commit kept at HEAD. Not run: the skill text (steps 8a, 9, 10a, 11, 12).
 
 ## get-environment
 
@@ -88,4 +89,4 @@ Minor findings of the design, spec and implement reviews (all non-blocking):
 ## build-task writes `REVIEW_PATH` itself
 
 - After review-task reports, build-task writes `review-<slug>.json` (`size`, `level`, `commits`, `summary`; since 3.4.0 the summary includes unresolved findings and the spec decisions) with the Write tool. The ship script and its pr-author stay unchanged, and Ship's fail-closed `test -s` check on the review result file still guards a missing file.
-- review-task refuses a detached HEAD and the base branch, so it never commits onto `main`; it never pushes, build-task's Ship pushes the review commits.
+- review-task refuses a detached HEAD and the base branch before the run (and, since 3.5.4, stops or re-attaches when HEAD leaves the branch during it), so it never commits onto `main`; it never pushes, build-task's Ship pushes the review commits.

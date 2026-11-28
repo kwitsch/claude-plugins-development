@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.3", () => {
-    expect(pkg.version).toBe("3.5.3");
+  test("package.json and plugin.json versions agree and are 3.5.4", () => {
+    expect(pkg.version).toBe("3.5.4");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -655,6 +655,30 @@ describe("review-task skill", () => {
 
   test("review-task decides spec conflicts through decide and re-enters the workflow in fix mode", () => {
     expectHas(F, ["\"id\": \"simplify-<short hash>\"", "The simplify commit reverses a spec decision. Keep it or revert it?", "\"options\": [\"Keep\", \"Revert with git revert\"]", "git revert --no-edit <hash>", "Fix this finding against the spec, or keep the spec's implementation?", "\"options\": [\"Fix against the spec\", \"Keep the spec implementation\"]", "\"context\": \"<severity> <file>:<line> <title>\"", "review-task: <stage>: <error>"]);
+  });
+
+  test("review-task re-attaches a tip-detached HEAD in steps 8a and 10a after each workflow return and refuses to commit off the branch in step 11", () => {
+    const t = read(F);
+    expectHas(F, ["## 8a. Re-attach", "## 10a. Re-attach", "git switch <BRANCH_NAME>", "make no commit and never reset, stash or check out anything", "Apply leftover review changes", "git status --porcelain", "git add -A"]);
+    const h8 = t.indexOf("## 8. Workflow");
+    const h8a = t.indexOf("## 8a. Re-attach");
+    const h9 = t.indexOf("## 9. Spec decisions");
+    const h10 = t.indexOf("## 10. Decided fixes");
+    const h10a = t.indexOf("## 10a. Re-attach");
+    const h11 = t.indexOf("## 11. Final check");
+    const h12 = t.indexOf("## 12. Report");
+    expect(h8).toBeGreaterThan(-1);
+    expect(h8a).toBeGreaterThan(h8);
+    expect(h8a).toBeLessThan(h9);
+    expect(h10a).toBeGreaterThan(h10);
+    expect(h10a).toBeLessThan(h11);
+    // `git switch` appears once, in step 8a; step 11 holds the refusal only
+    expect(t.match(/git switch/g)).toHaveLength(1);
+    expect(t.indexOf("git switch <BRANCH_NAME>")).toBeGreaterThan(h8a);
+    expect(t.indexOf("git switch <BRANCH_NAME>")).toBeLessThan(h9);
+    expect(t.slice(h11, h12)).not.toContain("git switch");
+    expect(t.slice(h8, h8a)).toContain("step 8a");
+    expect(t.slice(h10, h10a)).toContain("step 10a");
   });
 
   test("review-task takes --headless, strips it before --size and routes decisions through taskflow:decide", () => {
@@ -1131,6 +1155,17 @@ describe("review-task wiki page", () => {
     expectLacks("development/wiki/plugins/taskflow/design/workflows.md", ["copies the review engine", "Lean (ponytail) review", "the 15 files"]);
   });
 
+  test("the page records that code-review's sub-agents can detach HEAD and what 3.5.4 does about it; the log has the entry", () => {
+    expectHas(PAGE, [
+      "code-review's general-purpose sub-agents can detach HEAD during the Review stage",
+      "git checkout -q --detach <target>",
+      "Since 3.5.4 a HEAD detached at exactly the branch tip is re-attached",
+      "Not run: the skill text (steps 8a, 9, 10a, 11, 12).",
+      "before the run (and, since 3.5.4, stops or re-attaches when HEAD leaves the branch during it)",
+    ]);
+    expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.5.4: review-task re-attaches a tip-detached HEAD and stops on any other moved HEAD"]);
+  });
+
   test("the page records the 3.5.2 decision, the evidence and the narrowed Agent-tool finding; the log has the entry", () => {
     expectHas(PAGE, [
       "## Decision (2026-11-28, taskflow 3.5.2; user decision after probes, not a user choice between listed alternatives)",
@@ -1199,6 +1234,34 @@ describe("review-task stage script", () => {
     expectHas(`${REVIEW_TASK}/SKILL.md`, ["`git revert --abort`", "allowed-tools: [\"Read\", "]);
   });
 
+  test("the branch guard: organize reports branch, head and tip, the fixer re-attaches before any edit, git switch stays in the fixer prompt", () => {
+    expectHas(F, [
+      "required: [\"treeClean\", \"branch\", \"head\", \"tip\", \"paths\", \"findings\"]",
+      "required: [\"pre\", \"commit\", \"branch\", \"applied\", \"skipped\", \"error\"]",
+      "function organizeBranchError(r, branch) {",
+      "const lossless = r.branch === \"\" && r.head !== \"\" && r.head === r.tip;",
+      "organizeBranchError(r, BRANCH)",
+      "fx.branch !== BRANCH",
+      "git switch ${BRANCH}",
+      "never with \\`-f\\`",
+      "This check comes before any edit",
+    ]);
+    const src = read(F);
+    const fn = src.indexOf("function organizeBranchError");
+    const org = src.indexOf("async function organize(");
+    const call = src.indexOf("organizeBranchError(r, BRANCH)");
+    expect(fn).toBeGreaterThan(-1);
+    expect(fn).toBeLessThan(org);
+    expect(call).toBeGreaterThan(org);
+    // a dirty tree is reported with its paths first: the organize job may stop before it reads branch/head/tip
+    expect(call).toBeGreaterThan(src.indexOf("if (!r.treeClean)", org));
+    // `git switch`: once in the header exception comment, twice in the fixer prompt, nowhere else
+    expect(src.match(/git switch/g)).toHaveLength(3);
+    expect(src.slice(0, src.indexOf("export const meta")).match(/git switch/g)).toHaveLength(1);
+    expect(src.slice(src.indexOf("const fixerPrompt"), src.indexOf("const rereviewPrompt")).match(/git switch/g)).toHaveLength(2);
+    expectLacks(F, ["git checkout", "git reset", "git stash"]);
+  });
+
   test("the code-review job runs without a schema, is parsed fail-closed and is dispatched once more unless the first answer is a parsed ok", () => {
     expectHas(F, [
       "function parseReview(text)",
@@ -1256,10 +1319,50 @@ describe("review-task stage script", () => {
     expect((await d.codeReview("p")).reason).toBe("no parsable report after one retry");
   });
 
+  test("organizeBranchError: on the branch and detached at the tip go on; another branch and another commit stop; empty values never match", () => {
+    const src = read(F);
+    const body = src.slice(src.indexOf("function organizeBranchError"), src.indexOf("// Dedupe + severity"));
+    const { organizeBranchError } = runInNewContext(`${body}; ({ organizeBranchError })`, {}) as {
+      organizeBranchError: (r: { branch: string; head: string; tip: string }, branch: string) => string;
+    };
+    const B = "feature/x";
+    // on the branch (also with head != tip: the fixer's commits are not this function's concern)
+    expect(organizeBranchError({ branch: B, head: "a1", tip: "a1" }, B)).toBe("");
+    expect(organizeBranchError({ branch: B, head: "b2", tip: "a1" }, B)).toBe("");
+    // detached at exactly the tip: the one lossless state
+    expect(organizeBranchError({ branch: "", head: "a1", tip: "a1" }, B)).toBe("");
+    // another branch
+    const other = organizeBranchError({ branch: "other", head: "a1", tip: "a1" }, B);
+    expect(other).toContain(B);
+    expect(other).toContain("other");
+    // detached at another commit
+    const away = organizeBranchError({ branch: "", head: "b2", tip: "a1" }, B);
+    expect(away).toContain(B);
+    expect(away).toContain("b2");
+    // a failed rev-parse yields empty strings, which never count as a match
+    expect(organizeBranchError({ branch: "", head: "", tip: "" }, B)).not.toBe("");
+    expect(organizeBranchError({ branch: "", head: "a1", tip: "" }, B)).not.toBe("");
+  });
+
   test("review.md documents the script contract", () => {
     expect(nonEmpty(REF)).toBe(true);
     expectHas(REF, ["taskflow:review-task-stages", "args global is undefined", "const args = { … }", "stage: 'args'", "`MODE`", "`BASE`", "`BRANCH`", "`LEVEL`", "`SPEC_PATH`", "`ENV`", "`REPO_PATH`", "`FINDINGS`", "`specFindings`", "`simplifySpecConflict`", "`unresolved`", "taskflow:branch-reviewer", "## Invocation", "## Parameters", "## Result (exit contract)"]);
     expectLacks(REF, ["--fix", "--use-credits", "ponytailReview"]);
+  });
+
+  test("review.md and CLAUDE.md document the branch guard", () => {
+    expectHas(REF, [
+      "reports the branch and the HEAD and `BRANCH` commits",
+      "a detached HEAD away from the `BRANCH` tip stops the run",
+      "re-attaches HEAD only when it is detached at the `BRANCH` tip",
+      "edits and commits nothing when HEAD is not on `BRANCH`",
+      "HEAD is no longer on `BRANCH` and not detached at its tip",
+      "one exception: `git switch BRANCH` when HEAD is detached at the `BRANCH` tip, fixer only",
+      "re-attached with `git switch BRANCH` by the fixer and by the skill's re-attach steps (8a, 10a) after each workflow return",
+      "any other moved HEAD is reported, not repaired",
+      "the final check (step 11) refuses to commit off the branch",
+    ]);
+    expectHas(DEV_NOTES, ["Refuses a detached HEAD and the base branch; commits nothing once HEAD has left the work branch (it re-attaches only a HEAD detached at the branch tip, with git switch); never pushes."]);
   });
 
   test("the docs describe the schema-less code-review job with its one re-dispatch", () => {
