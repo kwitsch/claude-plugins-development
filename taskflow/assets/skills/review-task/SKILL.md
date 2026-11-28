@@ -8,7 +8,7 @@ description: >-
   through the decide skill. Use when the user asks to review, audit or check
   the current branch's changes.
 argument-hint: "[--headless] [--size=S|M|L|XL] [--spec=<path>] [base ref]"
-allowed-tools: ["Bash", "Skill", "ToolSearch", "mcp__taskflow__size-task", "mcp__taskflow__get-environment", "Workflow", "AskUserQuestion", "Agent"]
+allowed-tools: ["Read", "Bash", "Skill", "ToolSearch", "mcp__taskflow__size-task", "mcp__taskflow__get-environment", "Workflow", "AskUserQuestion", "Agent"]
 ---
 
 # review-task — commit, then simplify, review, organize and fix the branch
@@ -162,7 +162,9 @@ Only when the return has a `simplifySpecConflict` or a non-empty
   `reason`] and the question
   `{"id": "simplify-<short hash>", "question": "The simplify commit reverses a spec decision. Keep it or revert it?", "options": ["Keep", "Revert with git revert"]}`.
   "Revert with git revert" → run `git revert --no-edit <hash>`; a failing
-  revert → stop and go to step 12 with git's output. "Keep" → change nothing.
+  revert (the Fix stage may have changed the same lines) → run
+  `git revert --abort`, then stop and go to step 12 with git's output, so no
+  half-applied revert is left in the tree. "Keep" → change nothing.
 - **Findings.** Decide calls of at most 4 questions each, in `specFindings`
   order. Per finding:
   `{"id": "<finding id>", "question": "Fix this finding against the spec, or keep the spec's implementation?", "options": ["Fix against the spec", "Keep the spec implementation"], "context": "<severity> <file>:<line> <title>"}`.

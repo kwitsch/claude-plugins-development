@@ -88,6 +88,14 @@ In `fix` mode a spec conflict that a rereview finds goes to `fix.unresolved`
 
 - The script writes no files, reads no clock and uses no randomness;
   commits are its only side effect, never a reset, stash or checkout.
+- A null result is retried once for the read-only jobs only. The simplify
+  job and the fixer commit, so a retry would find the first attempt's commit
+  in place and report nothing to commit: they are not retried, and a null
+  result is recorded as `failed` (simplify) or as unresolved findings (fixer).
+- Edits a failed simplify commit left in the tree are reported by the
+  simplify job (`dirty`); the organize job's clean-tree check ignores exactly
+  those paths, so a failed simplify commit does not end the run as a review
+  job's stray edit. The fixer's `git add -A` commit takes them along.
 - Models: `MODELS` in the script (simplifier, ponytail job, spec checker and
   fixer on `sonnet`; code reviewer, organizer and rereviewer on `opus`; the
   coderabbit job on `haiku`).

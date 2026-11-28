@@ -120,9 +120,8 @@ function exhaustText(text: string): string {
   }
 }
 
-describe("coderabbitAllowanceLeft (Branch 1 only)", () => {
+describe("coderabbitAllowanceLeft", () => {
   test("the captured usage output has allowance left", () => {
-    // If the account was exhausted at capture time, assert false here instead and say so in the commit message.
     expect(coderabbitAllowanceLeft(FIXTURE)).toBe(true);
   });
 

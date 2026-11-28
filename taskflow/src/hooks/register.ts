@@ -257,7 +257,8 @@ async function ponytailEnabled($: Engine): Promise<boolean> {
 async function coderabbitReady($: Engine): Promise<boolean> {
   const [pathVar, home] = await Promise.all([$.env.get("PATH"), $.env.get("HOME")]);
   const candidates = binaryCandidates("coderabbit", pathVar, home);
-  const found = await Promise.all(candidates.map((p) => $.fs.stat(p).then((s) => s.kind === "file", () => false)));
+  // shortcut: any non-directory counts (a symlinked install, e.g. Homebrew's, may not stat as a plain file); the auth run below proves it executes.
+  const found = await Promise.all(candidates.map((p) => $.fs.stat(p).then((s) => s.kind !== "dir", () => false)));
   const bin = candidates.find((_, i) => found[i]);
   if (bin === undefined) return false;
   const [auth, usage] = await Promise.all([
@@ -279,7 +280,8 @@ async function coderabbitReady($: Engine): Promise<boolean> {
 async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal }): Promise<{ result: string } | { deny: string }> {
   const none = { jevApi: false, advisor: false, graphmind: false };
   const [tools, ponytail, coderabbit] = await Promise.all([
-    bounded($, $.tool.list().then((list) => listedTools(list.map((t) => t.name))), none),
+    // An async wrapper, so a synchronous throw of `$.tool.list` becomes a rejection that `bounded` turns into `none`.
+    bounded($, (async () => listedTools((await $.tool.list()).map((t) => t.name)))(), none),
     bounded($, ponytailEnabled($), false),
     bounded($, coderabbitReady($), false),
   ]);

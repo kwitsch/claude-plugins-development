@@ -1154,6 +1154,11 @@ describe("review-task stage script", () => {
     expectEnglishComments(F);
   });
 
+  test("the committing jobs are not retried and a failed simplify commit's dirty paths do not abort the run", () => {
+    expectHas(F, ["async function run(prompt, opts, retry = true)", "MODELS.simplifier }, false)", "MODELS.fixer }, false)", "let simplifyDirty = [];", "simplifyDirty = Array.isArray(simplify.dirty)", "${JSON.stringify(simplifyDirty)}", "dirty: { type: \"array\""]);
+    expectHas(`${REVIEW_TASK}/SKILL.md`, ["`git revert --abort`", "allowed-tools: [\"Read\", "]);
+  });
+
   test("review.md documents the script contract", () => {
     expect(nonEmpty(REF)).toBe(true);
     expectHas(REF, ["taskflow:review-task-stages", "args global is undefined", "const args = { … }", "stage: 'args'", "`MODE`", "`BASE`", "`BRANCH`", "`LEVEL`", "`SPEC_PATH`", "`ENV`", "`REPO_PATH`", "`FINDINGS`", "`specFindings`", "`simplifySpecConflict`", "`unresolved`", "taskflow:branch-reviewer", "## Invocation", "## Parameters", "## Result (exit contract)"]);

@@ -222,8 +222,8 @@ const CODERABBIT_ROWS: [string, World, boolean][] = [
   ["found in ~/.local/bin", { bins: ["/home/u/.local/bin/coderabbit"], auth: AUTH_OK }, true],
   ["not authenticated", { bins: [BIN], auth: { exitCode: 0, stdout: JSON.stringify({ authenticated: false }) } }, false],
   ["auth status failing", { bins: [BIN], auth: { exitCode: 1, stdout: JSON.stringify({ authenticated: true }) } }, false],
-  ["review allowance used up", { bins: [BIN], auth: AUTH_OK, usage: { exitCode: 0, stdout: JSON.stringify({ reviews: { remaining: 0 } }) } }, false], // Branch 1 only
-  ["usage failing counts as allowance unknown", { bins: [BIN], auth: AUTH_OK, usage: { exitCode: 1, stdout: "" } }, true], // Branch 1 only
+  ["review allowance used up", { bins: [BIN], auth: AUTH_OK, usage: { exitCode: 0, stdout: JSON.stringify({ reviews: { remaining: 0 } }) } }, false],
+  ["usage failing counts as allowance unknown", { bins: [BIN], auth: AUTH_OK, usage: { exitCode: 1, stdout: "" } }, true],
 ];
 for (const [name, world, want] of CODERABBIT_ROWS) {
   test(`get-environment: coderabbit ${name}`, async ($, on) => {

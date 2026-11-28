@@ -130,7 +130,7 @@ const FINDING_PROPS = {
 const SIMPLIFY_RESULT = {
   type: "object",
   required: ["status", "commit", "summary", "error"],
-  properties: { status: { enum: ["committed", "unchanged", "failed"] }, commit: { type: "string" }, summary: { type: "string" }, error: { type: "string" } },
+  properties: { status: { enum: ["committed", "unchanged", "failed"] }, commit: { type: "string" }, summary: { type: "string" }, error: { type: "string" }, dirty: { type: "array", items: { type: "string" } } },
 };
 const REVIEW_RESULT = {
   type: "object",
@@ -191,6 +191,7 @@ You run the Simplify stage of a branch review on branch ${BRANCH} in ${REPO_PATH
 1. Run Skill(skill: "simplify", args: "the changes of git diff ${BASE}...HEAD on branch ${BRANCH}") and follow it to its end. Never ask the user: where it would ask, take the conservative choice (change less) and say so in summary.
 2. Run \`git status --porcelain\`. Non-empty → \`git add -A\`, then \`git commit -m "Simplify branch changes"\` (no Co-Authored-By trailer, no "Generated with" footer). Never reset, stash or check out anything.
 3. Answer status "committed" with commit = the output of \`git log -1 --format="%h %s"\`; "unchanged" when there was nothing to commit (commit ""); "failed" when the skill was unavailable or errored or the commit failed (error = the reason, or git's output verbatim). summary: what simplify changed, at most two sentences. error is "" unless failed.
+4. dirty: the paths \`git status --porcelain\` still lists after step 2 ([] when the tree is clean). Leave a failed run's edits in the tree.
 ${BASH_SHAPE_HINT}`;
 
 const codeReviewPrompt = () =>
@@ -215,7 +216,7 @@ const coderabbitPrompt = () =>
   `${NO_NARRATION}
 
 You run the review job "coderabbit" on branch ${BRANCH} (base ${BASE}) in ${REPO_PATH}.
-Run with Bash, from the current checkout: \`coderabbit review --agent --committed --base ${BASE}\`. Its output is NDJSON: one JSON object per line.
+Run with Bash, from the current checkout: \`coderabbit review --agent --committed --base ${BASE}\`. Its output is NDJSON: one JSON object per line. When the shell does not find \`coderabbit\` on its PATH, run the same command through \`~/.local/bin/coderabbit\` (the environment check also looks there).
 - Keep every finding whose severity is critical, major, minor or trivial, as {file (repo-relative), line (0 when it names none), title, detail, fix}; drop info and none items. Answer status "ok", reason "".
 - An answer that reports a rate limit, a used-up review allowance, missing authentication, or action_required / awaiting_confirmation → status "skipped" with that reason, findings []. Never retry and never add a flag.
 - Any other failure → status "failed" with the reason, findings [].
@@ -226,7 +227,7 @@ const organizePrompt = (raw) =>
   `${NO_NARRATION}${gmHint("to verify each finding against the code")}
 
 You run the organize job of a branch review on branch ${BRANCH} in ${REPO_PATH} (changes: \`git diff ${BASE}...HEAD\`).
-1. Run \`git status --porcelain\` first. Non-empty → treeClean false, paths = the paths it lists, findings [], and stop. Otherwise treeClean true, paths [].
+1. Run \`git status --porcelain\` first. Leave out these paths, which the Simplify stage left uncommitted before any review job ran: ${JSON.stringify(simplifyDirty)}. Any other path listed → treeClean false, paths = those paths, findings [], and stop. Otherwise treeClean true, paths [].
 2. Merge findings on the same defect (same file and an overlapping cause) into one; sources lists every job (the "source" field) that reported it.
 3. Verify each finding against the code. Set verdict "dismiss" with the reason when it is not a real defect or lies outside the changes of \`git diff ${BASE}...HEAD\`; otherwise verdict "fix" and reason "".
 4. Set severity: critical (breaks behaviour, security or data), major (a real bug or a broken contract), minor (a small defect or a maintainability problem), trivial (style or naming).
@@ -254,7 +255,7 @@ const fixerPrompt = (findings) =>
 
 You are the fixer for review findings on branch ${BRANCH} in ${REPO_PATH}.
 1. Run \`git rev-parse HEAD\`; its output is pre.
-2. Apply the fix of every finding below, touching only what each fix needs. A finding you cannot apply safely → skip it with the reason. Never ask the user.
+2. Apply the fix of every finding below, touching only what each fix needs. A finding you cannot apply safely → skip it with the reason. A decision or reason field naming the spec is a conflict the user already decided to override: apply the fix anyway. Never ask the user.
 3. Run \`git status --porcelain\`. Non-empty → \`git add -A\`, then \`git commit -m "Apply review fixes"\` (no Co-Authored-By trailer, no "Generated with" footer); commit = the output of \`git log -1 --format="%h %s"\`. Nothing to commit → commit "". A failing commit → error = git's output verbatim. Never reset, stash or check out anything.
 4. Answer pre, commit, applied (the ids you fixed), skipped ([{id, reason}]) and error ("" when none).
 Findings (JSON): ${JSON.stringify(findings)}
@@ -272,15 +273,18 @@ Findings (JSON): ${JSON.stringify(findings)}
 ${BASH_SHAPE_HINT}`;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-// One agent call with one retry when it returns null.
-async function run(prompt, opts) {
+// One agent call with one retry when it returns null. Not for the jobs that commit (simplify, fixer, `retry` false):
+// a retry would find the first attempt's commit already in place, report "nothing to commit" and lose it.
+async function run(prompt, opts, retry = true) {
   const first = await agent(prompt, opts);
-  return first != null ? first : agent(prompt, { ...opts, label: opts.label + ":retry" });
+  return first != null || !retry ? first : agent(prompt, { ...opts, label: opts.label + ":retry" });
 }
 const reviewerOpts = (label, phaseName, schema, model) => ({ label, phase: phaseName, agentType: "taskflow:branch-reviewer", schema, model });
 const unresolvedOf = (f, reason) => ({ id: f.id, severity: f.severity, file: f.file, line: f.line, title: f.title, reason });
 
 const counts = { total: 0, merged: 0, dismissed: 0, fixable: 0, spec: 0 };
+// Paths a failed simplify commit left dirty: the organize job's clean-tree check must not blame a review job for them.
+let simplifyDirty = [];
 let nextId = 1;
 const specFindings = [];
 
@@ -335,9 +339,9 @@ async function fixStage(initial) {
   let rounds = 0;
   for (let round = 1; round <= MAX_FIX_ROUNDS && toFix.length > 0; round++) {
     rounds = round;
-    const fx = await run(fixerPrompt(toFix), { label: "fix:" + round, phase: "Fix", schema: FIX_RESULT, model: MODELS.fixer });
+    const fx = await run(fixerPrompt(toFix), { label: "fix:" + round, phase: "Fix", schema: FIX_RESULT, model: MODELS.fixer }, false);
     if (fx == null) {
-      unresolved.push(...toFix.map((f) => unresolvedOf(f, "the fixer returned null twice")));
+      unresolved.push(...toFix.map((f) => unresolvedOf(f, "the fixer returned no result (it may have committed: check git log)")));
       toFix = [];
       break;
     }
@@ -394,8 +398,9 @@ let toFix = [];
 
 if (MODE === "full") {
   phase("Simplify");
-  const s = await run(simplifyPrompt(), { label: "simplify", phase: "Simplify", schema: SIMPLIFY_RESULT, model: MODELS.simplifier });
-  simplify = s != null ? s : { status: "failed", commit: "", summary: "", error: "the simplify job returned null twice" };
+  const s = await run(simplifyPrompt(), { label: "simplify", phase: "Simplify", schema: SIMPLIFY_RESULT, model: MODELS.simplifier }, false);
+  simplify = s != null ? s : { status: "failed", commit: "", summary: "", error: "the simplify job returned no result (it may have committed: check git log)" };
+  simplifyDirty = Array.isArray(simplify.dirty) ? simplify.dirty.filter((p) => typeof p === "string") : [];
   log("Simplify: " + simplify.status + (simplify.commit ? " " + simplify.commit : "") + (simplify.error ? " (" + simplify.error + ")" : ""));
 
   phase("Review");
