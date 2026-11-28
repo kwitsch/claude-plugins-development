@@ -725,7 +725,7 @@ describe("ship merge-state remediation wiring", () => {
   });
 
   test("ship script decodes PLUGIN_ROOT and threads the script path into the shipper prompt", () => {
-    expectHas(SHIP, ["PLUGIN_ROOT", "ship-ensure-mergeable.mjs", "created.mergeState"]);
+    expectHas(SHIP, ["PLUGIN_ROOT", "ship-ensure-mergeable.mjs", "created.mergeState", "run it with node, never bash"]);
   });
 
   test("ship script's final ship comment documents the optional mergeState field", () => {
