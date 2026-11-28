@@ -341,3 +341,9 @@ Source: analysis of 2026-11-28, headless build-task runs on Claude Code 2.1.332 
 - `index.md`: line for the new page.
 
 Source: taskflow analysis session 2026-11-28 (Claude Code 2.1.332), PRs #164 to #167 and this change (GitHub stack #168).
+
+## [2026-11-28] ingest | CI tests only the packages a PR changes
+
+- `decisions/ci-tested-set.md`: new page. `pr.yml` no longer tests every package when a file outside the packages changed (PR #164, taskflow plus wiki files, tested all 13). `.github/scripts/test-set.sh <from> <to>` prints `ALL` for any changed non-docs file outside the packages, else the readers of a changed `*.md`/`LICENSE` (plugin wiki section and a literal `git grep` of `tests/`); a `development/wiki/log.md` append is not looked up. The step tests the union of pnpm's `...[origin/<base>]` and `...<name>` per printed package. Rule in `.claude/rules/ci.md`; tests in `development/scripts/tests/ships.test.ts`.
+
+Source: user request after PR #164, branch `feature/ci-relevant-tests`; no plugin change, no version bump.

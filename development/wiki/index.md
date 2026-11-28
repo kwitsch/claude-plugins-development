@@ -22,6 +22,7 @@ Catalog of what earlier sessions wrote down, in this wiki and elsewhere in the r
 
 ### Decisions
 
+- [ci-tested-set.md](decisions/ci-tested-set.md): which packages a PR's CI run tests: pnpm's changed packages plus dependents, plus the readers of a changed docs file found by `test-set.sh`; what means a full run, the log append rule, what was rejected and the known limit of the literal lookup (2026-11-28).
 - [repo-tooling.md](decisions/repo-tooling.md): why dprint with a minimal config, one oxlint run, vitest, `.ts` sources, generated manifests, English content, this wiki, and rules that hold constraints only; what was rejected each time.
 - [shared-source-layer.md](decisions/shared-source-layer.md): which code several plugins copy, why a runtime package is out, and the chosen build-time shared source (`@shared`, inlined by the tsdown build; the plan steps and their measurements).
 - [tsdown-plugin-build.md](decisions/tsdown-plugin-build.md): the tsdown build standard: self-contained outputs, the minify matrix for mods (what Claude Code's static check accepts), what the build checks, the vendor option, the migration that removed the old build, the move of all plugins to the published preset (2026-11-24), why build output is not committed and when a plugin ships (2026-11-25), what was rejected.
