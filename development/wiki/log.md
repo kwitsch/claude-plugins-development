@@ -340,4 +340,4 @@ Source: analysis of 2026-11-28, headless build-task runs on Claude Code 2.1.332 
 - `facts/mods-engine-tools.md`: `$.tool.list()` does not list the `advisor` tool.
 - `index.md`: line for the new page.
 
-Source: taskflow analysis session 2026-11-28 (Claude Code 2.1.332), PR stack #164-#168.
+Source: taskflow analysis session 2026-11-28 (Claude Code 2.1.332), PRs #164 to #167 and this change (GitHub stack #168).
