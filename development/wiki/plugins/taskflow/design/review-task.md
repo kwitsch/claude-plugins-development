@@ -83,7 +83,7 @@ Found in the headless build-task runs with the advisor (Claude Code 2.1.332, ins
 
 - The `explore-scribe` agent reported a false negative: it listed lens footers as missing although the explore file had all of them, and blocked design-task's Explore stage once (first try and retry; live 2.1.332, see [design-task.md](design-task.md)). Candidate: give it `Grep`, or check the footers in the script instead of in the agent.
 - `get-environment`'s `advisor` flag was `false` when checked: it reported `advisor:false` while the advisor tool was present, probably because the mods engine's `$.tool.list()` does not list the advisor (see [mods-engine-tools.md](../../../facts/mods-engine-tools.md)). No stage reads the flag. Candidate: drop the key, or detect the advisor another way.
-- A fixer that commits nothing may report `commit` as the two-character string `""` instead of an empty value (seen in a `MODE: "fix"` run; live 2.1.332). Candidate: tighten the fixer's output contract, or normalise the value where the script reads it.
+- The fixer's `commit` field is not reliable: one that commits nothing reported the two-character string `""`, and one that did commit reported `placeholder` instead of the hash and subject (each seen once in a `MODE: "fix"` run; live 2.1.332). Candidate: tighten the fixer's output contract, or normalise the value where the script reads it.
 - build-task has no option for a base other than `origin/HEAD`: stacked PRs needed the base passed by hand to review-task and to Ship (live 2.1.332). Candidate: a base argument that build-task forwards to review-task and Ship.
 - The whole open-findings list of the 3.4.0 build above, its minor findings included, stays open as it stands (code reading, 2026-11-28).
 

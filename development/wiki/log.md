@@ -327,7 +327,7 @@ Source: build-task run, branch `feature/review-branch-guard`.
 
 ## [2026-11-28] ingest | taskflow live smoke of the 2026-11-28 analysis (2.1.332, taskflow 3.5.0, headless with the advisor)
 
-- `plugins/taskflow/design/review-task.md`: code-review evidence at the tally before this change's own review (with a schema 3 of 7 workflow code-review jobs failed, in every failure the fork called the job's `StructuredOutput` tool; without a schema 0 of 12 failed); the installed 3.5.0 shipper's `bash` call failed in runs 1 and 3, run 2 retried with `node` by itself, run 4 shipped (call not checked), the 3.5.1 prompt has not run in a real Ship; `$.tool.list()` does not list the advisor; new section "Open findings of the 2026-11-28 analysis" (explore-scribe false negative, advisor flag always false, fixer `commit` `""`, no base option in build-task; the 3.4.0 list stays open as it stands).
+- `plugins/taskflow/design/review-task.md`: code-review evidence at the final tally of the analysis (with a schema 3 of 7 workflow code-review jobs failed, in every failure the fork called the job's `StructuredOutput` tool; without a schema 0 of 13 failed); the installed 3.5.0 shipper's `bash` call failed in runs 1 and 3, run 2 retried with `node` by itself, run 4 shipped (call not checked), the 3.5.1 prompt has not run in a real Ship; `$.tool.list()` does not list the advisor; new section "Open findings of the 2026-11-28 analysis" (explore-scribe false negative, advisor flag always false, fixer `commit` `""`, no base option in build-task; the 3.4.0 list stays open as it stands).
 - `design/design-task.md`, `design/decide.md`: the Skill tool loaded design-task (runs 1, 2) and decide (runs 1, 5), the other decisions followed the loaded text, each answered by the advisor; all three headless re-runs used once (run 2), the stop line did not fire; Size lines five `M` (0.61 to 0.79) and one `L` (0.66); the effort parameter and the decider-agent path stay not run.
 - `design/spec-and-plan-skills.md`: spec-task and plan-task ran through the Skill tool in run 1 (size M, no decide call) and run 5 (size L, both intent acceptances through decide), their `RESULT:` lines reached build-task; runs 2 to 4 ran the scripts directly; the resume paths did not run.
 - `taskflow/tests/plugin-shape.test.ts`: the 3.5.2 evidence pins no longer contain counts.
@@ -336,7 +336,7 @@ Source: analysis of 2026-11-28, headless build-task runs on Claude Code 2.1.332 
 
 ## [2026-11-28] ingest | Workflow agents, forked skills and the advisor in $.tool.list
 
-- New `facts/workflow-agents.md`: inline skills work inside a Workflow-tool agent; a forked skill (`code-review`) in a schema'd workflow job can answer into the agent's `StructuredOutput` (3 of 7, 0 of 12 without a schema); code-review's sub-agents run `git checkout -q --detach <target>` in the shared working tree. Linked to taskflow's handling in `plugins/taskflow/design/review-task.md`.
+- New `facts/workflow-agents.md`: inline skills work inside a Workflow-tool agent; a forked skill (`code-review`) in a schema'd workflow job can answer into the agent's `StructuredOutput` (3 of 7, 0 of 13 without a schema); code-review's sub-agents run `git checkout -q --detach <target>` in the shared working tree. Linked to taskflow's handling in `plugins/taskflow/design/review-task.md`.
 - `facts/mods-engine-tools.md`: `$.tool.list()` does not list the `advisor` tool.
 - `index.md`: line for the new page.
 
