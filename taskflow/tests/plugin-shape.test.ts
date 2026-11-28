@@ -616,15 +616,16 @@ describe("review-task skill", () => {
     expect(read(F)).not.toMatch(/^context:[ \t]*fork/m);
   });
 
-  test("review-task allowed-tools includes Bash, Skill and ToolSearch", () => {
-    for (const t of ["Bash", "Skill", "ToolSearch"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+  test("review-task allowed-tools includes Bash, Skill, ToolSearch, Workflow and get-environment", () => {
+    for (const t of ["Bash", "Skill", "ToolSearch", "Workflow", "mcp__taskflow__get-environment"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
   });
 
-  test("review-task parses --size, sizes itself, maps size to level, runs simplify then code-review --fix and commits", () => {
-    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "\"simplify\"", "\"code-review\"", "--fix", "git status --porcelain", "git add -A"]);
-    const simplify = read(F).indexOf("skill: \"simplify\"");
-    expect(simplify).toBeGreaterThan(-1);
-    expect(simplify).toBeLessThan(read(F).indexOf("skill: \"code-review\""));
+  test("review-task parses --size and --spec, sizes itself, maps size to level, reads the environment and runs the stage workflow by name", () => {
+    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, advisor <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
+    expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes"]);
+    const size = read(F).indexOf("then the `--size=<v>` token");
+    expect(size).toBeGreaterThan(-1);
+    expect(size).toBeLessThan(read(F).indexOf("then the `--spec=<path>` token"));
   });
 
   test("review-task SKILL.md has no load-time exclamation-backtick sequence and mentions Co-Authored-By only to forbid it", () => {
@@ -634,8 +635,12 @@ describe("review-task skill", () => {
     for (const l of lines) expect(l).toMatch(/\bno\b/i);
   });
 
+  test("review-task decides spec conflicts through decide and re-enters the workflow in fix mode", () => {
+    expectHas(F, ["\"id\": \"simplify-<short hash>\"", "The simplify commit reverses a spec decision. Keep it or revert it?", "\"options\": [\"Keep\", \"Revert with git revert\"]", "git revert --no-edit <hash>", "Fix this finding against the spec, or keep the spec's implementation?", "\"options\": [\"Fix against the spec\", \"Keep the spec implementation\"]", "\"context\": \"<severity> <file>:<line> <title>\"", "review-task: <stage>: <error>"]);
+  });
+
   test("review-task takes --headless, strips it before --size and routes decisions through taskflow:decide", () => {
-    expect(read(F)).toMatch(/^argument-hint: "\[--headless\] \[--size=S\|M\|L\|XL\] \[base ref\]"$/m);
+    expect(read(F)).toMatch(/^argument-hint: "\[--headless\] \[--size=S\|M\|L\|XL\] \[--spec=<path>\] \[base ref\]"$/m);
     for (const t of ["AskUserQuestion", "Agent"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
     expectHas(F, ["## Decisions", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "never call `AskUserQuestion` directly", "`Decided ...`"]);
     const strip = read(F).indexOf("Strip `--headless` first");
