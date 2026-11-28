@@ -1,4 +1,4 @@
-// Structural checks of the built taskflow plugin: manifest, the seven skills, the five workflow scripts, the eleven
+// Structural checks of the built taskflow plugin: manifest, the seven skills, the six workflow scripts, the twelve
 // agents, the docs, plus the developer notes (taskflow/CLAUDE.md, taskflow/.claude/rules/) and .oxlintrc.json from
 // their source paths. Ported from the old bats suite; grep line matches become `m`-flag regexes over the whole text,
 // `[[:space:]]` becomes `[ \t]`. Shipped files are read from the built plugin/, so build before testing.
@@ -215,8 +215,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.3.0", () => {
-    expect(pkg.version).toBe("3.3.0");
+  test("package.json and plugin.json versions agree and are 3.4.0", () => {
+    expect(pkg.version).toBe("3.4.0");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -318,8 +318,8 @@ describe("build-task skill", () => {
   test("build-task routes every decision through taskflow:decide and forwards --headless", () => {
     expect(read(F)).toMatch(/^argument-hint: "\[--skip-branch-check\] \[--headless\] \[task-description\]"$/m);
     expect(read(F)).toMatch(/^allowed-tools:.*"Agent"/m);
-    expectHas(F, ["Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "never call `AskUserQuestion` directly", "`$ARGUMENTS` may start with `--skip-branch-check` and/or `--headless`", "with `--headless` prepended to `args`", "\"id\": \"reversal-<hash>\"", "`Decided ...`"]);
-    expectLacks(F, ["User decisions go through `AskUserQuestion`", "separate, mandatory", "\"id\": \"intent\"", "\"id\": \"changes\"", "(step 3's Keypoints are shown by its decide call)", "headless design did not converge after 3 resumes"]);
+    expectHas(F, ["Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "never call `AskUserQuestion` directly", "`$ARGUMENTS` may start with `--skip-branch-check` and/or `--headless`", "with `--headless` prepended to `args`", "`Decided ...`"]);
+    expectLacks(F, ["User decisions go through `AskUserQuestion`", "separate, mandatory", "\"id\": \"intent\"", "\"id\": \"changes\"", "(step 3's Keypoints are shown by its decide call)", "headless design did not converge after 3 resumes", "reversal-"]);
     // AskUserQuestion survives only in allowed-tools, the description and the never-call sentence
     for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) expect(l).toMatch(/^allowed-tools:|decide skill \(AskUserQuestion|never call `AskUserQuestion` directly/);
   });
@@ -424,11 +424,11 @@ describe("agents", () => {
   test("every role file except pr-author requires an English final message", () => {
     const others = ls(AGENTS, ".md").filter((f) => f !== "pr-author.md");
     for (const f of others) expectHas(`${AGENTS}/${f}`, ["Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered."]);
-    expect(others).toHaveLength(10);
+    expect(others).toHaveLength(11);
   });
 
   test("read-only-declared agents carry a least-privilege tools allowlist without Write/Edit", () => {
-    for (const a of ["design-reviewer", "ci-monitor"]) {
+    for (const a of ["design-reviewer", "ci-monitor", "branch-reviewer"]) {
       expect(read(`${AGENTS}/${a}.md`)).toMatch(/^tools:/m);
       expect(read(`${AGENTS}/${a}.md`)).not.toMatch(/^tools:.*[ \t,[\]"'](Write|Edit)([ \t,[\]"']|$)/m);
     }
@@ -438,6 +438,13 @@ describe("agents", () => {
     const F = `${AGENTS}/decider.md`;
     expectHas(F, ["name: decider", "description: INTERNAL ONLY", "model: opus", "effort: high", "tools: [\"Read\", \"Grep\", \"Glob\"]", "You are read-only: never use Write, Edit, NotebookEdit, or a Bash command that changes files or git state.", "\"answer\": \"<option text verbatim or free text>\""]);
     expect(read(F)).not.toMatch(/^tools:.*(Write|Edit|Bash)/m);
+  });
+
+  test("branch-reviewer: opus, read-only allowlist with Skill for the review skills, read-only wording, no fix or credit flags", () => {
+    const F = `${AGENTS}/branch-reviewer.md`;
+    expectHas(F, ["name: branch-reviewer", "description: INTERNAL ONLY", "model: opus", "tools: [\"Read\", \"Grep\", \"Glob\", \"Bash\", \"Skill\", \"ToolSearch\", \"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"]", "You are read-only: never use Write or Edit, never run a git command that changes the index, the working tree, refs or the stash, and never ask a skill or CLI to apply fixes or spend credits.", "Report findings only", "never ask the user"]);
+    expect(read(F)).not.toMatch(/^tools:.*[ \t,[\]"'](Write|Edit)([ \t,[\]"']|$)/m);
+    expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "review-finder", "review-verifier", "fix-applier"]);
   });
 
   test("worktree-merger checks the current branch before merging, not primary-vs-worktree", () => {
@@ -609,15 +616,16 @@ describe("review-task skill", () => {
     expect(read(F)).not.toMatch(/^context:[ \t]*fork/m);
   });
 
-  test("review-task allowed-tools includes Bash, Skill and ToolSearch", () => {
-    for (const t of ["Bash", "Skill", "ToolSearch"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+  test("review-task allowed-tools includes Bash, Skill, ToolSearch, Workflow and get-environment", () => {
+    for (const t of ["Bash", "Skill", "ToolSearch", "Workflow", "mcp__taskflow__get-environment"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
   });
 
-  test("review-task parses --size, sizes itself, maps size to level, runs simplify then code-review --fix and commits", () => {
-    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "\"simplify\"", "\"code-review\"", "--fix", "git status --porcelain", "git add -A"]);
-    const simplify = read(F).indexOf("skill: \"simplify\"");
-    expect(simplify).toBeGreaterThan(-1);
-    expect(simplify).toBeLessThan(read(F).indexOf("skill: \"code-review\""));
+  test("review-task parses --size and --spec, sizes itself, maps size to level, reads the environment and runs the stage workflow by name", () => {
+    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, advisor <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
+    expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes"]);
+    const size = read(F).indexOf("then the `--size=<v>` token");
+    expect(size).toBeGreaterThan(-1);
+    expect(size).toBeLessThan(read(F).indexOf("then the `--spec=<path>` token"));
   });
 
   test("review-task SKILL.md has no load-time exclamation-backtick sequence and mentions Co-Authored-By only to forbid it", () => {
@@ -627,8 +635,12 @@ describe("review-task skill", () => {
     for (const l of lines) expect(l).toMatch(/\bno\b/i);
   });
 
+  test("review-task decides spec conflicts through decide and re-enters the workflow in fix mode", () => {
+    expectHas(F, ["\"id\": \"simplify-<short hash>\"", "The simplify commit reverses a spec decision. Keep it or revert it?", "\"options\": [\"Keep\", \"Revert with git revert\"]", "git revert --no-edit <hash>", "Fix this finding against the spec, or keep the spec's implementation?", "\"options\": [\"Fix against the spec\", \"Keep the spec implementation\"]", "\"context\": \"<severity> <file>:<line> <title>\"", "review-task: <stage>: <error>"]);
+  });
+
   test("review-task takes --headless, strips it before --size and routes decisions through taskflow:decide", () => {
-    expect(read(F)).toMatch(/^argument-hint: "\[--headless\] \[--size=S\|M\|L\|XL\] \[base ref\]"$/m);
+    expect(read(F)).toMatch(/^argument-hint: "\[--headless\] \[--size=S\|M\|L\|XL\] \[--spec=<path>\] \[base ref\]"$/m);
     for (const t of ["AskUserQuestion", "Agent"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
     expectHas(F, ["## Decisions", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "never call `AskUserQuestion` directly", "`Decided ...`"]);
     const strip = read(F).indexOf("Strip `--headless` first");
@@ -738,8 +750,8 @@ describe("ship merge-state remediation wiring", () => {
     expect(sweep(TREE, /pr_stale|pr_conflict/)).toEqual([]);
   });
 
-  test("the agent roster is exactly 11 *.md files", () => {
-    expect(ls(AGENTS, ".md")).toHaveLength(11);
+  test("the agent roster is exactly 12 *.md files", () => {
+    expect(ls(AGENTS, ".md")).toHaveLength(12);
   });
 
   test("plugin README and layout document the review-task skill", () => {
@@ -747,8 +759,8 @@ describe("ship merge-state remediation wiring", () => {
     expectLacks(`${PLUGIN}/README.md`, ["changes-review", "changes-audit", "build-task-review.workflow.js", "review-finder", "fix-applier", "ponytailReview"]);
   });
 
-  test("CLAUDE.md boundary rule covers review-task, its size → level table and the 11 agents", () => {
-    expectHas(DEV_NOTES, ["skills/review-task/", "11 static role prompts", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "(../development/wiki/plugins/taskflow/design/review-task.md)"]);
+  test("CLAUDE.md boundary rule covers review-task, its size → level table and the 12 agents", () => {
+    expectHas(DEV_NOTES, ["skills/review-task/", "12 static role prompts", "review-task's `review-task-stages` script for `branch-reviewer`", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "(../development/wiki/plugins/taskflow/design/review-task.md)"]);
     expectLacks(DEV_NOTES, ["changes-review", "changes-audit", "build-task-review.workflow.js", "13 static role prompts", "fix-applier", "review-finder"]);
   });
 });
@@ -823,8 +835,8 @@ describe("ship merge-state documentation", () => {
     expect(read(`${PLUGIN}/README.md`).toLowerCase()).toContain("merge-state");
   });
 
-  test("CLAUDE.md documents ship-ensure-mergeable.mjs alongside the 11-agent roster", () => {
-    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "11 static role prompts"]);
+  test("CLAUDE.md documents ship-ensure-mergeable.mjs alongside the 12-agent roster", () => {
+    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "12 static role prompts", "`branch-reviewer` one of Read, Grep, Glob, Bash, `Skill`, `ToolSearch` and the graphmind tools"]);
   });
 });
 
@@ -832,7 +844,7 @@ describe("decide documentation", () => {
   const PAGE = "development/wiki/plugins/taskflow/design/decide.md";
 
   test("README documents the decide skill, --headless and the decider agent", () => {
-    expectHas(`${PLUGIN}/README.md`, ["| `decide`", "| `decider`", "decide/", "decider.md", "11 agents", "/taskflow:build-task --headless"]);
+    expectHas(`${PLUGIN}/README.md`, ["| `decide`", "| `decider`", "decide/", "decider.md", "12 agents", "/taskflow:build-task --headless", "| `branch-reviewer`", "branch-reviewer.md"]);
   });
 
   test("CLAUDE.md names skills/decide/, the decider agent and the wiki page; build-task no longer owns AskUserQuestion", () => {
@@ -865,8 +877,8 @@ describe("ponytail design-phase enforcement", () => {
     expect(read(`${WORKFLOWS}/build-task-spec.workflow.js`).toLowerCase()).toContain("lean/yagni decisions forward");
   });
 
-  test("the ten build-task roles are plugin agents (INTERNAL ONLY, no-narration paragraph); no role files remain", () => {
-    for (const r of ["designer", "design-reviewer", "planner", "spec-writer", "worktree-merger", "pr-author", "shipper", "ci-monitor", "ci-fixer", "explore-scribe"]) {
+  test("the ten build-task roles and review-task's branch-reviewer are plugin agents (INTERNAL ONLY, no-narration paragraph); no role files remain", () => {
+    for (const r of ["designer", "design-reviewer", "planner", "spec-writer", "worktree-merger", "pr-author", "shipper", "ci-monitor", "ci-fixer", "explore-scribe", "branch-reviewer"]) {
       const f = `${AGENTS}/${r}.md`;
       expect(nonEmpty(f), f).toBe(true);
       expect(existsSync(abs(`${SKILL}/roles/${r}.md`))).toBe(false);
@@ -977,8 +989,9 @@ describe("build-task delivery scripts", () => {
 
   test("build-task SKILL.md step 5 runs plan, implement and ship with the documented args, review-task as Review, and one error rule", () => {
     const F = `${SKILL}/SKILL.md`;
-    expectHas(F, ["Skill(skill: \"taskflow:plan-task\", args: \"--size=<SIZE> <SPEC_PATH>\")", "A last line starting `plan-task:`", "the plan findings", "`findings` of plan-task's `RESULT` line", "{PLAN_PATH, IMPLEMENT_PATH, BRANCH_NAME, SCRATCH_DIR, GRAPHMIND_AVAILABLE, REPO_PATH}", "Skill(skill: \"taskflow:review-task\", args: \"--size=<SIZE> <BASE_BRANCH>\")", "{\"size\": \"<SIZE>\", \"level\": \"<level>\", \"commits\": [", "{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}", "PR/MR skipped at the user", "`SIZE` picks the designer model, the planner model and the review level.", "plannerModel", "never retry the merge", "half-implemented plan", "The one error rule for the script sub-steps"]);
-    expectLacks(F, ["CLAUDE_PLUGIN_ROOT}/workflows", "Review error", "`S` or `M` → `high`", "taskflow:review-finder", "taskflow:review-verifier", "taskflow:fix-applier", "LEVEL, GRAPHMIND_AVAILABLE", "{SPEC_PATH, PLAN_PATH, SIZE, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}"]);
+    expectHas(F, ["Skill(skill: \"taskflow:plan-task\", args: \"--size=<SIZE> <SPEC_PATH>\")", "A last line starting `plan-task:`", "the plan findings", "`findings` of plan-task's `RESULT` line", "{PLAN_PATH, IMPLEMENT_PATH, BRANCH_NAME, SCRATCH_DIR, GRAPHMIND_AVAILABLE, REPO_PATH}", "Skill(skill: \"taskflow:review-task\", args: \"--size=<SIZE> --spec=<SPEC_PATH> <BASE_BRANCH>\")", "routes every fix that would contradict the spec through `decide` itself", "unresolved findings and the spec decisions", "{\"size\": \"<SIZE>\", \"level\": \"<level>\", \"commits\": [", "{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}", "PR/MR skipped at the user", "`SIZE` picks the designer model, the planner model and the review level.", "plannerModel", "never retry the merge", "half-implemented plan", "The one error rule for the script sub-steps"]);
+    expectLacks(F, ["CLAUDE_PLUGIN_ROOT}/workflows", "Review error", "`S` or `M` → `high`", "taskflow:review-finder", "taskflow:review-verifier", "taskflow:fix-applier", "LEVEL, GRAPHMIND_AVAILABLE", "{SPEC_PATH, PLAN_PATH, SIZE, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}", "Then check every commit"]);
+    expect(countLines(F, "--spec=<SPEC_PATH>")).toBe(1);
     expect(countLines(F, "taskflow:spec-task") + countLines(F, "taskflow:plan-task")).toBeGreaterThanOrEqual(2);
   });
 
@@ -1008,13 +1021,14 @@ describe("build-task delivery scripts", () => {
     expectLacks(`${SKILL}/SKILL.md`, ["unsure dispatched workers can read", "!`"]);
   });
 
-  test("build-task ships two usage references and no role-file directory; design.md, spec.md and plan.md live in design-task, spec-task and plan-task; the plugin keeps five workflows", () => {
+  test("build-task ships two usage references and no role-file directory; design.md, spec.md and plan.md live in design-task, spec-task and plan-task, review.md in review-task; the plugin keeps six workflows", () => {
     expect(existsSync(abs(`${SKILL}/roles`))).toBe(false);
     expect(ls(BT_WF, ".md")).toEqual(["implement.md", "ship.md"]);
     expect(ls(`${DESIGN_TASK}/workflows`, ".md")).toEqual(["design.md"]);
     expect(ls(`${SPEC_TASK}/workflows`, ".md")).toEqual(["spec.md"]);
     expect(ls(`${PLAN_TASK}/workflows`, ".md")).toEqual(["plan.md"]);
-    expect(ls(WORKFLOWS, ".workflow.js")).toHaveLength(5);
+    expect(ls(`${REVIEW_TASK}/workflows`, ".md")).toEqual(["review.md"]);
+    expect(ls(WORKFLOWS, ".workflow.js")).toHaveLength(6);
   });
 
   test("moved role files: ci-monitor is Bash-only by instruction, pr-author names the result files, planner stays English", () => {
@@ -1084,6 +1098,9 @@ describe("review-task wiki page", () => {
 
   test("the wiki records why review-task replaced the review engine and its size → level table", () => {
     expectHas(PAGE, ["# review-task", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "never `max`", "`REVIEW_PATH`", "## Accepted losses"]);
+    expectHas(PAGE, ["review-task-stages", "## get-environment", "## Not verified", "superseded", "(A) everything inline in SKILL.md", "coderabbit-usage.json"]);
+    expectHas("development/wiki/plugins/taskflow/design/decide.md", ["review-task's own decision point"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.4.0: review-task stage workflow and get-environment"]);
     expectHas("development/wiki/plugins/taskflow/index.md", ["(design/review-task.md)"]);
     expectHas("development/wiki/plugins/index.md", ["dispatch-task and review-task"]);
     expectLacks("development/wiki/plugins/taskflow/design/workflows.md", ["copies the review engine", "Lean (ponytail) review", "the 15 files"]);
@@ -1115,5 +1132,58 @@ describe("design-task wiki page", () => {
     expectHas("development/wiki/plugins/index.md", ["design-task", "dispatch-task and review-task"]);
     expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | design-task skill"]);
     expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["design-task's `design.md`", "runs the spec once, as step 4, after the \"Yes\""]);
+  });
+});
+
+describe("review-task stage script", () => {
+  const F = `${WORKFLOWS}/review-task-stages.workflow.js`;
+  const REF = `${REVIEW_TASK}/workflows/review.md`;
+  /** The head of every prompt definition; each is followed by `${NO_NARRATION}`. */
+  const PROMPTS = ["simplifyPrompt = () =>", "codeReviewPrompt = () =>", "ponytailPrompt = () =>", "coderabbitPrompt = () =>", "organizePrompt = (raw) =>", "specCheckPrompt = (batch, simplifyCommit) =>", "fixerPrompt = (findings) =>", "rereviewPrompt = (findings, pre) =>"];
+
+  test("parses as an async function body; meta, args guards, MODELS aliases, the four phases and the jobs", () => {
+    expect(nonEmpty(F)).toBe(true);
+    expect(() => parsesAsAsyncBody(read(F))).not.toThrow();
+    expectHas(F, ["export const meta = {", "name: \"review-task-stages\"", "function decodeArgs", "args global is ", "decodeArgs([\"MODE\", \"BASE\", \"BRANCH\", \"LEVEL\", \"ENV\", \"REPO_PATH\"], { SPEC_PATH: \"\", FINDINGS: [] })", "stage: \"args\"", NO_NARRATION_CONST, "simplifier: \"sonnet\"", "codeReviewer: \"opus\"", "ponytail: \"sonnet\"", "coderabbitReviewer: \"haiku\"", "organizer: \"opus\"", "specChecker: \"sonnet\"", "fixer: \"sonnet\"", "rereviewer: \"opus\"", "parallel(", "MODE", "\"simplify\"", "\"code-review\"", "ponytail:ponytail-review", "coderabbit review --agent --committed --base", "agentType: \"taskflow:branch-reviewer\"", "phase(\"Simplify\")", "phase(\"Review\")", "phase(\"Organize\")", "phase(\"Fix\")", "Simplify branch changes", "Apply review fixes", "const MAX_FIX_ROUNDS = 2;", "const SPEC_BATCH = 8;", "report findings only; apply no fix, spend no CodeRabbit credits", "severity: { enum: [\"critical\", \"major\", \"minor\", \"trivial\"] }", "verdict: { enum: [\"fix\", \"dismiss\"] }", "a review job modified the working tree: ", "spec check failed", "simplifySpecConflict", "specFindings", "status: \"complete\""]);
+    for (const p of PROMPTS) expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
+    // the only plugin agentType is branch-reviewer: every taskflow:<name> in a workflow needs an agents/<name>.md
+    expect([...new Set([...read(F).matchAll(/taskflow:([a-z-]+)/g)].map((m) => m[1]))]).toEqual(["branch-reviewer"]);
+    expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "Date.now()", "Math.random()", "new Date()", "scriptPath", "git reset", "git stash"]);
+    expect(read(F)).not.toMatch(/^import /m);
+    expect(read(F)).not.toMatch(/model: "(?!haiku|sonnet|opus)/);
+    expectEnglishComments(F);
+  });
+
+  test("the committing jobs are not retried and a failed simplify commit's dirty paths do not abort the run", () => {
+    expectHas(F, ["async function run(prompt, opts, retry = true)", "MODELS.simplifier }, false)", "MODELS.fixer }, false)", "let simplifyDirty = [];", "simplifyDirty = Array.isArray(simplify.dirty)", "${JSON.stringify(simplifyDirty)}", "dirty: { type: \"array\""]);
+    expectHas(`${REVIEW_TASK}/SKILL.md`, ["`git revert --abort`", "allowed-tools: [\"Read\", "]);
+  });
+
+  test("review.md documents the script contract", () => {
+    expect(nonEmpty(REF)).toBe(true);
+    expectHas(REF, ["taskflow:review-task-stages", "args global is undefined", "const args = { … }", "stage: 'args'", "`MODE`", "`BASE`", "`BRANCH`", "`LEVEL`", "`SPEC_PATH`", "`ENV`", "`REPO_PATH`", "`FINDINGS`", "`specFindings`", "`simplifySpecConflict`", "`unresolved`", "taskflow:branch-reviewer", "## Invocation", "## Parameters", "## Result (exit contract)"]);
+    expectLacks(REF, ["--fix", "--use-credits", "ponytailReview"]);
+  });
+
+  test("package.json lists both new files under pluginBuild.assets", () => {
+    const assets = JSON.parse(read("taskflow/package.json")).pluginBuild.assets as string[];
+    expect(assets).toContain("workflows/review-task-stages.workflow.js");
+    expect(assets).toContain("skills/review-task/workflows/review.md");
+  });
+});
+
+describe("review-task stage workflow and get-environment documentation", () => {
+  test("README documents the stage workflow, --spec and the get-environment tool without a permission check", () => {
+    expectHas(`${PLUGIN}/README.md`, ["review-task-stages.workflow.js", "--spec=<path>", "`mcp__taskflow__get-environment`", "it answers before Claude Code's permission check: there is no permission prompt and `ask` rules do not apply", "A `permissions.deny` rule for `mcp__taskflow__get-environment` removes it", "workflows/review.md", "## Tools"]);
+    expectLacks(`${PLUGIN}/README.md`, ["--fix", "--use-credits", "ponytailReview", "review fixes that reverse the spec here"]);
+  });
+
+  test("CLAUDE.md names both tools, the helper files, the stage script and the six workflow scripts", () => {
+    expectHas(DEV_NOTES, ["tools `size-task` and `get-environment`", "pure helpers in `size.ts` and `environment.ts`", "Five of the six scripts in `assets/workflows/`", "review-task-stages.workflow.js", "`taskflow:review-task-stages`", "assets/skills/review-task/workflows/review.md", "with `--spec=<SPEC_PATH>`"]);
+    expectLacks(DEV_NOTES, ["SKILL.md only (no workflow script)", "ponytailReview"]);
+  });
+
+  test("the workflow rule covers the stage script's models and the ENV arg", () => {
+    expectHas(WF_RULE, ["review-task-stages.workflow.js", "`get-environment`", "passes it as `ENV`", "`taskflow:branch-reviewer`", "every fixed role in a build-task script's `MODELS`"]);
   });
 });

@@ -24,6 +24,8 @@ export type Engine = {
     register(spec: { name: string; description: string; inputSchema: { type: "object"; properties: Record<string, unknown>; required: string[] }; isDeferred?: boolean }): Promise<{ tool?: string } | undefined>;
     /** Calls a tool of any plugin (through every hook but this plugin's own tool.call). */
     call(input: { tool: string } & Record<string, unknown>): Promise<ToolResult>;
+    /** Lists the session's tools by full name. */
+    list(): Promise<{ name: string }[]>;
   };
   /** Model requests. */
   model: {
@@ -39,6 +41,30 @@ export type Engine = {
   ui: {
     /** Logs one line (the engine adds the plugin's name). */
     log(text: string): unknown;
+  };
+  /** Environment variables of the Claude Code process. */
+  env: {
+    /** One variable's value, `undefined` when unset. */
+    get(name: string): Promise<string | undefined>;
+  };
+  /** The file system. */
+  fs: {
+    /** Whether a path exists. */
+    exists(path: string): Promise<boolean>;
+    /** A file's text. */
+    read(path: string): Promise<string>;
+    /** What a path is. */
+    stat(path: string): Promise<{ kind: "file" | "dir" | "other" }>;
+  };
+  /** The session. */
+  session: {
+    /** The session's working directory. */
+    cwd(): Promise<string>;
+  };
+  /** Child processes. */
+  process: {
+    /** Runs a program (no shell); `init.timeoutMs` bounds it. */
+    run(argv: string[], init?: { cwd?: string; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>;
   };
 };
 

@@ -1,21 +1,30 @@
 /**
- * Claude Code function-hooks module of taskflow: registers the tool `size-task` (`mcp__taskflow__size-task`) that
- * bundles the size step of `build-task`. Input: the task text and optional subsystem lines. Output: the size letter
- * (`S`, `M`, `L`, `XL`) first, then where it came from.
+ * Claude Code function-hooks module of taskflow: registers the tools `size-task` (`mcp__taskflow__size-task`), which
+ * bundles the size step of `build-task`, and `get-environment` (`mcp__taskflow__get-environment`), which reports the
+ * optional helpers review-task can use. size-task input: the task text and optional subsystem lines; output: the size
+ * letter (`S`, `M`, `L`, `XL`) first, then where it came from. get-environment: no input; output: one JSON object of
+ * the five booleans `jevApi`, `advisor`, `graphmind`, `ponytail`, `coderabbit`.
  *
  * @remarks
- * Order: jev-api's `request` tool (the calibrated `choice` question, taken at `probabilities[choice] >= 0.5`), then a
- * plain model call with the same descriptions, then jev-api's unsure answer after all; a refusal only when nothing
- * answered. No engine type import: `types.ts` types the used `$` members structurally. Only this file uses `$`; the
- * wording, threshold and answer reading are pure (`size.ts`). Built to `plugin/hooks/register.js` (compressed, never
- * mangled).
+ * size-task order: jev-api's `request` tool (the calibrated `choice` question, taken at `probabilities[choice] >= 0.5`),
+ * then a plain model call with the same descriptions, then jev-api's unsure answer after all; a refusal only when
+ * nothing answered. get-environment runs its probes (tool list, `enabledPlugins` settings, CodeRabbit CLI) in
+ * parallel, each bounded by {@link PROBE_MS} and failing to `false`; nothing is cached. A tool call registers only its
+ * own tool. No engine type import: `types.ts` types the used `$` members structurally. Only this file uses `$`; the
+ * size wording, threshold and answer reading (`size.ts`) and the environment rules (`environment.ts`) are pure. Built
+ * to `plugin/hooks/register.js` (compressed, never mangled).
  *
  * @packageDocumentation
  */
 
+import { binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.js";
+import type { Environment } from "./environment.js";
 import { FALLBACK_MODEL, MIN_PROBABILITY, MODEL_SYSTEM, modelPrompt, parseInput, QUESTION, readAnswer, readModelSize, textOf } from "./size.js";
 import type { Pick, Size } from "./size.js";
 import type { Engine, On } from "./types.js";
+
+/** What `$.tool.register` gets for one tool. */
+type ToolSpec = Parameters<Engine["tool"]["register"]>[0];
 
 /** The bare tool name. */
 const TOOL = "size-task";
@@ -23,8 +32,14 @@ const TOOL = "size-task";
 /** The full name the engine gives the tool. */
 const FULL = `mcp__taskflow__${TOOL}`;
 
+/** The bare name of the environment tool. */
+const ENV_TOOL = "get-environment";
+
+/** The full name the engine gives the environment tool. */
+const ENV_FULL = `mcp__taskflow__${ENV_TOOL}`;
+
 /** jev-api's tool. */
-const JEV_REQUEST = "mcp__jev-api__request";
+const JEV_REQUEST = TOOL_NAMES.jevApi;
 
 /** jev-api's own timeout for the request, in seconds. */
 const JEV_TIMEOUT_S = 20;
@@ -38,8 +53,11 @@ const MODEL_TIMEOUT_MS = 60_000;
 /** How long a tool call waits for the registration (ms); `session.start` waits five times as long. */
 const REGISTER_WAIT_MS = 1000;
 
+/** How long each environment probe may take (ms): with the registration wait the call stays under the 10,000 ms hook budget. */
+const PROBE_MS = 4000;
+
 /** What `$.tool.register` gets: the tool is deferred (found through ToolSearch). */
-const SPEC: Parameters<Engine["tool"]["register"]>[0] = {
+const SPEC: ToolSpec = {
   name: TOOL,
   description: "Sizes a software task as S, M, L or XL (for build-task's size step): give the task text and, optionally, one line per affected subsystem. Answers the letter first, then where it came from.",
   isDeferred: true,
@@ -50,7 +68,15 @@ const SPEC: Parameters<Engine["tool"]["register"]>[0] = {
   },
 };
 
-/** The registration state of one module instance. */
+/** What `$.tool.register` gets for the environment tool: deferred, no input. */
+const ENV_SPEC: ToolSpec = {
+  name: ENV_TOOL,
+  description: "Reports which optional review helpers this session can use: jev-api request, the advisor, graphmind, the ponytail-review skill, and the CodeRabbit CLI with review allowance left. No input. Answers one JSON object of booleans.",
+  isDeferred: true,
+  inputSchema: { type: "object", properties: {}, required: [] },
+};
+
+/** The registration state of one tool of one module instance. */
 type RegState = {
   /** The full names this module answers. */
   names: Set<string>;
@@ -71,6 +97,16 @@ const RETRY_BASE_MS = 5000;
 
 /** The longest a failed registration waits for its next try (ms). */
 const MAX_RETRY_MS = 300_000;
+
+/**
+ * A fresh registration state.
+ *
+ * @param full - The full name the tool has until the engine answers another one.
+ * @returns The state.
+ */
+function freshState(full: string): RegState {
+  return { names: new Set([full]), registered: false, pending: undefined, logged: false, failures: 0, retryAt: 0 };
+}
 
 /**
  * Waits for `p` at most `ms`; the timer is cancelled either way.
@@ -100,20 +136,21 @@ async function within<T, L>($: Engine, ms: number, p: Promise<T>, late: L): Prom
  * rejects (not even when the engine refuses the clock): a failed registration is tried again by the next hook.
  *
  * @param $ - The engine.
- * @param st - The registration state.
+ * @param st - The tool's registration state.
+ * @param spec - What `$.tool.register` gets.
  * @param ms - The longest wait.
  */
-async function ensureTool($: Engine, st: RegState, ms: number): Promise<void> {
+async function ensureTool($: Engine, st: RegState, spec: ToolSpec, ms: number): Promise<void> {
   try {
     const now = Date.now();
     // A retry time further ahead than any back-off means the wall clock stepped back: try again at once.
     if (st.retryAt - now > MAX_RETRY_MS) st.retryAt = 0;
     if (!st.registered && st.pending === undefined && st.retryAt <= now) {
       st.pending = $.tool
-        .register(SPEC)
+        .register(spec)
         .then((r) => {
-          // Only a mcp__<plugin>__size-task name: a hook above answering anything else must not make this hook claim another tool.
-          if (typeof r?.tool === "string" && r.tool.startsWith("mcp__") && r.tool.endsWith(`__${TOOL}`)) st.names.add(r.tool);
+          // Only a mcp__<plugin>__<name> name: a hook above answering anything else must not make this hook claim another tool.
+          if (typeof r?.tool === "string" && r.tool.startsWith("mcp__") && r.tool.endsWith(`__${spec.name}`)) st.names.add(r.tool);
           st.registered = true;
           st.failures = 0;
         })
@@ -122,7 +159,7 @@ async function ensureTool($: Engine, st: RegState, ms: number): Promise<void> {
           st.retryAt = Date.now() + (n === 1 ? 0 : Math.min(MAX_RETRY_MS, RETRY_BASE_MS * 2 ** (n - 2)));
           if (st.logged) return;
           st.logged = true;
-          void Promise.resolve($.ui.log(`registering ${TOOL} failed: ${err instanceof Error ? err.message : String(err)}`)).catch(() => undefined);
+          void Promise.resolve($.ui.log(`registering ${spec.name} failed: ${err instanceof Error ? err.message : String(err)}`)).catch(() => undefined);
         })
         .finally(() => {
           st.pending = undefined;
@@ -171,21 +208,115 @@ async function askModel($: Engine, state: string, signal: AbortSignal): Promise<
 }
 
 /**
+ * Bounds one environment probe: `fallback` when it rejects or takes longer than {@link PROBE_MS}.
+ *
+ * @param $ - The engine.
+ * @param p - The probe.
+ * @param fallback - The answer when the probe fails.
+ * @returns The probe's answer, or `fallback`.
+ */
+function bounded<T>($: Engine, p: Promise<T>, fallback: T): Promise<T> {
+  return within($, PROBE_MS, p, fallback).catch(() => fallback);
+}
+
+/**
+ * Reads one settings file.
+ *
+ * @param $ - The engine.
+ * @param path - The file.
+ * @returns Its text, `undefined` when it is missing or unreadable.
+ */
+async function readSettings($: Engine, path: string): Promise<string | undefined> {
+  try {
+    return (await $.fs.exists(path)) ? await $.fs.read(path) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether the ponytail plugin is enabled in the local, project or user settings.
+ *
+ * @param $ - The engine.
+ * @returns True when the most specific scope with a `ponytail@*` entry enables it.
+ */
+async function ponytailEnabled($: Engine): Promise<boolean> {
+  const [cwd, home, configDir] = await Promise.all([$.session.cwd(), $.env.get("HOME"), $.env.get("CLAUDE_CONFIG_DIR")]);
+  const userDir = configDir || (home ? `${home}/.claude` : "");
+  // shortcut: session cwd only, not its git root, and no --plugin-dir plugins; widen when a run misses an enabled ponytail
+  const paths = [`${cwd}/.claude/settings.local.json`, `${cwd}/.claude/settings.json`, ...(userDir ? [`${userDir}/settings.json`] : [])];
+  return pluginEnabled(await Promise.all(paths.map((p) => readSettings($, p))), "ponytail");
+}
+
+/**
+ * Whether the CodeRabbit CLI can review: installed, authenticated and with review allowance left as far as it says.
+ *
+ * @param $ - The engine.
+ * @returns True when all three hold; no binary means false.
+ */
+async function coderabbitReady($: Engine): Promise<boolean> {
+  const [pathVar, home] = await Promise.all([$.env.get("PATH"), $.env.get("HOME")]);
+  const candidates = binaryCandidates("coderabbit", pathVar, home);
+  // shortcut: any non-directory counts (a symlinked install, e.g. Homebrew's, may not stat as a plain file); the auth run below proves it executes.
+  const found = await Promise.all(candidates.map((p) => $.fs.stat(p).then((s) => s.kind !== "dir", () => false)));
+  const bin = candidates.find((_, i) => found[i]);
+  if (bin === undefined) return false;
+  const [auth, usage] = await Promise.all([
+    $.process.run([bin, "auth", "status", "--agent"], { timeoutMs: PROBE_MS }),
+    $.process.run([bin, "usage", "--agent"], { timeoutMs: PROBE_MS }).catch(() => undefined),
+  ]);
+  // shortcut: unknown allowance counts as available; the review job reports a refusal as skipped
+  const allowance = usage === undefined || usage.exitCode !== 0 || coderabbitAllowanceLeft(usage.stdout);
+  return auth.exitCode === 0 && coderabbitAuthenticated(auth.stdout) && allowance;
+}
+
+/**
+ * Answers `get-environment`: every probe in parallel, each failing to `false`.
+ *
+ * @param $ - The engine.
+ * @param next - The rest of the chain; only its abort signal is read.
+ * @returns The flags as JSON, or a refusal when the call was abandoned.
+ */
+async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal }): Promise<{ result: string } | { deny: string }> {
+  const none = { jevApi: false, advisor: false, graphmind: false };
+  const [tools, ponytail, coderabbit] = await Promise.all([
+    // An async wrapper, so a synchronous throw of `$.tool.list` becomes a rejection that `bounded` turns into `none`.
+    bounded($, (async () => listedTools((await $.tool.list()).map((t) => t.name)))(), none),
+    bounded($, ponytailEnabled($), false),
+    bounded($, coderabbitReady($), false),
+  ]);
+  if (next.signal.aborted) return { deny: `${ENV_TOOL}: the call was abandoned` };
+  const env: Environment = { ...tools, ponytail, coderabbit };
+  return { result: JSON.stringify(env) };
+}
+
+/**
  * Registers the module's hooks.
  *
  * @param on - The engine's hook registrar.
  */
 export function register(on: On): void {
-  const st: RegState = { names: new Set([FULL]), registered: false, pending: undefined, logged: false, failures: 0, retryAt: 0 };
+  const sizeSt = freshState(FULL);
+  const envSt = freshState(ENV_FULL);
   on("session.start", async function onSessionStart($, e, next) {
-    await ensureTool($, st, 5 * REGISTER_WAIT_MS);
+    // Both registrations start before either is awaited, size-task's first.
+    await Promise.all([ensureTool($, sizeSt, SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, envSt, ENV_SPEC, 5 * REGISTER_WAIT_MS)]);
     return next(e);
   });
   on("tool.call", async function onToolCall($, e, next) {
-    if (!st.names.has(e.tool)) return next(e);
+    if (envSt.names.has(e.tool)) {
+      // Answered on every path, a throw too: a registered tool that no hook answers fails.
+      try {
+        if (!envSt.registered) await ensureTool($, envSt, ENV_SPEC, REGISTER_WAIT_MS);
+        return await answerEnvironment($, next);
+      } catch (err) {
+        return { deny: `${ENV_TOOL}: ${err instanceof Error ? err.message : String(err)}` };
+      }
+    }
+    if (!sizeSt.names.has(e.tool)) return next(e);
     // Answered on every path, a throw too: a registered tool that no hook answers fails.
     try {
-      if (!st.registered) await ensureTool($, st, REGISTER_WAIT_MS);
+      if (!sizeSt.registered) await ensureTool($, sizeSt, SPEC, REGISTER_WAIT_MS);
       const state = parseInput(e);
       if (typeof state !== "string") return { deny: `${TOOL}: ${state.error}` };
       const abandoned = { deny: `${TOOL}: the call was abandoned` };
