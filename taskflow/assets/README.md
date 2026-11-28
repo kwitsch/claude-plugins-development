@@ -42,19 +42,20 @@ The review step between implement and ship is the `review-task` skill; build-tas
 
 ## Agents
 
-The plugin ships 11 agents: 10 build-task roles, dispatched via `agentType` by build-task's scripts (the designer and planner model comes from the task size, the rest from the script; the frontmatter `model` is only a default; `design-task` also starts the `designer` directly), and `decider`, started by the `decide` skill in headless mode. Besides the roles below, `spec-writer` writes the spec and `explore-scribe` writes the exploration file.
+The plugin ships 12 agents: 10 build-task roles, dispatched via `agentType` by build-task's scripts (the designer and planner model comes from the task size, the rest from the script; the frontmatter `model` is only a default; `design-task` also starts the `designer` directly), `decider`, started by the `decide` skill in headless mode, and `branch-reviewer`, review-task's read-only review, organize, spec-check and rereview job. Besides the roles below, `spec-writer` writes the spec and `explore-scribe` writes the exploration file.
 
-| Agent             | Model   | Role                                                                                                                                             |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `designer`        | by size | Writes the design draft. `S` → sonnet, `M`/`L` → opus, `XL` → fable.                                                                             |
-| `design-reviewer` | sonnet  | Read-only design review and open-question validation.                                                                                            |
-| `planner`         | by size | Turns an approved spec into a dense, machine-executable implementation plan. Same size table as the designer.                                    |
-| `worktree-merger` | haiku   | Merges approved task branches into the work branch in order, worktree cleanup (multi-task waves only).                                           |
-| `pr-author`       | haiku   | Writes the PR/MR title and body from the implement and review result files and the repo template.                                                |
-| `shipper`         | haiku   | Pushes, creates-or-updates the PR/MR, then auto-updates/auto-resolves its merge-state before CI monitoring. Never force-pushes or merges the PR. |
-| `ci-monitor`      | haiku   | Read-only bounded CI poll and classification (`passed`/`failed`/`running`/`none`).                                                               |
-| `decider`         | opus    | Read-only headless decision maker for `decide` when the advisor tool is absent or unclear (`effort: high`).                                      |
-| `ci-fixer`        | sonnet  | Classifies flaky/infra vs. code-caused vs. base-broken CI failures and fixes in scope.                                                           |
+| Agent             | Model   | Role                                                                                                                                                  |
+| ----------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `designer`        | by size | Writes the design draft. `S` → sonnet, `M`/`L` → opus, `XL` → fable.                                                                                  |
+| `design-reviewer` | sonnet  | Read-only design review and open-question validation.                                                                                                 |
+| `planner`         | by size | Turns an approved spec into a dense, machine-executable implementation plan. Same size table as the designer.                                         |
+| `worktree-merger` | haiku   | Merges approved task branches into the work branch in order, worktree cleanup (multi-task waves only).                                                |
+| `pr-author`       | haiku   | Writes the PR/MR title and body from the implement and review result files and the repo template.                                                     |
+| `shipper`         | haiku   | Pushes, creates-or-updates the PR/MR, then auto-updates/auto-resolves its merge-state before CI monitoring. Never force-pushes or merges the PR.      |
+| `ci-monitor`      | haiku   | Read-only bounded CI poll and classification (`passed`/`failed`/`running`/`none`).                                                                    |
+| `decider`         | opus    | Read-only headless decision maker for `decide` when the advisor tool is absent or unclear (`effort: high`).                                           |
+| `ci-fixer`        | sonnet  | Classifies flaky/infra vs. code-caused vs. base-broken CI failures and fixes in scope.                                                                |
+| `branch-reviewer` | opus    | Read-only job of review-task's stage workflow: a review skill or the CodeRabbit CLI, organize, spec check or rereview. Reports findings, never fixes. |
 
 ## Layout
 
@@ -68,11 +69,11 @@ taskflow/
 │   ├── build-task-plan.workflow.js        # delivery pipeline: plan
 │   ├── build-task-implement.workflow.js   # delivery pipeline: implement
 │   └── build-task-ship.workflow.js        # delivery pipeline: ship
-├── agents/                                # auto-discovered (default location), 11 agents
+├── agents/                                # auto-discovered (default location), 12 agents
 │   ├── designer.md         ├── design-reviewer.md  ├── planner.md
 │   ├── spec-writer.md      ├── explore-scribe.md   ├── worktree-merger.md
 │   ├── pr-author.md        ├── shipper.md          ├── ci-monitor.md
-│   ├── ci-fixer.md         └── decider.md
+│   ├── ci-fixer.md         ├── decider.md          └── branch-reviewer.md
 ├── bin/                                   # on PATH when the plugin is enabled
 │   └── ship-ensure-mergeable.mjs           # Ship-phase PR/MR merge-state remediation
 └── skills/
