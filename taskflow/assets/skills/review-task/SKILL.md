@@ -159,7 +159,7 @@ Every return of this call, whatever its `status`, goes through step 8a first.
 Right after the workflow return of step 8, on every status, before step 9
 and before any error report: run `git branch --show-current`. When it prints
 nothing (detached HEAD), run `git rev-parse HEAD` and
-`git rev-parse <BRANCH_NAME>`: only when both are equal (and not empty) run
+`git rev-parse --verify refs/heads/<BRANCH_NAME>`: only when both are equal (and not empty) run
 `git switch <BRANCH_NAME>` (never with `-f`; the only checkout this skill may
 run). In every other state change nothing here: step 11 refuses the commit.
 
@@ -168,7 +168,9 @@ run). In every other state change nothing here: step 11 refuses the commit.
 Only when the return has a `simplifySpecConflict` or a non-empty
 `specFindings`. `--headless` is forwarded to every decide call.
 
-- **Simplify commit.** One decide call with `content` = [the
+- **Simplify commit.** Before any revert run `git branch --show-current`; when
+  it differs from `BRANCH_NAME`, skip the revert, report that in step 12 and
+  keep the simplify commit. Otherwise one decide call with `content` = [the
   `<hash> <subject>` of `simplifySpecConflict.commit`, its `decision`, its
   `reason`] and the question
   `{"id": "simplify-<short hash>", "question": "The simplify commit reverses a spec decision. Keep it or revert it?", "options": ["Keep", "Revert with git revert"]}`.
@@ -223,7 +225,7 @@ The last message of the skill, plain text:
 
 - the `Size:`, `Review level:` and `Environment:` lines, plus the
   get-environment note from step 7 if there is one;
-- `git log --oneline <START>..HEAD`: every commit this run made;
+- `git log --oneline <START>..<BRANCH_NAME>`: every commit this run made;
 - one paragraph per stage: Simplify (what it changed, or why it failed),
   Review (each entry of `reviews` with its status, reason and finding
   count), Organize (`total`, `merged`, `dismissed`, `fixable`, `spec`), Fix

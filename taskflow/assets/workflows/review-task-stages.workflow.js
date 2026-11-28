@@ -232,7 +232,7 @@ const organizePrompt = (raw) =>
   `${NO_NARRATION}${gmHint("to verify each finding against the code")}
 
 You run the organize job of a branch review on branch ${BRANCH} in ${REPO_PATH} (changes: \`git diff ${BASE}...HEAD\`).
-1. Run \`git status --porcelain\` first. Leave out these paths, which the Simplify stage left uncommitted before any review job ran: ${JSON.stringify(simplifyDirty)}. Any other path listed → treeClean false, paths = those paths, findings [], and stop. Otherwise treeClean true, paths []. Then run \`git branch --show-current\`: its output is branch ("" when HEAD is detached). Then run \`git rev-parse HEAD\` (head) and \`git rev-parse ${BRANCH}\` (tip); "" when a command fails. Never switch branches or change anything, whatever these print. Answer branch, head and tip in every case, also when treeClean is false. Only treeClean false → findings [], and stop.
+1. Run \`git status --porcelain\` first. Leave out these paths, which the Simplify stage left uncommitted before any review job ran: ${JSON.stringify(simplifyDirty)}. Any other path listed → treeClean false, paths = those paths, findings [], and stop. Otherwise treeClean true, paths []. Then run \`git branch --show-current\`: its output is branch ("" when HEAD is detached). Then run \`git rev-parse HEAD\` (head) and \`git rev-parse --verify refs/heads/${BRANCH}\` (tip); "" when a command fails. Never switch branches or change anything, whatever these print. Answer branch, head and tip in every case, also when treeClean is false. Only treeClean false → findings [], and stop.
 2. Merge findings on the same defect (same file and an overlapping cause) into one; sources lists every job (the "source" field) that reported it.
 3. Verify each finding against the code. Set verdict "dismiss" with the reason when it is not a real defect or lies outside the changes of \`git diff ${BASE}...HEAD\`; otherwise verdict "fix" and reason "".
 4. Set severity: critical (breaks behaviour, security or data), major (a real bug or a broken contract), minor (a small defect or a maintainability problem), trivial (style or naming).
@@ -259,7 +259,7 @@ const fixerPrompt = (findings) =>
   `${NO_NARRATION}${gmHint("to find the code the findings point at and its callers")}
 
 You are the fixer for review findings on branch ${BRANCH} in ${REPO_PATH}.
-1. Run \`git branch --show-current\`. When it prints nothing (detached HEAD), run \`git rev-parse HEAD\` and \`git rev-parse ${BRANCH}\`: only when both are equal and not empty run \`git switch ${BRANCH}\` and go on; that \`git switch\` is the only checkout you may run, and never with \`-f\`. Then run \`git branch --show-current\` again; its output is branch. This check comes before any edit. When branch is not ${BRANCH} → edit nothing, apply nothing, commit nothing, answer pre "", commit "", branch (its output), applied [], skipped [], error "HEAD is not on branch ${BRANCH}", and stop.
+1. Run \`git branch --show-current\`. When it prints nothing (detached HEAD), run \`git rev-parse HEAD\` and \`git rev-parse --verify refs/heads/${BRANCH}\`: only when both are equal and not empty run \`git switch ${BRANCH}\` and go on; that \`git switch\` is the only checkout you may run, and never with \`-f\`. Then run \`git branch --show-current\` again; its output is branch. This check comes before any edit. When branch is not ${BRANCH} → edit nothing, apply nothing, commit nothing, answer pre "", commit "", branch (its output), applied [], skipped [], error "HEAD is not on branch ${BRANCH}", and stop.
 2. Run \`git rev-parse HEAD\`; its output is pre.
 3. Apply the fix of every finding below, touching only what each fix needs. A finding you cannot apply safely → skip it with the reason. A decision or reason field naming the spec is a conflict the user already decided to override: apply the fix anyway. Never ask the user.
 4. Run \`git status --porcelain\`. Non-empty → \`git add -A\`, then \`git commit -m "Apply review fixes"\` (no Co-Authored-By trailer, no "Generated with" footer); commit = the output of \`git log -1 --format="%h %s"\`. Nothing to commit → commit "". A failing commit → error = git's output verbatim. Never reset or stash anything, and never check out anything but what step 1 allows.
@@ -325,16 +325,16 @@ const specFindings = [];
 function organizeBranchError(r, branch) {
   const lossless = r.branch === "" && r.head !== "" && r.head === r.tip;
   if (r.branch === branch || lossless) return "";
-  return "HEAD is not on branch " + branch + " (" + (r.branch ? "it is on " + r.branch : "detached HEAD at " + (r.head || "an unknown commit") + ", not at the tip " + (r.tip || "of the branch")) + "): a review job moved it; nothing was committed, reset or discarded";
+  return "HEAD is not on branch " + branch + " (" + (r.branch ? "it is on " + r.branch : "detached HEAD at " + (r.head || "an unknown commit") + ", not at the tip " + (r.tip || "of the branch")) + ")";
 }
 
 // Dedupe + severity over raw findings; returns { fixable } or { stage, error }.
 async function organize(raw, label) {
   const r = await run(organizePrompt(raw), reviewerOpts(label, "Organize", ORGANIZED, MODELS.organizer));
   if (r == null) return { stage: "organize", error: "the organize job returned null twice" };
+  if (!r.treeClean) return { stage: "review", error: "a review job modified the working tree: " + (r.paths || []).join(", ") };
   const branchError = organizeBranchError(r, BRANCH);
   if (branchError) return { stage: "review", error: branchError };
-  if (!r.treeClean) return { stage: "review", error: "a review job modified the working tree: " + (r.paths || []).join(", ") };
   const all = (r.findings || []).map((f) => ({ ...f, id: "F" + nextId++ }));
   const fixable = all.filter((f) => f.verdict === "fix").map(({ verdict, reason, ...f }) => f);
   counts.total += raw.length;
