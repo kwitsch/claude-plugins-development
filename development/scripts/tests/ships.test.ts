@@ -1,8 +1,9 @@
-// Every state of .github/scripts/ships.sh (the release rule): one throwaway git repo, one commit per case on top of
-// a shared base, the script run in that checkout as release.yml and pr.yml run it.
+// Every state of .github/scripts/ships.sh (the release rule) and the helpers changed-plugins.sh, ships-notice.sh and
+// test-set.sh: one throwaway git repo, one commit per case on top of a shared base, the script run in that checkout
+// as release.yml and pr.yml run it.
 import assert from "node:assert/strict";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,11 @@ const SHIPS = fileURLToPath(new URL("../../../.github/scripts/ships.sh", import.
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const tmp = mkdtempSync(path.join(os.tmpdir(), "ships-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+// The real wiki log's repo path, built from parts on purpose: test-set.sh searches every file under a package's tests/
+// folder for the literal path of a changed docs page, so a literal here would make this file a reader of the real log.
+// Every other *.md path in this file is a fixture path that does not exist in the repo.
+const LOG = ["development", "wiki", "log.md"].join("/");
 
 // the caller's git state (a hook's GIT_DIR, user or system config) must not reach the throwaway repo
 const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
@@ -47,6 +53,8 @@ beforeAll(() => {
   write("q/package.json", pkg("q"));
   write("q/tsdown.config.ts", "export default { alias: { \"@shared\": \"../development/shared/src\" } };\n");
   write("development/shared/src/s.ts", "export const s = 1;\n");
+  write("development/wiki/fixture-old.md", "x\n"); // the rename case
+  write(LOG, "## [2026-01-01] ingest | first\n");
   git("add", "-A");
   git("commit", "-q", "-m", "base");
   base = git("rev-parse", "HEAD");
@@ -185,4 +193,135 @@ test("ships-notice.sh prints one annotation per state and rejects another one", 
     assert.match(helper("ships-notice.sh", "p", state).stdout, new RegExp(`^::${level}::p: `));
   }
   assert.notEqual(helper("ships-notice.sh", "p", "ship").status, 0);
+});
+
+/** Runs test-set.sh from `from` to HEAD in the throwaway repo. */
+function testSet(from = base): SpawnSyncReturns<string> {
+  return helper("test-set.sh", from, "HEAD");
+}
+
+/**
+ * Asserts the script's stdout, a zero status and no stderr for the change that is checked out.
+ * @param stdout - the exact expected stdout
+ */
+function expectSet(stdout: string): void {
+  const r = testSet();
+  assert.equal(r.stderr, "");
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout, stdout);
+}
+
+/** The `packages:` list of pnpm-workspace.yaml that test-set.sh's pkg_dir has to mirror. */
+const WORKSPACE_GLOBS = ["*", "development/vitest/*", "development/scripts", "development/shared"];
+
+test("test-set.sh: docs paths that no test names add nothing and exit 0 (git grep status 1 is no error)", () => {
+  change({ "development/wiki/fixture-note.md": "x\n", ".claude/rules/fixture.md": "x\n", "NOTES.md": "x\n" });
+  expectSet("");
+});
+
+test("test-set.sh: a package whose tests name the changed docs path is added", () => {
+  change({
+    "q/tests/r.test.ts": "readFileSync(\"development/wiki/fixture-page.md\")\n",
+    "development/wiki/fixture-page.md": "x\n",
+  });
+  expectSet("q\n");
+});
+
+test("test-set.sh: a renamed docs page is looked up under its old path too", () => {
+  change({
+    "q/tests/r.test.ts": "readFileSync(\"development/wiki/fixture-old.md\")\n",
+    "development/wiki/fixture-old.md": null,
+    "development/wiki/fixture-new.md": "x\n",
+  });
+  expectSet("q\n");
+});
+
+test("test-set.sh: a wiki-only change under plugins/<plugin>/ adds exactly that plugin", () => {
+  change({
+    "taskflow/package.json": pkg("taskflow"),
+    "development/wiki/plugins/taskflow/design/x.md": "x\n",
+    [LOG]: "## [2026-01-01] ingest | first\n## [2026-01-02] ingest | second\n",
+  });
+  expectSet("taskflow\n");
+});
+
+test("test-set.sh: a log append is not looked up, an edited or removed log line is", () => {
+  const reader = { "q/tests/r.test.ts": `readFileSync("${LOG}")\n` };
+  change({ ...reader, "p/src/a.ts": "export const a = 5;\n", [LOG]: "## [2026-01-01] ingest | first\n## [2026-01-02] ingest | second\n" });
+  expectSet("");
+  change({ ...reader, [LOG]: "## [2026-01-01] ingest | edited\n" });
+  expectSet("q\n");
+  change({ ...reader, [LOG]: "" });
+  expectSet("q\n");
+});
+
+test("test-set.sh: a changed file outside the packages that is no *.md or LICENSE means ALL", () => {
+  for (
+    const f of [
+      "tsconfig.json",
+      ".oxlintrc.json",
+      "package.json",
+      "pnpm-lock.yaml",
+      ".gitignore",
+      ".github/scripts/ships.sh",
+      ".github/x.md",
+      ".claude/settings.json",
+      ".claude/skills/fixture/run.ts",
+      "docs/unlisted.json",
+    ]
+  ) {
+    change({ [f]: "x\n" });
+    expectSet("ALL\n");
+  }
+});
+
+test("test-set.sh: package files are pnpm's, the script adds nothing", () => {
+  change({
+    "p/tsconfig.json": "{}\n",
+    "p/package.json": pkg("p", { description: "d" }),
+    "q/tests/x.test.ts": "// t\n",
+    "development/vitest/e/package.json": pkg("e"),
+    "development/vitest/e/src/x.ts": "export {};\n",
+  });
+  expectSet("");
+});
+
+test("test-set.sh fails closed on an unknown <from>: non-zero exit, empty stdout", () => {
+  git("checkout", "-q", "--detach", base);
+  const r = testSet("no-such-ref");
+  assert.notEqual(r.status, 0);
+  assert.equal(r.stdout, "");
+});
+
+test("test-set.sh: the wiki section of a former plugin (no package) adds nothing and exits 0", () => {
+  change({ "development/wiki/plugins/fixture-gone/design/x.md": "x\n" });
+  expectSet("");
+});
+
+test("test-set.sh: a page directly under the plugins folder adds nothing and exits 0", () => {
+  change({ "development/wiki/plugins/fixture-index.md": "x\n" });
+  expectSet("");
+});
+
+test("test-set.sh: pkg_dir recognises exactly the packages: list of pnpm-workspace.yaml", () => {
+  const yaml = readFileSync(fileURLToPath(new URL("../../../pnpm-workspace.yaml", import.meta.url)), "utf8");
+  const [block] = yaml.split(/\n\s*\n/); // the packages: list ends at the first blank line
+  const globs = block.split("\n").flatMap((line) => {
+    const m = /^\s*-\s*"([^"]+)"\s*$/.exec(line);
+    return m ? [m[1]] : [];
+  });
+  assert.deepEqual(globs, WORKSPACE_GLOBS, "pnpm-workspace.yaml packages: changed; update pkg_dir in .github/scripts/test-set.sh and WORKSPACE_GLOBS in this test");
+  // (b) every glob is recognised: a package.json plus a non-md file there must classify as a package (a miss would print ALL)
+  for (const glob of globs) {
+    const dir = glob.replace("*", "fixture-ws");
+    change({ [`${dir}/package.json`]: pkg("ws"), [`${dir}/x.json`]: "{}\n" });
+    expectSet("");
+  }
+  // (c) negative probes, each a fresh commit on the plain base (change() checks out the base first, so no
+  // fixture-ws/package.json exists in the second probe): dirs the patterns do not cover are no packages although
+  // they hold a package.json
+  change({ "development/fixture-other/package.json": pkg("ws"), "development/fixture-other/x.json": "{}\n" });
+  expectSet("ALL\n");
+  change({ "fixture-ws/deeper/package.json": pkg("ws"), "fixture-ws/deeper/x.json": "{}\n" });
+  expectSet("ALL\n");
 });
