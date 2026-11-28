@@ -19,6 +19,7 @@ paths:
 - The explicit `agent()` `model` option always wins over the agent frontmatter `model`: `DESIGNER.model`, `SPEC_MODEL.model`, `PLANNER.model`, or the script's `MODELS` entry (merger, pr-author, shipper and ci-monitor on `haiku`, ci-fixer on `sonnet`). The `MODELS` object at the top of each script is the single place to change a fixed assignment.
 - The review depth follows the same size: build-task passes `--size=<SIZE>` to the `review-task` skill, which alone maps it to the `code-review` level; no script derives it.
 - `review-task-stages.workflow.js` sets its own `MODELS`: simplifier, ponytail job, spec checker and fixer on `sonnet`; code reviewer, organizer and rereviewer on `opus`; the coderabbit job on `haiku`. review-task gets the helpers' availability from the `get-environment` tool and passes it as `ENV`; the script adds the ponytail and coderabbit review jobs and the graphmind hint only when `ENV` says so, and never probes itself.
+- The code-review job of `review-task-stages.workflow.js` is the one job without a schema: its answer is parsed by `parseReview` and `codeReview` dispatches it once more unless the first answer is a parsed `ok` ([why](../../../development/wiki/plugins/taskflow/design/review-task.md)). Keep it that way; every other job there keeps its schema.
 
 ## `NO_NARRATION` on inline prompts
 

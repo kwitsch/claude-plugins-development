@@ -1191,6 +1191,12 @@ describe("review-task stage script", () => {
     expectLacks(REF, ["--fix", "--use-credits", "ponytailReview"]);
   });
 
+  test("the docs describe the schema-less code-review job with its one re-dispatch", () => {
+    expectHas(`${REVIEW_TASK}/workflows/review.md`, ["one re-dispatch", "returned no parsable report after its one re-dispatch", "without a schema"]);
+    expectHas(DEV_NOTES, ["no schema; answers one JSON object, parsed fail-closed, one re-dispatch unless the first answer is a parsed ok"]);
+    expectHas(WF_RULE, ["`parseReview`"]);
+  });
+
   test("package.json lists both new files under pluginBuild.assets", () => {
     const assets = JSON.parse(read("taskflow/package.json")).pluginBuild.assets as string[];
     expect(assets).toContain("workflows/review-task-stages.workflow.js");
