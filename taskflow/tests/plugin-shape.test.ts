@@ -1,4 +1,4 @@
-// Structural checks of the built taskflow plugin: manifest, the seven skills, the five workflow scripts, the eleven
+// Structural checks of the built taskflow plugin: manifest, the seven skills, the five workflow scripts, the twelve
 // agents, the docs, plus the developer notes (taskflow/CLAUDE.md, taskflow/.claude/rules/) and .oxlintrc.json from
 // their source paths. Ported from the old bats suite; grep line matches become `m`-flag regexes over the whole text,
 // `[[:space:]]` becomes `[ \t]`. Shipped files are read from the built plugin/, so build before testing.
@@ -424,11 +424,11 @@ describe("agents", () => {
   test("every role file except pr-author requires an English final message", () => {
     const others = ls(AGENTS, ".md").filter((f) => f !== "pr-author.md");
     for (const f of others) expectHas(`${AGENTS}/${f}`, ["Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered."]);
-    expect(others).toHaveLength(10);
+    expect(others).toHaveLength(11);
   });
 
   test("read-only-declared agents carry a least-privilege tools allowlist without Write/Edit", () => {
-    for (const a of ["design-reviewer", "ci-monitor"]) {
+    for (const a of ["design-reviewer", "ci-monitor", "branch-reviewer"]) {
       expect(read(`${AGENTS}/${a}.md`)).toMatch(/^tools:/m);
       expect(read(`${AGENTS}/${a}.md`)).not.toMatch(/^tools:.*[ \t,[\]"'](Write|Edit)([ \t,[\]"']|$)/m);
     }
@@ -438,6 +438,13 @@ describe("agents", () => {
     const F = `${AGENTS}/decider.md`;
     expectHas(F, ["name: decider", "description: INTERNAL ONLY", "model: opus", "effort: high", "tools: [\"Read\", \"Grep\", \"Glob\"]", "You are read-only: never use Write, Edit, NotebookEdit, or a Bash command that changes files or git state.", "\"answer\": \"<option text verbatim or free text>\""]);
     expect(read(F)).not.toMatch(/^tools:.*(Write|Edit|Bash)/m);
+  });
+
+  test("branch-reviewer: opus, read-only allowlist with Skill for the review skills, read-only wording, no fix or credit flags", () => {
+    const F = `${AGENTS}/branch-reviewer.md`;
+    expectHas(F, ["name: branch-reviewer", "description: INTERNAL ONLY", "model: opus", "tools: [\"Read\", \"Grep\", \"Glob\", \"Bash\", \"Skill\", \"ToolSearch\", \"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"]", "You are read-only: never use Write or Edit, never run a git command that changes the index, the working tree, refs or the stash, and never ask a skill or CLI to apply fixes or spend credits.", "Report findings only", "never ask the user"]);
+    expect(read(F)).not.toMatch(/^tools:.*[ \t,[\]"'](Write|Edit)([ \t,[\]"']|$)/m);
+    expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "review-finder", "review-verifier", "fix-applier"]);
   });
 
   test("worktree-merger checks the current branch before merging, not primary-vs-worktree", () => {
@@ -738,8 +745,8 @@ describe("ship merge-state remediation wiring", () => {
     expect(sweep(TREE, /pr_stale|pr_conflict/)).toEqual([]);
   });
 
-  test("the agent roster is exactly 11 *.md files", () => {
-    expect(ls(AGENTS, ".md")).toHaveLength(11);
+  test("the agent roster is exactly 12 *.md files", () => {
+    expect(ls(AGENTS, ".md")).toHaveLength(12);
   });
 
   test("plugin README and layout document the review-task skill", () => {
@@ -747,8 +754,8 @@ describe("ship merge-state remediation wiring", () => {
     expectLacks(`${PLUGIN}/README.md`, ["changes-review", "changes-audit", "build-task-review.workflow.js", "review-finder", "fix-applier", "ponytailReview"]);
   });
 
-  test("CLAUDE.md boundary rule covers review-task, its size → level table and the 11 agents", () => {
-    expectHas(DEV_NOTES, ["skills/review-task/", "11 static role prompts", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "(../development/wiki/plugins/taskflow/design/review-task.md)"]);
+  test("CLAUDE.md boundary rule covers review-task, its size → level table and the 12 agents", () => {
+    expectHas(DEV_NOTES, ["skills/review-task/", "12 static role prompts", "review-task's `review-task-stages` script for `branch-reviewer`", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "(../development/wiki/plugins/taskflow/design/review-task.md)"]);
     expectLacks(DEV_NOTES, ["changes-review", "changes-audit", "build-task-review.workflow.js", "13 static role prompts", "fix-applier", "review-finder"]);
   });
 });
@@ -823,8 +830,8 @@ describe("ship merge-state documentation", () => {
     expect(read(`${PLUGIN}/README.md`).toLowerCase()).toContain("merge-state");
   });
 
-  test("CLAUDE.md documents ship-ensure-mergeable.mjs alongside the 11-agent roster", () => {
-    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "11 static role prompts"]);
+  test("CLAUDE.md documents ship-ensure-mergeable.mjs alongside the 12-agent roster", () => {
+    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "12 static role prompts", "`branch-reviewer` one of Read, Grep, Glob, Bash, `Skill`, `ToolSearch` and the graphmind tools"]);
   });
 });
 
@@ -832,7 +839,7 @@ describe("decide documentation", () => {
   const PAGE = "development/wiki/plugins/taskflow/design/decide.md";
 
   test("README documents the decide skill, --headless and the decider agent", () => {
-    expectHas(`${PLUGIN}/README.md`, ["| `decide`", "| `decider`", "decide/", "decider.md", "11 agents", "/taskflow:build-task --headless"]);
+    expectHas(`${PLUGIN}/README.md`, ["| `decide`", "| `decider`", "decide/", "decider.md", "12 agents", "/taskflow:build-task --headless", "| `branch-reviewer`", "branch-reviewer.md"]);
   });
 
   test("CLAUDE.md names skills/decide/, the decider agent and the wiki page; build-task no longer owns AskUserQuestion", () => {
@@ -865,8 +872,8 @@ describe("ponytail design-phase enforcement", () => {
     expect(read(`${WORKFLOWS}/build-task-spec.workflow.js`).toLowerCase()).toContain("lean/yagni decisions forward");
   });
 
-  test("the ten build-task roles are plugin agents (INTERNAL ONLY, no-narration paragraph); no role files remain", () => {
-    for (const r of ["designer", "design-reviewer", "planner", "spec-writer", "worktree-merger", "pr-author", "shipper", "ci-monitor", "ci-fixer", "explore-scribe"]) {
+  test("the ten build-task roles and review-task's branch-reviewer are plugin agents (INTERNAL ONLY, no-narration paragraph); no role files remain", () => {
+    for (const r of ["designer", "design-reviewer", "planner", "spec-writer", "worktree-merger", "pr-author", "shipper", "ci-monitor", "ci-fixer", "explore-scribe", "branch-reviewer"]) {
       const f = `${AGENTS}/${r}.md`;
       expect(nonEmpty(f), f).toBe(true);
       expect(existsSync(abs(`${SKILL}/roles/${r}.md`))).toBe(false);
