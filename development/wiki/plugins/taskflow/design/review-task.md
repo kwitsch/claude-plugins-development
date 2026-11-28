@@ -66,7 +66,6 @@ Minor findings of the design, spec and implement reviews (all non-blocking):
 - The stage script, `get-environment` and the review skill are documented in `taskflow/CLAUDE.md`, the README, `SKILL.md`, `workflows/review.md` and this page; counts such as "12 agents" are repeated by hand. A test that asserts the counts against the directory would replace the prose.
 - Spec: the draft's `## Task` section is not carried over as its own section (content covered by Keypoints, Goal and the detailed design); a few headings were reworded, no decision changed.
 - build-task `SKILL.md` step 4.3 has one overlong unwrapped line (cosmetic).
-- The ship step of this build stopped at mergeability: the shipper ran `bin/ship-ensure-mergeable.mjs` with `bash`, but it is a Node file (live, taskflow 3.3.0 shipper, 2026-11-28; the PR was created, CI was not watched). Check the shipper's call before the next build-task run.
 
 ## Not verified
 

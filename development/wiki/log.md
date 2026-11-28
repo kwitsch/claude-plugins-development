@@ -306,3 +306,7 @@ Source: user decision 2026-11-20 (task spec), PR stacked on `feature/tsdown-plug
 ## [2026-11-28] ingest | taskflow 3.5.0: fixed size table for design, spec and plan agents
 
 - `plugins/taskflow/design/workflows.md`: new section "Size-driven model and effort" (the user's table, reviewers on the writer's model at effort medium, `fable` and its fallback dropped, `SIZE` arg for the spec script, what is not verified live). `design/design-task.md` and `design/spec-and-plan-skills.md` lost their `fable` mentions. Source: user request in the session, branch `feature/fixed-size-models`.
+
+## [2026-11-28] ingest | taskflow 3.5.1: shipper runs the mergeability script with node
+
+- `agents/shipper.md` ran `bin/ship-ensure-mergeable.mjs` with `bash`, but it is a Node file; Ship stopped at mergeability and CI was not watched (live, taskflow 3.3.0). The call is now `node <resolved bin path> ...`; `workflows/ship.md` and a plugin-shape test say the same. `plugins/taskflow/design/review-task.md` lost the finding from its open list. Source: headless build-task run, branch `feature/fix-shipper-node-call`.
