@@ -39,7 +39,9 @@ dirs=$(printf '%s\n' "${docs[@]}" | sed -n 's#^development/wiki/plugins/\([^/]*\
 args=()
 for f in "${docs[@]}"; do args+=(-e "$f"); done
 hits=$(git grep -lF "${args[@]}" "$to" -- '*/tests/*' || [ $? -eq 1 ]) # tests naming a changed path; status 1 = no test names it: not an error
-dirs+=$'\n'$(sed -E 's#^[^:]*:##; s#/tests/.*##' <<<"$hits")
+while IFS= read -r h; do # "<to>:<path>"; the owning package, not a cut at /tests/ (a nested <pkg>/assets/tests/ has no package.json)
+  [ -n "$h" ] && dirs+=$'\n'$(pkg_dir "${h#*:}")
+done <<<"$hits"
 sort -u <<<"$dirs" | while read -r d; do
   if [ -n "$d" ] && git cat-file -e "$to:$d/package.json" 2>/dev/null; then git show "$to:$d/package.json" | jq -r .name; fi
 done

@@ -229,6 +229,14 @@ test("test-set.sh: a package whose tests name the changed docs path is added", (
   expectSet("q\n");
 });
 
+test("test-set.sh: a reader under a nested tests/ folder resolves to its owning package", () => {
+  change({
+    "q/assets/tests/x.test.ts": "readFileSync(\"development/wiki/fixture-nested.md\")\n",
+    "development/wiki/fixture-nested.md": "x\n",
+  });
+  expectSet("q\n");
+});
+
 test("test-set.sh: a renamed docs page is looked up under its old path too", () => {
   change({
     "q/tests/r.test.ts": "readFileSync(\"development/wiki/fixture-old.md\")\n",
