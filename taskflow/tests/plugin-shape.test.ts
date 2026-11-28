@@ -1338,6 +1338,21 @@ describe("review-task stage script", () => {
     expectLacks(REF, ["--fix", "--use-credits", "ponytailReview"]);
   });
 
+  test("review.md and CLAUDE.md document the branch guard", () => {
+    expectHas(REF, [
+      "reports the branch and the HEAD and `BRANCH` commits",
+      "a detached HEAD away from the `BRANCH` tip stops the run",
+      "re-attaches HEAD only when it is detached at the `BRANCH` tip",
+      "edits and commits nothing when HEAD is not on `BRANCH`",
+      "HEAD is no longer on `BRANCH` and not detached at its tip",
+      "one exception: `git switch BRANCH` when HEAD is detached at the `BRANCH` tip, fixer only",
+      "re-attached with `git switch BRANCH` by the fixer and by the skill's re-attach steps (8a, 10a) after each workflow return",
+      "any other moved HEAD is reported, not repaired",
+      "the final check (step 11) refuses to commit off the branch",
+    ]);
+    expectHas(DEV_NOTES, ["Refuses a detached HEAD and the base branch; commits nothing once HEAD has left the work branch (it re-attaches only a HEAD detached at the branch tip, with git switch); never pushes."]);
+  });
+
   test("the docs describe the schema-less code-review job with its one re-dispatch", () => {
     expectHas(`${REVIEW_TASK}/workflows/review.md`, ["one re-dispatch", "returned no parsable report after its one re-dispatch", "without a schema"]);
     expectHas(DEV_NOTES, ["no schema; answers one JSON object, parsed fail-closed, one re-dispatch unless the first answer is a parsed ok"]);
