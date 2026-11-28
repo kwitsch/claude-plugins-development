@@ -299,6 +299,10 @@ Source: user decision 2026-11-20 (task spec), PR stacked on `feature/tsdown-plug
 
 - `plugins/taskflow/design/review-task.md` rewritten: the four-stage `review-task-stages` script and why (the 3.0.0 "SKILL.md only" choice and its rejected option D are superseded), alternatives A-C, spec decisions through `decide`, the `get-environment` detection sources and the captured `coderabbit usage --agent` shape, the rewritten accepted losses and the live check that is still open. `design/decide.md` names review-task's own decision point; `plugins/taskflow/index.md` updated. Source: headless build-task spec, branch `feature/review-task-spec-workflow`.
 
+## [2026-11-28] ingest | taskflow 3.4.0: open review findings and minor findings
+
+- `plugins/taskflow/design/review-task.md`: new section "Open findings of the 3.4.0 build (not fixed)" with the findings the build's code-review left open (branch-reviewer without `Agent`, dirty-tree abort, out-of-frame probes, CodeRabbit CLI permission behaviour, `--spec` paths with spaces, revert ordering), the kept departures from the spec (decide `reversal-17c003b`), the minor design, spec and implement findings and the shipper's `bash` call of the Node mergeability script. Source: headless build-task run, PR #160.
+
 ## [2026-11-28] ingest | taskflow 3.5.0: fixed size table for design, spec and plan agents
 
 - `plugins/taskflow/design/workflows.md`: new section "Size-driven model and effort" (the user's table, reviewers on the writer's model at effort medium, `fable` and its fallback dropped, `SIZE` arg for the spec script, what is not verified live). `design/design-task.md` and `design/spec-and-plan-skills.md` lost their `fable` mentions. Source: user request in the session, branch `feature/fixed-size-models`.
