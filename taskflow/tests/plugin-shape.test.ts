@@ -657,6 +657,30 @@ describe("review-task skill", () => {
     expectHas(F, ["\"id\": \"simplify-<short hash>\"", "The simplify commit reverses a spec decision. Keep it or revert it?", "\"options\": [\"Keep\", \"Revert with git revert\"]", "git revert --no-edit <hash>", "Fix this finding against the spec, or keep the spec's implementation?", "\"options\": [\"Fix against the spec\", \"Keep the spec implementation\"]", "\"context\": \"<severity> <file>:<line> <title>\"", "review-task: <stage>: <error>"]);
   });
 
+  test("review-task re-attaches a tip-detached HEAD in steps 8a and 10a after each workflow return and refuses to commit off the branch in step 11", () => {
+    const t = read(F);
+    expectHas(F, ["## 8a. Re-attach", "## 10a. Re-attach", "git switch <BRANCH_NAME>", "make no commit and never reset, stash or check out anything", "Apply leftover review changes", "git status --porcelain", "git add -A"]);
+    const h8 = t.indexOf("## 8. Workflow");
+    const h8a = t.indexOf("## 8a. Re-attach");
+    const h9 = t.indexOf("## 9. Spec decisions");
+    const h10 = t.indexOf("## 10. Decided fixes");
+    const h10a = t.indexOf("## 10a. Re-attach");
+    const h11 = t.indexOf("## 11. Final check");
+    const h12 = t.indexOf("## 12. Report");
+    expect(h8).toBeGreaterThan(-1);
+    expect(h8a).toBeGreaterThan(h8);
+    expect(h8a).toBeLessThan(h9);
+    expect(h10a).toBeGreaterThan(h10);
+    expect(h10a).toBeLessThan(h11);
+    // `git switch` appears once, in step 8a; step 11 holds the refusal only
+    expect(t.match(/git switch/g)).toHaveLength(1);
+    expect(t.indexOf("git switch <BRANCH_NAME>")).toBeGreaterThan(h8a);
+    expect(t.indexOf("git switch <BRANCH_NAME>")).toBeLessThan(h9);
+    expect(t.slice(h11, h12)).not.toContain("git switch");
+    expect(t.slice(h8, h8a)).toContain("step 8a");
+    expect(t.slice(h10, h10a)).toContain("step 10a");
+  });
+
   test("review-task takes --headless, strips it before --size and routes decisions through taskflow:decide", () => {
     expect(read(F)).toMatch(/^argument-hint: "\[--headless\] \[--size=S\|M\|L\|XL\] \[--spec=<path>\] \[base ref\]"$/m);
     for (const t of ["AskUserQuestion", "Agent"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
