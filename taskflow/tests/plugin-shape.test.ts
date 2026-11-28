@@ -1167,6 +1167,24 @@ describe("review-task stage script", () => {
     expectHas(`${REVIEW_TASK}/SKILL.md`, ["`git revert --abort`", "allowed-tools: [\"Read\", "]);
   });
 
+  test("the code-review job runs without a schema, is parsed fail-closed and is dispatched once more unless the first answer is a parsed ok", () => {
+    expectHas(F, [
+      "function parseReview(text)",
+      "const codeReviewOpts = (label) => ({ label, phase: \"Review\", agentType: \"taskflow:branch-reviewer\", model: MODELS.codeReviewer });",
+      "async function codeReview(prompt)",
+      "[\"code-review\", \"code-review:retry\"]",
+      "if (r && r.status === \"ok\") return r;",
+      "seen = r || seen;",
+      "no parsable report after one retry",
+      "j.source === \"code-review\" ? codeReview(j.prompt)",
+      "Final message: ONE JSON object and nothing else",
+    ]);
+    // the completion-only rule sits in the simplify, ponytail and code-review prompts
+    expect([...read(F).matchAll(/Skill execution completed/g)].length).toBeGreaterThanOrEqual(3);
+    // the job's call carries no schema: only codeReviewOpts builds its options
+    expect(read(F)).not.toMatch(/codeReviewOpts[^\n]*schema/);
+  });
+
   test("review.md documents the script contract", () => {
     expect(nonEmpty(REF)).toBe(true);
     expectHas(REF, ["taskflow:review-task-stages", "args global is undefined", "const args = { … }", "stage: 'args'", "`MODE`", "`BASE`", "`BRANCH`", "`LEVEL`", "`SPEC_PATH`", "`ENV`", "`REPO_PATH`", "`FINDINGS`", "`specFindings`", "`simplifySpecConflict`", "`unresolved`", "taskflow:branch-reviewer", "## Invocation", "## Parameters", "## Result (exit contract)"]);

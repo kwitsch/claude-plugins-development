@@ -190,17 +190,18 @@ const simplifyPrompt = () =>
 You run the Simplify stage of a branch review on branch ${BRANCH} in ${REPO_PATH}.
 1. Run Skill(skill: "simplify", args: "the changes of git diff ${BASE}...HEAD on branch ${BRANCH}") and follow it to its end. Never ask the user: where it would ask, take the conservative choice (change less) and say so in summary.
 2. Run \`git status --porcelain\`. Non-empty → \`git add -A\`, then \`git commit -m "Simplify branch changes"\` (no Co-Authored-By trailer, no "Generated with" footer). Never reset, stash or check out anything.
-3. Answer status "committed" with commit = the output of \`git log -1 --format="%h %s"\`; "unchanged" when there was nothing to commit (commit ""); "failed" when the skill was unavailable or errored or the commit failed (error = the reason, or git's output verbatim). summary: what simplify changed, at most two sentences. error is "" unless failed.
+3. Answer status "committed" with commit = the output of \`git log -1 --format="%h %s"\`; "unchanged" when there was nothing to commit (commit ""); "failed" when the skill was unavailable or errored, returned only a completion message such as "Skill execution completed" without a result, or the commit failed (error = the reason, or git's output verbatim). summary: what simplify changed, at most two sentences. error is "" unless failed.
 4. dirty: the paths \`git status --porcelain\` still lists after step 2 ([] when the tree is clean). Leave a failed run's edits in the tree.
 ${BASH_SHAPE_HINT}`;
 
+// no schema: with a schema the fork answered into StructuredOutput and returned no report in 2 of 5 live jobs; the answer is parsed here and the job dispatched once more unless it is a parsed ok
 const codeReviewPrompt = () =>
   `${NO_NARRATION}${gmHint("to check callers and signatures of the changed code")}
 
 You run the review job "code-review" on branch ${BRANCH} (base ${BASE}) in ${REPO_PATH}.
 Run Skill(skill: "code-review", args: "${LEVEL} ${BRANCH}") and follow it to its end, without any option that makes it apply fixes. Collect every finding it reports.
 ${READ_ONLY}
-Answer status "ok" with every finding as {file (repo-relative), line (0 when it names none), title, detail, fix (the concrete change it proposes)}, reason "". The skill unavailable or erroring → status "failed" with the reason, findings [].
+Final message: ONE JSON object and nothing else, {"status": "ok" | "failed", "reason": "", "findings": [{"file": <repo-relative>, "line": <number, 0 when it names none>, "title", "detail", "fix": <the concrete change it proposes>}]}. Answer "ok" only when the skill returned its findings report (an empty findings array when it reports none). The skill unavailable, erroring, or returning only a completion message such as "Skill execution completed" without a report → "failed" with the reason and findings [].
 ${BASH_SHAPE_HINT}`;
 
 const ponytailPrompt = () =>
@@ -209,7 +210,7 @@ const ponytailPrompt = () =>
 You run the review job "ponytail-review" on branch ${BRANCH} (base ${BASE}) in ${REPO_PATH}.
 Run Skill(skill: "ponytail:ponytail-review", args: "the changes of git diff ${BASE}...HEAD") and follow it to its end. Collect every finding it reports (over-engineering, missed reuse, needless code).
 ${READ_ONLY}
-Answer status "ok" with every finding as {file (repo-relative), line (0 when it names none), title, detail, fix (the concrete change it proposes)}, reason "". The skill unavailable or erroring → status "failed" with the reason, findings [].
+Answer status "ok" with every finding as {file (repo-relative), line (0 when it names none), title, detail, fix (the concrete change it proposes)}, reason "". The skill unavailable or erroring, or returning only a completion message such as "Skill execution completed" without a findings report → status "failed" with the reason, findings [].
 ${BASH_SHAPE_HINT}`;
 
 const coderabbitPrompt = () =>
@@ -280,6 +281,33 @@ async function run(prompt, opts, retry = true) {
   return first != null || !retry ? first : agent(prompt, { ...opts, label: opts.label + ":retry" });
 }
 const reviewerOpts = (label, phaseName, schema, model) => ({ label, phase: phaseName, agentType: "taskflow:branch-reviewer", schema, model });
+// Fail closed: null for anything but one well-formed answer (also a bare completion message).
+function parseReview(text) {
+  if (typeof text !== "string") return null;
+  const t = text.trim().replace(/^```[a-z]*\s*([\s\S]*?)\s*```$/, "$1");
+  let r;
+  try {
+    r = JSON.parse(t);
+  } catch (e) {
+    return null;
+  }
+  if (typeof r !== "object" || r === null || !["ok", "failed"].includes(r.status) || !Array.isArray(r.findings)) return null;
+  const good = (f) => typeof f === "object" && f !== null && typeof f.line === "number" && ["file", "title", "detail", "fix"].every((k) => typeof f[k] === "string");
+  if (!r.findings.every(good)) return null;
+  return { status: r.status, reason: typeof r.reason === "string" ? r.reason : "", findings: r.findings };
+}
+const codeReviewOpts = (label) => ({ label, phase: "Review", agentType: "taskflow:branch-reviewer", model: MODELS.codeReviewer });
+// The code-review job: dispatched once more unless its first answer is a parsed ok; the second answer is final
+// (a parsed ok or failed wins; a second unparsable answer keeps the first parsed failed, else the generic reason).
+async function codeReview(prompt) {
+  let seen = null;
+  for (const label of ["code-review", "code-review:retry"]) {
+    const r = parseReview(await agent(prompt, codeReviewOpts(label)));
+    if (r && r.status === "ok") return r;
+    seen = r || seen;
+  }
+  return seen || { status: "failed", reason: "no parsable report after one retry", findings: [] };
+}
 const unresolvedOf = (f, reason) => ({ id: f.id, severity: f.severity, file: f.file, line: f.line, title: f.title, reason });
 
 const counts = { total: 0, merged: 0, dismissed: 0, fixable: 0, spec: 0 };
@@ -409,7 +437,7 @@ if (MODE === "full") {
     ...(flag("ponytail") ? [{ source: "ponytail-review", model: MODELS.ponytail, prompt: ponytailPrompt() }] : []),
     ...(flag("coderabbit") ? [{ source: "coderabbit", model: MODELS.coderabbitReviewer, prompt: coderabbitPrompt() }] : []),
   ];
-  const outs = await parallel(jobs.map((j) => () => run(j.prompt, reviewerOpts(j.source, "Review", REVIEW_RESULT, j.model))));
+  const outs = await parallel(jobs.map((j) => () => (j.source === "code-review" ? codeReview(j.prompt) : run(j.prompt, reviewerOpts(j.source, "Review", REVIEW_RESULT, j.model)))));
   const raw = [];
   jobs.forEach((j, i) => {
     const r = outs[i] || { status: "failed", reason: "the job returned null twice", findings: [] };
