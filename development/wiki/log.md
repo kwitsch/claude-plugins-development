@@ -310,3 +310,7 @@ Source: user decision 2026-11-20 (task spec), PR stacked on `feature/tsdown-plug
 ## [2026-11-28] ingest | taskflow 3.5.1: shipper runs the mergeability script with node
 
 - `agents/shipper.md` ran `bin/ship-ensure-mergeable.mjs` with `bash`, but it is a Node file; Ship stopped at mergeability and CI was not watched (live, taskflow 3.3.0). The call is now `node <resolved bin path> ...`; `workflows/ship.md` and a plugin-shape test say the same. `plugins/taskflow/design/review-task.md` lost the finding from its open list. Source: headless build-task run, branch `feature/fix-shipper-node-call`.
+
+## [2026-11-28] ingest | taskflow 3.5.2: code-review job answers as JSON text with one re-dispatch
+
+- `plugins/taskflow/design/review-task.md`: new 3.5.2 decision (review-task run 1: the forked `code-review` skill returned only "Skill execution completed" in a schema'd workflow job; probes live 2.1.332: with a schema 2 of 6 workflow jobs failed with the fork calling `StructuredOutput`, without a schema 0 of 10 failed; the schema is the likely cause, not a proven one), the code-review job now runs schema-less, is parsed fail-closed and dispatched once more unless its first answer is a parsed `ok`; the Agent-tool open finding narrowed (level `medium` worked, level `max` untested); the 3.5.2 live check recorded (built script via `Workflow({scriptPath})` on a scratch branch: `code-review ok`; not run: the 3.5.2 review-task skill around it, levels `xhigh`/`max`). Source: build-task run, branch feature/fix-review-code-review-job.

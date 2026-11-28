@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
 
 /** The repository root. */
@@ -215,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.1", () => {
-    expect(pkg.version).toBe("3.5.1");
+  test("package.json and plugin.json versions agree and are 3.5.2", () => {
+    expect(pkg.version).toBe("3.5.2");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -1113,6 +1114,21 @@ describe("review-task wiki page", () => {
     expectHas("development/wiki/plugins/index.md", ["dispatch-task and review-task"]);
     expectLacks("development/wiki/plugins/taskflow/design/workflows.md", ["copies the review engine", "Lean (ponytail) review", "the 15 files"]);
   });
+
+  test("the page records the 3.5.2 decision, the evidence and the narrowed Agent-tool finding; the log has the entry", () => {
+    expectHas(PAGE, [
+      "## Decision (2026-11-28, taskflow 3.5.2; user decision after probes, not a user choice between listed alternatives)",
+      "with a schema 2 of 6 workflow jobs failed",
+      "without a schema 0 of 10 failed",
+      "StructuredOutput",
+      "the schema is the likely cause, not a proven one",
+      "level `medium`",
+      "level `max`",
+      "3.5.2 checked live (2.1.332, 2026-11-28)",
+    ]);
+    expectLacks(PAGE, ["cause unknown", "unexplained", "1 in 5", "one in five", "2 in 8", "4 of 4"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.5.2: code-review job answers as JSON text with one re-dispatch", "Source: build-task run, branch feature/fix-review-code-review-job."]);
+  });
 });
 
 describe("spec-task and plan-task documentation", () => {
@@ -1167,10 +1183,73 @@ describe("review-task stage script", () => {
     expectHas(`${REVIEW_TASK}/SKILL.md`, ["`git revert --abort`", "allowed-tools: [\"Read\", "]);
   });
 
+  test("the code-review job runs without a schema, is parsed fail-closed and is dispatched once more unless the first answer is a parsed ok", () => {
+    expectHas(F, [
+      "function parseReview(text)",
+      "const codeReviewOpts = (label) => ({ label, phase: \"Review\", agentType: \"taskflow:branch-reviewer\", model: MODELS.codeReviewer });",
+      "async function codeReview(prompt)",
+      "[\"code-review\", \"code-review:retry\"]",
+      "if (r && r.status === \"ok\") return r;",
+      "seen = r || seen;",
+      "no parsable report after one retry",
+      "j.source === \"code-review\" ? codeReview(j.prompt)",
+      "Final message: ONE JSON object and nothing else",
+    ]);
+    // the completion-only rule sits in the simplify, ponytail and code-review prompts
+    expect([...read(F).matchAll(/Skill execution completed/g)].length).toBeGreaterThanOrEqual(3);
+    // the job's call carries no schema: only codeReviewOpts builds its options
+    expect(read(F)).not.toMatch(/codeReviewOpts[^\n]*schema/);
+  });
+
+  test("parseReview and codeReview behave: fenced and plain ok, fail-closed parse, one re-dispatch, no schema", async () => {
+    const src = read(F);
+    const body = src.slice(src.indexOf("function parseReview"), src.indexOf("const unresolvedOf"));
+    expect(body).not.toContain("schema");
+    const load = (answers: unknown[]) => {
+      const calls: unknown[] = [];
+      const agent = async (_p: string, o: unknown) => {
+        calls.push(o);
+        return answers.shift();
+      };
+      const fns = runInNewContext(`${body}; ({ parseReview, codeReview })`, { agent, MODELS: { codeReviewer: "opus" } }) as {
+        parseReview: (t: unknown) => { status: string; reason: string; findings: unknown[] } | null;
+        codeReview: (p: string) => Promise<{ status: string; reason: string; findings: unknown[] }>;
+      };
+      return { ...fns, calls };
+    };
+    const f = { file: "a.ts", line: 3, title: "t", detail: "d", fix: "x" };
+    const ok = JSON.stringify({ status: "ok", reason: "", findings: [f] });
+    const failed = JSON.stringify({ status: "failed", reason: "boom", findings: [] });
+    const { parseReview } = load([]);
+    expect(parseReview(ok)?.findings).toHaveLength(1);
+    expect(parseReview("```json\n" + ok + "\n```")?.status).toBe("ok");
+    expect(parseReview("Skill execution completed")).toBeNull();
+    expect(parseReview(JSON.stringify({ status: "ok", findings: [{ ...f, line: "3" }] }))).toBeNull();
+    expect(parseReview(JSON.stringify({ status: "ok", findings: ["a string"] }))).toBeNull();
+    const a = load([ok]);
+    expect((await a.codeReview("p")).status).toBe("ok");
+    expect(a.calls).toHaveLength(1);
+    const b = load([failed, "garbage"]);
+    const rb = await b.codeReview("p");
+    expect(rb.status).toBe("failed");
+    expect(rb.reason).toBe("boom");
+    expect(b.calls).toHaveLength(2);
+    const c = load(["garbage", ok]);
+    expect((await c.codeReview("p")).findings).toHaveLength(1);
+    const d = load(["x", "y"]);
+    expect((await d.codeReview("p")).reason).toBe("no parsable report after one retry");
+  });
+
   test("review.md documents the script contract", () => {
     expect(nonEmpty(REF)).toBe(true);
     expectHas(REF, ["taskflow:review-task-stages", "args global is undefined", "const args = { … }", "stage: 'args'", "`MODE`", "`BASE`", "`BRANCH`", "`LEVEL`", "`SPEC_PATH`", "`ENV`", "`REPO_PATH`", "`FINDINGS`", "`specFindings`", "`simplifySpecConflict`", "`unresolved`", "taskflow:branch-reviewer", "## Invocation", "## Parameters", "## Result (exit contract)"]);
     expectLacks(REF, ["--fix", "--use-credits", "ponytailReview"]);
+  });
+
+  test("the docs describe the schema-less code-review job with its one re-dispatch", () => {
+    expectHas(`${REVIEW_TASK}/workflows/review.md`, ["one re-dispatch", "returned no parsable report after its one re-dispatch", "without a schema"]);
+    expectHas(DEV_NOTES, ["no schema; answers one JSON object, parsed fail-closed, one re-dispatch unless the first answer is a parsed ok"]);
+    expectHas(WF_RULE, ["`parseReview`"]);
   });
 
   test("package.json lists both new files under pluginBuild.assets", () => {
