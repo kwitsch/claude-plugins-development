@@ -1,4 +1,4 @@
-// Structural checks of the built taskflow plugin: manifest, the seven skills, the five workflow scripts, the twelve
+// Structural checks of the built taskflow plugin: manifest, the seven skills, the six workflow scripts, the twelve
 // agents, the docs, plus the developer notes (taskflow/CLAUDE.md, taskflow/.claude/rules/) and .oxlintrc.json from
 // their source paths. Ported from the old bats suite; grep line matches become `m`-flag regexes over the whole text,
 // `[[:space:]]` becomes `[ \t]`. Shipped files are read from the built plugin/, so build before testing.
@@ -1015,13 +1015,14 @@ describe("build-task delivery scripts", () => {
     expectLacks(`${SKILL}/SKILL.md`, ["unsure dispatched workers can read", "!`"]);
   });
 
-  test("build-task ships two usage references and no role-file directory; design.md, spec.md and plan.md live in design-task, spec-task and plan-task; the plugin keeps five workflows", () => {
+  test("build-task ships two usage references and no role-file directory; design.md, spec.md and plan.md live in design-task, spec-task and plan-task, review.md in review-task; the plugin keeps six workflows", () => {
     expect(existsSync(abs(`${SKILL}/roles`))).toBe(false);
     expect(ls(BT_WF, ".md")).toEqual(["implement.md", "ship.md"]);
     expect(ls(`${DESIGN_TASK}/workflows`, ".md")).toEqual(["design.md"]);
     expect(ls(`${SPEC_TASK}/workflows`, ".md")).toEqual(["spec.md"]);
     expect(ls(`${PLAN_TASK}/workflows`, ".md")).toEqual(["plan.md"]);
-    expect(ls(WORKFLOWS, ".workflow.js")).toHaveLength(5);
+    expect(ls(`${REVIEW_TASK}/workflows`, ".md")).toEqual(["review.md"]);
+    expect(ls(WORKFLOWS, ".workflow.js")).toHaveLength(6);
   });
 
   test("moved role files: ci-monitor is Bash-only by instruction, pr-author names the result files, planner stays English", () => {
@@ -1122,5 +1123,37 @@ describe("design-task wiki page", () => {
     expectHas("development/wiki/plugins/index.md", ["design-task", "dispatch-task and review-task"]);
     expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | design-task skill"]);
     expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["design-task's `design.md`", "runs the spec once, as step 4, after the \"Yes\""]);
+  });
+});
+
+describe("review-task stage script", () => {
+  const F = `${WORKFLOWS}/review-task-stages.workflow.js`;
+  const REF = `${REVIEW_TASK}/workflows/review.md`;
+  /** The head of every prompt definition; each is followed by `${NO_NARRATION}`. */
+  const PROMPTS = ["simplifyPrompt = () =>", "codeReviewPrompt = () =>", "ponytailPrompt = () =>", "coderabbitPrompt = () =>", "organizePrompt = (raw) =>", "specCheckPrompt = (batch, simplifyCommit) =>", "fixerPrompt = (findings) =>", "rereviewPrompt = (findings, pre) =>"];
+
+  test("parses as an async function body; meta, args guards, MODELS aliases, the four phases and the jobs", () => {
+    expect(nonEmpty(F)).toBe(true);
+    expect(() => parsesAsAsyncBody(read(F))).not.toThrow();
+    expectHas(F, ["export const meta = {", "name: \"review-task-stages\"", "function decodeArgs", "args global is ", "decodeArgs([\"MODE\", \"BASE\", \"BRANCH\", \"LEVEL\", \"ENV\", \"REPO_PATH\"], { SPEC_PATH: \"\", FINDINGS: [] })", "stage: \"args\"", NO_NARRATION_CONST, "simplifier: \"sonnet\"", "codeReviewer: \"opus\"", "ponytail: \"sonnet\"", "coderabbitReviewer: \"haiku\"", "organizer: \"opus\"", "specChecker: \"sonnet\"", "fixer: \"sonnet\"", "rereviewer: \"opus\"", "parallel(", "MODE", "\"simplify\"", "\"code-review\"", "ponytail:ponytail-review", "coderabbit review --agent --committed --base", "agentType: \"taskflow:branch-reviewer\"", "phase(\"Simplify\")", "phase(\"Review\")", "phase(\"Organize\")", "phase(\"Fix\")", "Simplify branch changes", "Apply review fixes", "const MAX_FIX_ROUNDS = 2;", "const SPEC_BATCH = 8;", "report findings only; apply no fix, spend no CodeRabbit credits", "severity: { enum: [\"critical\", \"major\", \"minor\", \"trivial\"] }", "verdict: { enum: [\"fix\", \"dismiss\"] }", "a review job modified the working tree: ", "spec check failed", "simplifySpecConflict", "specFindings", "status: \"complete\""]);
+    for (const p of PROMPTS) expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
+    // the only plugin agentType is branch-reviewer: every taskflow:<name> in a workflow needs an agents/<name>.md
+    expect([...new Set([...read(F).matchAll(/taskflow:([a-z-]+)/g)].map((m) => m[1]))]).toEqual(["branch-reviewer"]);
+    expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "Date.now()", "Math.random()", "new Date()", "scriptPath", "git reset", "git stash"]);
+    expect(read(F)).not.toMatch(/^import /m);
+    expect(read(F)).not.toMatch(/model: "(?!haiku|sonnet|opus)/);
+    expectEnglishComments(F);
+  });
+
+  test("review.md documents the script contract", () => {
+    expect(nonEmpty(REF)).toBe(true);
+    expectHas(REF, ["taskflow:review-task-stages", "args global is undefined", "const args = { … }", "stage: 'args'", "`MODE`", "`BASE`", "`BRANCH`", "`LEVEL`", "`SPEC_PATH`", "`ENV`", "`REPO_PATH`", "`FINDINGS`", "`specFindings`", "`simplifySpecConflict`", "`unresolved`", "taskflow:branch-reviewer", "## Invocation", "## Parameters", "## Result (exit contract)"]);
+    expectLacks(REF, ["--fix", "--use-credits", "ponytailReview"]);
+  });
+
+  test("package.json lists both new files under pluginBuild.assets", () => {
+    const assets = JSON.parse(read("taskflow/package.json")).pluginBuild.assets as string[];
+    expect(assets).toContain("workflows/review-task-stages.workflow.js");
+    expect(assets).toContain("skills/review-task/workflows/review.md");
   });
 });
