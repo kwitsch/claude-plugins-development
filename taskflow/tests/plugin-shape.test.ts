@@ -215,8 +215,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.4.0", () => {
-    expect(pkg.version).toBe("3.4.0");
+  test("package.json and plugin.json versions agree and are 3.5.0", () => {
+    expect(pkg.version).toBe("3.5.0");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -349,7 +349,7 @@ describe("build-task scripts", () => {
   test("design.workflow.js: meta, five phases, args guards, NO_NARRATION on every inline prompt, graphmind path, lens-checked scribe, size agent, SIZE-keyed designer, blocked exits", () => {
     const F = `${WORKFLOWS}/build-task-design.workflow.js`;
     expect(nonEmpty(F)).toBe(true);
-    expectHas(F, ["export const meta = {", "name: \"build-task-design\"", "function decodeArgs", "decodeArgs([\"TASK\", \"EXPLORE_PATH\", \"DRAFT_PATH\"], { GRAPHMIND_AVAILABLE: false, REPO_PATH: \"\" })", NO_NARRATION_CONST, "scoutPrompt = `${NO_NARRATION}", "`${NO_NARRATION}\\n\\nYou are a read-only codebase explorer", "seenProposedNames", "explorer: \"haiku\"", "scribe: \"haiku\"", "size: \"haiku\"", "required: [\"subsystems\"]", "mcp__graphmind__gm_search", "mcp__graphmind__gm_memory_search", "project: \"${REPO}\"", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH", "must be an absolute path", "{ title: \"Scout\"", "{ title: \"Explore\"", "{ title: \"Scribe\"", "{ title: \"Size\"", "{ title: \"Design\"", "phase(\"Scout\")", "phase(\"Explore\")", "phase(\"Scribe\")", "phase(\"Size\")", "phase(\"Design\")", "label: s.name", "label: \"graphmind memory\"", "## Lens: ", "_End of lens: ", "lensHeaders", "lensFooters", "agentType: \"taskflow:explore-scribe\"", "stage: \"Scout\"", "stage: \"Explore\"", "stage: \"Scribe\"", "<<<BEGIN>>>", "label: \"scribe:retry\"", "scribe could not write EXPLORE_PATH", "explorePath: EXPLORE_PATH", "select:mcp__taskflow__size-task", "label: \"size\"", "label: \"size:retry\"", "size: { enum: [\"S\", \"M\", \"L\", \"XL\"] }", "M (size agent returned no result; default)", "own reasoning", "status: \"blocked\"", "\"Re-run explore\"", "\"Retry the design\"", "\"Run another design round\"", "id: \"explore\"", "id: \"design-blocked\"", "id: \"review-failed\"", "id: \"findings\"", "open design questions", "const DESIGN_MODEL = { S: \"sonnet\", M: \"opus\", L: \"opus\", XL: \"fable\" };", "const designerModel = (s) => DESIGN_MODEL[String(s).toUpperCase()] || \"opus\";", "let DESIGNER_MODEL = designerModel(SIZE);", "model: DESIGNER_MODEL", "designReview: \"sonnet\"", "if (DESIGNER_MODEL !== \"fable\") throw e;", "DESIGNER_MODEL = \"opus\";", "function hasContaminatedKeypoints", "if (d === null || hasContaminatedKeypoints(d))", "never embedded as text/tags", "agentType: \"taskflow:designer\"", "agentType: \"taskflow:design-reviewer\"", "Read the exploration file at ${EXPLORE_PATH} before designing", "per your role", "Apply your full checklist (role definition)", "minorFindings: (review.findings || []).filter((f) => f.severity === \"minor\")"]);
+    expectHas(F, ["export const meta = {", "name: \"build-task-design\"", "function decodeArgs", "decodeArgs([\"TASK\", \"EXPLORE_PATH\", \"DRAFT_PATH\"], { GRAPHMIND_AVAILABLE: false, REPO_PATH: \"\" })", NO_NARRATION_CONST, "scoutPrompt = `${NO_NARRATION}", "`${NO_NARRATION}\\n\\nYou are a read-only codebase explorer", "seenProposedNames", "explorer: \"haiku\"", "scribe: \"haiku\"", "size: \"haiku\"", "required: [\"subsystems\"]", "mcp__graphmind__gm_search", "mcp__graphmind__gm_memory_search", "project: \"${REPO}\"", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH", "must be an absolute path", "{ title: \"Scout\"", "{ title: \"Explore\"", "{ title: \"Scribe\"", "{ title: \"Size\"", "{ title: \"Design\"", "phase(\"Scout\")", "phase(\"Explore\")", "phase(\"Scribe\")", "phase(\"Size\")", "phase(\"Design\")", "label: s.name", "label: \"graphmind memory\"", "## Lens: ", "_End of lens: ", "lensHeaders", "lensFooters", "agentType: \"taskflow:explore-scribe\"", "stage: \"Scout\"", "stage: \"Explore\"", "stage: \"Scribe\"", "<<<BEGIN>>>", "label: \"scribe:retry\"", "scribe could not write EXPLORE_PATH", "explorePath: EXPLORE_PATH", "select:mcp__taskflow__size-task", "label: \"size\"", "label: \"size:retry\"", "size: { enum: [\"S\", \"M\", \"L\", \"XL\"] }", "M (size agent returned no result; default)", "own reasoning", "status: \"blocked\"", "\"Re-run explore\"", "\"Retry the design\"", "\"Run another design round\"", "id: \"explore\"", "id: \"design-blocked\"", "id: \"review-failed\"", "id: \"findings\"", "open design questions", "const DESIGN_MODEL = { S: { model: \"sonnet\", effort: \"medium\" }, M: { model: \"sonnet\", effort: \"high\" }, L: { model: \"opus\", effort: \"medium\" }, XL: { model: \"opus\", effort: \"high\" } };", "const designerModel = (s) => DESIGN_MODEL[String(s).toUpperCase()] || DESIGN_MODEL.M;", "const DESIGNER = designerModel(SIZE);", "model: DESIGNER.model, effort: DESIGNER.effort", "model: DESIGNER.model, effort: \"medium\"", "function hasContaminatedKeypoints", "if (d === null || hasContaminatedKeypoints(d))", "never embedded as text/tags", "agentType: \"taskflow:designer\"", "agentType: \"taskflow:design-reviewer\"", "Read the exploration file at ${EXPLORE_PATH} before designing", "per your role", "Apply your full checklist (role definition)", "minorFindings: (review.findings || []).filter((f) => f.severity === \"minor\")"]);
     // exactly one phase() call per section: Scout, Explore, Scribe, Size, Design
     expect(countLines(F, "phase(\"")).toBe(5);
     expect(followedBy("graphmindExplorePrompt = (s) =>", "`${NO_NARRATION}\\n\\nYou are a read-only codebase explorer", F)).toBe(true);
@@ -365,7 +365,7 @@ describe("build-task scripts", () => {
   test("spec.workflow.js: spec-writer agent, inline reviewer, English, lean carry-forward, specReviewed", () => {
     const F = `${WORKFLOWS}/build-task-spec.workflow.js`;
     expect(nonEmpty(F)).toBe(true);
-    expectHas(F, ["export const meta = {", "name: \"build-task-spec\"", "function decodeArgs", "decodeArgs([\"DRAFT_PATH\", \"SPEC_PATH\"], { USER_INPUT: \"\" })", "specWriter: \"sonnet\"", "specReview: \"sonnet\"", "specReviewerPrompt = `${NO_NARRATION}", "function reviewSpec", "function writeSpec", "specReviewed: specCheck != null", "lean/YAGNI decisions forward", "English", "specPath: SPEC_PATH"]);
+    expectHas(F, ["export const meta = {", "name: \"build-task-spec\"", "function decodeArgs", "decodeArgs([\"DRAFT_PATH\", \"SPEC_PATH\"], { SIZE: \"\", USER_INPUT: \"\" })", "const SIZE_MODEL = { S: { model: \"sonnet\", effort: \"medium\" }, M: { model: \"sonnet\", effort: \"high\" }, L: { model: \"opus\", effort: \"medium\" }, XL: { model: \"opus\", effort: \"high\" } };", "const SPEC_MODEL = SIZE_MODEL[String(A.SIZE).toUpperCase()] || SIZE_MODEL.M;", "model: SPEC_MODEL.model, effort: SPEC_MODEL.effort", "model: SPEC_MODEL.model, effort: \"medium\"", "specReviewerPrompt = `${NO_NARRATION}", "function reviewSpec", "function writeSpec", "specReviewed: specCheck != null", "lean/YAGNI decisions forward", "English", "specPath: SPEC_PATH"]);
     expect(followedBy("specWriterPrompt = (revision) =>", "`${NO_NARRATION}", F)).toBe(true);
     expectHas(F, ["agentType: \"taskflow:spec-writer\""]);
     expect(countLines(F, "agentType")).toBe(1);
@@ -490,24 +490,24 @@ describe("agents", () => {
 
 describe("model assignment", () => {
   test("workflow model tiers are unpinned to bare aliases with the size-keyed model maps present", () => {
-    expectHas(`${WORKFLOWS}/build-task-design.workflow.js`, ["const DESIGN_MODEL = { S: \"sonnet\", M: \"opus\", L: \"opus\", XL: \"fable\" };", "const designerModel = (s) => DESIGN_MODEL[String(s).toUpperCase()] || \"opus\";", "model: DESIGNER_MODEL"]);
-    expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["const PLAN_MODEL = { S: \"sonnet\", M: \"opus\", L: \"opus\", XL: \"fable\" };", "const plannerModel = (s) => PLAN_MODEL[String(s).toUpperCase()] || \"opus\";", "model: PLANNER_MODEL"]);
+    expectHas(`${WORKFLOWS}/build-task-design.workflow.js`, ["const DESIGN_MODEL = { S: { model: \"sonnet\", effort: \"medium\" }, M: { model: \"sonnet\", effort: \"high\" }, L: { model: \"opus\", effort: \"medium\" }, XL: { model: \"opus\", effort: \"high\" } };", "const designerModel = (s) => DESIGN_MODEL[String(s).toUpperCase()] || DESIGN_MODEL.M;", "model: DESIGNER.model, effort: DESIGNER.effort"]);
+    expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["const SIZE_MODEL = { S: { model: \"sonnet\", effort: \"medium\" }, M: { model: \"sonnet\", effort: \"high\" }, L: { model: \"opus\", effort: \"medium\" }, XL: { model: \"opus\", effort: \"high\" } };", "const PLANNER = SIZE_MODEL[String(SIZE).toUpperCase()] || SIZE_MODEL.M;", "model: PLANNER.model, effort: PLANNER.effort"]);
     expect(sweep([WORKFLOWS], /PINNED_OPUS/)).toEqual([]);
   });
 
   test("the scout schema carries no difficulty; the designer model comes from the Size stage", () => {
-    expectHas(`${WORKFLOWS}/build-task-design.workflow.js`, ["required: [\"subsystems\"]", "let DESIGNER_MODEL = designerModel(SIZE)"]);
+    expectHas(`${WORKFLOWS}/build-task-design.workflow.js`, ["required: [\"subsystems\"]", "const DESIGNER = designerModel(SIZE)"]);
     expectLacks(`${WORKFLOWS}/build-task-design.workflow.js`, ["difficulty"]);
   });
 
-  test("design.workflow.js designer dispatch falls back from fable to opus on a throw", () => {
-    expectHas(`${WORKFLOWS}/build-task-design.workflow.js`, ["if (DESIGNER_MODEL !== \"fable\") throw e;", "DESIGNER_MODEL = \"opus\";"]);
+  test("no design, spec or plan script mentions fable; each resolves model and effort from the one size table", () => {
+    for (const n of ["design", "spec", "plan"]) expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["fable"]);
   });
 
   test("sonnet and haiku workflow assignments stay bare aliases", () => {
     expectHas(`${WORKFLOWS}/build-task-design.workflow.js`, ["explorer: \"haiku\"", "size: \"haiku\""]);
     expectHas(`${WORKFLOWS}/build-task-implement.workflow.js`, ["merger: \"haiku\"", "const implModel = (t) => (t.complexity === \"complex\" ? \"opus\" : \"haiku\");"]);
-    expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["planChecker: \"sonnet\""]);
+    expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["model: PLANNER.model, effort: \"medium\""]);
   });
 
   test("the workflow rule's Model assignment section drops the Opus pin and documents the classifier", () => {
@@ -517,12 +517,13 @@ describe("model assignment", () => {
     expect(s).not.toContain("2026-08-12");
     expect(s.toLowerCase()).not.toContain("exception");
     expect(s).toContain("`sonnet`/`haiku`");
-    expect(s).toContain("fable");
+    expect(s).toContain("`S → sonnet/medium`, `M → sonnet/high`, `L → opus/medium`, `XL → opus/high`");
+    expect(s).not.toContain("fable");
   });
 
-  test("README and the design/delivery usage references carry no pinned model ID and name fable", () => {
+  test("README and the design/delivery usage references carry no pinned model ID and no fable", () => {
     for (const f of [`${PLUGIN}/README.md`, DESIGN_REF, PLAN_REF, `${BT_WF}/implement.md`, `${BT_WF}/ship.md`]) expectLacks(f, ["claude-opus-4-8"]);
-    for (const f of [`${PLUGIN}/README.md`, DESIGN_REF, PLAN_REF]) expectHas(f, ["fable"]);
+    for (const f of [`${PLUGIN}/README.md`, DESIGN_REF, PLAN_REF]) expectLacks(f, ["fable"]);
   });
 
   test("no claude-opus-4-8 pin survives anywhere in the plugin or its developer notes", () => {
@@ -711,7 +712,7 @@ describe("design-task skill", () => {
 
   test("design-task ships the design script's usage reference with the merged contract", () => {
     expect(nonEmpty(DESIGN_REF)).toBe(true);
-    expectHas(DESIGN_REF, ["taskflow:build-task-design", "args global is undefined", "const args = { … }", "stage: 'args'", "`TASK`", "`EXPLORE_PATH`", "`DRAFT_PATH`", "`GRAPHMIND_AVAILABLE`", "`REPO_PATH`", "`explorePath`", "`subsystems`", "`blocked`", "`minorFindings`", "haiku", "fable", "with the Write tool", "`GRAPHMIND_AVAILABLE` only adds a hint to the designer and design-reviewer prompts", "`taskflow:explore-scribe`", "`## Lens: <name>`", "`_End of lens: <name>_`", "| `Scout`", "| `Explore`", "| `Scribe`", "`graphmind memory`", "mcp__taskflow__size-task", "never by re-running this script's Design stage"]);
+    expectHas(DESIGN_REF, ["taskflow:build-task-design", "args global is undefined", "const args = { … }", "stage: 'args'", "`TASK`", "`EXPLORE_PATH`", "`DRAFT_PATH`", "`GRAPHMIND_AVAILABLE`", "`REPO_PATH`", "`explorePath`", "`subsystems`", "`blocked`", "`minorFindings`", "haiku", "with the Write tool", "`GRAPHMIND_AVAILABLE` only adds a hint to the designer and design-reviewer prompts", "`taskflow:explore-scribe`", "`## Lens: <name>`", "`_End of lens: <name>_`", "| `Scout`", "| `Explore`", "| `Scribe`", "`graphmind memory`", "mcp__taskflow__size-task", "never by re-running this script's Design stage"]);
     expectLacks(DESIGN_REF, ["claude-opus-4-8", "design-to-spec", "`RESUME`", "`USER_INPUT`", "`user_input_required`", "heredoc", "90%", "wc -c", "that count plus one", "byte count is verified", "Recorded project knowledge"]);
   });
 });
@@ -923,7 +924,7 @@ describe("build-task delivery scripts", () => {
   test("plan.workflow.js: SIZE-keyed planner model, planner role file, no classifier, status exit contract", () => {
     const F = `${WORKFLOWS}/build-task-plan.workflow.js`;
     expect(nonEmpty(F)).toBe(true);
-    expectHas(F, ["name: \"build-task-plan\"", "decodeArgs([\"SPEC_PATH\", \"PLAN_PATH\"]", "const PLAN_MODEL = { S: \"sonnet\", M: \"opus\", L: \"opus\", XL: \"fable\" };", "const plannerModel = (s) => PLAN_MODEL[String(s).toUpperCase()] || \"opus\";", "let PLANNER_MODEL = plannerModel(SIZE);", "model: PLANNER_MODEL", "planChecker: \"sonnet\"", "if (PLANNER_MODEL !== \"fable\") throw e;", "PLANNER_MODEL = \"opus\";", "if (PLANNER_MODEL === \"fable\") {", "planner on fable returned null", "agentType: \"taskflow:planner\"", "planCheckerPrompt = `${NO_NARRATION}", "GRAPHMIND_AVAILABLE", "mcp__graphmind__gm_search", "project: \"${REPO}\"", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH", "must be an absolute path", "return { status: \"complete\", planPath: PLAN_PATH, plannerModel: PLANNER_MODEL };", "stage: \"Plan\", error: planned.reason, planPath: PLAN_PATH, plannerModel: PLANNER_MODEL"]);
+    expectHas(F, ["name: \"build-task-plan\"", "decodeArgs([\"SPEC_PATH\", \"PLAN_PATH\"]", "const SIZE_MODEL = { S: { model: \"sonnet\", effort: \"medium\" }, M: { model: \"sonnet\", effort: \"high\" }, L: { model: \"opus\", effort: \"medium\" }, XL: { model: \"opus\", effort: \"high\" } };", "const PLANNER = SIZE_MODEL[String(SIZE).toUpperCase()] || SIZE_MODEL.M;", "model: PLANNER.model, effort: PLANNER.effort", "model: PLANNER.model, effort: \"medium\"", "agentType: \"taskflow:planner\"", "planCheckerPrompt = `${NO_NARRATION}", "GRAPHMIND_AVAILABLE", "mcp__graphmind__gm_search", "project: \"${REPO}\"", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH", "must be an absolute path", "return { status: \"complete\", planPath: PLAN_PATH, plannerModel: PLANNER_MODEL };", "stage: \"Plan\", error: planned.reason, planPath: PLAN_PATH, plannerModel: PLANNER_MODEL"]);
     expectLacks(F, ["classify", "CLASSIFY_SCHEMA", "difficulty", "PINNED_OPUS", "agent definition", "stage: \"done\"", "hardest"]);
     expectHas(F, ["USER_INPUT: \"\"", "severity: { enum: [\"blocking\", \"minor\", \"conflict\"] }", "options: { type: \"array\", items: { type: \"string\" } }", "status: \"user_input_required\"", "reason: \"conflict\"", "reason: \"rounds_exhausted\"", "Binding user decisions (JSON below) override the input document where they differ.", "plannerPrompt(USER_INPUT || null)", "Apply exactly these findings and binding user decisions", "5. Conflicts", "plan-task/SKILL.md"]);
     expectLacks(F, ["still blocking after one", "build-task/SKILL.md"]);
@@ -932,7 +933,7 @@ describe("build-task delivery scripts", () => {
   test("plan.md documents the plan script contract and the size-to-model table", () => {
     const F = PLAN_REF;
     expect(nonEmpty(F)).toBe(true);
-    expectHas(F, ["taskflow:build-task-", "args global is undefined", "const args = { … }", "stage: 'args'", "`SPEC_PATH`", "`PLAN_PATH`", "`SIZE`", "`GRAPHMIND_AVAILABLE`", "`REPO_PATH`", "`planPath`", "`plannerModel`", "fable", "S sonnet / M opus / L opus / XL fable", "taskflow:planner", "## Contents", "## Preconditions"]);
+    expectHas(F, ["taskflow:build-task-", "args global is undefined", "const args = { … }", "stage: 'args'", "`SPEC_PATH`", "`PLAN_PATH`", "`SIZE`", "`GRAPHMIND_AVAILABLE`", "`REPO_PATH`", "`planPath`", "`plannerModel`", "`sonnet`/`high`", "`opus`/`medium`", "`opus`/`high`", "taskflow:planner", "## Contents", "## Preconditions"]);
     expectLacks(F, ["claude-opus-4-8", "spec-driven-delivery", "design-to-spec"]);
     expectHas(F, ["`USER_INPUT`", "`user_input_required`", "`conflict`", "`rounds_exhausted`", "plan-task"]);
     expectLacks(F, ["still blocking after one revision round", "probed once by build-task"]);
@@ -1045,7 +1046,7 @@ describe("build-task delivery scripts", () => {
 
   test("dev notes and README describe the five build-task scripts, the role files and the size-driven choices", () => {
     expectHas(DEV_NOTES, ["build-task-plan.workflow.js", "build-task-implement.workflow.js", "build-task-ship.workflow.js", "implement-<slug>.json", "review-<slug>.json", "pr-body-<slug>.md", "agents/planner.md", "agents/shipper.md", "agents/worktree-merger.md", "carry a `tools` allowlist", "`--size=<SIZE>`", "`implement.md`, `ship.md`", "assets/skills/plan-task/workflows/plan.md", "assets/skills/spec-task/workflows/spec.md", "build-task-design.workflow.js", "assets/skills/design-task/workflows/design.md", "assets/skills/design-task/", "`taskflow:design-task`", "the design script and design-task's direct dispatch"]);
-    expectHas(WF_RULE, ["plan.workflow.js", "`S → sonnet`, `M → opus`, `L → opus`, `XL → fable`", "`review-task`", "carries `NO_NARRATION`"]);
+    expectHas(WF_RULE, ["plan.workflow.js", "`S → sonnet/medium`, `M → sonnet/high`, `L → opus/medium`, `XL → opus/high`", "`review-task`", "carries `NO_NARRATION`"]);
     expectHas(WF_RULE, ["build-task-design.workflow.js", "assets/skills/design-task/SKILL.md", "size agent"]);
     expectLacks(WF_RULE, ["build-task-explore", "has no inline prompt and no `NO_NARRATION` constant", "six `build-task-*.workflow.js`"]);
     expectLacks(DEV_NOTES, ["build-task-explore", "Six scripts"]);
