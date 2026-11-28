@@ -78,15 +78,20 @@ jobs:
         run: node development/scripts/wiki-check.ts
 
       # changed workspace packages plus everything depending on them (a claude-engine-vitest change re-tests its
-      # plugins without a version bump). A change in the root package
-      # (shared config, root tooling, lockfile, .github/) re-checks every package. Plugins get
-      # the full check, other packages their tests.
+      # plugins without a version bump), plus the packages whose tests read a changed docs file (test-set.sh). Only a changed
+      # file outside the packages that is no *.md/LICENSE (test-set.sh prints ALL) re-checks every package. Plugins get the full
+      # check, other packages their tests.
       - name: Build and test changed packages and their dependents
         run: |
           set -o pipefail # a failing pnpm list must fail the job, not test nothing
-          dirs=$(pnpm list -r --depth -1 --json --filter "...[origin/${{ github.base_ref }}]" | jq -r '.[].path')
-          if printf '%s\n' $dirs | grep -qxF "$PWD"; then
+          extra=$(bash .github/scripts/test-set.sh "origin/${{ github.base_ref }}" HEAD) || {
+            echo "::warning::test-set.sh failed, testing every package"; extra=ALL; }
+          if [ "$extra" = ALL ]; then
             dirs=$(pnpm list -r --depth -1 --json | jq -r '.[].path')
+          else
+            args=(--filter "...[origin/${{ github.base_ref }}]")
+            for n in $extra; do args+=(--filter "...$n"); done
+            dirs=$(pnpm list -r --depth -1 --json "${args[@]}" | jq -r '.[].path')
           fi
           for d in $dirs; do
             [ "$d" = "$PWD" ] && continue # workspace root
