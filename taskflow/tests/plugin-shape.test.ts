@@ -215,8 +215,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.0", () => {
-    expect(pkg.version).toBe("3.5.0");
+  test("package.json and plugin.json versions agree and are 3.5.1", () => {
+    expect(pkg.version).toBe("3.5.1");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -725,7 +725,7 @@ describe("ship merge-state remediation wiring", () => {
   });
 
   test("ship script decodes PLUGIN_ROOT and threads the script path into the shipper prompt", () => {
-    expectHas(SHIP, ["PLUGIN_ROOT", "ship-ensure-mergeable.mjs", "created.mergeState"]);
+    expectHas(SHIP, ["PLUGIN_ROOT", "ship-ensure-mergeable.mjs", "created.mergeState", "run it with node, never bash"]);
   });
 
   test("ship script's final ship comment documents the optional mergeState field", () => {
@@ -734,6 +734,13 @@ describe("ship merge-state remediation wiring", () => {
 
   test("shipper references the remediation script, platform merge-state fields, and mergeState return", () => {
     expectHas(`${AGENTS}/shipper.md`, ["ship-ensure-mergeable.mjs", "mergeStateStatus", "detailed_merge_status", "mergeState"]);
+  });
+
+  test("shipper runs the Node mergeability script with node, never bash", () => {
+    expectHas(`${AGENTS}/shipper.md`, ["`node \"<resolved bin path>\" <platform> <branch> <base> <pr-id>`"]);
+    // any shell interpreter before the script path, quoted or not, brings the bug back
+    expect(read(`${AGENTS}/shipper.md`)).not.toMatch(/\b(ba)?sh\s+"?<resolved bin path>/);
+    expectHas(`${BT_WF}/ship.md`, ["`node \"<PLUGIN_ROOT>/bin/ship-ensure-mergeable.mjs\"`"]);
   });
 
   test("build-task injects CLAUDE_PLUGIN_ROOT and passes PLUGIN_ROOT to the delivery workflow", () => {

@@ -66,10 +66,10 @@ Minor findings of the design, spec and implement reviews (all non-blocking):
 - The stage script, `get-environment` and the review skill are documented in `taskflow/CLAUDE.md`, the README, `SKILL.md`, `workflows/review.md` and this page; counts such as "12 agents" are repeated by hand. A test that asserts the counts against the directory would replace the prose.
 - Spec: the draft's `## Task` section is not carried over as its own section (content covered by Keypoints, Goal and the detailed design); a few headings were reworded, no decision changed.
 - build-task `SKILL.md` step 4.3 has one overlong unwrapped line (cosmetic).
-- The ship step of this build stopped at mergeability: the shipper ran `bin/ship-ensure-mergeable.mjs` with `bash`, but it is a Node file (live, taskflow 3.3.0 shipper, 2026-11-28; the PR was created, CI was not watched). Check the shipper's call before the next build-task run.
 
 ## Not verified
 
+- The shipper's `node "<resolved bin path>"` call (3.5.1) has not run in a real Ship yet (docs and plugin-shape tests only); the first build-task run on 3.5.1 settles it.
 - Live check not run in this change: `/taskflow:review-task --spec=<spec> main` on a scratch branch with a fix that contradicts the spec should show the four stages, a spec decide question, a `MODE: "fix"` re-entry after "Fix against the spec" and a report with the `Environment:` line. Record the result and the Claude Code version here when it is run.
 - The same run settles: (a) whether workflow agents can run `simplify`, `code-review` and `ponytail:ponytail-review` through the Skill tool (they may dispatch agents of their own); (b) whether `$.tool.list()` lists `advisor` when the advisor is enabled.
 

@@ -10,7 +10,7 @@ What changed when taskflow moved from kwitsch/claude-plugins (`plugins/taskflow`
 
 ## The merge script: bash to Node
 
-- `bin/ship-ensure-mergeable.sh` became `src/bin/ship-ensure-mergeable.ts`, built to `plugin/bin/ship-ensure-mergeable.mjs` (shebang `#!/usr/bin/env node`, mode 0755), because the preset refuses a plugin without a TypeScript entry and the layout allowlist rejects `bin/*.sh`. The shipper still runs the absolute path the ship workflow builds from `PLUGIN_ROOT`.
+- `bin/ship-ensure-mergeable.sh` became `src/bin/ship-ensure-mergeable.ts`, built to `plugin/bin/ship-ensure-mergeable.mjs` (shebang `#!/usr/bin/env node`, mode 0755), because the preset refuses a plugin without a TypeScript entry and the layout allowlist rejects `bin/*.sh`. The shipper still runs the absolute path the ship workflow builds from `PLUGIN_ROOT`, but the port left its call as `bash <path>`, which fails on the Node file; since 3.5.1 it runs `node "<path>"` (seen live in a 3.3.0 Ship).
 - Same contract: 4 non-empty arguments, `SHIP_MERGE_POLL_RETRIES` (default 3) and `SHIP_MERGE_POLL_INTERVAL` (default 5 s, fractions allowed), exit codes 0/1/64, stderr texts verbatim, one stdout line `mergeState=<clean|unknown|rebased|resolved>`. The usage line names `ship-ensure-mergeable.mjs`; no caller parses it.
 - Deliberate quirk kept: jq's `//` semantics. Unparsable JSON with exit status 0 gives empty fields (jq printed nothing), which classify as `clean` on both platforms; a test pins it. Changing it is a separate behaviour change.
 - No `jq` and no `sleep` binary any more: JSON is parsed in-process and the poll interval sleeps with `Atomics.wait`.
