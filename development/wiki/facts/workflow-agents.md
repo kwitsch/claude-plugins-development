@@ -11,4 +11,4 @@ What a skill does when a Workflow-tool agent runs it: which skills return their 
 
 ## Forked skills and the working tree
 
-- The bundled `code-review`, given a branch target, has `general-purpose` sub-agents (spawn depth 2) that run `git checkout -q --detach <target>` in the shared working tree; HEAD is left detached for the caller, also when the target is the branch already checked out (live 2.1.332, seen in two transcripts and in unexplained reflog checkouts during review runs). A caller that commits afterwards must check `git branch --show-current` first: taskflow's guard is in [review-task.md](../plugins/taskflow/design/review-task.md).
+- The bundled `code-review`, given a branch target, has `general-purpose` sub-agents (spawn depth 2) that run `git checkout -q --detach <target>` in the shared working tree; HEAD is left detached for the caller (live 2.1.332; the evidence and what it does not cover are in [review-task.md](../plugins/taskflow/design/review-task.md)). A caller that commits afterwards must check `git branch --show-current` first: taskflow's guard is in [review-task.md](../plugins/taskflow/design/review-task.md).
