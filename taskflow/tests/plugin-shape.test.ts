@@ -1113,6 +1113,21 @@ describe("review-task wiki page", () => {
     expectHas("development/wiki/plugins/index.md", ["dispatch-task and review-task"]);
     expectLacks("development/wiki/plugins/taskflow/design/workflows.md", ["copies the review engine", "Lean (ponytail) review", "the 15 files"]);
   });
+
+  test("the page records the 3.5.2 decision, the evidence and the narrowed Agent-tool finding; the log has the entry", () => {
+    expectHas(PAGE, [
+      "## Decision (2026-11-28, taskflow 3.5.2; user decision after probes, not a user choice between listed alternatives)",
+      "with a schema 2 of 5 workflow jobs failed",
+      "without a schema 0 of 3 failed",
+      "StructuredOutput",
+      "the schema is the likely cause, not a proven one",
+      "level `medium`",
+      "level `max`",
+      "3.5.2 live check not run in this change (not run)",
+    ]);
+    expectLacks(PAGE, ["cause unknown", "unexplained", "1 in 5", "one in five", "2 in 8", "4 of 4"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.5.2: code-review job answers as JSON text with one re-dispatch", "Source: build-task run, branch feature/fix-review-code-review-job."]);
+  });
 });
 
 describe("spec-task and plan-task documentation", () => {
