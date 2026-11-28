@@ -1199,6 +1199,33 @@ describe("review-task stage script", () => {
     expectHas(`${REVIEW_TASK}/SKILL.md`, ["`git revert --abort`", "allowed-tools: [\"Read\", "]);
   });
 
+  test("the branch guard: organize reports branch, head and tip, the fixer re-attaches before any edit, git switch stays in the fixer prompt", () => {
+    expectHas(F, [
+      "required: [\"treeClean\", \"branch\", \"head\", \"tip\", \"paths\", \"findings\"]",
+      "required: [\"pre\", \"commit\", \"branch\", \"applied\", \"skipped\", \"error\"]",
+      "function organizeBranchError(r, branch) {",
+      "const lossless = r.branch === \"\" && r.head !== \"\" && r.head === r.tip;",
+      "organizeBranchError(r, BRANCH)",
+      "fx.branch !== BRANCH",
+      "git switch ${BRANCH}",
+      "never with \\`-f\\`",
+      "This check comes before any edit",
+    ]);
+    const src = read(F);
+    const fn = src.indexOf("function organizeBranchError");
+    const org = src.indexOf("async function organize(");
+    const call = src.indexOf("organizeBranchError(r, BRANCH)");
+    expect(fn).toBeGreaterThan(-1);
+    expect(fn).toBeLessThan(org);
+    expect(call).toBeGreaterThan(org);
+    expect(call).toBeLessThan(src.indexOf("if (!r.treeClean)"));
+    // `git switch`: once in the header exception comment, twice in the fixer prompt, nowhere else
+    expect(src.match(/git switch/g)).toHaveLength(3);
+    expect(src.slice(0, src.indexOf("export const meta")).match(/git switch/g)).toHaveLength(1);
+    expect(src.slice(src.indexOf("const fixerPrompt"), src.indexOf("const rereviewPrompt")).match(/git switch/g)).toHaveLength(2);
+    expectLacks(F, ["git checkout", "git reset", "git stash"]);
+  });
+
   test("the code-review job runs without a schema, is parsed fail-closed and is dispatched once more unless the first answer is a parsed ok", () => {
     expectHas(F, [
       "function parseReview(text)",
@@ -1254,6 +1281,31 @@ describe("review-task stage script", () => {
     expect((await c.codeReview("p")).findings).toHaveLength(1);
     const d = load(["x", "y"]);
     expect((await d.codeReview("p")).reason).toBe("no parsable report after one retry");
+  });
+
+  test("organizeBranchError: on the branch and detached at the tip go on; another branch and another commit stop; empty values never match", () => {
+    const src = read(F);
+    const body = src.slice(src.indexOf("function organizeBranchError"), src.indexOf("// Dedupe + severity"));
+    const { organizeBranchError } = runInNewContext(`${body}; ({ organizeBranchError })`, {}) as {
+      organizeBranchError: (r: { branch: string; head: string; tip: string }, branch: string) => string;
+    };
+    const B = "feature/x";
+    // on the branch (also with head != tip: the fixer's commits are not this function's concern)
+    expect(organizeBranchError({ branch: B, head: "a1", tip: "a1" }, B)).toBe("");
+    expect(organizeBranchError({ branch: B, head: "b2", tip: "a1" }, B)).toBe("");
+    // detached at exactly the tip: the one lossless state
+    expect(organizeBranchError({ branch: "", head: "a1", tip: "a1" }, B)).toBe("");
+    // another branch
+    const other = organizeBranchError({ branch: "other", head: "a1", tip: "a1" }, B);
+    expect(other).toContain(B);
+    expect(other).toContain("other");
+    // detached at another commit
+    const away = organizeBranchError({ branch: "", head: "b2", tip: "a1" }, B);
+    expect(away).toContain(B);
+    expect(away).toContain("b2");
+    // a failed rev-parse yields empty strings, which never count as a match
+    expect(organizeBranchError({ branch: "", head: "", tip: "" }, B)).not.toBe("");
+    expect(organizeBranchError({ branch: "", head: "a1", tip: "" }, B)).not.toBe("");
   });
 
   test("review.md documents the script contract", () => {

@@ -12,7 +12,7 @@
 //
 // Exits:
 //   'complete' — { status, mode, simplify, reviews, organize, fix, specFindings, simplifySpecConflict }
-//   'error'    — { status, stage: 'args' | 'review' | 'organize', error }
+//   'error'    — { status, stage: 'args' | 'review' | 'organize', error }; stage 'review' also covers HEAD leaving BRANCH
 //
 // Args: { MODE, BASE, BRANCH, LEVEL, SPEC_PATH, ENV, REPO_PATH, FINDINGS }
 //   MODE      — "full" or "fix"
@@ -27,7 +27,8 @@
 // Invocation contract: as the build-task scripts (by name with ONE JSON object
 // as args; fallback `const args = { … }` after the meta block when decodeArgs
 // reports "args global is undefined"). No clock reads, randomness or file
-// writes; commits are the only side effect, never a reset, stash or checkout.
+// writes; commits are the only side effect, never a reset, stash or checkout
+// (one exception: git switch BRANCH when HEAD is detached at the BRANCH tip, fixer only).
 //
 // Models: MODELS below (family aliases only).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -139,9 +140,12 @@ const REVIEW_RESULT = {
 };
 const ORGANIZED = {
   type: "object",
-  required: ["treeClean", "paths", "findings"],
+  required: ["treeClean", "branch", "head", "tip", "paths", "findings"],
   properties: {
     treeClean: { type: "boolean" },
+    branch: { type: "string" },
+    head: { type: "string" },
+    tip: { type: "string" },
     paths: { type: "array", items: { type: "string" } },
     findings: {
       type: "array",
@@ -174,8 +178,8 @@ const SPEC_CHECK = {
 const ID_REASON = { type: "object", required: ["id", "reason"], properties: { id: { type: "string" }, reason: { type: "string" } } };
 const FIX_RESULT = {
   type: "object",
-  required: ["pre", "commit", "applied", "skipped", "error"],
-  properties: { pre: { type: "string" }, commit: { type: "string" }, applied: { type: "array", items: { type: "string" } }, skipped: { type: "array", items: ID_REASON }, error: { type: "string" } },
+  required: ["pre", "commit", "branch", "applied", "skipped", "error"],
+  properties: { pre: { type: "string" }, commit: { type: "string" }, branch: { type: "string" }, applied: { type: "array", items: { type: "string" } }, skipped: { type: "array", items: ID_REASON }, error: { type: "string" } },
 };
 const REREVIEW = {
   type: "object",
@@ -228,7 +232,7 @@ const organizePrompt = (raw) =>
   `${NO_NARRATION}${gmHint("to verify each finding against the code")}
 
 You run the organize job of a branch review on branch ${BRANCH} in ${REPO_PATH} (changes: \`git diff ${BASE}...HEAD\`).
-1. Run \`git status --porcelain\` first. Leave out these paths, which the Simplify stage left uncommitted before any review job ran: ${JSON.stringify(simplifyDirty)}. Any other path listed → treeClean false, paths = those paths, findings [], and stop. Otherwise treeClean true, paths [].
+1. Run \`git status --porcelain\` first. Leave out these paths, which the Simplify stage left uncommitted before any review job ran: ${JSON.stringify(simplifyDirty)}. Any other path listed → treeClean false, paths = those paths, findings [], and stop. Otherwise treeClean true, paths []. Then run \`git branch --show-current\`: its output is branch ("" when HEAD is detached). Then run \`git rev-parse HEAD\` (head) and \`git rev-parse ${BRANCH}\` (tip); "" when a command fails. Never switch branches or change anything, whatever these print. Answer branch, head and tip in every case, also when treeClean is false. Only treeClean false → findings [], and stop.
 2. Merge findings on the same defect (same file and an overlapping cause) into one; sources lists every job (the "source" field) that reported it.
 3. Verify each finding against the code. Set verdict "dismiss" with the reason when it is not a real defect or lies outside the changes of \`git diff ${BASE}...HEAD\`; otherwise verdict "fix" and reason "".
 4. Set severity: critical (breaks behaviour, security or data), major (a real bug or a broken contract), minor (a small defect or a maintainability problem), trivial (style or naming).
@@ -255,10 +259,11 @@ const fixerPrompt = (findings) =>
   `${NO_NARRATION}${gmHint("to find the code the findings point at and its callers")}
 
 You are the fixer for review findings on branch ${BRANCH} in ${REPO_PATH}.
-1. Run \`git rev-parse HEAD\`; its output is pre.
-2. Apply the fix of every finding below, touching only what each fix needs. A finding you cannot apply safely → skip it with the reason. A decision or reason field naming the spec is a conflict the user already decided to override: apply the fix anyway. Never ask the user.
-3. Run \`git status --porcelain\`. Non-empty → \`git add -A\`, then \`git commit -m "Apply review fixes"\` (no Co-Authored-By trailer, no "Generated with" footer); commit = the output of \`git log -1 --format="%h %s"\`. Nothing to commit → commit "". A failing commit → error = git's output verbatim. Never reset, stash or check out anything.
-4. Answer pre, commit, applied (the ids you fixed), skipped ([{id, reason}]) and error ("" when none).
+1. Run \`git branch --show-current\`. When it prints nothing (detached HEAD), run \`git rev-parse HEAD\` and \`git rev-parse ${BRANCH}\`: only when both are equal and not empty run \`git switch ${BRANCH}\` and go on; that \`git switch\` is the only checkout you may run, and never with \`-f\`. Then run \`git branch --show-current\` again; its output is branch. This check comes before any edit. When branch is not ${BRANCH} → edit nothing, apply nothing, commit nothing, answer pre "", commit "", branch (its output), applied [], skipped [], error "HEAD is not on branch ${BRANCH}", and stop.
+2. Run \`git rev-parse HEAD\`; its output is pre.
+3. Apply the fix of every finding below, touching only what each fix needs. A finding you cannot apply safely → skip it with the reason. A decision or reason field naming the spec is a conflict the user already decided to override: apply the fix anyway. Never ask the user.
+4. Run \`git status --porcelain\`. Non-empty → \`git add -A\`, then \`git commit -m "Apply review fixes"\` (no Co-Authored-By trailer, no "Generated with" footer); commit = the output of \`git log -1 --format="%h %s"\`. Nothing to commit → commit "". A failing commit → error = git's output verbatim. Never reset or stash anything, and never check out anything but what step 1 allows.
+5. Answer pre, commit, branch, applied (the ids you fixed), skipped ([{id, reason}]) and error ("" when none).
 Findings (JSON): ${JSON.stringify(findings)}
 ${BASH_SHAPE_HINT}`;
 
@@ -316,10 +321,19 @@ let simplifyDirty = [];
 let nextId = 1;
 const specFindings = [];
 
+// Pure decision on the organize job's branch report: "" = go on, else the error text. HEAD detached at exactly the tip is the one lossless state and does not stop the run (the fixer and the skill re-attach it); empty strings never match.
+function organizeBranchError(r, branch) {
+  const lossless = r.branch === "" && r.head !== "" && r.head === r.tip;
+  if (r.branch === branch || lossless) return "";
+  return "HEAD is not on branch " + branch + " (" + (r.branch ? "it is on " + r.branch : "detached HEAD at " + (r.head || "an unknown commit") + ", not at the tip " + (r.tip || "of the branch")) + "): a review job moved it; nothing was committed, reset or discarded";
+}
+
 // Dedupe + severity over raw findings; returns { fixable } or { stage, error }.
 async function organize(raw, label) {
   const r = await run(organizePrompt(raw), reviewerOpts(label, "Organize", ORGANIZED, MODELS.organizer));
   if (r == null) return { stage: "organize", error: "the organize job returned null twice" };
+  const branchError = organizeBranchError(r, BRANCH);
+  if (branchError) return { stage: "review", error: branchError };
   if (!r.treeClean) return { stage: "review", error: "a review job modified the working tree: " + (r.paths || []).join(", ") };
   const all = (r.findings || []).map((f) => ({ ...f, id: "F" + nextId++ }));
   const fixable = all.filter((f) => f.verdict === "fix").map(({ verdict, reason, ...f }) => f);
@@ -377,8 +391,9 @@ async function fixStage(initial) {
     const skipped = new Map((fx.skipped || []).map((s) => [s.id, s.reason]));
     unresolved.push(...toFix.filter((f) => skipped.has(f.id)).map((f) => unresolvedOf(f, "the fixer skipped it: " + skipped.get(f.id))));
     const attempted = toFix.filter((f) => !skipped.has(f.id));
-    if (fx.error || !fx.commit) {
-      const reason = fx.error ? "the fix commit failed: " + fx.error : "the fixer committed nothing";
+    const off = fx.branch !== BRANCH;
+    if (fx.error || off || !fx.commit) {
+      const reason = fx.error ? "the fix commit failed: " + fx.error : off ? "the fix commit failed: HEAD is not on branch " + BRANCH + " (the fixer reported " + (fx.branch || "no branch") + ")" : "the fixer committed nothing";
       unresolved.push(...attempted.map((f) => unresolvedOf(f, reason)));
       toFix = [];
       break;
