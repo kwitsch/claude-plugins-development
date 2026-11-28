@@ -286,8 +286,9 @@ Every pipeline file is session-only, never a repository file:
       commits each stage's edits and prints `Size:`, the line
       `Review level: <level> (size <X>)` (it owns the size → level table) and
       an `Environment:` line. review-task stopped on an error (branch guard,
-      commit failure, a workflow error), or its report says the code-review
-      job failed → surface its message and stop (no Ship). Then Write `REVIEW_PATH`
+      commit failure, a workflow error), refused with `review-task: HEAD is on
+      ..., not <BRANCH_NAME>` (HEAD off the work branch), or its report says the code-review
+      job failed → surface its message and stop (no `REVIEW_PATH`, no Ship). Then Write `REVIEW_PATH`
       (English) with the Write tool:
       `{"size": "<SIZE>", "level": "<level>", "commits": ["<hash> <subject>", ...], "summary": "<stage summary from the report, incl. unresolved findings and the spec decisions>"}`
       — `commits` from the report's `git log --oneline` list. When
