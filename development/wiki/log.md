@@ -298,3 +298,7 @@ Source: user decision 2026-11-20 (task spec), PR stacked on `feature/tsdown-plug
 ## [2026-11-28] ingest | taskflow 3.4.0: review-task stage workflow and get-environment
 
 - `plugins/taskflow/design/review-task.md` rewritten: the four-stage `review-task-stages` script and why (the 3.0.0 "SKILL.md only" choice and its rejected option D are superseded), alternatives A-C, spec decisions through `decide`, the `get-environment` detection sources and the captured `coderabbit usage --agent` shape, the rewritten accepted losses and the live check that is still open. `design/decide.md` names review-task's own decision point; `plugins/taskflow/index.md` updated. Source: headless build-task spec, branch `feature/review-task-spec-workflow`.
+
+## [2026-11-28] ingest | taskflow 3.4.0: open review findings and minor findings
+
+- `plugins/taskflow/design/review-task.md`: new section "Open findings of the 3.4.0 build (not fixed)" with the findings the build's code-review left open (branch-reviewer without `Agent`, dirty-tree abort, out-of-frame probes, CodeRabbit CLI permission behaviour, `--spec` paths with spaces, revert ordering), the kept departures from the spec (decide `reversal-17c003b`), the minor design, spec and implement findings and the shipper's `bash` call of the Node mergeability script. Source: headless build-task run, PR #160.
