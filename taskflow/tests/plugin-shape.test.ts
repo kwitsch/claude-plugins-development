@@ -1160,7 +1160,7 @@ describe("review-task wiki page", () => {
       "code-review's general-purpose sub-agents can detach HEAD during the Review stage",
       "git checkout -q --detach <target>",
       "Since 3.5.4 a HEAD detached at exactly the branch tip is re-attached",
-      "The skill text (steps 8a, 10a, 11) is not run.",
+      "Not run: the skill text (steps 8a, 9, 10a, 11, 12).",
       "before the run (and, since 3.5.4, stops or re-attaches when HEAD leaves the branch during it)",
     ]);
     expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.5.4: review-task re-attaches a tip-detached HEAD and stops on any other moved HEAD"]);
