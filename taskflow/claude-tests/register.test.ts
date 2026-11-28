@@ -1,13 +1,15 @@
 // Runs under `claude plugin test` via development/scripts/plugin-test.ts (`pnpm --filter taskflow test:plugin`), on a temp
 // copy of the built plugin/. Imports the engine's own kit, not vitest (development/wiki/decisions/test-layers.md).
-// Covers what only the built register.js shows: it loads and passes the static check, session.start registers the tool,
-// tool.call answers it through jev-api's tool and through the model. jev-api and the model are stubs.
+// Covers what only the built register.js shows: it loads and passes the static check, session.start registers both
+// tools, tool.call answers size-task through jev-api's tool and through the model, and get-environment with its five
+// flags. jev-api, the model, the tool list, the files and the CLI are stubs.
 import { expect, mock, test } from "claude-code/testing";
 
 /** The test's `on`, taken from the kit's own types. */
 type On = Parameters<typeof mock.clock>[0];
 
 const SIZE_TASK = "mcp__taskflow__size-task";
+const GET_ENVIRONMENT = "mcp__taskflow__get-environment";
 const JEV_REQUEST = "mcp__jev-api__request";
 
 /** jev-api's result text for one choice answer. */
@@ -38,13 +40,20 @@ function world(on: On, jev: string, model = "L") {
   on("tool.call", (_$, e) => ({ result: e.tool === JEV_REQUEST ? jev : "tool output" }));
   // allow, not ask: a test's own $.tool.call passes tool.check first, and ask denies it (no user to ask)
   on("tool.check", () => ({ decision: "allow" }));
+  on("tool.list", () => ({ value: [{ name: "advisor", description: "", mcp: false }] }));
+  on("env.get", (_$, e) => ({ value: String(e.name) === "HOME" ? "/home/u" : undefined }));
+  on("session.cwd", () => ({ value: "/proj" }));
+  on("fs.exists", () => ({ value: false }));
+  on("fs.read", () => ({ deny: "ENOENT" }));
+  on("fs.stat", () => ({ deny: "ENOENT" }));
+  on("process.run", () => ({ value: { exitCode: 1, stdout: "", stderr: "" } }));
   return { registered, models };
 }
 
-test("the built mod loads and session.start registers the size-task tool (session.start)", async ($, on) => {
+test("the built mod loads and session.start registers size-task and get-environment (session.start)", async ($, on) => {
   const { registered } = world(on, answer("M", 0.9));
   await $.session.start({ source: "startup", cwd: "/proj" });
-  expect(registered).toEqual(["size-task"]);
+  expect(registered).toEqual(["size-task", "get-environment"]);
 });
 
 test("a confident jev-api answer is the size, the model is not asked (tool.call)", async ($, on) => {
@@ -68,6 +77,17 @@ test("an invalid call is refused (tool.call)", async ($, on) => {
   world(on, answer("S", 0.9));
   await $.session.start({ source: "startup", cwd: "/proj" });
   expect(JSON.stringify(await $.tool.call({ tool: SIZE_TASK, task: " " }))).toContain("size-task: task must be a non-blank string");
+});
+
+test("get-environment answers one JSON object of exactly the five booleans (tool.call)", async ($, on) => {
+  world(on, answer("S", 0.9));
+  await $.session.start({ source: "startup", cwd: "/proj" });
+  const r = (await $.tool.call({ tool: GET_ENVIRONMENT })) as { result?: string; deny?: string };
+  expect(r.deny).toBeUndefined();
+  const env = JSON.parse(String(r.result)) as Record<string, unknown>;
+  expect(Object.keys(env).sort()).toEqual(["advisor", "coderabbit", "graphmind", "jevApi", "ponytail"]);
+  for (const v of Object.values(env)) expect(typeof v).toBe("boolean");
+  expect(env).toEqual({ jevApi: false, advisor: true, graphmind: false, ponytail: false, coderabbit: false });
 });
 
 test("a call of another tool passes through the built mod unchanged (tool.call)", async ($, on) => {
