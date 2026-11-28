@@ -314,3 +314,7 @@ Source: user decision 2026-11-20 (task spec), PR stacked on `feature/tsdown-plug
 ## [2026-11-28] ingest | taskflow 3.5.2: code-review job answers as JSON text with one re-dispatch
 
 - `plugins/taskflow/design/review-task.md`: new 3.5.2 decision (review-task run 1: the forked `code-review` skill returned only "Skill execution completed" in a schema'd workflow job; probes live 2.1.332: with a schema 2 of 6 workflow jobs failed with the fork calling `StructuredOutput`, without a schema 0 of 10 failed; the schema is the likely cause, not a proven one), the code-review job now runs schema-less, is parsed fail-closed and dispatched once more unless its first answer is a parsed `ok`; the Agent-tool open finding narrowed (level `medium` worked, level `max` untested); the 3.5.2 live check recorded as not run. Source: build-task run, branch feature/fix-review-code-review-job.
+
+## [2026-11-28] ingest | taskflow 3.5.3: build-task and dispatch-task read the task text from $ARGUMENTS
+
+- `plugins/taskflow/design/dispatch-task.md`: new bullet. build-task and dispatch-task declared `arguments: task_description`, which binds only the first word (live 2.1.332, taskflow 3.5.0: `--headless` rendered as the task text); both skills now read `$ARGUMENTS` (once each) like design-task; tests pin the absent key. Source: user report, branch `feature/fix-skill-named-arguments`.
