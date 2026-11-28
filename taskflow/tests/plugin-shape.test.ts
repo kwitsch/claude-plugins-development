@@ -324,6 +324,14 @@ describe("build-task skill", () => {
     // AskUserQuestion survives only in allowed-tools, the description and the never-call sentence
     for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) expect(l).toMatch(/^allowed-tools:|decide skill \(AskUserQuestion|never call `AskUserQuestion` directly/);
   });
+
+  test("build-task takes the task text from $ARGUMENTS, not a named argument", () => {
+    const fm = /^---\r?\n[\s\S]*?\r?\n---/.exec(read(F))?.[0] ?? "";
+    expect(fm.length).toBeGreaterThan(0);
+    expect(fm).not.toMatch(/^arguments:/m);
+    expect(read(F)).not.toContain("$task_description");
+    expect(read(F).split("$ARGUMENTS")).toHaveLength(2); // exactly one occurrence
+  });
 });
 
 describe("workflows/", () => {
