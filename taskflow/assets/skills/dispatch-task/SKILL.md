@@ -101,8 +101,8 @@ Never guess a task.
    so two same-second dispatches of the same task still get distinct names. The prompt is
    read back with direct command substitution — no temp file, so a dispatch that fails
    under `set -e` leaves nothing on disk to leak. The payload's actual task instruction is
-   exactly `/taskflow:build-task --skip-branch-check <task text>`: that skill takes the whole
-   remainder of the line (after the flag) as its task text, verbatim, and —
+   exactly `/taskflow:build-task --skip-branch-check <task text>`: that skill takes what
+   remains of the line, after its own leading flags, as its task text, and —
    because `--skip-branch-check` is passed — skips its own step 1 branch check entirely,
    trusting the `feature/<slug>` branch this skill just cut rather than re-deriving or
    comparing it. On failure (name collision, invalid `--model`/`--effort` value,
