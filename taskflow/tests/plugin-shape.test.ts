@@ -215,8 +215,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.3.0", () => {
-    expect(pkg.version).toBe("3.3.0");
+  test("package.json and plugin.json versions agree and are 3.4.0", () => {
+    expect(pkg.version).toBe("3.4.0");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -1098,6 +1098,9 @@ describe("review-task wiki page", () => {
 
   test("the wiki records why review-task replaced the review engine and its size → level table", () => {
     expectHas(PAGE, ["# review-task", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "never `max`", "`REVIEW_PATH`", "## Accepted losses"]);
+    expectHas(PAGE, ["review-task-stages", "## get-environment", "## Not verified", "superseded", "(A) everything inline in SKILL.md", "coderabbit-usage.json"]);
+    expectHas("development/wiki/plugins/taskflow/design/decide.md", ["review-task's own decision point"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.4.0: review-task stage workflow and get-environment"]);
     expectHas("development/wiki/plugins/taskflow/index.md", ["(design/review-task.md)"]);
     expectHas("development/wiki/plugins/index.md", ["dispatch-task and review-task"]);
     expectLacks("development/wiki/plugins/taskflow/design/workflows.md", ["copies the review engine", "Lean (ponytail) review", "the 15 files"]);
