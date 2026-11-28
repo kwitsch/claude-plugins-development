@@ -547,11 +547,19 @@ describe("dispatch-task skill", () => {
     expect(nonEmpty(F)).toBe(true);
   });
 
-  test("dispatch-task frontmatter declares name, arguments and the minimal allowed-tools", () => {
+  test("dispatch-task frontmatter declares name and the minimal allowed-tools", () => {
     const fm = /^---\r?\n[\s\S]*?\r?\n---/.exec(read(F))?.[0] ?? "";
     expect(fm.length).toBeGreaterThan(0);
-    for (const p of ["name: dispatch-task", "arguments: task_description", "\"Bash\"", "\"AskUserQuestion\""]) expect(fm, p).toContain(p);
+    for (const p of ["name: dispatch-task", "\"Bash\"", "\"AskUserQuestion\""]) expect(fm, p).toContain(p);
     for (const p of ["\"Agent\"", "\"Skill\"", "\"Bash(git:*)\"", "TaskCreate"]) expect(fm, p).not.toContain(p);
+  });
+
+  test("dispatch-task takes the task text from $ARGUMENTS, not a named argument", () => {
+    const fm = /^---\r?\n[\s\S]*?\r?\n---/.exec(read(F))?.[0] ?? "";
+    expect(fm.length).toBeGreaterThan(0);
+    expect(fm).not.toMatch(/^arguments:/m);
+    expect(read(F)).not.toContain("$task_description");
+    expect(read(F).split("$ARGUMENTS")).toHaveLength(2); // exactly one occurrence
   });
 
   test("dispatch-task is user-only (disable-model-invocation: true)", () => {
