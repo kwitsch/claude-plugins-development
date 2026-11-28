@@ -29,6 +29,6 @@ Why build-task's explore, size, design and intent steps became the internal `des
 
 ## Not verified
 
-- That a workflow subagent reaches the plugin-registered `mcp__taskflow__size-task` (docs; precedent: the planner calls `mcp__jev-api__request` inside `build-task-plan.workflow.js`). If it does not, the printed `Size:` line shows `own reasoning`.
-- That the Agent tool's `effort` parameter is honoured for the direct designer dispatch (docs; the workflow `agent()` option of the same name is documented in the workflow-authoring reference).
-- Manual check: one `/taskflow:build-task --headless` run, then confirm the `Size:` line, design-task's `RESULT:` line and its `Decided ...` lines in build-task's report.
+- Answered live (2.1.332, 2026-11-28, installed taskflow 3.5.0, headless build-task with the advisor): a workflow subagent reaches the plugin-registered `mcp__taskflow__size-task`. Size lines: five `M` (jev-api, probability 0.61 to 0.79) and one `L` (probability 0.66). Without the tool the `Size:` line shows `own reasoning` (docs).
+- That the Agent tool's `effort` parameter is honoured for the direct designer dispatch (docs, not run live; the workflow `agent()` option of the same name is documented in the workflow-authoring reference).
+- Answered live (2.1.332, 2026-11-28): the Skill tool loaded design-task and decide in run 1 (build-task → design-task → decide); later decisions followed the loaded text, each answered by the advisor, and decisions with free-text answers worked (see [decide.md](decide.md)). All three headless re-runs were used once (run 2), and the cap's `design-task:` stop line did not fire. A false negative of the `explore-scribe` agent (lens footers listed as missing although the file had all of them) blocked the Explore stage once, on the first try and the retry (live 2.1.332; open finding in [review-task.md](review-task.md)).

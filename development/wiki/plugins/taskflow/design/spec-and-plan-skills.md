@@ -35,5 +35,5 @@ Why build-task runs its spec step and its plan step through the internal `spec-t
 
 ## Not verified
 
-- Three-level nesting of inline skills (build-task → spec-task/plan-task → decide through the Skill tool) has not been run live. review-task already calls decide from inside build-task (two levels). Manual check: one `/taskflow:build-task --headless` run at size L, then confirm that the spec-task and plan-task `Decided ...` lines and `RESULT:` lines reach build-task's report.
+- spec-task and plan-task ran through the Skill tool once (run 1, size M; live 2.1.332, 2026-11-28, installed taskflow 3.5.0, headless build-task with the advisor): neither calls decide at size M, and both `RESULT:` lines reached build-task. Later runs ran the `build-task-spec` and `build-task-plan` scripts directly, not through the skills. No `conflict` or `rounds_exhausted` return occurred, so the resume paths did not run (not run).
 - A reviewer may label a plain gap as `conflict`. That costs one extra decide call and loses no data. Not measured.
