@@ -1217,6 +1217,14 @@ describe("review-task wiki page", () => {
     expectHas("development/wiki/facts/mods-engine-tools.md", ["taskflow 3.5.6 dropped the key"]);
     expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.6: review commit check, ponytail skip, branch-keyed test evidence, get-environment without advisor"]);
   });
+
+  test("the page records the 3.5.7 check-file fix and drops the explore-scribe open finding; design-task, workflows and the log follow", () => {
+    expectHas(PAGE, ["## Fixed in 3.5.7 (2026-11-29)", "`mcp__taskflow__check-file`", "A tool answer is final", "used when the engine returns it", "read-then-check", "result-files check (`check-file`, `test -s` fallback)"]);
+    expectLacks(PAGE, ["Candidate: give it `Grep`, or check the footers in the script instead of in the agent."]);
+    expectHas("development/wiki/plugins/taskflow/design/design-task.md", ["fixed in 3.5.7"]);
+    expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["Since taskflow 3.5.7 the scribes take"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.7: check-file tool replaces the scribes' read-back"]);
+  });
 });
 
 describe("spec-task and plan-task documentation", () => {
