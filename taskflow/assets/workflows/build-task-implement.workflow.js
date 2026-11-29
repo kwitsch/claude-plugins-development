@@ -86,7 +86,7 @@ for (const [k, v] of [["PLAN_PATH", PLAN_PATH], ["IMPLEMENT_PATH", IMPLEMENT_PAT
 
 // Fixed roles; the per-task implementer/reviewer scale with the task's complexity.
 // Tool availability is detected once in build-task/SKILL.md and threaded in
-// (.claude/rules/script-authoring.md §4); a hint is appended only when it was found.
+// (taskflow/.claude/rules/workflows.md, "Conditional graphmind path"); a hint is appended only when it was found.
 const REPO = typeof A.REPO_PATH === "string" ? A.REPO_PATH.trim() : "";
 const wantGraphmind = A.GRAPHMIND_AVAILABLE === true || A.GRAPHMIND_AVAILABLE === "true";
 const USE_GRAPHMIND = wantGraphmind && REPO.startsWith("/");
