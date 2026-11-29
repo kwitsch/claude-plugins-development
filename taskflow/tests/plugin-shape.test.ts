@@ -645,8 +645,11 @@ describe("review-task skill", () => {
   });
 
   test("review-task parses --size and --spec, sizes itself, maps size to level, reads the environment and runs the stage workflow by name", () => {
-    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, advisor <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
-    expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes"]);
+    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>", "object of four booleans, `jevApi`, `graphmind`, `ponytail` and", "all four `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
+    expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes", "advisor"]);
+    expectLacks(`${REVIEW_TASK}/workflows/review.md`, ["advisor"]);
+    expectLacks(`${WORKFLOWS}/review-task-stages.workflow.js`, ["advisor"]);
+    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of four booleans: `jevApi` (jev-api's `request` tool is listed), `graphmind`"]);
     const size = read(F).indexOf("then the `--size=<v>` token");
     expect(size).toBeGreaterThan(-1);
     expect(size).toBeLessThan(read(F).indexOf("then the `--spec=<path>` token"));

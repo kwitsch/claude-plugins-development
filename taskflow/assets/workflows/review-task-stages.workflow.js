@@ -20,7 +20,7 @@
 //   BRANCH    — current branch (`git branch --show-current`)
 //   LEVEL     — code-review level: medium | high | xhigh | max
 //   SPEC_PATH — absolute spec path, or "" (no spec check)
-//   ENV       — the get-environment object { jevApi, advisor, graphmind, ponytail, coderabbit }
+//   ENV       — the get-environment object { jevApi, graphmind, ponytail, coderabbit }
 //   REPO_PATH — absolute repository root (`git rev-parse --show-toplevel`)
 //   FINDINGS  — MODE "fix" only: non-empty array of finding objects as a full run returned them
 //
