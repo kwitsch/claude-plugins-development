@@ -24,9 +24,9 @@
 //   BRANCH_NAME    — current work branch (`git branch --show-current`)
 //   BASE_BRANCH    — branch the work branch was cut from (default 'main')
 //   PLUGIN_ROOT    — absolute plugin root (build-task passes its substituted
-//                    plugin root); used to build the ship-ensure-mergeable.mjs
-//                    path handed to shipper. Absent → shipper skips
-//                    remediation and reports mergeState 'unknown'.
+//                    plugin root); used to build the bin/ship-pr.mjs path
+//                    handed to shipper. Empty or unresolved → ship 'blocked'
+//                    before the shipper runs (nothing is pushed).
 //
 // Invocation contract:
 //   - PRIMARY: the plugin workflow `build-task-ship` (by name, namespaced by the plugin, args)
@@ -105,7 +105,7 @@ const gmHint = (purpose, project) =>
 
 const MODELS = {
   prAuthor: "haiku", // faithful writing from structured inputs + repo template
-  shipper: "haiku", // pure git/gh/glab procedure (merger analogue)
+  shipper: "haiku", // writes the title file, runs bin/ship-pr.mjs once
   ciMonitor: "haiku", // bounded poll + classification, read-only
   ciFixer: "sonnet", // diagnose + fix: judgment/coding, CI as the only safety net
 };
@@ -125,6 +125,7 @@ const FILES_CHECK = {
   required: ["ok"],
   properties: { ok: { type: "boolean" }, detail: { type: "string" } },
 };
+// platform is required for created/updated: enforced after the call (no conditional schema).
 const SHIP_RESULT = {
   type: "object",
   required: ["status"],
@@ -231,28 +232,31 @@ if (prText === null && filesOk) {
 
 if (!prText) {
   ship = { status: "blocked", detail: filesOk ? "pr-author returned null twice" : "implement/review result file missing or empty" + (filesCheck && filesCheck.detail ? ": " + filesCheck.detail : "") };
+} else if (!PLUGIN_ROOT) {
+  ship = { status: "blocked", detail: "PLUGIN_ROOT is empty or unresolved, so bin/ship-pr.mjs cannot be located; nothing was pushed. Re-run build-task so it passes the plugin root (PR/MR body kept at " + prText.bodyPath + ")" };
 } else {
   const created = await agent(
     "Ship branch "
       + BRANCH_NAME
       + " to base "
       + BASE_BRANCH
-      + " (procedure, platform\n"
-      + "detection, create-or-update, mergeability check, and hard limits per your role definition).\n"
+      + " per your role definition.\n"
       + "PR/MR title: "
       + prText.title
       + "\n"
       + "PR/MR body file (absolute path, already written): "
       + prText.bodyPath
       + "\n"
-      + "Mergeability script (absolute path): "
-      + (PLUGIN_ROOT ? PLUGIN_ROOT + "/bin/ship-ensure-mergeable.mjs (a Node file: run it with node, never bash)" : "(none — skip the mergeability step and report mergeState 'unknown')")
-      + "\n"
+      + "ship-pr script (absolute path): "
+      + PLUGIN_ROOT
+      + "/bin/ship-pr.mjs (a Node file: run it with node, never bash)\n"
       + "Structured output only.",
     { label: "ship", phase: "Ship", schema: SHIP_RESULT, model: MODELS.shipper, agentType: "taskflow:shipper" },
   );
   if (!created || created.status === "blocked") {
     ship = { status: "blocked", detail: created ? created.detail : "shipper returned null" };
+  } else if (created.platform !== "github" && created.platform !== "gitlab") {
+    ship = { status: "blocked", detail: "shipper returned " + created.status + " without platform (PR/MR: " + (created.url ?? "unknown") + ")" };
   } else {
     ship = { status: "shipped", url: created.url, platform: created.platform, prAction: created.status, mergeState: created.mergeState, ci: { status: "unknown", monitorRounds: 0, fixRounds: 0 } };
     let rerunTried = false;

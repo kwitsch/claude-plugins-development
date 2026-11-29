@@ -81,7 +81,7 @@ Plugin root: ${CLAUDE_PLUGIN_ROOT}
 Capture the `Plugin root:` value above and pass it to the ship script
 as `PLUGIN_ROOT` (step 4.4) — agents cannot read `$CLAUDE_PLUGIN_ROOT` inside a
 Bash-tool subprocess, so the script builds the absolute
-`bin/ship-ensure-mergeable.mjs` path from it and hands it to shipper. This is
+`bin/ship-pr.mjs` path from it and hands it to shipper. This is
 a plain **pre-injection text substitution** (the same mechanism as
 `${CLAUDE_SKILL_DIR}`) — resolved
 before this skill body is even sent to you, no shell command runs. **Do NOT
@@ -93,8 +93,8 @@ mention executes exactly like the real thing). A worktree-isolated
 `dispatch-task` run (launched with `claude --worktree ... --bg`) refuses any
 load-time injection before this skill's first step runs. Empty (loaded outside any
 plugin context, or an unresolved literal `${CLAUDE_PLUGIN_ROOT}` token) →
-pass it through unchanged; shipper degrades to `mergeState: 'unknown'` and
-skips remediation (the CI watch still runs).
+pass it through unchanged; the ship script then returns `ship.status:
+'blocked'` with a detail before the shipper runs, and nothing is pushed.
 
 The scripts live in the plugin root `workflows/` directory as
 `build-task-design`, `build-task-spec`, `build-task-plan`,
