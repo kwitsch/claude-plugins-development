@@ -1,22 +1,29 @@
 /**
  * Claude Code function-hooks module of taskflow: registers the tools `size-task` (`mcp__taskflow__size-task`), which
- * bundles the size step of `build-task`, and `get-environment` (`mcp__taskflow__get-environment`), which reports the
- * optional helpers review-task can use. size-task input: the task text and optional subsystem lines; output: the size
+ * bundles the size step of `build-task`, `get-environment` (`mcp__taskflow__get-environment`), which reports the
+ * optional helpers review-task can use, and `check-file` (`mcp__taskflow__check-file`), which reports metadata of one
+ * file for the pipeline's file checks. size-task input: the task text and optional subsystem lines; output: the size
  * letter (`S`, `M`, `L`, `XL`) first, then where it came from. get-environment: no input; output: one JSON object of
- * the four booleans `jevApi`, `graphmind`, `ponytail`, `coderabbit`.
+ * the four booleans `jevApi`, `graphmind`, `ponytail`, `coderabbit`. check-file input: an absolute `path` and optional
+ * `lenses`; output: one JSON object `{exists, bytes, lensHeaders, lensFooters}`, never file content.
  *
  * @remarks
  * size-task order: jev-api's `request` tool (the calibrated `choice` question, taken at `probabilities[choice] >= 0.5`),
  * then a plain model call with the same descriptions, then jev-api's unsure answer after all; a refusal only when
  * nothing answered. get-environment runs its probes (tool list, `enabledPlugins` settings, CodeRabbit CLI) in
- * parallel, each bounded by {@link PROBE_MS} and failing to `false`; nothing is cached. A tool call registers only its
- * own tool. No engine type import: `types.ts` types the used `$` members structurally. Only this file uses `$`; the
- * size wording, threshold and answer reading (`size.ts`) and the environment rules (`environment.ts`) are pure. Built
- * to `plugin/hooks/register.js` (compressed, never mangled).
+ * parallel, each bounded by {@link PROBE_MS} and failing to `false`; nothing is cached. check-file runs one probe
+ * (exists, stat, read) bounded by {@link PROBE_MS}; the stat size is checked against the 8 MiB cap before the read, and
+ * only when the engine gives no numeric size is the read text checked instead. All three tools run without a
+ * permission check. A tool call registers only its own tool. No engine type import: `types.ts` types the used `$`
+ * members structurally. Only this file uses `$`; the size wording, threshold and answer reading (`size.ts`), the
+ * environment rules (`environment.ts`) and the file-check input, byte count and lens lines (`check-file.ts`) are pure.
+ * Built to `plugin/hooks/register.js` (compressed, never mangled).
  *
  * @packageDocumentation
  */
 
+import { lensLines, MAX_READ_BYTES, parseCheckInput, utf8Bytes } from "./check-file.js";
+import type { FileCheck } from "./check-file.js";
 import { binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.js";
 import type { Environment } from "./environment.js";
 import { FALLBACK_MODEL, MIN_PROBABILITY, MODEL_SYSTEM, modelPrompt, parseInput, QUESTION, readAnswer, readModelSize, textOf } from "./size.js";
@@ -75,6 +82,27 @@ const ENV_SPEC: ToolSpec = {
   isDeferred: true,
   inputSchema: { type: "object", properties: {}, required: [] },
 };
+
+/** The bare name of the file-check tool. */
+const CHECK_TOOL = "check-file";
+
+/** The full name the engine gives the file-check tool. */
+const CHECK_FULL = `mcp__taskflow__${CHECK_TOOL}`;
+
+/** What `$.tool.register` gets for the file-check tool: deferred, `path` required. */
+const CHECK_SPEC: ToolSpec = {
+  name: CHECK_TOOL,
+  description: "Reports metadata of one file for taskflow's pipeline checks: whether it exists, its size in UTF-8 bytes and, with lenses: true, the names of its '## Lens: <name>' headers and '_End of lens: <name>_' footers. Never returns file content.",
+  isDeferred: true,
+  inputSchema: {
+    type: "object",
+    properties: { path: { type: "string", description: "Absolute file path." }, lenses: { type: "boolean", description: "Also list lens header and footer names." } },
+    required: ["path"],
+  },
+};
+
+/** The refusal reason for a file over the size cap when lenses are asked for. */
+const OVER_CAP = "file over the 8 MiB cap";
 
 /** The registration state of one tool of one module instance. */
 type RegState = {
@@ -291,6 +319,40 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
 }
 
 /**
+ * Answers `check-file`: validates the input, then runs one probe bounded by {@link PROBE_MS}: exists, stat (kind and
+ * the size cap before any read), read, byte count and lens lines.
+ *
+ * @param $ - The engine.
+ * @param input - The `tool.call` event, read as the tool input.
+ * @param next - The rest of the chain; only its abort signal is read.
+ * @returns The {@link FileCheck} as JSON, or a refusal naming the reason.
+ */
+async function answerCheckFile($: Engine, input: Record<string, unknown>, next: { readonly signal: AbortSignal }): Promise<{ result: string } | { deny: string }> {
+  const parsed = parseCheckInput(input);
+  if ("error" in parsed) return { deny: `${CHECK_TOOL}: ${parsed.error}` };
+  const { path, lenses } = parsed;
+  const none = { lensHeaders: [], lensFooters: [] };
+  // The .catch turns a rejection into an error answer, so one that arrives after the timeout is never unhandled.
+  const probe = (async (): Promise<FileCheck | { error: string }> => {
+    if (!(await $.fs.exists(path))) return { exists: false, bytes: 0, ...none };
+    const st = await $.fs.stat(path);
+    if (st.kind !== "file") return { error: `${JSON.stringify(path)} is not a file` };
+    // The engine may omit the size at runtime: without a finite number the read-then-check below is the cap.
+    const size: unknown = st.size;
+    if (typeof size === "number" && Number.isFinite(size) && size > MAX_READ_BYTES) return lenses ? { error: OVER_CAP } : { exists: true, bytes: size, ...none };
+    const text = await $.fs.read(path);
+    const bytes = utf8Bytes(text);
+    if (lenses && bytes > MAX_READ_BYTES) return { error: OVER_CAP };
+    return { exists: true, bytes, ...(lenses ? lensLines(text) : none) };
+  })().catch((err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }));
+  const r = await within($, PROBE_MS, probe, undefined);
+  if (next.signal.aborted) return { deny: `${CHECK_TOOL}: the call was abandoned` };
+  if (r === undefined) return { deny: `${CHECK_TOOL}: the file check timed out` };
+  if ("error" in r) return { deny: `${CHECK_TOOL}: ${r.error}` };
+  return { result: JSON.stringify(r) };
+}
+
+/**
  * Registers the module's hooks.
  *
  * @param on - The engine's hook registrar.
@@ -298,9 +360,10 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
 export function register(on: On): void {
   const sizeSt = freshState(FULL);
   const envSt = freshState(ENV_FULL);
+  const checkSt = freshState(CHECK_FULL);
   on("session.start", async function onSessionStart($, e, next) {
-    // Both registrations start before either is awaited, size-task's first.
-    await Promise.all([ensureTool($, sizeSt, SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, envSt, ENV_SPEC, 5 * REGISTER_WAIT_MS)]);
+    // All three registrations start before any is awaited, size-task's first.
+    await Promise.all([ensureTool($, sizeSt, SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, envSt, ENV_SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, checkSt, CHECK_SPEC, 5 * REGISTER_WAIT_MS)]);
     return next(e);
   });
   on("tool.call", async function onToolCall($, e, next) {
@@ -311,6 +374,15 @@ export function register(on: On): void {
         return await answerEnvironment($, next);
       } catch (err) {
         return { deny: `${ENV_TOOL}: ${err instanceof Error ? err.message : String(err)}` };
+      }
+    }
+    if (checkSt.names.has(e.tool)) {
+      // Answered on every path, a throw too: a registered tool that no hook answers fails.
+      try {
+        if (!checkSt.registered) await ensureTool($, checkSt, CHECK_SPEC, REGISTER_WAIT_MS);
+        return await answerCheckFile($, e, next);
+      } catch (err) {
+        return { deny: `${CHECK_TOOL}: ${err instanceof Error ? err.message : String(err)}` };
       }
     }
     if (!sizeSt.names.has(e.tool)) return next(e);
