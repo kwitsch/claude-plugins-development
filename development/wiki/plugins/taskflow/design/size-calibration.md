@@ -36,7 +36,7 @@ The residual fallback (about 9%) are the cases the model cannot tell apart from 
 
 - One machine, one endpoint, one day. Labels from diffs are noisy for borderline tasks; the 80 tasks are this repository's, in English and German, a handful of types. Another repository's tasks may sit differently.
 - The Haiku fallback was measured separately (see below); its numbers are a `claude -p` stand-in for the engine's `$.model.complete`, one run per row, Haiku not checked for repeat spread.
-- The planner's and ci-monitor's hints still use `confidence >= 0.6` on a `score` and a `choice` question; their accept rates were not measured.
+- The planner's hint reads a `choice` question since taskflow 3.5.9 and the CI hint reads `probabilities[choice]`; neither's accept rate was measured, see [jev-hints](jev-hints.md).
 
 ## Haiku fallback (no Jev configured)
 

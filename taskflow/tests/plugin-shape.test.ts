@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.8", () => {
-    expect(pkg.version).toBe("3.5.8");
+  test("package.json and plugin.json versions agree and are 3.5.9", () => {
+    expect(pkg.version).toBe("3.5.9");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -1527,5 +1527,122 @@ describe("review-task stage workflow and get-environment documentation", () => {
 
   test("the workflow rule covers the stage script's models and the ENV arg", () => {
     expectHas(WF_RULE, ["review-task-stages.workflow.js", "`get-environment`", "passes it as `ENV`", "`taskflow:branch-reviewer`", "every fixed role in a build-task script's `MODELS`"]);
+  });
+});
+
+describe("jev-api hints: planner (taskflow 3.5.9)", () => {
+  const F = `${WORKFLOWS}/build-task-plan.workflow.js`;
+
+  test("the planner hint is a choice question over trivial/standard/complex, read at probabilities[choice] >= 0.5", () => {
+    expectHas(F, ["\"type\": \"choice\"", "probabilities[choice] >= 0.5", "not measured for complexity", "\"trivial\": \"one small mechanical edit in one place", "pick the larger one", "never use it"]);
+    expectLacks(F, ["\"type\": \"score\"", "confidence >= 0.6", "difficulty", "classifyPrompt", "PINNED_OPUS", "tasks.length > 4"]);
+  });
+
+  test("plan.md documents the choice question and the 0.5 bar", () => {
+    expectHas(PLAN_REF, ["probabilities[choice] >= 0.5", "not measured for complexity"]);
+    expectLacks(PLAN_REF, ["confidence >= 0.6", "`score` question"]);
+  });
+});
+
+describe("jev-api hints: CI (taskflow 3.5.9)", () => {
+  const F = `${WORKFLOWS}/build-task-ship.workflow.js`;
+
+  test("one jev hint, for ci-monitor only: two options, probabilities[choice], the fields set only from jev-api's answer", () => {
+    expectHas(F, [
+      "cause: { enum: [\"flaky-infra\", \"code-caused\"] }",
+      "causeProbability: { type: \"number\" }",
+      "required: [\"name\"]",
+      "const RERUN_MIN_PROBABILITY = 0.7;",
+      "function rerunSignal",
+      "NOT calibrated",
+      "A rerun was ALREADY tried",
+      "probabilities[choice]",
+      "never from your own judgment",
+      "\"flaky-infra\": \"transient or infrastructure failure, a rerun may pass\"",
+      "\"code-caused\": \"the branch's change breaks it\"",
+      "const MAX_CI_MONITOR_ROUNDS = 6;",
+      "const MAX_CI_FIX_ROUNDS = 2;",
+      "ciFixer: \"sonnet\"",
+    ]);
+    expectLacks(F, ["base-broken", "confidence >= 0.6", "jevAsk", "jevHintMonitor", "jevHintFixer"]);
+    // the definition and the ci-monitor use, nothing else (the ci-fixer prompt carries no jev hint)
+    expect(read(F).split("jevHint").length - 1).toBe(2);
+    expect(countLines(F, "agentType: \"taskflow:")).toBe(4);
+  });
+
+  test("rerunSignal: a rerun is preferred only when none was tried and every failed job is flaky-infra at a numeric probability from 0.7 to 1", () => {
+    const src = read(F);
+    const start = src.indexOf("const RERUN_MIN_PROBABILITY");
+    const end = src.indexOf("const MODELS");
+    expect(start).toBeGreaterThan(src.indexOf("const gmHint"));
+    expect(end).toBeGreaterThan(start);
+    const body = src.slice(start, end);
+    // pure: the slice dispatches nothing
+    expect(body).not.toContain("agent(");
+    const fns = runInNewContext(`${body}; ({ rerunSignal })`, {}) as { rerunSignal: (jobs: unknown, tried: unknown) => boolean };
+    // wrapped, so toBe compares booleans of this realm
+    const signal = (jobs: unknown, tried: unknown): boolean => Boolean(fns.rerunSignal(jobs, tried));
+    const job = (cause: unknown, causeProbability: unknown) => ({ name: "j", cause, causeProbability });
+    const flaky = (p: unknown) => job("flaky-infra", p);
+    const cases: Array<[string, unknown, unknown, boolean]> = [
+      ["exactly the bar 0.7", [flaky(0.7)], false, true],
+      ["just below the bar 0.69", [flaky(0.69)], false, false],
+      ["just above the bar 0.71", [flaky(0.71)], false, true],
+      ["the top of the range 1", [flaky(1)], false, true],
+      ["zero", [flaky(0)], false, false],
+      ["two jobs, both above the bar", [flaky(0.9), flaky(0.8)], false, true],
+      ["mixed: one flaky 0.9, one code-caused 0.9", [flaky(0.9), job("code-caused", 0.9)], false, false],
+      ["one flaky job above the bar and one below it", [flaky(0.9), flaky(0.5)], false, false],
+      ["a job without cause", [{ name: "j", causeProbability: 0.9 }], false, false],
+      ["a job with cause but no causeProbability", [{ name: "j", cause: "flaky-infra" }], false, false],
+      ["a null job in the list", [null], false, false],
+      ["rerunTried true with a qualifying list", [flaky(0.9)], true, false],
+      ["out of range 1.5", [flaky(1.5)], false, false],
+      ["out of range -0.1", [flaky(-0.1)], false, false],
+      ["NaN", [flaky(Number.NaN)], false, false],
+      ["Infinity", [flaky(Number.POSITIVE_INFINITY)], false, false],
+      ["a string probability", [flaky("0.9")], false, false],
+      ["an empty list", [], false, false],
+      ["undefined", undefined, false, false],
+      ["null", null, false, false],
+    ];
+    for (const [label, jobs, tried, want] of cases) expect(signal(jobs, tried), label).toBe(want);
+  });
+});
+
+describe("jev-api hints: agents and ship usage doc (taskflow 3.5.9)", () => {
+  test("ci-monitor.md records cause and causeProbability only from jev-api's answer and carries no number", () => {
+    const F = `${AGENTS}/ci-monitor.md`;
+    expectHas(F, ["causeProbability", "never from your own judgment", "failedJobs [{name, reason, logExcerpt, rerunId, cause?, causeProbability?}]", "the orchestrating workflow re-dispatches you", "tools: [\"Bash\", \"ToolSearch\", \"mcp__jev-api__request\"]"]);
+    expectLacks(F, ["0.7"]);
+  });
+
+  test("ci-fixer.md treats cause and causeProbability as advisory, keeps the rerun-already-tried stop and carries no number", () => {
+    const F = `${AGENTS}/ci-fixer.md`;
+    expectHas(F, ["causeProbability", "advisory", "rerun was already tried", "plainly shows an error in the branch's code"]);
+    expectLacks(F, ["0.7"]);
+  });
+
+  test("ship.md documents the monitor-only hint, the new failedJobs fields and the script-built rerun hint", () => {
+    const F = `${BT_WF}/ship.md`;
+    expectHas(F, ["causeProbability", "rerunSignal", "flaky-infra or code-caused"]);
+    expectLacks(F, ["confidence >= 0.6", "the ci-monitor and ci-fixer get a hint to use jev-api"]);
+  });
+});
+
+describe("jev-api hints: wiki and developer notes (taskflow 3.5.9)", () => {
+  test("the jev-hints page states both thresholds as uncalibrated, records the two samples as samples and no live check", () => {
+    const PAGE = "development/wiki/plugins/taskflow/design/jev-hints.md";
+    expect(read(PAGE).startsWith("# jev-api hints: ")).toBe(true);
+    expectHas(PAGE, ["not measured; reuses the size step's threshold", "not calibrated", "not a calibration", "0.9727059699581353", "0.904", "rerunSignal", "RERUN_MIN_PROBABILITY", "(measured 2026-11-29)", "## Not verified"]);
+  });
+
+  test("the taskflow wiki index, the log, the size-calibration caveat and CLAUDE.md point at the page", () => {
+    expectHas("development/wiki/plugins/taskflow/index.md", ["(design/jev-hints.md)"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.9: jev-api hints read choice probabilities; CI cause becomes an advisory rerun signal", "Source: Claude Code 2.1.332, taskflow 3.5.9, branch feature/taskflow-jev-hints."]);
+    expectHas("development/wiki/plugins/taskflow/design/size-calibration.md", ["jev-hints.md", "since taskflow 3.5.9"]);
+    expectLacks("development/wiki/plugins/taskflow/design/size-calibration.md", ["still use `confidence >= 0.6`"]);
+    expectHas(DEV_NOTES, ["(../development/wiki/plugins/taskflow/design/jev-hints.md)", "advisory rerun sentence", "planner (task complexity via a `choice` question read at `probabilities[choice] >= 0.5`)"]);
+    expectLacks(DEV_NOTES, ["task complexity via a `score` question"]);
   });
 });
