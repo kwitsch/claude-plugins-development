@@ -201,12 +201,12 @@ function originHost(url: string): string {
   }
   if (host === "") throw new ShipError(`cannot tell the host of origin URL ${url}`);
   host = host.toLowerCase();
+  const web = (h: string) => (h === "ssh.github.com" ? "github.com" : h === "altssh.gitlab.com" ? "gitlab.com" : h);
+  host = web(host);
   if (!ssh || host === "github.com" || host === "gitlab.com") return host;
-  if (host === "ssh.github.com") return "github.com";
-  if (host === "altssh.gitlab.com") return "gitlab.com";
   const g = run("ssh", ["-G", "--", host]);
   const resolved = g.ok ? /^hostname (\S+)$/m.exec(g.out)?.[1] : undefined;
-  return resolved ? resolved.toLowerCase() : host;
+  return resolved ? web(resolved.toLowerCase()) : host;
 }
 
 /**

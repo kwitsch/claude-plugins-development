@@ -356,6 +356,16 @@ describe("ship-pr.mjs ssh host aliases", () => {
     expect(calls(sb, "gh")).toContainEqual(["auth", "status", "--hostname", "github.com"]);
   });
 
+  test("an alias resolving to ssh.github.com maps to github.com", () => {
+    const sb = sandbox("git@github-work:acme/repo.git");
+    ghStub(sb);
+    stub(sb, "ssh", "echo 'hostname ssh.github.com'");
+    const r = shipPr(sb, std(sb));
+    expect(r.status).toBe(0);
+    expect(oneLine(r.stdout).platform).toBe("github");
+    expect(calls(sb, "gh")).toContainEqual(["auth", "status", "--hostname", "github.com"]);
+  });
+
   test("ssh.github.com maps to github.com by name, without ssh", () => {
     const sb = sandbox("ssh://git@ssh.github.com:443/acme/repo.git");
     ghStub(sb);
