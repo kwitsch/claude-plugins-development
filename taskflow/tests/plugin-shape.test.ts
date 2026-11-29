@@ -1529,3 +1529,17 @@ describe("review-task stage workflow and get-environment documentation", () => {
     expectHas(WF_RULE, ["review-task-stages.workflow.js", "`get-environment`", "passes it as `ENV`", "`taskflow:branch-reviewer`", "every fixed role in a build-task script's `MODELS`"]);
   });
 });
+
+describe("jev-api hints: planner (taskflow 3.5.9)", () => {
+  const F = `${WORKFLOWS}/build-task-plan.workflow.js`;
+
+  test("the planner hint is a choice question over trivial/standard/complex, read at probabilities[choice] >= 0.5", () => {
+    expectHas(F, ["\"type\": \"choice\"", "probabilities[choice] >= 0.5", "not measured for complexity", "\"trivial\": \"one small mechanical edit in one place", "pick the larger one", "never use it"]);
+    expectLacks(F, ["\"type\": \"score\"", "confidence >= 0.6", "difficulty", "classifyPrompt", "PINNED_OPUS", "tasks.length > 4"]);
+  });
+
+  test("plan.md documents the choice question and the 0.5 bar", () => {
+    expectHas(PLAN_REF, ["probabilities[choice] >= 0.5", "not measured for complexity"]);
+    expectLacks(PLAN_REF, ["confidence >= 0.6", "`score` question"]);
+  });
+});
