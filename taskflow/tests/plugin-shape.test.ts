@@ -1152,9 +1152,9 @@ describe("explore lens check documentation", () => {
   });
 
   test("developer notes and the workflow rule describe the explore-scribe agent and the ten agentType roles", () => {
-    expectHas(DEV_NOTES, ["Ten of the plugin agents are build-task roles", "`explore-scribe`", "checks lens header/footer pairs instead of a byte count", "the lens header/footer lines come from the script", "(`SKILL.md` step 5)"]);
+    expectHas(DEV_NOTES, ["Ten of the plugin agents are build-task roles", "`explore-scribe`", "compares them with the expected lenses instead of a byte count", "the lens header/footer lines come from the script", "(`SKILL.md` step 5)", "a tool answer is final, `wc -c` / `test -s` run only when the tool has no schema or the call fails", "`explore-scribe` one of Read, Write, `ToolSearch` and `mcp__taskflow__check-file`, `spec-writer` one of Read and Write only"]);
     expectLacks(DEV_NOTES, ["in the explore, implement and review scripts", "(`SKILL.md` step 6)", "Eight of the plugin agents", "the other ten have one"]);
-    expectHas(WF_RULE, ["Ten roles are dispatched through a plugin `agentType`", "ten build-task roles", "`taskflow:explore-scribe` (`tools: Read, Write`)", "written as the lens `graphmind memory` (omitted when empty"]);
+    expectHas(WF_RULE, ["Ten roles are dispatched through a plugin `agentType`", "ten build-task roles", "`taskflow:explore-scribe` (`tools: Read, Write, ToolSearch, mcp__taskflow__check-file`)", "written as the lens `graphmind memory` (omitted when empty", "reports the `bytes` that `mcp__taskflow__check-file` answers", "`exists && bytes > 0`", "A tool answer is final in all three checks"]);
     expectLacks(WF_RULE, ["MIN_WRITE_RATIO", "Recorded project knowledge", "memory recall, scribe, spec writer", "Eleven roles", "Thirteen roles"]);
   });
 
@@ -1489,8 +1489,12 @@ describe("review-task stage workflow and get-environment documentation", () => {
     expectLacks(`${PLUGIN}/README.md`, ["--fix", "--use-credits", "ponytailReview", "review fixes that reverse the spec here"]);
   });
 
-  test("CLAUDE.md names both tools, the helper files, the stage script and the six workflow scripts", () => {
-    expectHas(DEV_NOTES, ["tools `size-task` and `get-environment`", "pure helpers in `size.ts` and `environment.ts`", "Five of the six scripts in `assets/workflows/`", "review-task-stages.workflow.js", "`taskflow:review-task-stages`", "assets/skills/review-task/workflows/review.md", "with `--spec=<SPEC_PATH>`"]);
+  test("README documents the check-file tool: metadata only, stat size when the engine returns it, no permission check, deny opt-out", () => {
+    expectHas(`${PLUGIN}/README.md`, ["`mcp__taskflow__check-file`", "`{exists, bytes, lensHeaders, lensFooters}`", "It never returns file content", "the file size the engine reports is used when the engine returns it", "read and then checked against the cap", "it answers before Claude Code's permission check: there is no permission prompt and `ask` rules do not apply", "A `permissions.deny` rule for `mcp__taskflow__check-file` removes it"]);
+  });
+
+  test("CLAUDE.md names the three tools, the helper files, the stage script and the six workflow scripts", () => {
+    expectHas(DEV_NOTES, ["tools `size-task`, `get-environment` and `check-file`", "pure helpers in `size.ts`, `environment.ts` and `check-file.ts`", "Five of the six scripts in `assets/workflows/`", "review-task-stages.workflow.js", "`taskflow:review-task-stages`", "assets/skills/review-task/workflows/review.md", "with `--spec=<SPEC_PATH>`"]);
     expectLacks(DEV_NOTES, ["SKILL.md only (no workflow script)", "ponytailReview"]);
   });
 
