@@ -168,7 +168,12 @@ run). In every other state change nothing here: step 11 refuses the commit.
 Only when the return has a `simplifySpecConflict` or a non-empty
 `specFindings`. `--headless` is forwarded to every decide call.
 
-- **Simplify commit.** Before any revert run `git branch --show-current`; when
+- **Simplify commit.** An empty `simplifySpecConflict.commit` is resolved
+  BEFORE the decide call: run `git log --reverse --format="%h %s" <START>..HEAD`
+  and pick the commit whose subject is the simplify job's commit subject
+  (`Simplify branch changes`, from the simplify prompt in the script). No such
+  commit → nothing was committed: no decide call, one line in step 12.
+  `git revert` never runs with an empty hash. Before any revert run `git branch --show-current`; when
   it differs from `BRANCH_NAME`, skip the revert, report that in step 12 and
   keep the simplify commit. Otherwise one decide call with `content` = [the
   `<hash> <subject>` of `simplifySpecConflict.commit`, its `decision`, its

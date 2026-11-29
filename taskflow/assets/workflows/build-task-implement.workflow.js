@@ -280,6 +280,7 @@ log("Wave plan: " + waves.map((w, i) => i + 1 + ":[" + w.join(",") + "]").join("
 // build-task run of the session, t.id so parallel-wave tasks never collide (runTask runs concurrently
 // via parallel()). Sanitize only the interpolated parts — never the whole path, which would mangle
 // SCRATCH_DIR's separators.
+if (typeof BRANCH_NAME !== "string") return { status: "error", stage: "args", error: "BRANCH_NAME must be a string" };
 const BRANCH_SLUG = BRANCH_NAME.replace(/[^A-Za-z0-9._-]/g, "_");
 const tevPathFor = (t) => SCRATCH_DIR + "test-evidence-" + BRANCH_SLUG + "-task-" + String(t.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".txt";
 const GM_IMPL = (purpose) => gmHint(purpose, "<absolute path of your current checkout: `git rev-parse --show-toplevel`>");

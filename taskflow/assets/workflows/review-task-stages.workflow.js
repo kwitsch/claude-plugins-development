@@ -316,19 +316,22 @@ async function codeReview(prompt) {
 const unresolvedOf = (f, reason) => ({ id: f.id, severity: f.severity, file: f.file, line: f.line, title: f.title, reason });
 
 // Self-reported commits are checked, not trusted: live fixers reported "" and "placeholder" (review-task wiki page).
-const COMMIT_RE = /^[0-9a-f]{7,40} \S/;
-const PRE_RE = /^[0-9a-f]{7,40}$/;
+const COMMIT_RE = /^[0-9a-f]{7,64} \S/;
+const PRE_RE = /^[0-9a-f]{7,64}$/;
 // kind "ok": "<hash> <subject>"; "none": absent or empty; "bad": anything else (it may hide a real commit).
 function commitOf(v) {
   const t = v == null ? "" : String(v).trim();
   if (t === "") return { kind: "none", commit: "" };
   return COMMIT_RE.test(t) ? { kind: "ok", commit: t } : { kind: "bad", commit: "" };
 }
-// The simplify result with a checked commit: "committed" without a valid commit is failed; other statuses drop an invalid commit.
+// The simplify result with a checked commit: "committed" without a valid commit is failed; "unchanged" drops any commit;
+// "failed" keeps a valid one. unverified = the job may have committed something the spec check cannot see (F1/F6).
 function simplifyOf(s) {
   const c = commitOf(s.commit);
-  if (s.status === "committed" && c.kind !== "ok") return { ...s, status: "failed", commit: "", error: "the simplify job reported committed without a valid commit (it may have committed: check git log)" };
-  return { ...s, commit: c.commit };
+  const u = { unverified: true };
+  if (s.status === "committed" && c.kind !== "ok") return { ...s, status: "failed", commit: "", ...u, error: "the simplify job reported committed without a valid commit (it may have committed: check git log)" };
+  if (s.status === "unchanged") return { ...s, commit: "", ...(c.kind === "ok" ? u : {}) };
+  return { ...s, commit: c.commit, ...(s.status === "failed" && c.kind === "bad" ? u : {}) };
 }
 
 const counts = { total: 0, merged: 0, dismissed: 0, fixable: 0, spec: 0 };
@@ -411,8 +414,9 @@ async function fixStage(initial) {
     const off = fx.branch !== BRANCH;
     // A malformed commit report with a valid pre: the rereview over pre..HEAD judges what really changed.
     const recheck = c.kind === "bad" && typeof fx.pre === "string" && PRE_RE.test(fx.pre.trim());
-    if (fx.error || off || (c.kind !== "ok" && !recheck)) {
-      const reason = fx.error ? "the fix commit failed: " + fx.error : off ? "the fix commit failed: HEAD is not on branch " + BRANCH + " (the fixer reported " + (fx.branch || "no branch") + ")" : c.kind === "bad" ? "the fixer reported no valid commit (it may have committed: check git log)" : "the fixer committed nothing";
+    const preOk = PRE_RE.test(String(fx.pre).trim());
+    if (fx.error || off || (c.kind !== "ok" && !recheck) || !preOk) {
+      const reason = fx.error ? "the fix commit failed: " + fx.error : off ? "the fix commit failed: HEAD is not on branch " + BRANCH + " (the fixer reported " + (fx.branch || "no branch") + ")" : c.kind === "bad" ? "the fixer reported no valid commit (it may have committed: check git log)" : c.kind === "ok" && !preOk ? "the fixer reported no valid pre commit" : "the fixer committed nothing";
       unresolved.push(...attempted.map((f) => unresolvedOf(f, reason)));
       toFix = [];
       break;
@@ -495,6 +499,7 @@ if (MODE === "full") {
     specFindings.push(...sc.conflicts);
     simplifySpecConflict = sc.simplifyConflict;
   }
+  if (SPEC_PATH && simplify.unverified && !simplifySpecConflict) simplifySpecConflict = { commit: "", decision: "", reason: "simplify commit unverifiable (it may have committed: check git log)" };
   log("Organize: " + JSON.stringify(counts));
 } else {
   toFix = FINDINGS;

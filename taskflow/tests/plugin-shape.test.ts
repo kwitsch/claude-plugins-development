@@ -1197,7 +1197,7 @@ describe("review-task wiki page", () => {
       "## Fixed in 3.5.6 (2026-11-29)",
       "answers `{jevApi, graphmind, ponytail, coderabbit}`",
       "reads `enabledPlugins` from the settings files, not the plugins loaded in the session",
-      "`commitOf`, `/^[0-9a-f]{7,40} \\S/`",
+      "`commitOf`, `/^[0-9a-f]{7,64} \\S/`",
       "ponytail-review skill not loaded in this session",
       "test-evidence-<branch slug>-task-<id>.txt",
       "- Live check of 3.5.6:",
@@ -1376,7 +1376,7 @@ describe("review-task stage script", () => {
     expect(src.indexOf("const COMMIT_RE")).toBeGreaterThan(src.indexOf("const unresolvedOf"));
     expect(src.indexOf("const counts =")).toBeGreaterThan(src.indexOf("const COMMIT_RE"));
     const body = src.slice(src.indexOf("const COMMIT_RE"), src.indexOf("const counts ="));
-    type Simplify = { status: string; commit: string; summary: string; error: string };
+    type Simplify = { status: string; commit: string; summary: string; error: string; unverified?: boolean };
     const fns = runInNewContext(`${body}; ({ commitOf, simplifyOf })`, {}) as {
       commitOf: (v: unknown) => { kind: string; commit: string };
       simplifyOf: (s: Simplify) => Simplify;
@@ -1394,26 +1394,33 @@ describe("review-task stage script", () => {
     for (const v of ["abc123 short", "ABC1234 upper", "abc1234"]) expect(commitOf(v).kind).toBe("bad");
     const h40 = "a".repeat(40);
     expect(commitOf(`${h40} subject`).kind).toBe("ok");
-    expect(commitOf(`${h40}a subject`).kind).toBe("bad");
+    expect(commitOf(`${"a".repeat(65)} subject`).kind).toBe("bad");
+    expect(commitOf(`${"a".repeat(64)} subject`).kind).toBe("ok");
+    expect(commitOf("abc123 short").kind).toBe("bad");
     const base = { summary: "s", error: "" };
     const bad = simplifyOf({ status: "committed", commit: "placeholder", ...base });
     expect(bad.status).toBe("failed");
     expect(bad.commit).toBe("");
+    expect(bad.unverified).toBe(true);
     expect(bad.error).toContain("it may have committed");
     expect(simplifyOf({ status: "committed", commit: "", ...base }).status).toBe("failed");
     const good = "abc1234 Simplify branch changes";
     expect(simplifyOf({ status: "committed", commit: good, ...base })).toEqual({ status: "committed", commit: good, ...base });
     expect(simplifyOf({ status: "failed", commit: good, summary: "s", error: "boom" }).commit).toBe(good);
     expect(simplifyOf({ status: "unchanged", commit: "placeholder", ...base })).toEqual({ status: "unchanged", commit: "", ...base });
+    expect(simplifyOf({ status: "unchanged", commit: good, ...base })).toEqual({ status: "unchanged", commit: "", unverified: true, ...base });
+    expect(simplifyOf({ status: "failed", commit: "placeholder", ...base }).unverified).toBe(true);
   });
 
   test("the fix stage lists only checked commits and never writes off a malformed report as nothing committed; the ponytail job skips an unloaded skill", () => {
     expectHas(F, [
-      "const COMMIT_RE = /^[0-9a-f]{7,40} \\S/;",
-      "const PRE_RE = /^[0-9a-f]{7,40}$/;",
+      "const COMMIT_RE = /^[0-9a-f]{7,64} \\S/;",
+      "const PRE_RE = /^[0-9a-f]{7,64}$/;",
       "const c = commitOf(fx.commit);",
       "if (c.kind === \"ok\") commits.push(c.commit);",
-      "(c.kind !== \"ok\" && !recheck)",
+      "(c.kind !== \"ok\" && !recheck) || !preOk",
+      "the fixer reported no valid pre commit",
+      "simplify commit unverifiable (it may have committed: check git log)",
       "PRE_RE.test(fx.pre.trim())",
       "the fixer reported no valid commit (it may have committed: check git log)",
       "the fixer committed nothing",
@@ -1425,7 +1432,7 @@ describe("review-task stage script", () => {
     expectLacks(F, ["if (fx.commit)", "!fx.commit"]);
     expectHas(REF, [
       "`ponytail-review` (`ENV.ponytail`; the skill not loaded in the session is `skipped`)",
-      "A fixer commit report that is not `<hash> <subject>` is never listed; with a hash `pre` the rereview judges the round, else its findings stay unresolved.",
+      "A non-empty fixer commit report that is not `<hash> <subject>` is never listed; with a hash `pre` the rereview judges the round, else its findings stay unresolved.",
       "`committed` without a valid `<hash> <subject>` commit is reported `failed`.",
       "including jobs `skipped` as not available or not loaded",
     ]);
