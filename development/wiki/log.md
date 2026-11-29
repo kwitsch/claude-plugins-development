@@ -379,3 +379,12 @@ Source: Claude Code 2.1.332, taskflow 3.5.7, branch feature/taskflow-file-check.
 - Behaviour change: an empty or unresolved PLUGIN_ROOT now blocks ship before the shipper runs (before: the shipper skipped remediation and reported mergeState `unknown`).
 
 Source: Claude Code 2.1.332, taskflow 3.5.8, branch feature/taskflow-ship-script.
+
+## [2026-11-29] ingest | taskflow 3.5.9: jev-api hints read choice probabilities; CI cause becomes an advisory rerun signal
+
+- `plugins/taskflow/design/jev-hints.md`: new page: the planner's `choice` question read at `probabilities[choice] >= 0.5` (not measured; reuses the size step's threshold), the ci-monitor-only CI hint, the `rerunSignal` rule with its 0.7 bar (not calibrated), samples, residuals and the five rejected alternatives.
+- `plugins/taskflow/design/size-calibration.md`: the caveat that said both hints still use `confidence >= 0.6` is now a link to the new page.
+- Behaviour change: ci-monitor's result carries `cause`/`causeProbability`, written only from a jev-api answer; the CI hint has no `base-broken` and only ci-monitor gets it; the ship script adds an advisory rerun sentence to the ci-fixer prompt when every failing job is flaky-infra at a probability from 0.7 to 1 and no rerun was tried.
+- Two live jev-api samples (2026-11-29) are recorded as samples, not as a calibration.
+
+Source: Claude Code 2.1.332, taskflow 3.5.9, branch feature/taskflow-jev-hints.

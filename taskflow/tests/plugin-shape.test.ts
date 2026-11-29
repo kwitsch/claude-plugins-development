@@ -1629,3 +1629,21 @@ describe("jev-api hints: agents and ship usage doc (taskflow 3.5.9)", () => {
     expectLacks(F, ["confidence >= 0.6", "the ci-monitor and ci-fixer get a hint to use jev-api"]);
   });
 });
+
+describe("jev-api hints: wiki and developer notes (taskflow 3.5.9)", () => {
+  test("the jev-hints page states both thresholds as uncalibrated, records the two samples as samples and no live check", () => {
+    const PAGE = "development/wiki/plugins/taskflow/design/jev-hints.md";
+    expect(read(PAGE).startsWith("# jev-api hints: ")).toBe(true);
+    expectHas(PAGE, ["not measured; reuses the size step's threshold", "not calibrated", "not a calibration", "0.9727059699581353", "0.904", "rerunSignal", "RERUN_MIN_PROBABILITY", "(measured 2026-11-29)", "## Not verified"]);
+    expectLacks(PAGE, ["- Live check of 3.5.9:"]);
+  });
+
+  test("the taskflow wiki index, the log, the size-calibration caveat and CLAUDE.md point at the page", () => {
+    expectHas("development/wiki/plugins/taskflow/index.md", ["(design/jev-hints.md)"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.9: jev-api hints read choice probabilities; CI cause becomes an advisory rerun signal", "Source: Claude Code 2.1.332, taskflow 3.5.9, branch feature/taskflow-jev-hints."]);
+    expectHas("development/wiki/plugins/taskflow/design/size-calibration.md", ["jev-hints.md", "since taskflow 3.5.9"]);
+    expectLacks("development/wiki/plugins/taskflow/design/size-calibration.md", ["still use `confidence >= 0.6`"]);
+    expectHas(DEV_NOTES, ["(../development/wiki/plugins/taskflow/design/jev-hints.md)", "advisory rerun sentence", "planner (task complexity via a `choice` question read at `probabilities[choice] >= 0.5`)"]);
+    expectLacks(DEV_NOTES, ["task complexity via a `score` question"]);
+  });
+});
