@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.9", () => {
-    expect(pkg.version).toBe("3.5.9");
+  test("package.json and plugin.json versions agree and are 3.5.10", () => {
+    expect(pkg.version).toBe("3.5.10");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -466,7 +466,7 @@ describe("agents", () => {
 
   test("branch-reviewer: opus, read-only allowlist with Skill for the review skills, read-only wording, no fix or credit flags", () => {
     const F = `${AGENTS}/branch-reviewer.md`;
-    expectHas(F, ["name: branch-reviewer", "description: INTERNAL ONLY", "model: opus", "tools: [\"Read\", \"Grep\", \"Glob\", \"Bash\", \"Skill\", \"ToolSearch\", \"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"]", "You are read-only: never use Write or Edit, never run a git command that changes the index, the working tree, refs or the stash, and never ask a skill or CLI to apply fixes or spend credits.", "Report findings only", "never ask the user"]);
+    expectHas(F, ["name: branch-reviewer", "description: INTERNAL ONLY", "model: opus", "tools: [\"Read\", \"Grep\", \"Glob\", \"Bash\", \"Skill\", \"ToolSearch\", \"LSP\", \"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"]", "You are read-only: never use Write or Edit, never run a git command that changes the index, the working tree, refs or the stash, and never ask a skill or CLI to apply fixes or spend credits.", "Report findings only", "never ask the user"]);
     expect(read(F)).not.toMatch(/^tools:.*[ \t,[\]"'](Write|Edit)([ \t,[\]"']|$)/m);
     expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "review-finder", "review-verifier", "fix-applier"]);
   });
@@ -909,7 +909,7 @@ describe("ship merge-state documentation", () => {
   });
 
   test("CLAUDE.md documents ship-pr.mjs, the standalone ship-ensure-mergeable.mjs and the shared module alongside the 12-agent roster", () => {
-    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "ship-pr.mjs", "src/bin/mergeable.ts", "standalone", "`ship-pr.test.ts`", "`mergeable.test.ts`", "12 static role prompts", "`branch-reviewer` one of Read, Grep, Glob, Bash, `Skill`, `ToolSearch` and the graphmind tools"]);
+    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "ship-pr.mjs", "src/bin/mergeable.ts", "standalone", "`ship-pr.test.ts`", "`mergeable.test.ts`", "12 static role prompts", "`branch-reviewer` one of Read, Grep, Glob, Bash, `Skill`, `ToolSearch`, `LSP` and the graphmind tools"]);
     expectLacks(DEV_NOTES, ["the one script is built from", "`shipper` runs it before the ci-monitor loop"]);
   });
 });
@@ -1644,5 +1644,46 @@ describe("jev-api hints: wiki and developer notes (taskflow 3.5.9)", () => {
     expectLacks("development/wiki/plugins/taskflow/design/size-calibration.md", ["still use `confidence >= 0.6`"]);
     expectHas(DEV_NOTES, ["(../development/wiki/plugins/taskflow/design/jev-hints.md)", "advisory rerun sentence", "planner (task complexity via a `choice` question read at `probabilities[choice] >= 0.5`)"]);
     expectLacks(DEV_NOTES, ["task complexity via a `score` question"]);
+  });
+});
+
+/** The agent sources the LSP change is made in (the build copies them byte for byte into `plugin/agents`). */
+const LSP_AGENTS_DIR = "taskflow/assets/agents";
+/** The four graphmind tools every LSP agent's `tools` line lists after `"LSP"`. */
+const LSP_GRAPHMIND = "\"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"";
+/** The four code-reading agents that get LSP, each with its exact `tools` frontmatter line. */
+const LSP_AGENT_ROWS: [string, string][] = [
+  ["designer", `tools: ["Read", "Write", "Grep", "Glob", "ToolSearch", "LSP", ${LSP_GRAPHMIND}]`],
+  ["design-reviewer", `tools: ["Read", "Grep", "Glob", "Bash", "ToolSearch", "LSP", ${LSP_GRAPHMIND}]`],
+  ["planner", `tools: ["Read", "Write", "Grep", "Glob", "ToolSearch", "LSP", ${LSP_GRAPHMIND}, "mcp__jev-api__request"]`],
+  ["branch-reviewer", `tools: ["Read", "Grep", "Glob", "Bash", "Skill", "ToolSearch", "LSP", ${LSP_GRAPHMIND}]`],
+];
+/** The static LSP hint paragraph, byte-identical in the four agent bodies. */
+const LSP_HINT = "When the LSP tool is available (`ToolSearch(query: \"select:LSP\")` returns its schema) and a language server covers the file, prefer it for go-to-definition, find-references and hover types over broad Grep; fall back to Grep/Read when it errors or returns nothing.";
+/** The no-narration paragraph (with the English final-message sentence) the hint must directly follow. */
+const LSP_NO_NARRATION = "No narrative text between tool calls — call tools silently and speak only in\nyour final message (the report or structured output).\nWrite that final message in English, whatever the language of the task or its inputs; commit messages are not covered.";
+
+describe("LSP for the four code-reading agents (taskflow 3.5.10)", () => {
+  for (const [name, toolsLine] of LSP_AGENT_ROWS) {
+    test(`${name}: "LSP" follows "ToolSearch" in the tools line and the hint sentence is present`, () => {
+      expectHas(`${LSP_AGENTS_DIR}/${name}.md`, [toolsLine, "\"ToolSearch\", \"LSP\"", "prefer it for go-to-definition, find-references and hover types over broad Grep; fall back to Grep/Read when it errors or returns nothing"]);
+    });
+  }
+
+  test("the hint paragraph is byte-identical in the four agents, directly follows the no-narration paragraph, and only these four files name LSP", () => {
+    for (const [name] of LSP_AGENT_ROWS) {
+      const paragraphs = read(`${LSP_AGENTS_DIR}/${name}.md`).split("\n\n");
+      const i = paragraphs.findIndex((p) => p.startsWith("When the LSP tool is available"));
+      expect(i, `${name}: hint paragraph found`).toBeGreaterThan(0);
+      expect(paragraphs[i], `${name}: hint paragraph is byte-identical`).toBe(LSP_HINT);
+      expect(paragraphs[i - 1], `${name}: hint directly follows the no-narration paragraph`).toBe(LSP_NO_NARRATION);
+    }
+    expect(ls(LSP_AGENTS_DIR, ".md").filter((f) => has(`${LSP_AGENTS_DIR}/${f}`, "LSP"))).toEqual(["branch-reviewer.md", "design-reviewer.md", "designer.md", "planner.md"]);
+  });
+
+  test("the wiki section, the log entry and the developer notes record the LSP change", () => {
+    expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["## LSP for four code-reading agents (2026-11-29, taskflow 3.5.10)", "select:LSP"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.10: LSP for designer, design-reviewer, planner and branch-reviewer", "Source: Claude Code 2.1.332, taskflow 3.5.10, branch feature/taskflow-agent-lsp."]);
+    expectHas(DEV_NOTES, ["`ToolSearch`, `LSP`"]);
   });
 });

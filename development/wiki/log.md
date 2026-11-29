@@ -388,3 +388,10 @@ Source: Claude Code 2.1.332, taskflow 3.5.8, branch feature/taskflow-ship-script
 - Two live jev-api samples (2026-11-29) are recorded as samples, not as a calibration.
 
 Source: Claude Code 2.1.332, taskflow 3.5.9, branch feature/taskflow-jev-hints.
+
+## [2026-11-29] ingest | taskflow 3.5.10: LSP for designer, design-reviewer, planner and branch-reviewer
+
+- `taskflow/assets/agents/{designer,design-reviewer,planner,branch-reviewer}.md`, `taskflow/CLAUDE.md` and `taskflow/tests/plugin-shape.test.ts`: `"LSP"` after `"ToolSearch"` in the four allowlists, one byte-identical hint paragraph after the no-narration paragraph, pins for both.
+- `plugins/taskflow/design/workflows.md`: new section "LSP for four code-reading agents" with the reasons, the read-only note, the live measurement and what is not verified.
+
+Source: Claude Code 2.1.332, taskflow 3.5.10, branch feature/taskflow-agent-lsp.
