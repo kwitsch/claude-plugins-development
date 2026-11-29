@@ -15,7 +15,7 @@ What a skill does when a Workflow-tool agent runs it: which skills return their 
 
 ## Bundled /ship and /steward
 
-- The Skill tool cannot start them: it answers "Unknown skill: steward" / "Unknown skill: ship" (live 2.1.332, 2026-11-29).
+- The Skill tool cannot start steward: it answers "Unknown skill: steward" (live 2.1.332, 2026-11-29). For /ship the probe used the display alias `ship`, which the skill list shows as `ship-local (ship)`; the Skill name `ship-local` was not probed.
 - `claude -p` does not start them: "Nothing started. Claude Code's built-in /steward doesn't start in this kind of session." (live 2.1.332, 2026-11-29).
 - Background sessions do not start them (docs: code.claude.com/docs/en/ship-command).
 - They work on GitHub pull requests only (docs: code.claude.com/docs/en/ship-command).

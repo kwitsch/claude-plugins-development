@@ -23,3 +23,7 @@ The reasons behind the constraints in the rule [workflows.md](../../../../../tas
 - Why the spec script got a `SIZE` arg: spec-task already knew the size (`--size` or the size tool) but the script had a fixed `sonnet` writer; it now passes `SIZE` through.
 - Not verified live: that a workflow agent started with `effort` really runs at it, and that `opus`/`medium` and `sonnet`/`high` are the best cost/quality points per size (no measurement; the table is the user's choice).
 - The table lives as a constant in each of the three scripts and in `design-task/SKILL.md` step 5; rule `.claude/rules/workflows.md` says to keep them identical (a shared helper is impossible: workflow scripts cannot import).
+
+## Ship updates a PR with the REST API, never gh pr edit
+
+- `agents/shipper.md` updates an open PR with `gh api -X PATCH` and `-F body=@path`, never `gh pr edit`: `gh pr edit` fails silently on repositories with Projects (classic), where its GraphQL mutation errors (reason carried over from the removed prompt text; not re-verified here).
