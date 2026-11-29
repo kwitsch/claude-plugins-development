@@ -96,12 +96,20 @@ if (wantGraphmind && !USE_GRAPHMIND) {
 }
 const USE_JEV = A.JEV_AVAILABLE === true || A.JEV_AVAILABLE === "true";
 const jevHint = USE_JEV
-  ? ` Hint: jev-api is available. To sort a failing job into flaky/infra, code-caused or base-broken, load it with ToolSearch(query: "select:mcp__jev-api__request") and call mcp__jev-api__request with state = the failure log excerpt and questions = [{"type": "choice", "instructions": "What caused this failing job?", "criteria": {"flaky-infra": "transient or infrastructure failure, a rerun may pass", "code-caused": "the branch's change breaks it", "base-broken": "already red on the base branch"}}]. The result is an array; use the choice of its first element only when confidence >= 0.6; otherwise decide yourself.`
+  ? ` Hint: jev-api is available. To sort a failing job into flaky-infra or code-caused, load it with ToolSearch(query: "select:mcp__jev-api__request") and call mcp__jev-api__request once per failing job with state = the job's failure log excerpt and questions = [{"type": "choice", "instructions": "What caused this failing job?", "criteria": {"flaky-infra": "transient or infrastructure failure, a rerun may pass", "code-caused": "the branch's change breaks it"}}]. The result is an array; read its first element: type "choice", choice and probabilities[choice] (confidence is a different, lower number: never use it). When it answers, set the job's cause to the choice and causeProbability to probabilities[choice], whatever its size. Set these two fields only from jev-api's answer, never from your own judgment; when jev-api is unavailable, fails or answers something else, omit both fields.`
   : "";
 const gmHint = (purpose, project) =>
   USE_GRAPHMIND
     ? `\n\nHint: graphmind indexes this repository. Optionally load its tools with ToolSearch(query: "select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps") and use them ${purpose} rather than broad Grep/Read; pass project: ${project} on every call. Fall back to Read/Grep when a call errors or returns nothing.`
     : "";
+
+// The one bar for jev-api's cause answer, NOT calibrated: no measurement of this question exists (design/jev-hints.md).
+const RERUN_MIN_PROBABILITY = 0.7;
+// True when no rerun was tried and every failed job was rated flaky-infra with a numeric probability in [RERUN_MIN_PROBABILITY, 1]; anything else is no signal.
+function rerunSignal(failedJobs, rerunTried) {
+  return !rerunTried && Array.isArray(failedJobs) && failedJobs.length > 0
+    && failedJobs.every((j) => j !== null && typeof j === "object" && j.cause === "flaky-infra" && typeof j.causeProbability === "number" && j.causeProbability >= RERUN_MIN_PROBABILITY && j.causeProbability <= 1);
+}
 
 const MODELS = {
   prAuthor: "haiku", // faithful writing from structured inputs + repo template
@@ -147,7 +155,7 @@ const CI_RESULT = {
       items: {
         type: "object",
         required: ["name"],
-        properties: { name: { type: "string" }, reason: { type: "string" }, logExcerpt: { type: "string" }, rerunId: { type: "string" } },
+        properties: { name: { type: "string" }, reason: { type: "string" }, logExcerpt: { type: "string" }, rerunId: { type: "string" }, cause: { enum: ["flaky-infra", "code-caused"] }, causeProbability: { type: "number" } },
       },
     },
     detail: { type: "string" },
@@ -297,11 +305,11 @@ if (!prText) {
           + created.url
           + ").\n"
           + (rerunTried ? "A rerun was ALREADY tried for this failure — treat flaky-looking failures as code-caused now.\n" : "")
+          + (rerunSignal(ci.failedJobs, rerunTried) ? "jev-api rated every failing job as flaky/infra (p >= " + RERUN_MIN_PROBABILITY + ") and no rerun was tried yet: prefer a rerun, unless the excerpt plainly shows an error in the branch's code.\n" : "")
           + "Failing jobs with log excerpts:\n"
           + JSON.stringify(ci.failedJobs || [])
           + "\n"
           + "Classification, fix scope, and hard limits per your role definition.\n"
-          + jevHint
           + gmHint("to find the failing code and its callers", JSON.stringify(REPO))
           + "\nStructured output only.",
         { label: "ci-fix:" + ship.ci.fixRounds, phase: "Ship", schema: CI_FIX_RESULT, model: MODELS.ciFixer, agentType: "taskflow:ci-fixer" },

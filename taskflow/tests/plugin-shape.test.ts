@@ -1543,3 +1543,69 @@ describe("jev-api hints: planner (taskflow 3.5.9)", () => {
     expectLacks(PLAN_REF, ["confidence >= 0.6", "`score` question"]);
   });
 });
+
+describe("jev-api hints: CI (taskflow 3.5.9)", () => {
+  const F = `${WORKFLOWS}/build-task-ship.workflow.js`;
+
+  test("one jev hint, for ci-monitor only: two options, probabilities[choice], the fields set only from jev-api's answer", () => {
+    expectHas(F, [
+      "cause: { enum: [\"flaky-infra\", \"code-caused\"] }",
+      "causeProbability: { type: \"number\" }",
+      "required: [\"name\"]",
+      "const RERUN_MIN_PROBABILITY = 0.7;",
+      "function rerunSignal",
+      "NOT calibrated",
+      "A rerun was ALREADY tried",
+      "probabilities[choice]",
+      "never from your own judgment",
+      "\"flaky-infra\": \"transient or infrastructure failure, a rerun may pass\"",
+      "\"code-caused\": \"the branch's change breaks it\"",
+      "const MAX_CI_MONITOR_ROUNDS = 6;",
+      "const MAX_CI_FIX_ROUNDS = 2;",
+      "ciFixer: \"sonnet\"",
+    ]);
+    expectLacks(F, ["base-broken", "confidence >= 0.6", "jevAsk", "jevHintMonitor", "jevHintFixer"]);
+    // the definition and the ci-monitor use, nothing else (the ci-fixer prompt carries no jev hint)
+    expect(read(F).split("jevHint").length - 1).toBe(2);
+    expect(countLines(F, "agentType: \"taskflow:")).toBe(4);
+  });
+
+  test("rerunSignal: a rerun is preferred only when none was tried and every failed job is flaky-infra at a numeric probability from 0.7 to 1", () => {
+    const src = read(F);
+    const start = src.indexOf("const RERUN_MIN_PROBABILITY");
+    const end = src.indexOf("const MODELS");
+    expect(start).toBeGreaterThan(src.indexOf("const gmHint"));
+    expect(end).toBeGreaterThan(start);
+    const body = src.slice(start, end);
+    // pure: the slice dispatches nothing
+    expect(body).not.toContain("agent(");
+    const fns = runInNewContext(`${body}; ({ rerunSignal })`, {}) as { rerunSignal: (jobs: unknown, tried: unknown) => boolean };
+    // wrapped, so toBe compares booleans of this realm
+    const signal = (jobs: unknown, tried: unknown): boolean => Boolean(fns.rerunSignal(jobs, tried));
+    const job = (cause: unknown, causeProbability: unknown) => ({ name: "j", cause, causeProbability });
+    const flaky = (p: unknown) => job("flaky-infra", p);
+    const cases: Array<[string, unknown, unknown, boolean]> = [
+      ["exactly the bar 0.7", [flaky(0.7)], false, true],
+      ["just below the bar 0.69", [flaky(0.69)], false, false],
+      ["just above the bar 0.71", [flaky(0.71)], false, true],
+      ["the top of the range 1", [flaky(1)], false, true],
+      ["zero", [flaky(0)], false, false],
+      ["two jobs, both above the bar", [flaky(0.9), flaky(0.8)], false, true],
+      ["mixed: one flaky 0.9, one code-caused 0.9", [flaky(0.9), job("code-caused", 0.9)], false, false],
+      ["one flaky job above the bar and one below it", [flaky(0.9), flaky(0.5)], false, false],
+      ["a job without cause", [{ name: "j", causeProbability: 0.9 }], false, false],
+      ["a job with cause but no causeProbability", [{ name: "j", cause: "flaky-infra" }], false, false],
+      ["a null job in the list", [null], false, false],
+      ["rerunTried true with a qualifying list", [flaky(0.9)], true, false],
+      ["out of range 1.5", [flaky(1.5)], false, false],
+      ["out of range -0.1", [flaky(-0.1)], false, false],
+      ["NaN", [flaky(Number.NaN)], false, false],
+      ["Infinity", [flaky(Number.POSITIVE_INFINITY)], false, false],
+      ["a string probability", [flaky("0.9")], false, false],
+      ["an empty list", [], false, false],
+      ["undefined", undefined, false, false],
+      ["null", null, false, false],
+    ];
+    for (const [label, jobs, tried, want] of cases) expect(signal(jobs, tried), label).toBe(want);
+  });
+});
