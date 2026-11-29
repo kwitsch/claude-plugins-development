@@ -315,6 +315,8 @@ Do not design anything. Structured output only.`;
     ? scout.subsystems
       .filter((s) => s && typeof s.name === "string" && s.name.trim() !== "")
       .map((s) => ({ ...s, name: s.name.replace(/[\r\n]+/g, " ").replace(/\|/g, "/").replace(/^#+\s*/, "").trim() }))
+      // check-file cuts reported lens names to 200 code points; cut here so the expected names match
+      .map((s) => ({ ...s, name: Array.from(s.name).slice(0, 200).join("").trim() }))
       .filter((s) => s.name !== "")
       .filter((s) => {
         const key = s.name.toLowerCase();

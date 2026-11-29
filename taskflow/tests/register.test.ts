@@ -312,11 +312,15 @@ it("an abandoned get-environment call answers a refusal", async () => {
   expect(r).toEqual({ deny: "get-environment: the call was abandoned" });
 });
 
+/** Calls check-file with the given input and returns its result or denial. */
 const check = async ($: Runner, input: Record<string, unknown>) => (await $.tool.call({ tool: CHECK_FILE, ...input })) as { result?: string; deny?: string };
 /** The JSON text check-file answers, keys in the answer's order. */
 const fileAnswer = (o: { exists: boolean; bytes: number; lensHeaders?: string[]; lensFooters?: string[] }) => JSON.stringify({ exists: o.exists, bytes: o.bytes, lensHeaders: o.lensHeaders ?? [], lensFooters: o.lensFooters ?? [] });
+/** The UTF-8 byte count of a string. */
 const bytesOf = (s: string) => new TextEncoder().encode(s).length;
+/** The exploration file path the check-file tests read. */
 const EXPLORE = "/s/explore-x.md";
+/** The exploration file text with two lenses, one with a multi-byte character. */
 const EXPLORE_TEXT = "# Exploration reports\n\n## Lens: a_b\nbody é\n_End of lens: a_b_\n\n## Lens: c\nx\n_End of lens: c_\n";
 
 test("check-file with lenses answers exists, the UTF-8 byte count and both lens lists", async ($, on) => {
@@ -341,6 +345,7 @@ test("check-file on a missing file answers exists false, bytes 0, empty lists", 
   expect((await check($, { path: "/s/missing.json", lenses: true })).result).toBe(fileAnswer({ exists: false, bytes: 0 }));
 });
 
+/** Invalid check-file inputs with the denial text each one gets. */
 const BAD_CHECK_INPUTS: [Record<string, unknown>, string][] = [
   [{ path: "a/b" }, "check-file: path must be an absolute path"],
   [{ path: "" }, "check-file: path must be an absolute path"],

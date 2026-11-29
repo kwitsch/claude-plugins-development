@@ -10,6 +10,7 @@ type On = Parameters<typeof mock.clock>[0];
 
 const SIZE_TASK = "mcp__taskflow__size-task";
 const GET_ENVIRONMENT = "mcp__taskflow__get-environment";
+/** The check-file tool's full name. */
 const CHECK_FILE = "mcp__taskflow__check-file";
 const JEV_REQUEST = "mcp__jev-api__request";
 
