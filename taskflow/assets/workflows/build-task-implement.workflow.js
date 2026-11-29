@@ -27,8 +27,8 @@
 //   IMPLEMENT_PATH — absolute path of the JSON result file this script writes
 //   BRANCH_NAME    — current work branch (`git branch --show-current`)
 //   SCRATCH_DIR    — absolute session-scratch directory, trailing slash
-//                    included; implementers write test-evidence-task-<id>.txt
-//                    there for the per-task reviewer to read back.
+//                    included; implementers write test-evidence-<branch slug>-task-<id>.txt
+//                    there (overwritten per run) for the per-task reviewer to read back.
 //
 // Invocation contract:
 //   - PRIMARY: the plugin workflow `build-task-implement` (by name, namespaced by the plugin, args)
@@ -276,11 +276,13 @@ function computeWaves(tasksIn) {
 const waves = computeWaves(tasks);
 log("Wave plan: " + waves.map((w, i) => i + 1 + ":[" + w.join(",") + "]").join(" "));
 
-// Per-task test-evidence file: t.id in the name so parallel-wave tasks never
-// collide (runTask runs concurrently via parallel()). Sanitize the interpolated
-// id (schema-typed number, but be defensive) — never the whole path, which
-// would mangle SCRATCH_DIR's separators.
-const tevPathFor = (t) => SCRATCH_DIR + "test-evidence-task-" + String(t.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".txt";
+// Per-task test-evidence file: the branch slug in the name because SCRATCH_DIR is shared by every
+// build-task run of the session, t.id so parallel-wave tasks never collide (runTask runs concurrently
+// via parallel()). Sanitize only the interpolated parts — never the whole path, which would mangle
+// SCRATCH_DIR's separators.
+if (typeof BRANCH_NAME !== "string") return { status: "error", stage: "args", error: "BRANCH_NAME must be a string" };
+const BRANCH_SLUG = BRANCH_NAME.replace(/[^A-Za-z0-9._-]/g, "_");
+const tevPathFor = (t) => SCRATCH_DIR + "test-evidence-" + BRANCH_SLUG + "-task-" + String(t.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".txt";
 const GM_IMPL = (purpose) => gmHint(purpose, "<absolute path of your current checkout: `git rev-parse --show-toplevel`>");
 const implementerPrompt = (t, isolated) =>
   `${NO_NARRATION}${GM_IMPL("to find the callers, signatures and related code of what you change")}
@@ -303,8 +305,8 @@ minimally, watch it pass, run the task's verification commands. Commit the task
 as ONE commit following the repo's commit conventions (no co-author trailers,
 no generated-with footers). Touch nothing outside the task's scope.
 Write every test/verification command you run and its full output to the
-absolute file ${tevPathFor(t)} via Bash redirection (append with
-\`{ echo "\$ <cmd>"; <cmd>; } 2>&1 | tee -a "<path>"\`; never overwrite it with the Write tool).
+absolute file ${tevPathFor(t)} via Bash redirection: the first command overwrites it
+(\`{ echo "\$ <cmd>"; <cmd>; } 2>&1 | tee "<path>"\`, which drops any earlier run's content), every later command appends (\`... | tee -a "<path>"\`); never write it with the Write tool.
 ${BASH_SHAPE_HINT}
 Before returning, run \`git branch --show-current\`,
 \`git rev-parse --show-toplevel\`, and \`git rev-parse HEAD\` and report their

@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.5", () => {
-    expect(pkg.version).toBe("3.5.5");
+  test("package.json and plugin.json versions agree and are 3.5.6", () => {
+    expect(pkg.version).toBe("3.5.6");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -645,8 +645,11 @@ describe("review-task skill", () => {
   });
 
   test("review-task parses --size and --spec, sizes itself, maps size to level, reads the environment and runs the stage workflow by name", () => {
-    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, advisor <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
-    expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes"]);
+    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>", "object of four booleans, `jevApi`, `graphmind`, `ponytail` and", "all four `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
+    expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes", "advisor"]);
+    expectLacks(`${REVIEW_TASK}/workflows/review.md`, ["advisor"]);
+    expectLacks(`${WORKFLOWS}/review-task-stages.workflow.js`, ["advisor"]);
+    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of four booleans: `jevApi` (jev-api's `request` tool is listed), `graphmind`"]);
     const size = read(F).indexOf("then the `--size=<v>` token");
     expect(size).toBeGreaterThan(-1);
     expect(size).toBeLessThan(read(F).indexOf("then the `--spec=<path>` token"));
@@ -859,7 +862,8 @@ describe("test-evidence handoff (implementer → reviewer)", () => {
 
   test("implementer keeps its pinned prompt head and redirects test evidence to the derived path", () => {
     expect(followedBy("implementerPrompt = (t, isolated) =>", "`${NO_NARRATION}", IMPL)).toBe(true);
-    expectHas(IMPL, ["tevPathFor", "test-evidence-task-"]);
+    expectHas(IMPL, ["tevPathFor", "\"test-evidence-\" + BRANCH_SLUG + \"-task-\"", "BRANCH_SLUG = BRANCH_NAME.replace(/[^A-Za-z0-9._-]/g, \"_\")", "| tee \"<path>\"", "drops any earlier run's content"]);
+    expectLacks(IMPL, ["test-evidence-task-"]);
     expect(read(IMPL).toLowerCase()).toContain("bash redirection");
   });
 
@@ -876,6 +880,8 @@ describe("test-evidence handoff (implementer → reviewer)", () => {
   test("implement reference documents single-task waves, not always-isolated", () => {
     expectHas(`${BT_WF}/implement.md`, ["single-task wave"]);
     expectLacks(`${BT_WF}/implement.md`, ["even for single-task waves"]);
+    expectHas(`${BT_WF}/implement.md`, ["test-evidence-<branch slug>-task-<id>.txt", "each run overwrites the file"]);
+    expectLacks(`${BT_WF}/implement.md`, ["test-evidence-task-"]);
   });
 });
 
@@ -996,7 +1002,7 @@ describe("build-task delivery scripts", () => {
   test("implement.workflow.js: plan loader with validation, wave rules, merger role file, Write scribe with Write retry, uniform returns", () => {
     const F = `${WORKFLOWS}/build-task-implement.workflow.js`;
     expect(nonEmpty(F)).toBe(true);
-    expectHas(F, ["name: \"build-task-implement\"", "decodeArgs([\"PLAN_PATH\", \"IMPLEMENT_PATH\", \"BRANCH_NAME\", \"SCRATCH_DIR\"]", "must be an absolute path", "loader: \"haiku\"", "merger: \"haiku\"", "scribe: \"haiku\"", "const implModel = (t) => (t.complexity === \"complex\" ? \"opus\" : \"haiku\");", "complex: \"sonnet\"", "label: \"load-plan\"", "label: \"load-plan:retry\"", "required: [\"constraints\", \"tasks\", \"taskHeadings\"]", "p.tasks.length === p.taskHeadings", "could not load the plan tasks from PLAN_PATH", "agentType: \"taskflow:worktree-merger\"", "protocol, and toplevel self-report per your role definition.", "testEvidencePath: { type: \"string\" }", "\"testEvidencePath\", \"deviations\"", "tevPathFor", "test-evidence-task-", "named by testEvidencePath", "isolated ? { isolation: \"worktree\" } : {}", "runTask(waveTasks[0], false)", "runTask(t, true)", "if (isolated && approved.length)", "single-task wave: no worktree, no merge step", "async function persist(path, obj)", "w.bytes === expectedBytes || w.bytes === expectedBytes + 1", "label: \"persist:retry\"", "with the Write tool", "agent(prompt, { ...opts, label: \"persist:retry\" })", "could not write IMPLEMENT_PATH — all tasks are committed on ", "return { status: \"complete\", implementPath: IMPLEMENT_PATH, tasks: taskList, waves, minorFindings: minorLedger };", "tasks: [], waves: [], results: [], minorFindings: []"]);
+    expectHas(F, ["name: \"build-task-implement\"", "decodeArgs([\"PLAN_PATH\", \"IMPLEMENT_PATH\", \"BRANCH_NAME\", \"SCRATCH_DIR\"]", "must be an absolute path", "loader: \"haiku\"", "merger: \"haiku\"", "scribe: \"haiku\"", "const implModel = (t) => (t.complexity === \"complex\" ? \"opus\" : \"haiku\");", "complex: \"sonnet\"", "label: \"load-plan\"", "label: \"load-plan:retry\"", "required: [\"constraints\", \"tasks\", \"taskHeadings\"]", "p.tasks.length === p.taskHeadings", "could not load the plan tasks from PLAN_PATH", "agentType: \"taskflow:worktree-merger\"", "protocol, and toplevel self-report per your role definition.", "testEvidencePath: { type: \"string\" }", "\"testEvidencePath\", \"deviations\"", "tevPathFor", "\"test-evidence-\" + BRANCH_SLUG + \"-task-\"", "BRANCH_SLUG = BRANCH_NAME.replace(/[^A-Za-z0-9._-]/g, \"_\")", "named by testEvidencePath", "isolated ? { isolation: \"worktree\" } : {}", "runTask(waveTasks[0], false)", "runTask(t, true)", "if (isolated && approved.length)", "single-task wave: no worktree, no merge step", "async function persist(path, obj)", "w.bytes === expectedBytes || w.bytes === expectedBytes + 1", "label: \"persist:retry\"", "with the Write tool", "agent(prompt, { ...opts, label: \"persist:retry\" })", "could not write IMPLEMENT_PATH — all tasks are committed on ", "return { status: \"complete\", implementPath: IMPLEMENT_PATH, tasks: taskList, waves, minorFindings: minorLedger };", "tasks: [], waves: [], results: [], minorFindings: []"]);
     for (const p of ["implementerPrompt = (t, isolated) =>", "reviewerPrompt = (t, implReport, isolated) =>", "fixerPrompt = (t, findings, worktreePath, branch) =>"]) expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
     expect(read(F).toLowerCase()).toContain("bash redirection");
     // one definition plus one use in each of the implementer, reviewer and fixer prompts
@@ -1185,6 +1191,22 @@ describe("review-task wiki page", () => {
     expectLacks(PAGE, ["cause unknown", "unexplained", "1 in 5", "one in five", "2 in 8", "4 of 4"]);
     expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.5.2: code-review job answers as JSON text with one re-dispatch", "Source: build-task run, branch feature/fix-review-code-review-job."]);
   });
+
+  test("the page records the 3.5.6 fixes and drops the two fixed open findings; decide, the tools fact and the log follow", () => {
+    expectHas(PAGE, [
+      "## Fixed in 3.5.6 (2026-11-29)",
+      "answers `{jevApi, graphmind, ponytail, coderabbit}`",
+      "reads `enabledPlugins` from the settings files, not the plugins loaded in the session",
+      "`commitOf`, `/^[0-9a-f]{7,64} \\S/`",
+      "ponytail-review skill not loaded in this session",
+      "test-evidence-<branch slug>-task-<id>.txt",
+      "- Live check of 3.5.6:",
+    ]);
+    expectLacks(PAGE, ["Candidate: drop the key, or detect the advisor another way.", "Candidate: tighten the fixer's output contract"]);
+    expectHas("development/wiki/plugins/taskflow/design/decide.md", ["get-environment has no `advisor` key since 3.5.6"]);
+    expectHas("development/wiki/facts/mods-engine-tools.md", ["taskflow 3.5.6 dropped the key"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.6: review commit check, ponytail skip, branch-keyed test evidence, get-environment without advisor"]);
+  });
 });
 
 describe("spec-task and plan-task documentation", () => {
@@ -1347,6 +1369,74 @@ describe("review-task stage script", () => {
     // a failed rev-parse yields empty strings, which never count as a match
     expect(organizeBranchError({ branch: "", head: "", tip: "" }, B)).not.toBe("");
     expect(organizeBranchError({ branch: "", head: "a1", tip: "" }, B)).not.toBe("");
+  });
+
+  test("commitOf and simplifyOf: only a trimmed <hash> <subject> counts as a commit; committed without one is failed", () => {
+    const src = read(F);
+    expect(src.indexOf("const COMMIT_RE")).toBeGreaterThan(src.indexOf("const unresolvedOf"));
+    expect(src.indexOf("const counts =")).toBeGreaterThan(src.indexOf("const COMMIT_RE"));
+    const body = src.slice(src.indexOf("const COMMIT_RE"), src.indexOf("const counts ="));
+    type Simplify = { status: string; commit: string; summary: string; error: string; unverified?: boolean };
+    const fns = runInNewContext(`${body}; ({ commitOf, simplifyOf })`, {}) as {
+      commitOf: (v: unknown) => { kind: string; commit: string };
+      simplifyOf: (s: Simplify) => Simplify;
+    };
+    // copied into this realm, so toEqual compares plain objects
+    const commitOf = (v: unknown) => ({ ...fns.commitOf(v) });
+    const simplifyOf = (s: Simplify) => ({ ...fns.simplifyOf(s) });
+    // the two-character string "" and the word placeholder: both seen live from a fixer
+    expect(commitOf("\"\"")).toEqual({ kind: "bad", commit: "" });
+    expect(commitOf("placeholder")).toEqual({ kind: "bad", commit: "" });
+    for (const v of ["", "  ", undefined]) expect(commitOf(v)).toEqual({ kind: "none", commit: "" });
+    expect(commitOf("abc1234 subject")).toEqual({ kind: "ok", commit: "abc1234 subject" });
+    expect(commitOf(" abc1234 Fix x \n")).toEqual({ kind: "ok", commit: "abc1234 Fix x" });
+    // 6 hex digits, uppercase hex, no subject
+    for (const v of ["abc123 short", "ABC1234 upper", "abc1234"]) expect(commitOf(v).kind).toBe("bad");
+    const h40 = "a".repeat(40);
+    expect(commitOf(`${h40} subject`).kind).toBe("ok");
+    expect(commitOf(`${"a".repeat(65)} subject`).kind).toBe("bad");
+    expect(commitOf(`${"a".repeat(64)} subject`).kind).toBe("ok");
+    expect(commitOf("abc123 short").kind).toBe("bad");
+    const base = { summary: "s", error: "" };
+    const bad = simplifyOf({ status: "committed", commit: "placeholder", ...base });
+    expect(bad.status).toBe("failed");
+    expect(bad.commit).toBe("");
+    expect(bad.unverified).toBe(true);
+    expect(bad.error).toContain("it may have committed");
+    expect(simplifyOf({ status: "committed", commit: "", ...base }).status).toBe("failed");
+    const good = "abc1234 Simplify branch changes";
+    expect(simplifyOf({ status: "committed", commit: good, ...base })).toEqual({ status: "committed", commit: good, ...base });
+    expect(simplifyOf({ status: "failed", commit: good, summary: "s", error: "boom" }).commit).toBe(good);
+    expect(simplifyOf({ status: "unchanged", commit: "placeholder", ...base })).toEqual({ status: "unchanged", commit: "", ...base });
+    expect(simplifyOf({ status: "unchanged", commit: good, ...base })).toEqual({ status: "unchanged", commit: "", unverified: true, ...base });
+    expect(simplifyOf({ status: "failed", commit: "placeholder", ...base }).unverified).toBe(true);
+  });
+
+  test("the fix stage lists only checked commits and never writes off a malformed report as nothing committed; the ponytail job skips an unloaded skill", () => {
+    expectHas(F, [
+      "const COMMIT_RE = /^[0-9a-f]{7,64} \\S/;",
+      "const PRE_RE = /^[0-9a-f]{7,64}$/;",
+      "const c = commitOf(fx.commit);",
+      "if (c.kind === \"ok\") commits.push(c.commit);",
+      "(c.kind !== \"ok\" && !recheck) || !preOk",
+      "the fixer reported no valid pre commit",
+      "simplify commit unverifiable (it may have committed: check git log)",
+      "unverified: true, error: \"the simplify job returned no result (it may have committed: check git log)\"",
+      "PRE_RE.test(fx.pre.trim())",
+      "the fixer reported no valid commit (it may have committed: check git log)",
+      "the fixer committed nothing",
+      "s != null ? simplifyOf(s) :",
+      "the simplify job reported committed without a valid commit (it may have committed: check git log)",
+      "\"ponytail-review skill not loaded in this session\"",
+      "\"Unknown skill\"",
+    ]);
+    expectLacks(F, ["if (fx.commit)", "!fx.commit"]);
+    expectHas(REF, [
+      "`ponytail-review` (`ENV.ponytail`; the skill not loaded in the session is `skipped`)",
+      "A non-empty fixer commit report that is not `<hash> <subject>` is never listed; with a hash `pre` the rereview judges the round, else its findings stay unresolved.",
+      "`committed` without a valid `<hash> <subject>` commit is reported `failed`.",
+      "including jobs `skipped` as not available or not loaded",
+    ]);
   });
 
   test("review.md documents the script contract", () => {

@@ -80,7 +80,7 @@ function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } = {}) {
 const size = async ($: Runner, input: Record<string, unknown> = { task: "Fix a typo in the README." }) => (await $.tool.call({ tool: SIZE_TASK, ...input })) as { result?: string; deny?: string };
 const environment = async ($: Runner) => (await $.tool.call({ tool: GET_ENVIRONMENT })) as { result?: string; deny?: string };
 const flags = (r: { result?: string }) => JSON.parse(r.result ?? "null") as Record<string, unknown>;
-const ALL_FALSE = { jevApi: false, advisor: false, graphmind: false, ponytail: false, coderabbit: false };
+const ALL_FALSE = { jevApi: false, graphmind: false, ponytail: false, coderabbit: false };
 
 test("session.start registers size-task, then get-environment, both deferred", async ($, on) => {
   const { specs } = setup(on);
@@ -175,13 +175,13 @@ test("a refused registration is retried once at once, then backs off instead of 
   expect(attempts).toBe(2);
 });
 
-test("get-environment in an empty world answers exactly the five keys, all false", async ($, on) => {
+test("get-environment in an empty world answers exactly the four keys, all false", async ($, on) => {
   setup(on);
   await $.session.start(START);
   const r = await environment($);
   expect(r.deny).toBeUndefined();
   expect(flags(r)).toEqual(ALL_FALSE);
-  expect(Object.keys(flags(r))).toEqual(["jevApi", "advisor", "graphmind", "ponytail", "coderabbit"]);
+  expect(Object.keys(flags(r))).toEqual(["jevApi", "graphmind", "ponytail", "coderabbit"]);
 });
 
 test("a get-environment call before session.start registers only that tool and answers", async ($, on) => {
@@ -190,7 +190,7 @@ test("a get-environment call before session.start registers only that tool and a
   expect(specs.map((s) => s.name)).toEqual(["get-environment"]);
 });
 
-for (const [name, key] of [["mcp__jev-api__request", "jevApi"], ["advisor", "advisor"], ["mcp__graphmind__gm_search", "graphmind"]] as const) {
+for (const [name, key] of [["mcp__jev-api__request", "jevApi"], ["mcp__graphmind__gm_search", "graphmind"]] as const) {
   test(`get-environment reports ${key} when ${name} is listed`, async ($, on) => {
     setup(on, { world: { tools: [name, "mcp__other__x"] } });
     await $.session.start(START);
@@ -241,7 +241,7 @@ test("get-environment without a coderabbit binary runs no CLI", async ($, on) =>
 });
 
 test("a CodeRabbit probe that never answers counts as false at 4000 ms, not before, and the other flags still answer", async ($, on) => {
-  const { clock } = setup(on, { world: { tools: ["advisor"], bins: [BIN], auth: "hang" } });
+  const { clock } = setup(on, { world: { tools: ["mcp__graphmind__gm_search"], bins: [BIN], auth: "hang" } });
   await $.session.start(START);
   let settled = false;
   const pending = environment($).then((r) => {
@@ -251,11 +251,11 @@ test("a CodeRabbit probe that never answers counts as false at 4000 ms, not befo
   await clock.advance(3999);
   expect(settled).toBe(false);
   await clock.advance(1);
-  expect(flags(await pending)).toEqual({ ...ALL_FALSE, advisor: true });
+  expect(flags(await pending)).toEqual({ ...ALL_FALSE, graphmind: true });
 });
 
 test("every probe stub refusing still answers, all false", async ($, on) => {
-  setup(on, { world: { refuse: true, tools: ["advisor"], bins: [BIN], auth: AUTH_OK } });
+  setup(on, { world: { refuse: true, tools: ["mcp__graphmind__gm_search"], bins: [BIN], auth: AUTH_OK } });
   await $.session.start(START);
   const r = await environment($);
   expect(r.deny).toBeUndefined();
