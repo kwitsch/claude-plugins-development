@@ -1352,6 +1352,66 @@ describe("review-task stage script", () => {
     expect(organizeBranchError({ branch: "", head: "a1", tip: "" }, B)).not.toBe("");
   });
 
+  test("commitOf and simplifyOf: only a trimmed <hash> <subject> counts as a commit; committed without one is failed", () => {
+    const src = read(F);
+    expect(src.indexOf("const COMMIT_RE")).toBeGreaterThan(src.indexOf("const unresolvedOf"));
+    expect(src.indexOf("const counts =")).toBeGreaterThan(src.indexOf("const COMMIT_RE"));
+    const body = src.slice(src.indexOf("const COMMIT_RE"), src.indexOf("const counts ="));
+    type Simplify = { status: string; commit: string; summary: string; error: string };
+    const fns = runInNewContext(`${body}; ({ commitOf, simplifyOf })`, {}) as {
+      commitOf: (v: unknown) => { kind: string; commit: string };
+      simplifyOf: (s: Simplify) => Simplify;
+    };
+    // copied into this realm, so toEqual compares plain objects
+    const commitOf = (v: unknown) => ({ ...fns.commitOf(v) });
+    const simplifyOf = (s: Simplify) => ({ ...fns.simplifyOf(s) });
+    // the two-character string "" and the word placeholder: both seen live from a fixer
+    expect(commitOf("\"\"")).toEqual({ kind: "bad", commit: "" });
+    expect(commitOf("placeholder")).toEqual({ kind: "bad", commit: "" });
+    for (const v of ["", "  ", undefined]) expect(commitOf(v)).toEqual({ kind: "none", commit: "" });
+    expect(commitOf("abc1234 subject")).toEqual({ kind: "ok", commit: "abc1234 subject" });
+    expect(commitOf(" abc1234 Fix x \n")).toEqual({ kind: "ok", commit: "abc1234 Fix x" });
+    // 6 hex digits, uppercase hex, no subject
+    for (const v of ["abc123 short", "ABC1234 upper", "abc1234"]) expect(commitOf(v).kind).toBe("bad");
+    const h40 = "a".repeat(40);
+    expect(commitOf(`${h40} subject`).kind).toBe("ok");
+    expect(commitOf(`${h40}a subject`).kind).toBe("bad");
+    const base = { summary: "s", error: "" };
+    const bad = simplifyOf({ status: "committed", commit: "placeholder", ...base });
+    expect(bad.status).toBe("failed");
+    expect(bad.commit).toBe("");
+    expect(bad.error).toContain("it may have committed");
+    expect(simplifyOf({ status: "committed", commit: "", ...base }).status).toBe("failed");
+    const good = "abc1234 Simplify branch changes";
+    expect(simplifyOf({ status: "committed", commit: good, ...base })).toEqual({ status: "committed", commit: good, ...base });
+    expect(simplifyOf({ status: "failed", commit: good, summary: "s", error: "boom" }).commit).toBe(good);
+    expect(simplifyOf({ status: "unchanged", commit: "placeholder", ...base })).toEqual({ status: "unchanged", commit: "", ...base });
+  });
+
+  test("the fix stage lists only checked commits and never writes off a malformed report as nothing committed; the ponytail job skips an unloaded skill", () => {
+    expectHas(F, [
+      "const COMMIT_RE = /^[0-9a-f]{7,40} \\S/;",
+      "const PRE_RE = /^[0-9a-f]{7,40}$/;",
+      "const c = commitOf(fx.commit);",
+      "if (c.kind === \"ok\") commits.push(c.commit);",
+      "(c.kind !== \"ok\" && !recheck)",
+      "PRE_RE.test(fx.pre.trim())",
+      "the fixer reported no valid commit (it may have committed: check git log)",
+      "the fixer committed nothing",
+      "s != null ? simplifyOf(s) :",
+      "the simplify job reported committed without a valid commit (it may have committed: check git log)",
+      "\"ponytail-review skill not loaded in this session\"",
+      "\"Unknown skill\"",
+    ]);
+    expectLacks(F, ["if (fx.commit)", "!fx.commit"]);
+    expectHas(REF, [
+      "`ponytail-review` (`ENV.ponytail`; the skill not loaded in the session is `skipped`)",
+      "A fixer commit report that is not `<hash> <subject>` is never listed; with a hash `pre` the rereview judges the round, else its findings stay unresolved.",
+      "`committed` without a valid `<hash> <subject>` commit is reported `failed`.",
+      "including jobs `skipped` as not available or not loaded",
+    ]);
+  });
+
   test("review.md documents the script contract", () => {
     expect(nonEmpty(REF)).toBe(true);
     expectHas(REF, ["taskflow:review-task-stages", "args global is undefined", "const args = { … }", "stage: 'args'", "`MODE`", "`BASE`", "`BRANCH`", "`LEVEL`", "`SPEC_PATH`", "`ENV`", "`REPO_PATH`", "`FINDINGS`", "`specFindings`", "`simplifySpecConflict`", "`unresolved`", "taskflow:branch-reviewer", "## Invocation", "## Parameters", "## Result (exit contract)"]);

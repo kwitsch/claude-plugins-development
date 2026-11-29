@@ -214,7 +214,7 @@ const ponytailPrompt = () =>
 You run the review job "ponytail-review" on branch ${BRANCH} (base ${BASE}) in ${REPO_PATH}.
 Run Skill(skill: "ponytail:ponytail-review", args: "the changes of git diff ${BASE}...HEAD") and follow it to its end. Collect every finding it reports (over-engineering, missed reuse, needless code).
 ${READ_ONLY}
-Answer status "ok" with every finding as {file (repo-relative), line (0 when it names none), title, detail, fix (the concrete change it proposes)}, reason "". The skill unavailable or erroring, or returning only a completion message such as "Skill execution completed" without a findings report → status "failed" with the reason, findings [].
+Answer status "ok" with every finding as {file (repo-relative), line (0 when it names none), title, detail, fix (the concrete change it proposes)}, reason "". The Skill tool answering "Unknown skill" or otherwise reporting \`ponytail:ponytail-review\` as not available → status "skipped", reason "ponytail-review skill not loaded in this session", findings []. The skill erroring otherwise, or returning only a completion message such as "Skill execution completed" without a findings report → status "failed" with the reason, findings [].
 ${BASH_SHAPE_HINT}`;
 
 const coderabbitPrompt = () =>
@@ -315,6 +315,22 @@ async function codeReview(prompt) {
 }
 const unresolvedOf = (f, reason) => ({ id: f.id, severity: f.severity, file: f.file, line: f.line, title: f.title, reason });
 
+// Self-reported commits are checked, not trusted: live fixers reported "" and "placeholder" (review-task wiki page).
+const COMMIT_RE = /^[0-9a-f]{7,40} \S/;
+const PRE_RE = /^[0-9a-f]{7,40}$/;
+// kind "ok": "<hash> <subject>"; "none": absent or empty; "bad": anything else (it may hide a real commit).
+function commitOf(v) {
+  const t = v == null ? "" : String(v).trim();
+  if (t === "") return { kind: "none", commit: "" };
+  return COMMIT_RE.test(t) ? { kind: "ok", commit: t } : { kind: "bad", commit: "" };
+}
+// The simplify result with a checked commit: "committed" without a valid commit is failed; other statuses drop an invalid commit.
+function simplifyOf(s) {
+  const c = commitOf(s.commit);
+  if (s.status === "committed" && c.kind !== "ok") return { ...s, status: "failed", commit: "", error: "the simplify job reported committed without a valid commit (it may have committed: check git log)" };
+  return { ...s, commit: c.commit };
+}
+
 const counts = { total: 0, merged: 0, dismissed: 0, fixable: 0, spec: 0 };
 // Paths a failed simplify commit left dirty: the organize job's clean-tree check must not blame a review job for them.
 let simplifyDirty = [];
@@ -387,18 +403,21 @@ async function fixStage(initial) {
       toFix = [];
       break;
     }
-    if (fx.commit) commits.push(fx.commit);
+    const c = commitOf(fx.commit);
+    if (c.kind === "ok") commits.push(c.commit);
     const skipped = new Map((fx.skipped || []).map((s) => [s.id, s.reason]));
     unresolved.push(...toFix.filter((f) => skipped.has(f.id)).map((f) => unresolvedOf(f, "the fixer skipped it: " + skipped.get(f.id))));
     const attempted = toFix.filter((f) => !skipped.has(f.id));
     const off = fx.branch !== BRANCH;
-    if (fx.error || off || !fx.commit) {
-      const reason = fx.error ? "the fix commit failed: " + fx.error : off ? "the fix commit failed: HEAD is not on branch " + BRANCH + " (the fixer reported " + (fx.branch || "no branch") + ")" : "the fixer committed nothing";
+    // A malformed commit report with a valid pre: the rereview over pre..HEAD judges what really changed.
+    const recheck = c.kind === "bad" && typeof fx.pre === "string" && PRE_RE.test(fx.pre.trim());
+    if (fx.error || off || (c.kind !== "ok" && !recheck)) {
+      const reason = fx.error ? "the fix commit failed: " + fx.error : off ? "the fix commit failed: HEAD is not on branch " + BRANCH + " (the fixer reported " + (fx.branch || "no branch") + ")" : c.kind === "bad" ? "the fixer reported no valid commit (it may have committed: check git log)" : "the fixer committed nothing";
       unresolved.push(...attempted.map((f) => unresolvedOf(f, reason)));
       toFix = [];
       break;
     }
-    const rr = await run(rereviewPrompt(attempted, fx.pre), reviewerOpts("rereview:" + round, "Fix", REREVIEW, MODELS.rereviewer));
+    const rr = await run(rereviewPrompt(attempted, fx.pre.trim()), reviewerOpts("rereview:" + round, "Fix", REREVIEW, MODELS.rereviewer));
     if (rr == null) {
       unresolved.push(...attempted.map((f) => unresolvedOf(f, "not verified: the rereview returned null twice")));
       toFix = [];
@@ -442,7 +461,7 @@ let toFix = [];
 if (MODE === "full") {
   phase("Simplify");
   const s = await run(simplifyPrompt(), { label: "simplify", phase: "Simplify", schema: SIMPLIFY_RESULT, model: MODELS.simplifier }, false);
-  simplify = s != null ? s : { status: "failed", commit: "", summary: "", error: "the simplify job returned no result (it may have committed: check git log)" };
+  simplify = s != null ? simplifyOf(s) : { status: "failed", commit: "", summary: "", error: "the simplify job returned no result (it may have committed: check git log)" };
   simplifyDirty = Array.isArray(simplify.dirty) ? simplify.dirty.filter((p) => typeof p === "string") : [];
   log("Simplify: " + simplify.status + (simplify.commit ? " " + simplify.commit : "") + (simplify.error ? " (" + simplify.error + ")" : ""));
 
