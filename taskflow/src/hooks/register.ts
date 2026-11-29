@@ -5,15 +5,15 @@
  * file for the pipeline's file checks. size-task input: the task text and optional subsystem lines; output: the size
  * letter (`S`, `M`, `L`, `XL`) first, then where it came from. get-environment: no input; output: one JSON object of
  * the four booleans `jevApi`, `graphmind`, `ponytail`, `coderabbit`. check-file input: an absolute `path` and optional
- * `lenses`; output: one JSON object `{exists, bytes, lensHeaders, lensFooters}`, never file content.
+ * `lenses`; output: one JSON object `{exists, bytes, lensHeaders, lensFooters}`: existence, size and lens names taken from the file (any absolute path), no other file content.
  *
  * @remarks
  * size-task order: jev-api's `request` tool (the calibrated `choice` question, taken at `probabilities[choice] >= 0.5`),
  * then a plain model call with the same descriptions, then jev-api's unsure answer after all; a refusal only when
  * nothing answered. get-environment runs its probes (tool list, `enabledPlugins` settings, CodeRabbit CLI) in
  * parallel, each bounded by {@link PROBE_MS} and failing to `false`; nothing is cached. check-file runs one probe
- * (exists, stat, read) bounded by {@link PROBE_MS}; the stat size is checked against the 8 MiB cap before the read, and
- * only when the engine gives no numeric size is the read text checked instead. All three tools run without a
+ * (exists, stat, read) bounded by {@link PROBE_MS}; `bytes` is the stat size, checked against the 8 MiB cap before any
+ * read, and the file is read only for `lenses: true`; a stat without a finite size is refused. All three tools run without a
  * permission check. A tool call registers only its own tool. No engine type import: `types.ts` types the used `$`
  * members structurally. Only this file uses `$`; the size wording, threshold and answer reading (`size.ts`), the
  * environment rules (`environment.ts`) and the file-check input, byte count and lens lines (`check-file.ts`) are pure.
@@ -22,7 +22,7 @@
  * @packageDocumentation
  */
 
-import { lensLines, MAX_READ_BYTES, parseCheckInput, utf8Bytes } from "./check-file.js";
+import { lensLines, MAX_READ_BYTES, parseCheckInput } from "./check-file.js";
 import type { FileCheck } from "./check-file.js";
 import { binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.js";
 import type { Environment } from "./environment.js";
@@ -92,7 +92,7 @@ const CHECK_FULL = `mcp__taskflow__${CHECK_TOOL}`;
 /** What `$.tool.register` gets for the file-check tool: deferred, `path` required. */
 const CHECK_SPEC: ToolSpec = {
   name: CHECK_TOOL,
-  description: "Reports metadata of one file for taskflow's pipeline checks: whether it exists, its size in UTF-8 bytes and, with lenses: true, the names of its '## Lens: <name>' headers and '_End of lens: <name>_' footers. Never returns file content.",
+  description: "Reports metadata of one file for taskflow's pipeline checks: whether it exists, its size in bytes and, with lenses: true, the names of its '## Lens: <name>' headers and '_End of lens: <name>_' footers, taken from the file's text. Works for any absolute path.",
   isDeferred: true,
   inputSchema: {
     type: "object",
@@ -320,7 +320,7 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
 
 /**
  * Answers `check-file`: validates the input, then runs one probe bounded by {@link PROBE_MS}: exists, stat (kind and
- * the size cap before any read), read, byte count and lens lines.
+ * size; the size cap comes before any read), and for `lenses: true` the read and lens lines.
  *
  * @param $ - The engine.
  * @param input - The `tool.call` event, read as the tool input.
@@ -337,13 +337,12 @@ async function answerCheckFile($: Engine, input: Record<string, unknown>, next: 
     if (!(await $.fs.exists(path))) return { exists: false, bytes: 0, ...none };
     const st = await $.fs.stat(path);
     if (st.kind !== "file") return { error: `${JSON.stringify(path)} is not a file` };
-    // The engine may omit the size at runtime: without a finite number the read-then-check below is the cap.
+    // The engine may omit the size at runtime; without a finite number nothing is read (the cap comes before any read).
     const size: unknown = st.size;
-    if (typeof size === "number" && Number.isFinite(size) && size > MAX_READ_BYTES) return lenses ? { error: OVER_CAP } : { exists: true, bytes: size, ...none };
-    const text = await $.fs.read(path);
-    const bytes = utf8Bytes(text);
-    if (lenses && bytes > MAX_READ_BYTES) return { error: OVER_CAP };
-    return { exists: true, bytes, ...(lenses ? lensLines(text) : none) };
+    if (typeof size !== "number" || !Number.isFinite(size)) return { error: "file size unknown" };
+    if (!lenses) return { exists: true, bytes: size, ...none };
+    if (size > MAX_READ_BYTES) return { error: OVER_CAP };
+    return { exists: true, bytes: size, ...lensLines(await $.fs.read(path)) };
   })().catch((err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }));
   const r = await within($, PROBE_MS, probe, undefined);
   if (next.signal.aborted) return { deny: `${CHECK_TOOL}: the call was abandoned` };

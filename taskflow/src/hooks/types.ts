@@ -59,8 +59,6 @@ export type Engine = {
       kind: "file" | "dir" | "other";
       /** The file size in bytes as the engine reports it; guard it at runtime, the field may be absent. */
       size: number;
-      /** Whether the path is a symbolic link. */
-      isLink: boolean;
     }>;
   };
   /** The session. */

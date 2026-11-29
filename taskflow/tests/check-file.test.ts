@@ -1,6 +1,6 @@
 // Unit tests of src/hooks/check-file.ts
 import { describe, expect, it } from "vitest";
-import { lensLines, MAX_LENS_NAME_CHARS, MAX_LENSES, MAX_READ_BYTES, parseCheckInput, utf8Bytes } from "../src/hooks/check-file.ts";
+import { lensLines, MAX_LENS_NAME_CHARS, MAX_LENSES, MAX_READ_BYTES, parseCheckInput } from "../src/hooks/check-file.ts";
 
 describe("parseCheckInput", () => {
   it.each([
@@ -19,17 +19,6 @@ describe("parseCheckInput", () => {
 
   it("refuses a non-boolean lenses", () => {
     expect(parseCheckInput({ path: "/a", lenses: "yes" })).toEqual({ error: "lenses must be a boolean" });
-  });
-});
-
-describe("utf8Bytes", () => {
-  it.each([
-    ["abc", 3],
-    ["é", 2],
-    ["😀", 4],
-    ["", 0],
-  ])("%j is %i bytes", (text, n) => {
-    expect(utf8Bytes(text)).toBe(n);
   });
 });
 

@@ -1219,7 +1219,7 @@ describe("review-task wiki page", () => {
   });
 
   test("the page records the 3.5.7 check-file fix and drops the explore-scribe open finding; design-task, workflows and the log follow", () => {
-    expectHas(PAGE, ["## Fixed in 3.5.7 (2026-11-29)", "`mcp__taskflow__check-file`", "A tool answer is final", "used when the engine returns it", "read-then-check", "result-files check (`check-file`, `test -s` fallback)"]);
+    expectHas(PAGE, ["## Fixed in 3.5.7 (2026-11-29)", "`mcp__taskflow__check-file`", "A tool answer is final", "used when the engine returns it", "file size unknown", "result-files check (`check-file`, `test -s` fallback)"]);
     expectLacks(PAGE, ["Candidate: give it `Grep`, or check the footers in the script instead of in the agent."]);
     expectHas("development/wiki/plugins/taskflow/design/design-task.md", ["fixed in 3.5.7"]);
     expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["Since taskflow 3.5.7 the scribes take"]);
@@ -1498,7 +1498,7 @@ describe("review-task stage workflow and get-environment documentation", () => {
   });
 
   test("README documents the check-file tool: metadata only, stat size when the engine returns it, no permission check, deny opt-out", () => {
-    expectHas(`${PLUGIN}/README.md`, ["`mcp__taskflow__check-file`", "`{exists, bytes, lensHeaders, lensFooters}`", "It never returns file content", "the file size the engine reports is used when the engine returns it", "read and then checked against the cap", "it answers before Claude Code's permission check: there is no permission prompt and `ask` rules do not apply", "A `permissions.deny` rule for `mcp__taskflow__check-file` removes it"]);
+    expectHas(`${PLUGIN}/README.md`, ["`mcp__taskflow__check-file`", "`{exists, bytes, lensHeaders, lensFooters}`", "It answers existence, size and the lens names taken from the file's text, for any absolute path", "The file is read only for `lenses: true`", "the call is refused instead of reading", "`Read` deny rules do not apply to it", "it answers before Claude Code's permission check: there is no permission prompt and `ask` rules do not apply", "A `permissions.deny` rule for `mcp__taskflow__check-file` removes it"]);
   });
 
   test("CLAUDE.md names the three tools, the helper files, the stage script and the six workflow scripts", () => {

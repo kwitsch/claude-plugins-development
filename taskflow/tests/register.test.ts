@@ -2,7 +2,7 @@
 // get-environment tool (tool list, enabledPlugins settings, CodeRabbit CLI) and the check-file tool (exists, stat
 // size cap, read, lens lines).
 import type { On } from "claude-engine-vitest";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { MAX_READ_BYTES } from "../src/hooks/check-file.ts";
 import { register } from "../src/hooks/register.ts";
 import { FALLBACK_MODEL } from "../src/hooks/size.ts";
@@ -91,9 +91,9 @@ function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } = {}) {
     const p = String(e.path);
     fsCalls.push(`stat ${p}`);
     if (w.refuse) return { deny: "ENOENT" };
-    if ((w.bins ?? []).includes(p)) return { value: { kind: "file", size: 1, isLink: false } };
-    if (dirs.includes(p)) return { value: { kind: "dir", size: 0, isLink: false } };
-    if (Object.hasOwn(files, p)) return { value: { kind: "file", size: w.sizes?.[p] ?? new TextEncoder().encode(files[p]).length, isLink: false } };
+    if ((w.bins ?? []).includes(p)) return { value: { kind: "file", size: 1 } };
+    if (dirs.includes(p)) return { value: { kind: "dir", size: 0 } };
+    if (Object.hasOwn(files, p)) return { value: { kind: "file", size: w.sizes?.[p] ?? new TextEncoder().encode(files[p]).length } };
     return { deny: "ENOENT" };
   });
   on("process.run", (_$, e) => {
@@ -379,7 +379,7 @@ test("check-file: a stat size over the cap without lenses answers the stat size 
 test("check-file: a stat size of exactly the cap is read and answered", async ($, on) => {
   const { fsCalls } = setup(on, { world: { files: { [EXPLORE]: EXPLORE_TEXT }, sizes: { [EXPLORE]: MAX_READ_BYTES } } });
   await $.session.start(START);
-  expect((await check($, { path: EXPLORE, lenses: true })).result).toBe(fileAnswer({ exists: true, bytes: bytesOf(EXPLORE_TEXT), lensHeaders: ["a_b", "c"], lensFooters: ["a_b", "c"] }));
+  expect((await check($, { path: EXPLORE, lenses: true })).result).toBe(fileAnswer({ exists: true, bytes: MAX_READ_BYTES, lensHeaders: ["a_b", "c"], lensFooters: ["a_b", "c"] }));
   expect(fsCalls).toContain(`read ${EXPLORE}`);
 });
 
@@ -451,21 +451,20 @@ async function callCheckDirect($: Engine, input: Record<string, unknown>, signal
 }
 
 it("an abandoned check-file call answers a refusal", async () => {
-  const $ = fakeEngine({ exists: async () => true, read: async () => "## Lens: a\n", stat: async () => ({ kind: "file", size: 11, isLink: false }) });
+  const $ = fakeEngine({ exists: async () => true, read: async () => "## Lens: a\n", stat: async () => ({ kind: "file", size: 11 }) });
   const ctl = new AbortController();
   ctl.abort();
   expect(await callCheckDirect($, { path: "/s/x.md", lenses: true }, ctl.signal)).toEqual({ deny: "check-file: the call was abandoned" });
 });
 
-it("without a numeric stat size the file is read first, then the cap applies (read-then-check fallback)", async () => {
-  const texts: Record<string, string> = { "/s/edge.md": "x".repeat(MAX_READ_BYTES), "/s/big.md": "x".repeat(MAX_READ_BYTES + 1) };
+it("without a numeric stat size nothing is read and the call is refused", async () => {
   const live = new AbortController().signal;
   // The engine may omit size (or answer a non-number) at runtime; the typed fake reaches that only through unknown.
-  const stats = [async () => ({ kind: "file", isLink: false }), async () => ({ kind: "file", size: "9", isLink: false })] as unknown as Engine["fs"]["stat"][];
+  const stats = [async () => ({ kind: "file" }), async () => ({ kind: "file", size: "9" })] as unknown as Engine["fs"]["stat"][];
   for (const stat of stats) {
-    const $ = fakeEngine({ exists: async () => true, read: async (p) => texts[p] ?? "", stat });
-    expect(await callCheckDirect($, { path: "/s/edge.md", lenses: true }, live)).toEqual({ result: fileAnswer({ exists: true, bytes: MAX_READ_BYTES }) });
-    expect(await callCheckDirect($, { path: "/s/big.md", lenses: true }, live)).toEqual({ deny: "check-file: file over the 8 MiB cap" });
-    expect(await callCheckDirect($, { path: "/s/big.md" }, live)).toEqual({ result: fileAnswer({ exists: true, bytes: MAX_READ_BYTES + 1 }) });
+    const read = vi.fn(async () => "x");
+    const $ = fakeEngine({ exists: async () => true, read, stat });
+    for (const lenses of [true, false]) expect(await callCheckDirect($, { path: "/s/a.md", lenses }, live)).toEqual({ deny: "check-file: file size unknown" });
+    expect(read).not.toHaveBeenCalled();
   }
 });

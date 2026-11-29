@@ -1,5 +1,5 @@
 /**
- * The pure part of the `check-file` tool: input check, byte count and lens-line parsing.
+ * The pure part of the `check-file` tool: input check and lens-line parsing.
  *
  * @remarks
  * No `$` and no `import()`: only `register.ts` uses the engine; this file is inlined into `plugin/hooks/register.js`.
@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-/** The size cap (bytes): a file larger than this (stat size, or UTF-8 bytes of the read text when stat has no size) is never parsed for lenses; `lenses: true` is denied. */
+/** The size cap (bytes): a file whose stat size is larger than this is never read for lenses; `lenses: true` is denied. */
 export const MAX_READ_BYTES = 8 * 1024 * 1024;
 
 /** At most this many entries per lens list; the rest are dropped. */
@@ -20,7 +20,7 @@ export const MAX_LENS_NAME_CHARS = 200;
 export type FileCheck = {
   /** Whether the path exists. */
   exists: boolean;
-  /** The file's size in UTF-8 bytes of its text (the stat size when it is over the cap); 0 when missing. */
+  /** The file's stat size in bytes; 0 when missing. */
   bytes: number;
   /** The names of the `## Lens: <name>` lines, in file order (empty without `lenses: true`). */
   lensHeaders: string[];
@@ -52,22 +52,13 @@ export function parseCheckInput(input: Record<string, unknown>): { path: string;
 }
 
 /**
- * The UTF-8 byte length of a text.
- *
- * @param text - The text.
- * @returns Its length in UTF-8 bytes.
- */
-export function utf8Bytes(text: string): number {
-  return new TextEncoder().encode(text).length;
-}
-
-/**
- * Cuts a name to {@link MAX_LENS_NAME_CHARS} code points (never inside a surrogate pair).
+ * Cuts a name to {@link MAX_LENS_NAME_CHARS} code points (never inside a surrogate pair); the string is first sliced to
+ * twice that many UTF-16 units so a huge line is not split into code points (the first 200 code points end within that edge).
  *
  * @param s - The name.
  * @returns The cut name.
  */
-const cut = (s: string): string => Array.from(s).slice(0, MAX_LENS_NAME_CHARS).join("");
+const cut = (s: string): string => Array.from(s.slice(0, 2 * MAX_LENS_NAME_CHARS)).slice(0, MAX_LENS_NAME_CHARS).join("");
 
 /**
  * Lists the lens header and footer names of a text.

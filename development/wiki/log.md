@@ -366,7 +366,7 @@ Source: Claude Code 2.1.332, taskflow 3.5.6, branch feature/taskflow-review-robu
 
 ## [2026-11-29] ingest | taskflow 3.5.7: check-file tool replaces the scribes' read-back
 
-- `plugins/taskflow/design/review-task.md`: the explore-scribe false-negative bullet left the open-findings list for the new section "Fixed in 3.5.7 (2026-11-29)": the `mcp__taskflow__check-file` tool, a tool answer is final, fallbacks only on a missing schema or a failed call, the 8 MiB cap from the stat size when the engine returns it with read-then-check as the fallback; the REVIEW_PATH bullet names the check-file result-files check.
+- `plugins/taskflow/design/review-task.md`: the explore-scribe false-negative bullet left the open-findings list for the new section "Fixed in 3.5.7 (2026-11-29)": the `mcp__taskflow__check-file` tool, a tool answer is final, fallbacks only on a missing schema or a failed call, the 8 MiB cap from the stat size (a missing size is refused, no read-then-check); the REVIEW_PATH bullet names the check-file result-files check.
 - `plugins/taskflow/design/design-task.md`: the explore-scribe false negative is fixed in 3.5.7.
 - `plugins/taskflow/design/workflows.md`: the scribes' size and lens names come from `check-file`.
 
