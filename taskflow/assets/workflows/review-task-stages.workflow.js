@@ -325,7 +325,7 @@ function commitOf(v) {
   return COMMIT_RE.test(t) ? { kind: "ok", commit: t } : { kind: "bad", commit: "" };
 }
 // The simplify result with a checked commit: "committed" without a valid commit is failed; "unchanged" drops any commit;
-// "failed" keeps a valid one. unverified = the job may have committed something the spec check cannot see (F1/F6).
+// "failed" keeps a valid one. unverified = the job may have committed something the spec check cannot see.
 function simplifyOf(s) {
   const c = commitOf(s.commit);
   const u = { unverified: true };
