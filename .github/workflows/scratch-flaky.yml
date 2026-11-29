@@ -1,0 +1,17 @@
+name: scratch-flaky
+on: pull_request
+permissions: {}
+jobs:
+  flaky-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: fetch dependencies
+        run: |
+          if [ "${{ github.run_attempt }}" = "1" ]; then
+            echo "npm ERR! code ETIMEDOUT"
+            echo "npm ERR! network request to https://registry.npmjs.org/left-pad failed, reason: connect ETIMEDOUT 104.16.0.35:443"
+            echo "npm ERR! network This is a problem related to network connectivity."
+            exit 1
+          fi
+          echo "dependencies fetched"
