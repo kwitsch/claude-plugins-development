@@ -22,10 +22,16 @@ type MergeClass = "clean" | "behind" | "conflict";
 export class ShipError extends Error {}
 
 /** The caller's overall deadline was reached before or during a spawn. */
-export class DeadlineError extends ShipError {}
+export class DeadlineError extends ShipError {
+  /** Extra state the caller names in its blocked detail (e.g. an unpushed local merge commit). */
+  note?: string;
+}
 
 /** Per-spawn timeout cap in milliseconds. */
 export const SPAWN_TIMEOUT_MS = 120_000;
+
+/** Timeout of a cleanup spawn (see {@link run}), which ignores the deadline. */
+const CLEANUP_TIMEOUT_MS = 10_000;
 
 /** The outcome of one {@link run} call. */
 export type RunResult = {
@@ -60,6 +66,12 @@ type Ctx = {
 /** Absolute deadline (epoch ms) for every later spawn and poll sleep; Infinity means no deadline. */
 let deadline = Infinity;
 
+/** The clock the deadline is measured on; tests inject their own. */
+let clock: () => number = Date.now;
+
+/** The per-spawn timeout cap in effect; tests override it through {@link setDeadline}. */
+let spawnTimeout = SPAWN_TIMEOUT_MS;
+
 /** Marks a field jq could not read (unparsable or non-object input): jq printed nothing, so the value is empty. */
 const UNREADABLE = Symbol("unreadable");
 
@@ -67,9 +79,13 @@ const UNREADABLE = Symbol("unreadable");
  * Sets the absolute deadline for all later spawns and poll sleeps.
  *
  * @param atMs - Epoch milliseconds; `Infinity` removes the deadline (the default).
+ * @param now - The clock the deadline is measured on (default `Date.now`).
+ * @param spawnTimeoutMs - The per-spawn cap (default {@link SPAWN_TIMEOUT_MS}).
  */
-export function setDeadline(atMs: number): void {
+export function setDeadline(atMs: number, now: () => number = Date.now, spawnTimeoutMs: number = SPAWN_TIMEOUT_MS): void {
   deadline = atMs;
+  clock = now;
+  spawnTimeout = spawnTimeoutMs;
 }
 
 /**
@@ -78,18 +94,19 @@ export function setDeadline(atMs: number): void {
  *
  * @param cmd - Program, looked up on PATH.
  * @param args - Arguments.
+ * @param cleanup - A cleanup spawn: ignores the deadline and times out after 10 s (the only way past the deadline).
  * @returns The outcome, see {@link RunResult}.
  * @throws {@link DeadlineError} when the deadline passed before the spawn, or when a spawn whose timeout was capped to
- * the time left timed out.
+ * the time left timed out. Neither applies with `cleanup`.
  */
-export function run(cmd: string, args: string[]): RunResult {
-  const left = deadline - Date.now();
+export function run(cmd: string, args: string[], cleanup = false): RunResult {
+  const left = cleanup ? Infinity : deadline - clock();
   if (left <= 0) throw new DeadlineError(`deadline reached before running ${cmd}`);
-  const r = spawnSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: Math.min(SPAWN_TIMEOUT_MS, left) });
+  const r = spawnSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: cleanup ? CLEANUP_TIMEOUT_MS : Math.min(spawnTimeout, left) });
   const spawnError: NodeJS.ErrnoException | undefined = r.error;
   const code = spawnError?.code;
   // a timeout capped to the time left is the deadline, even when spawnSync returns a few ms early
-  if (code === "ETIMEDOUT" && left < SPAWN_TIMEOUT_MS) throw new DeadlineError(`deadline reached while running ${cmd}`);
+  if (code === "ETIMEDOUT" && left < spawnTimeout) throw new DeadlineError(`deadline reached while running ${cmd}`);
   const result: RunResult = {
     ok: r.error === undefined && r.status === 0,
     out: typeof r.stdout === "string" ? r.stdout.replace(/\n+$/, "") : "",
@@ -106,7 +123,7 @@ export function run(cmd: string, args: string[]): RunResult {
  */
 function sleep(seconds: number): void {
   if (!Number.isFinite(seconds) || seconds <= 0) return;
-  const ms = Math.min(seconds * 1000, deadline - Date.now());
+  const ms = Math.min(seconds * 1000, deadline - clock());
   if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
@@ -256,17 +273,41 @@ function remediateBehind(ctx: Ctx): void {
  * @param ctx - The call's inputs and poll settings.
  */
 function remediateConflict(ctx: Ctx): void {
-  if (!run("git", ["fetch", "origin", ctx.base]).ok) throw new ShipError(`git fetch origin ${ctx.base} failed`);
-  if (!run("git", ["merge", "--no-edit", "--no-stat", "-X", "ours", `origin/${ctx.base}`]).ok) {
-    if (run("git", ["ls-files", "--unmerged"]).out !== "") {
+  let merged = false;
+  try {
+    if (!run("git", ["fetch", "origin", ctx.base]).ok) throw new ShipError(`git fetch origin ${ctx.base} failed`);
+    if (!run("git", ["merge", "--no-edit", "--no-stat", "-X", "ours", `origin/${ctx.base}`]).ok) {
+      if (run("git", ["ls-files", "--unmerged"]).out !== "") {
+        run("git", ["merge", "--abort"]);
+        throw new ShipError("merge -X ours left unmerged paths (add/add, rename/modify, modify/delete, or binary conflict); aborted without force-picking a side");
+      }
       run("git", ["merge", "--abort"]);
-      throw new ShipError("merge -X ours left unmerged paths (add/add, rename/modify, modify/delete, or binary conflict); aborted without force-picking a side");
+      throw new ShipError(`git merge -X ours origin/${ctx.base} failed`);
     }
-    run("git", ["merge", "--abort"]);
-    throw new ShipError(`git merge -X ours origin/${ctx.base} failed`);
+    merged = true;
+    if (!run("git", ["push", "origin", ctx.branch]).ok) throw new ShipError(`git push origin ${ctx.branch} rejected (remote moved); not force-pushing`);
+  } catch (e) {
+    if (e instanceof DeadlineError) leaveCleanTree(e, ctx, merged);
+    throw e;
   }
-  if (!run("git", ["push", "origin", ctx.branch]).ok) throw new ShipError(`git push origin ${ctx.branch} rejected (remote moved); not force-pushing`);
   if (classify(ctx) === "conflict") throw new ShipError("merge-state still conflicting after -X ours resolution and push");
+}
+
+/**
+ * After a deadline in the conflict path: aborts a merge still in progress and names a finished but unpushed merge
+ * commit on the error. Every spawn is a cleanup spawn; failures are ignored.
+ *
+ * @param e - The deadline error; gets `note` when an unpushed merge commit exists.
+ * @param ctx - The call's inputs.
+ * @param merged - The merge finished (only the push was cut off).
+ */
+function leaveCleanTree(e: DeadlineError, ctx: Ctx, merged: boolean): void {
+  if (merged) {
+    const sha = run("git", ["rev-parse", "--short", "HEAD"], true).out;
+    e.note = `unpushed local merge commit ${sha} of origin/${ctx.base} remains on ${ctx.branch}`;
+  } else if (run("git", ["rev-parse", "-q", "--verify", "MERGE_HEAD"], true).ok) {
+    run("git", ["merge", "--abort"], true);
+  }
 }
 
 /**

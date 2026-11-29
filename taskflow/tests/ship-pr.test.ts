@@ -56,7 +56,9 @@ type Sandbox = { tmp: string; bin: string; home: string; origin: string; work: s
 type GhStub = {
   /** Exit code of `gh auth status` (default 0). */
   auth?: number;
-  /** Bash commands answering `gh pr view <branch> --json number,state,url` (default: no PR found). */
+  /** Exit code of `gh auth status --active ...` (default: that of `auth`, like an older gh without the flag). */
+  authActive?: number;
+  /** Bash commands answering `gh pr view <branch> --json number,state,url,baseRefName` (default: no PR found). */
   view?: string;
   /** JSON printed for `gh pr view <id> --json mergeable,mergeStateStatus` (default clean). */
   merge?: string;
@@ -166,8 +168,8 @@ function ghStub(sb: Sandbox, o: GhStub = {}): void {
     sb,
     "gh",
     [
-      `if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo "gh auth noise on stdout"; exit ${o.auth ?? 0}; fi`,
-      `if [ "$1" = "pr" ] && [ "$2" = "view" ] && [ "$5" = "number,state,url" ]; then ${o.view ?? NO_PR}; fi`,
+      `if [ "$1" = "auth" ] && [ "$2" = "status" ]; then echo "gh auth noise on stdout"; if [ "$3" = "--active" ]; then exit ${o.authActive ?? o.auth ?? 0}; fi; exit ${o.auth ?? 0}; fi`,
+      `if [ "$1" = "pr" ] && [ "$2" = "view" ] && [ "$5" = "number,state,url,baseRefName" ]; then ${o.view ?? NO_PR}; fi`,
       `if [ "$1" = "pr" ] && [ "$2" = "view" ] && [ "$5" = "mergeable,mergeStateStatus" ]; then echo '${o.merge ?? CLEAN}'; exit 0; fi`,
       `if [ "$1" = "pr" ] && [ "$2" = "create" ]; then echo "Creating pull request noise"; echo '${o.createUrl ?? PR_URL}'; exit 0; fi`,
       `if [ "$1" = "pr" ] && [ "$2" = "update-branch" ]; then echo "boom" >&2; exit 1; fi`,
@@ -311,14 +313,86 @@ describe("ship-pr.mjs preflight and push", () => {
     expect(r.status).toBe(1);
     const res = oneLine(r.stdout);
     expect(res.status).toBe("blocked");
-    expect(res.detail).toContain("rejected");
+    expect(res.detail).toContain("git push failed");
     expect(res.detail).toContain("not force-pushing");
     expect(bareFeature(sb)).toBe(before);
     expect(calls(sb, "gh")).toEqual([]);
   });
 });
 
+describe("ship-pr.mjs preflight edge cases", () => {
+  test("a tag with the branch's name does not block: HEAD is still on the branch, the branch is pushed", () => {
+    const sb = sandbox(GH_URL);
+    ghStub(sb);
+    git(sb.work, sb.home, "tag", "feature");
+    const r = shipPr(sb, std(sb));
+    expect(r.status).toBe(0);
+    expect(oneLine(r.stdout).status).toBe("created");
+    expect(bareFeature(sb)).toBe(git(sb.work, sb.home, "rev-parse", "refs/heads/feature").trim());
+  });
+
+  test("an all-digit branch name is blocked before the push", () => {
+    const sb = sandbox(GH_URL);
+    ghStub(sb);
+    const r = shipPr(sb, ["123", "main", "--title-file", sb.titleFile, "--body-file", sb.body]);
+    expect(r.status).toBe(1);
+    const res = oneLine(r.stdout);
+    expect(res.status).toBe("blocked");
+    expect(res.detail).toContain("all digits");
+    expect(calls(sb, "gh")).toEqual([]);
+    expect(bareFeature(sb)).toBe("");
+  });
+});
+
+describe("ship-pr.mjs ssh host aliases", () => {
+  test("scp-style alias: resolved through ssh -G, then the named github.com probe", () => {
+    const sb = sandbox("git@github-work:acme/repo.git");
+    ghStub(sb);
+    stub(sb, "ssh", "echo 'user git'; echo 'hostname github.com'");
+    const r = shipPr(sb, std(sb));
+    expect(r.status).toBe(0);
+    expect(oneLine(r.stdout).platform).toBe("github");
+    expect(calls(sb, "ssh")).toEqual([["-G", "--", "github-work"]]);
+    expect(calls(sb, "gh")).toContainEqual(["auth", "status", "--hostname", "github.com"]);
+  });
+
+  test("ssh.github.com maps to github.com by name, without ssh", () => {
+    const sb = sandbox("ssh://git@ssh.github.com:443/acme/repo.git");
+    ghStub(sb);
+    const r = shipPr(sb, std(sb));
+    expect(r.status).toBe(0);
+    expect(calls(sb, "gh")).toContainEqual(["auth", "status", "--hostname", "github.com"]);
+  });
+
+  test("an alias with no ssh on PATH keeps the host as written", () => {
+    const sb = sandbox("git@git.example.org:acme/repo.git");
+    ghStub(sb);
+    const r = shipPr(sb, std(sb));
+    expect(r.status).toBe(0);
+    expect(calls(sb, "gh")).toContainEqual(["auth", "status", "--hostname", "git.example.org"]);
+  });
+});
+
 describe("ship-pr.mjs platform detection", () => {
+  test("github.com, plain auth status fails but --active succeeds → proceeds", () => {
+    const sb = sandbox(GH_URL);
+    ghStub(sb, { auth: 1, authActive: 0 });
+    const r = shipPr(sb, std(sb));
+    expect(r.status).toBe(0);
+    const gh = calls(sb, "gh");
+    expect(gh).toContainEqual(["auth", "status", "--hostname", "github.com"]);
+    expect(gh).toContainEqual(["auth", "status", "--active", "--hostname", "github.com"]);
+  });
+
+  test("github.com, both auth probes fail → not authenticated", () => {
+    const sb = sandbox(GH_URL);
+    ghStub(sb, { auth: 1, authActive: 1 });
+    const r = shipPr(sb, std(sb));
+    expect(r.status).toBe(1);
+    expect(oneLine(r.stdout).detail).toContain("not authenticated");
+    expect(calls(sb, "gh")).toContainEqual(["auth", "status", "--active", "--hostname", "github.com"]);
+  });
+
   test("github.com without gh → blocked: gh not found", () => {
     const sb = sandbox(GH_URL);
     const r = shipPr(sb, std(sb));
@@ -381,7 +455,7 @@ describe("ship-pr.mjs create-or-update", () => {
     expect(oneLine(r.stdout)).toEqual({ status: "created", url: PR_URL, platform: "github", prId: "7", mergeState: "unknown" });
     const gh = calls(sb, "gh");
     expect(gh).toContainEqual(["auth", "status", "--hostname", "github.com"]);
-    expect(gh).toContainEqual(["pr", "view", "feature", "--json", "number,state,url"]);
+    expect(gh).toContainEqual(["pr", "view", "feature", "--json", "number,state,url,baseRefName"]);
     expect(gh).toContainEqual(["pr", "create", "--base=main", "--title=Add feature", `--body-file=${sb.body}`]);
     expect(gh.flat()).not.toContain("mergeable,mergeStateStatus");
     expect(calls(sb, "glab")).toEqual([]);
@@ -430,6 +504,43 @@ describe("ship-pr.mjs create-or-update", () => {
     const glab = calls(sb, "glab");
     expect(glab).toContainEqual(["mr", "update", "3", "--title=Add feature", `--description=${DESCRIPTION}`]);
     expect(glab.some((c) => c[0] === "mr" && c[1] === "create")).toBe(false);
+  });
+});
+
+describe("ship-pr.mjs existing PR/MR with another base or from a fork", () => {
+  test("GitHub: an open PR on another base is updated, its base kept and named", () => {
+    const sb = sandbox(GH_URL);
+    ghStub(sb, { view: `echo '{"number":7,"state":"OPEN","url":"${PR_URL}","baseRefName":"develop"}'; exit 0` });
+    const r = shipPr(sb, std(sb));
+    expect(r.status).toBe(0);
+    const res = oneLine(r.stdout);
+    expect(res.status).toBe("updated");
+    expect(res.detail).toBe("existing PR/MR targets develop, not main; kept its base");
+    expect(calls(sb, "gh").flat().some((a) => a.startsWith("--base"))).toBe(false);
+  });
+
+  test("GitLab: an opened MR on another target branch is updated, its base kept and named", () => {
+    const sb = sandbox("https://gitlab.example.com/acme/repo.git");
+    glabStub(sb, { lookup: `[{"iid":3,"web_url":"${MR_URL}","target_branch":"develop"}]` });
+    const r = shipPr(sb, std(sb));
+    expect(r.status).toBe(0);
+    expect(oneLine(r.stdout).detail).toBe("existing PR/MR targets develop, not main; kept its base");
+  });
+
+  test("GitLab: a fork's MR with the same source branch is skipped; a same-project MR after it is updated", () => {
+    const sb = sandbox("https://gitlab.example.com/acme/repo.git");
+    glabStub(sb, { lookup: `[{"iid":9,"web_url":"https://gitlab.example.com/fork/repo/-/merge_requests/9","source_project_id":2,"target_project_id":1},{"iid":3,"web_url":"${MR_URL}","source_project_id":1,"target_project_id":1}]` });
+    const r = shipPr(sb, std(sb));
+    expect(r.status).toBe(0);
+    expect(oneLine(r.stdout)).toMatchObject({ status: "updated", prId: "3" });
+  });
+
+  test("GitLab: only a fork's MR → a new MR is created", () => {
+    const sb = sandbox("https://gitlab.example.com/acme/repo.git");
+    glabStub(sb, { lookup: `[{"iid":9,"web_url":"https://gitlab.example.com/fork/repo/-/merge_requests/9","source_project_id":2,"target_project_id":1}]` });
+    const r = shipPr(sb, std(sb));
+    expect(r.status).toBe(0);
+    expect(oneLine(r.stdout)).toMatchObject({ status: "created", prId: "3" });
   });
 });
 

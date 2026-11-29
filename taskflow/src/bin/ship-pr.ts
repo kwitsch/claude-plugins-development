@@ -10,7 +10,7 @@
 // It never merges, never turns on automatic merging, never retargets or pushes the base and never pushes with force.
 import { readFileSync } from "node:fs";
 import { DeadlineError, ensureMergeable, run, setDeadline, ShipError } from "./mergeable.js";
-import type { MergeState, Platform } from "./mergeable.js";
+import type { MergeState, Platform, RunResult } from "./mergeable.js";
 
 /** The usage line: stderr and blocked detail of every argument error. */
 const USAGE = "usage: ship-pr.mjs <branch> <base> --title-file <path> --body-file <path> [--merge-check]";
@@ -50,7 +50,7 @@ type Result = {
   prId?: string;
   /** The merge-check outcome (`unknown` without --merge-check); only on created/updated. */
   mergeState?: MergeState;
-  /** The failure reason; only on blocked. */
+  /** The failure reason on blocked; on created/updated only a note that an existing PR/MR keeps a different base. */
   detail?: string;
 };
 
@@ -140,17 +140,29 @@ function readBody(path: string): string {
 }
 
 /**
+ * The reason text of a failed spawn: its stderr, else its spawn error code.
+ *
+ * @param r - The failed run.
+ * @returns A non-empty reason.
+ */
+function why(r: RunResult): string {
+  return r.err || r.code || "no output";
+}
+
+/**
  * Checks for a clean working tree and HEAD on the work branch.
  *
  * @param branch - The work branch.
  */
 function preflight(branch: string): void {
+  if (/^[0-9]+$/.test(branch)) throw new ShipError(`branch name ${branch} is all digits; gh pr view would read it as a PR number`);
   const st = run("git", ["status", "--porcelain"]);
-  if (!st.ok) throw new ShipError(`git status failed: ${st.err}`);
+  if (!st.ok) throw new ShipError(`git status failed: ${why(st)}`);
   if (st.out !== "") throw new ShipError("working tree not clean; commit or stash first");
-  const head = run("git", ["symbolic-ref", "--short", "-q", "HEAD"]);
+  // the full ref: --short prints heads/<branch> when a tag has the same name
+  const head = run("git", ["symbolic-ref", "-q", "HEAD"]);
   if (!head.ok) throw new ShipError(`HEAD is detached, expected ${branch}`);
-  if (head.out !== branch) throw new ShipError(`HEAD is on ${head.out}, expected ${branch}`);
+  if (head.out !== `refs/heads/${branch}`) throw new ShipError(`HEAD is on ${head.out.replace(/^refs\/heads\//, "")}, expected ${branch}`);
 }
 
 /**
@@ -159,29 +171,42 @@ function preflight(branch: string): void {
  * @param branch - The work branch.
  */
 function push(branch: string): void {
-  const p = run("git", ["push", "-u", "origin", branch]);
-  if (!p.ok) throw new ShipError(`git push -u origin ${branch} rejected: ${p.err}; not force-pushing`);
+  // full refspec: a bare name is ambiguous when a tag has the same name
+  const p = run("git", ["push", "-u", "origin", `refs/heads/${branch}:refs/heads/${branch}`]);
+  if (!p.ok) throw new ShipError(`git push failed: ${why(p)}; not force-pushing`);
 }
 
 /**
- * Extracts the host of a remote URL: `scheme://[user@]host[:port]/...` or scp-style `[user@]host:path`.
+ * Extracts the host of a remote URL: `scheme://[user@]host[:port]/...` or scp-style `[user@]host:path`. For an ssh or
+ * scp-style URL whose host is not github.com/gitlab.com, an ssh alias is resolved: the two known ssh-only names by
+ * name, any other host through `ssh -G` (kept as written when ssh is missing or prints no hostname).
  *
  * @param url - The origin URL.
  * @returns The host in lower case.
  */
 function originHost(url: string): string {
   let host = "";
+  let ssh = false;
   if (url.includes("://")) {
     try {
-      host = new URL(url).hostname;
+      const u = new URL(url);
+      host = u.hostname;
+      ssh = u.protocol.includes("ssh");
     } catch {
       host = "";
     }
   } else {
     host = /^(?:[^@/]+@)?([^:/]+):/.exec(url)?.[1] ?? "";
+    ssh = true;
   }
   if (host === "") throw new ShipError(`cannot tell the host of origin URL ${url}`);
-  return host.toLowerCase();
+  host = host.toLowerCase();
+  if (!ssh || host === "github.com" || host === "gitlab.com") return host;
+  if (host === "ssh.github.com") return "github.com";
+  if (host === "altssh.gitlab.com") return "gitlab.com";
+  const g = run("ssh", ["-G", "--", host]);
+  const resolved = g.ok ? /^hostname (\S+)$/m.exec(g.out)?.[1] : undefined;
+  return resolved ? resolved.toLowerCase() : host;
 }
 
 /**
@@ -199,11 +224,20 @@ const CLIS: readonly { cli: string; platform: Platform; name: string; login: str
  * @returns The platform.
  */
 function detectPlatform(host: string): Platform {
-  const probe = (c: (typeof CLIS)[number]) => ({ ...c, r: run(c.cli, ["auth", "status", "--hostname", host]) });
+  const probe = (c: (typeof CLIS)[number]) => {
+    const r = run(c.cli, ["auth", "status", "--hostname", host]);
+    // gh exits 1 when any account of the host has issues; retry for the active account (an older gh rejects the flag)
+    if (c.cli === "gh" && !r.ok && r.code === undefined) {
+      const active = run("gh", ["auth", "status", "--active", "--hostname", host]);
+      if (active.ok) return { ...c, r: active };
+    }
+    return { ...c, r };
+  };
   const named = CLIS.find((c) => host === (c.platform === "github" ? "github.com" : "gitlab.com"));
   if (named) {
     const p = probe(named);
     if (p.r.code === "ENOENT") throw new ShipError(`${p.cli} not found: install the ${p.name}, then run ${p.login}`);
+    if (p.r.code === "ETIMEDOUT") throw new ShipError(`${p.cli} auth status timed out`);
     if (!p.r.ok) throw new ShipError(`${p.cli} is not authenticated: run ${p.login}`);
     return p.platform;
   }
@@ -211,7 +245,7 @@ function detectPlatform(host: string): Platform {
   const ok = probes.filter((p) => p.r.ok);
   if (ok.length > 1) throw new ShipError(`origin host ${host} is authenticated with both gh and glab; cannot tell the platform`);
   if (ok[0]) return ok[0].platform;
-  const why = probes.map((p) => `${p.cli} ${p.r.code === "ENOENT" ? "not found" : "is not authenticated"}`).join(", ");
+  const why = probes.map((p) => `${p.cli} ${p.r.code === "ENOENT" ? "not found" : p.r.code === "ETIMEDOUT" ? "timed out" : "is not authenticated"}`).join(", ");
   throw new ShipError(`cannot tell the platform of origin host ${host}: ${why}; run gh auth login --hostname ${host} (GitHub) or glab auth login --hostname ${host} (GitLab)`);
 }
 
@@ -230,6 +264,21 @@ function parseObject(out: string): Record<string, unknown> {
   }
 }
 
+/** The base an existing PR/MR targets when it differs from the passed one; the merge check runs against it. */
+let keptBase: string | undefined;
+
+/**
+ * Notes the base of an existing PR/MR; a differing one is kept (never retargeted) and named in the result detail.
+ *
+ * @param existing - The base the PR/MR reports (`baseRefName` / `target_branch`); anything but a non-empty string means the passed base.
+ * @param passed - The base passed on the command line.
+ */
+function keepBase(existing: unknown, passed: string): void {
+  if (typeof existing !== "string" || existing === "" || existing === passed) return;
+  keptBase = existing;
+  result.detail = `existing PR/MR targets ${existing}, not ${passed}; kept its base`;
+}
+
 /**
  * GitHub create-or-update: an OPEN PR gets its title and body patched, none (or MERGED/CLOSED) gets a new PR.
  * Sets `result.url` and `result.prId`.
@@ -240,7 +289,7 @@ function parseObject(out: string): Record<string, unknown> {
  * @returns Created or updated.
  */
 function githubCreateOrUpdate(host: string, a: Args, title: string): "created" | "updated" {
-  const view = run("gh", ["pr", "view", a.branch, "--json", "number,state,url"]);
+  const view = run("gh", ["pr", "view", a.branch, "--json", "number,state,url,baseRefName"]);
   if (view.ok) {
     const doc = parseObject(view.out);
     const state = doc.state;
@@ -250,16 +299,17 @@ function githubCreateOrUpdate(host: string, a: Args, title: string): "created" |
       if (typeof n !== "number" || typeof url !== "string") throw new ShipError(`gh pr view ${a.branch} printed no PR number or url`);
       result.url = url;
       result.prId = String(n);
+      keepBase(doc.baseRefName, a.base);
       const patch = run("gh", ["api", "--hostname", host, "-X", "PATCH", `repos/{owner}/{repo}/pulls/${n}`, "-f", `title=${title}`, "-F", `body=@${a.bodyFile}`]);
-      if (!patch.ok) throw new ShipError(`gh api PATCH pulls/${n} failed: ${patch.err}`);
+      if (!patch.ok) throw new ShipError(`gh api PATCH pulls/${n} failed: ${why(patch)}`);
       return "updated";
     }
     if (state !== "MERGED" && state !== "CLOSED") throw new ShipError(`gh pr view ${a.branch} failed: unexpected state ${String(state)}`);
   } else if (!/no (open )?pull requests? found/i.test(view.err)) {
-    throw new ShipError(`gh pr view ${a.branch} failed: ${view.err}`);
+    throw new ShipError(`gh pr view ${a.branch} failed: ${why(view)}`);
   }
   const create = run("gh", ["pr", "create", `--base=${a.base}`, `--title=${title}`, `--body-file=${a.bodyFile}`]);
-  if (!create.ok) throw new ShipError(`gh pr create failed: ${create.err}`);
+  if (!create.ok) throw new ShipError(`gh pr create failed: ${why(create)}`);
   const m = create.out
     .split("\n")
     .map((l) => l.trim())
@@ -289,22 +339,28 @@ function gitlabCreateOrUpdate(a: Args, title: string, body: string): "created" |
   } catch {
     list = undefined;
   }
-  if (!lookup.ok || !Array.isArray(list)) throw new ShipError(`glab api merge_requests lookup failed: ${lookup.err || "output is not a JSON array"}`);
+  if (!lookup.ok || !Array.isArray(list)) throw new ShipError(`glab api merge_requests lookup failed: ${lookup.err || lookup.code || "output is not a JSON array"}`);
   const description = body.replace(/\n+$/, "");
-  if (list.length > 0) {
-    const first: unknown = list[0];
+  // a fork's MR with the same source branch name is not ours; an MR lacking either id counts as same-project
+  const own = (list as unknown[]).filter((m) => {
+    const o = typeof m === "object" && m !== null ? (m as Record<string, unknown>) : {};
+    return o.source_project_id === undefined || o.target_project_id === undefined || o.source_project_id === o.target_project_id;
+  });
+  if (own.length > 0) {
+    const first: unknown = own[0];
     const mr: Record<string, unknown> = typeof first === "object" && first !== null ? (first as Record<string, unknown>) : {};
+    keepBase(mr.target_branch, a.base);
     const iid = mr.iid;
     const url = mr.web_url;
     if (typeof iid !== "number" || typeof url !== "string") throw new ShipError("glab api merge_requests lookup printed no iid or web_url");
     result.url = url;
     result.prId = String(iid);
     const update = run("glab", ["mr", "update", String(iid), `--title=${title}`, `--description=${description}`]);
-    if (!update.ok) throw new ShipError(`glab mr update ${iid} failed: ${update.err}`);
+    if (!update.ok) throw new ShipError(`glab mr update ${iid} failed: ${why(update)}`);
     return "updated";
   }
   const create = run("glab", ["mr", "create", `--target-branch=${a.base}`, `--title=${title}`, `--description=${description}`, "--yes"]);
-  if (!create.ok) throw new ShipError(`glab mr create failed: ${create.err}`);
+  if (!create.ok) throw new ShipError(`glab mr create failed: ${why(create)}`);
   const m = /https?:\/\/\S+\/-\/merge_requests\/(\d+)/.exec(create.out);
   if (!m) throw new ShipError("glab mr create printed no MR URL");
   result.url = m[0];
@@ -336,7 +392,7 @@ function main(argv: string[]): "created" | "updated" {
   const action = platform === "github" ? githubCreateOrUpdate(host, a, title) : gitlabCreateOrUpdate(a, title, body);
   lastStep = "create-or-update";
   if (a.mergeCheck) {
-    result.mergeState = ensureMergeable(platform, a.branch, a.base, result.prId ?? "");
+    result.mergeState = ensureMergeable(platform, a.branch, keptBase ?? a.base, result.prId ?? "");
     lastStep = "merge-check";
   } else {
     result.mergeState = "unknown";
@@ -355,7 +411,7 @@ try {
     exitCode = 64;
     process.stderr.write(`${msg}\n`);
   } else if (e instanceof DeadlineError) {
-    msg = `ship-pr deadline of ${DEADLINE_MS / 1000} s reached; last finished step: ${lastStep}`;
+    msg = `ship-pr deadline of ${DEADLINE_MS / 1000} s reached; last finished step: ${lastStep}${e.note === undefined ? "" : `; ${e.note}`}`;
   } else if (e instanceof ShipError) {
     msg = e.message;
   } else {
