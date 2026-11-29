@@ -909,7 +909,7 @@ describe("ship merge-state documentation", () => {
   });
 
   test("CLAUDE.md documents ship-pr.mjs, the standalone ship-ensure-mergeable.mjs and the shared module alongside the 12-agent roster", () => {
-    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "ship-pr.mjs", "src/bin/mergeable.ts", "standalone", "`ship-pr.test.ts`", "`mergeable.test.ts`", "12 static role prompts", "`branch-reviewer` one of Read, Grep, Glob, Bash, `Skill`, `ToolSearch` and the graphmind tools"]);
+    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "ship-pr.mjs", "src/bin/mergeable.ts", "standalone", "`ship-pr.test.ts`", "`mergeable.test.ts`", "12 static role prompts", "`branch-reviewer` one of Read, Grep, Glob, Bash, `Skill`, `ToolSearch`, `LSP` and the graphmind tools"]);
     expectLacks(DEV_NOTES, ["the one script is built from", "`shipper` runs it before the ci-monitor loop"]);
   });
 });
@@ -1679,5 +1679,11 @@ describe("LSP for the four code-reading agents (taskflow 3.5.10)", () => {
       expect(paragraphs[i - 1], `${name}: hint directly follows the no-narration paragraph`).toBe(LSP_NO_NARRATION);
     }
     expect(ls(LSP_AGENTS_DIR, ".md").filter((f) => has(`${LSP_AGENTS_DIR}/${f}`, "LSP"))).toEqual(["branch-reviewer.md", "design-reviewer.md", "designer.md", "planner.md"]);
+  });
+
+  test("the wiki section, the log entry and the developer notes record the LSP change", () => {
+    expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["## LSP for four code-reading agents (2026-11-29, taskflow 3.5.10)", "select:LSP"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.10: LSP for designer, design-reviewer, planner and branch-reviewer", "Source: Claude Code 2.1.332, taskflow 3.5.10, branch feature/taskflow-agent-lsp."]);
+    expectHas(DEV_NOTES, ["`ToolSearch`, `LSP`"]);
   });
 });
