@@ -85,7 +85,7 @@ export function setDeadline(atMs: number): void {
 export function run(cmd: string, args: string[]): RunResult {
   const left = deadline - Date.now();
   if (left <= 0) throw new DeadlineError(`deadline reached before running ${cmd}`);
-  const r = spawnSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", timeout: Math.min(SPAWN_TIMEOUT_MS, left) });
+  const r = spawnSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: Math.min(SPAWN_TIMEOUT_MS, left) });
   const spawnError: NodeJS.ErrnoException | undefined = r.error;
   const code = spawnError?.code;
   // a timeout capped to the time left is the deadline, even when spawnSync returns a few ms early
@@ -257,7 +257,7 @@ function remediateBehind(ctx: Ctx): void {
  */
 function remediateConflict(ctx: Ctx): void {
   if (!run("git", ["fetch", "origin", ctx.base]).ok) throw new ShipError(`git fetch origin ${ctx.base} failed`);
-  if (!run("git", ["merge", "--no-edit", "-X", "ours", `origin/${ctx.base}`]).ok) {
+  if (!run("git", ["merge", "--no-edit", "--no-stat", "-X", "ours", `origin/${ctx.base}`]).ok) {
     if (run("git", ["ls-files", "--unmerged"]).out !== "") {
       run("git", ["merge", "--abort"]);
       throw new ShipError("merge -X ours left unmerged paths (add/add, rename/modify, modify/delete, or binary conflict); aborted without force-picking a side");

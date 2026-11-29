@@ -10,7 +10,7 @@
 // It never merges, never turns on automatic merging, never retargets or pushes the base and never pushes with force.
 import { readFileSync } from "node:fs";
 import { DeadlineError, ensureMergeable, run, setDeadline, ShipError } from "./mergeable.js";
-import type { MergeState, Platform, RunResult } from "./mergeable.js";
+import type { MergeState, Platform } from "./mergeable.js";
 
 /** The usage line: stderr and blocked detail of every argument error. */
 const USAGE = "usage: ship-pr.mjs <branch> <base> --title-file <path> --body-file <path> [--merge-check]";
@@ -185,14 +185,12 @@ function originHost(url: string): string {
 }
 
 /**
- * Names why an auth probe failed.
- *
- * @param r - The probe's outcome.
- * @returns `not found` for a missing program (`ENOENT`), else `is not authenticated`.
+ * The platform CLIs probed for auth: program, platform, name for the install hint, login command for a named host.
  */
-function cliProblem(r: RunResult): "not found" | "is not authenticated" {
-  return r.code === "ENOENT" ? "not found" : "is not authenticated";
-}
+const CLIS: readonly { cli: string; platform: Platform; name: string; login: string }[] = [
+  { cli: "gh", platform: "github", name: "GitHub CLI", login: "gh auth login" },
+  { cli: "glab", platform: "gitlab", name: "GitLab CLI", login: "glab auth login --hostname gitlab.com" },
+];
 
 /**
  * Decides the platform: github.com and gitlab.com by name, any other host by asking both CLIs.
@@ -201,24 +199,20 @@ function cliProblem(r: RunResult): "not found" | "is not authenticated" {
  * @returns The platform.
  */
 function detectPlatform(host: string): Platform {
-  if (host === "github.com") {
-    const gh = run("gh", ["auth", "status", "--hostname", host]);
-    if (gh.code === "ENOENT") throw new ShipError("gh not found: install the GitHub CLI, then run gh auth login");
-    if (!gh.ok) throw new ShipError("gh is not authenticated: run gh auth login");
-    return "github";
+  const probe = (c: (typeof CLIS)[number]) => ({ ...c, r: run(c.cli, ["auth", "status", "--hostname", host]) });
+  const named = CLIS.find((c) => host === (c.platform === "github" ? "github.com" : "gitlab.com"));
+  if (named) {
+    const p = probe(named);
+    if (p.r.code === "ENOENT") throw new ShipError(`${p.cli} not found: install the ${p.name}, then run ${p.login}`);
+    if (!p.r.ok) throw new ShipError(`${p.cli} is not authenticated: run ${p.login}`);
+    return p.platform;
   }
-  if (host === "gitlab.com") {
-    const gl = run("glab", ["auth", "status", "--hostname", host]);
-    if (gl.code === "ENOENT") throw new ShipError("glab not found: install the GitLab CLI, then run glab auth login --hostname gitlab.com");
-    if (!gl.ok) throw new ShipError("glab is not authenticated: run glab auth login --hostname gitlab.com");
-    return "gitlab";
-  }
-  const gh = run("gh", ["auth", "status", "--hostname", host]);
-  const gl = run("glab", ["auth", "status", "--hostname", host]);
-  if (gh.ok && gl.ok) throw new ShipError(`origin host ${host} is authenticated with both gh and glab; cannot tell the platform`);
-  if (gh.ok) return "github";
-  if (gl.ok) return "gitlab";
-  throw new ShipError(`cannot tell the platform of origin host ${host}: gh ${cliProblem(gh)}, glab ${cliProblem(gl)}; run gh auth login --hostname ${host} (GitHub) or glab auth login --hostname ${host} (GitLab)`);
+  const probes = CLIS.map(probe);
+  const ok = probes.filter((p) => p.r.ok);
+  if (ok.length > 1) throw new ShipError(`origin host ${host} is authenticated with both gh and glab; cannot tell the platform`);
+  if (ok[0]) return ok[0].platform;
+  const why = probes.map((p) => `${p.cli} ${p.r.code === "ENOENT" ? "not found" : "is not authenticated"}`).join(", ");
+  throw new ShipError(`cannot tell the platform of origin host ${host}: ${why}; run gh auth login --hostname ${host} (GitHub) or glab auth login --hostname ${host} (GitLab)`);
 }
 
 /**
