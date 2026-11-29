@@ -1421,6 +1421,7 @@ describe("review-task stage script", () => {
       "(c.kind !== \"ok\" && !recheck) || !preOk",
       "the fixer reported no valid pre commit",
       "simplify commit unverifiable (it may have committed: check git log)",
+      "unverified: true, error: \"the simplify job returned no result (it may have committed: check git log)\"",
       "PRE_RE.test(fx.pre.trim())",
       "the fixer reported no valid commit (it may have committed: check git log)",
       "the fixer committed nothing",

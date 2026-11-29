@@ -465,7 +465,7 @@ let toFix = [];
 if (MODE === "full") {
   phase("Simplify");
   const s = await run(simplifyPrompt(), { label: "simplify", phase: "Simplify", schema: SIMPLIFY_RESULT, model: MODELS.simplifier }, false);
-  simplify = s != null ? simplifyOf(s) : { status: "failed", commit: "", summary: "", error: "the simplify job returned no result (it may have committed: check git log)" };
+  simplify = s != null ? simplifyOf(s) : { status: "failed", commit: "", summary: "", unverified: true, error: "the simplify job returned no result (it may have committed: check git log)" };
   simplifyDirty = Array.isArray(simplify.dirty) ? simplify.dirty.filter((p) => typeof p === "string") : [];
   log("Simplify: " + simplify.status + (simplify.commit ? " " + simplify.commit : "") + (simplify.error ? " (" + simplify.error + ")" : ""));
 
