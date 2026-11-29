@@ -3,7 +3,7 @@
  * bundles the size step of `build-task`, and `get-environment` (`mcp__taskflow__get-environment`), which reports the
  * optional helpers review-task can use. size-task input: the task text and optional subsystem lines; output: the size
  * letter (`S`, `M`, `L`, `XL`) first, then where it came from. get-environment: no input; output: one JSON object of
- * the five booleans `jevApi`, `advisor`, `graphmind`, `ponytail`, `coderabbit`.
+ * the four booleans `jevApi`, `graphmind`, `ponytail`, `coderabbit`.
  *
  * @remarks
  * size-task order: jev-api's `request` tool (the calibrated `choice` question, taken at `probabilities[choice] >= 0.5`),
@@ -71,7 +71,7 @@ const SPEC: ToolSpec = {
 /** What `$.tool.register` gets for the environment tool: deferred, no input. */
 const ENV_SPEC: ToolSpec = {
   name: ENV_TOOL,
-  description: "Reports which optional review helpers this session can use: jev-api request, the advisor, graphmind, the ponytail-review skill, and the CodeRabbit CLI with review allowance left. No input. Answers one JSON object of booleans.",
+  description: "Reports which optional review helpers this session can use: jev-api request, graphmind, the ponytail-review skill, and the CodeRabbit CLI with review allowance left. No input. Answers one JSON object of booleans.",
   isDeferred: true,
   inputSchema: { type: "object", properties: {}, required: [] },
 };
@@ -278,7 +278,7 @@ async function coderabbitReady($: Engine): Promise<boolean> {
  * @returns The flags as JSON, or a refusal when the call was abandoned.
  */
 async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal }): Promise<{ result: string } | { deny: string }> {
-  const none = { jevApi: false, advisor: false, graphmind: false };
+  const none = { jevApi: false, graphmind: false };
   const [tools, ponytail, coderabbit] = await Promise.all([
     // An async wrapper, so a synchronous throw of `$.tool.list` becomes a rejection that `bounded` turns into `none`.
     bounded($, (async () => listedTools((await $.tool.list()).map((t) => t.name)))(), none),

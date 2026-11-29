@@ -7,19 +7,19 @@ import { binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, lis
 const FIXTURE = readFileSync(new URL("./fixtures/coderabbit-usage.json", import.meta.url), "utf8");
 
 describe("listedTools", () => {
-  const none = { jevApi: false, advisor: false, graphmind: false };
-  const rows: [string, string[], { jevApi: boolean; advisor: boolean; graphmind: boolean }][] = [
+  const none = { jevApi: false, graphmind: false };
+  const rows: [string, string[], { jevApi: boolean; graphmind: boolean }][] = [
     ["nothing listed", [], none],
     ["jev-api only", ["mcp__jev-api__request"], { ...none, jevApi: true }],
-    ["the advisor only", ["advisor"], { ...none, advisor: true }],
     ["graphmind only", ["mcp__graphmind__gm_search"], { ...none, graphmind: true }],
-    ["all three among others", ["Read", "mcp__jev-api__request", "advisor", "mcp__graphmind__gm_search", "mcp__other__x"], { jevApi: true, advisor: true, graphmind: true }],
+    // the advisor in the list proves it is ignored
+    ["both among others", ["Read", "mcp__jev-api__request", "advisor", "mcp__graphmind__gm_search", "mcp__other__x"], { jevApi: true, graphmind: true }],
     ["similar names do not count", ["mcp__jev-api__request_x", "advisor2", "mcp__graphmind__gm_fn"], none],
   ];
   for (const [name, names, want] of rows) test(name, () => expect(listedTools(names)).toEqual(want));
 
-  test("TOOL_NAMES are the names the existing probes and decide use", () => {
-    expect(TOOL_NAMES).toEqual({ jevApi: "mcp__jev-api__request", advisor: "advisor", graphmind: "mcp__graphmind__gm_search" });
+  test("TOOL_NAMES are the names the existing probes use, without the advisor", () => {
+    expect(TOOL_NAMES).toEqual({ jevApi: "mcp__jev-api__request", graphmind: "mcp__graphmind__gm_search" });
   });
 });
 

@@ -10,8 +10,6 @@
 export type Environment = {
   /** jev-api's `request` tool is in the tool list. */
   jevApi: boolean;
-  /** The advisor tool is in the tool list. */
-  advisor: boolean;
   /** graphmind's search tool is in the tool list. */
   graphmind: boolean;
   /** The ponytail plugin (its `ponytail-review` skill) is enabled in the settings. */
@@ -20,18 +18,18 @@ export type Environment = {
   coderabbit: boolean;
 };
 
-/** The tool names whose presence in the tool list sets a flag (the names the existing probes and decide use). */
-export const TOOL_NAMES = { jevApi: "mcp__jev-api__request", advisor: "advisor", graphmind: "mcp__graphmind__gm_search" } as const;
+/** The tool names whose presence in the tool list sets a flag (the names the existing probes use). */
+export const TOOL_NAMES = { jevApi: "mcp__jev-api__request", graphmind: "mcp__graphmind__gm_search" } as const;
 
 /**
  * The flags the tool list decides.
  *
  * @param names - The full names of every listed tool.
- * @returns `jevApi`, `advisor` and `graphmind`, each true when its exact tool name is listed.
+ * @returns `jevApi` and `graphmind`, each true when its exact tool name is listed.
  */
-export function listedTools(names: string[]): Pick<Environment, "jevApi" | "advisor" | "graphmind"> {
+export function listedTools(names: string[]): Pick<Environment, "jevApi" | "graphmind"> {
   const listed = new Set(names);
-  return { jevApi: listed.has(TOOL_NAMES.jevApi), advisor: listed.has(TOOL_NAMES.advisor), graphmind: listed.has(TOOL_NAMES.graphmind) };
+  return { jevApi: listed.has(TOOL_NAMES.jevApi), graphmind: listed.has(TOOL_NAMES.graphmind) };
 }
 
 /**
