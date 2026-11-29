@@ -242,6 +242,14 @@ describe("build output", () => {
     expect(read(f).split("\n")[0]).toBe("#!/usr/bin/env node");
   });
 
+  test("plugin/bin/ship-pr.mjs exists, is executable, starts with the node shebang and imports only node: builtins", () => {
+    const f = `${PLUGIN}/bin/ship-pr.mjs`;
+    expect(existsSync(abs(f))).toBe(true);
+    expect(statSync(abs(f)).mode & 0o111).not.toBe(0);
+    expect(read(f).split("\n")[0]).toBe("#!/usr/bin/env node");
+    expect(read(f)).not.toMatch(/from\s*["'](?!node:)/);
+  });
+
   test("the repository layout check accepts plugin/", () => {
     const r = spawnSync(process.execPath, ["development/scripts/check-plugin-layout.ts", "taskflow"], { cwd: ROOT, encoding: "utf8" });
     expect(r.stderr).toBe("");

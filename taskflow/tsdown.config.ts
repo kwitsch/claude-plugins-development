@@ -6,6 +6,6 @@ const { claudePlugin } = JSON.parse(readFileSync(new URL("package.json", import.
 
 export default await pluginConfig({
   hooksTemplate: "hooks.template.json",
-  scripts: { bin: ["src/bin/ship-ensure-mergeable.ts"] },
+  scripts: { bin: ["src/bin/ship-ensure-mergeable.ts", "src/bin/ship-pr.ts"] },
   manifest: claudePlugin,
 });
