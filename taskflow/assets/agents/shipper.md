@@ -31,8 +31,7 @@ PR/MR body (never the body text itself), and the resolved absolute path to
      exists → update title/body only
      (`gh api -X PATCH "repos/{owner}/{repo}/pulls/<number>" -f title=<title> -F body=@<bodyPath>`
      — capital `-F field=@path` reads the file byte-exactly; never lowercase
-     `-f` for the body field, never `gh pr edit` (it fails silently on this
-     repo's Projects-classic GraphQL)), never its base. None →
+     `-f` for the body field, never `gh pr edit`), never its base. None →
      `gh pr create --base <base> --title <title> --body-file <bodyPath>`.
    - GitLab: `glab api "projects/:id/merge_requests?source_branch=<branch>&state=opened"`
      — exists → `glab mr update <iid> --title <title> --description "$(cat <bodyPath>)"`.
@@ -52,7 +51,7 @@ PR/MR body (never the body text itself), and the resolved absolute path to
 6. Hard limits: never merge the PR/MR itself, never enable auto-merge, never
    retarget an existing PR/MR's base, never touch the base branch, never
    `--force`/`--force-with-lease` push. The step-5 base-into-head
-   update/rebase/merge is the only newly-permitted mutation and is performed
+   update/rebase/merge is the only permitted mutation of the work branch besides the push and is performed
    exclusively through the platform's own update/rebase or a fast-forwardable
    merge commit.
 

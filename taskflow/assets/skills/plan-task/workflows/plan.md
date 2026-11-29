@@ -89,8 +89,10 @@ decision so far plus the findings that triggered the resume.
   unknown → `M`. There is no spec classifier: the size comes from the caller.
 - The plan checker runs on the planner's model at effort `medium`: coverage, placeholders,
   consistency, the machine-readable block and conflicts. Severities:
-  `blocking` (one planner revision round and a recheck), `minor` and
-  `conflict` (no revision round; returned at once as `user_input_required`).
+  `blocking` (one planner revision round and a recheck; still blocking after
+  it → `user_input_required` with reason `rounds_exhausted`), `conflict` (no
+  revision round; returned at once as `user_input_required` with reason
+  `conflict`, together with any blocking findings) and `minor` (never returned).
 - The plan is written entirely in English regardless of the spec's language.
 - With `GRAPHMIND_AVAILABLE: true` the planner prompt tells the planner to
   load and prefer the graphmind tools (`gm_search`, `gm_outline`, `gm_fn`,

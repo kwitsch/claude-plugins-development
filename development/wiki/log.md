@@ -347,3 +347,11 @@ Source: taskflow analysis session 2026-11-28 (Claude Code 2.1.332), PRs #164 to 
 - `decisions/ci-tested-set.md`: new page. `pr.yml` no longer tests every package when a file outside the packages changed (PR #164, taskflow plus wiki files, tested all 13). `.github/scripts/test-set.sh <from> <to>` prints `ALL` for any changed non-docs file outside the packages, else the readers of a changed `*.md`/`LICENSE` (plugin wiki section and a literal `git grep` of `tests/`); a `development/wiki/log.md` append is not looked up. The step tests the union of pnpm's `...[origin/<base>]` and `...<name>` per printed package. Rule in `.claude/rules/ci.md`; tests in `development/scripts/tests/ships.test.ts`.
 
 Source: user request after PR #164, branch `feature/ci-relevant-tests`; no plugin change, no version bump.
+
+## [2026-11-29] ingest | taskflow 3.5.5: shipped prompts drop stale and wrong text; build-task suggests /steward on GitHub PRs
+
+- `facts/workflow-agents.md`: new section "Bundled /ship and /steward": the Skill tool answers "Unknown skill: steward" / "Unknown skill: ship" and `claude -p` refuses to start them (live 2.1.332, 2026-11-29); background sessions do not start them and they are GitHub-only (docs); a skill can only tell the user to type them.
+- `index.md`: the workflow-agents line names the bundled /ship and /steward fact.
+- `plugins/taskflow/design/workflows.md`: new bullet: build-task keeps its own Ship stage and, without `--headless` on a GitHub PR, its report suggests `/steward`.
+
+Source: taskflow 3.5.5 stale-prompt audit (`/doctor prompt-audit`, Claude Code 2.1.332), branch feature/taskflow-stale-prompts; ships: build-task's report suggests /steward on GitHub PRs (not headless, not dispatched via --skip-branch-check), and dispatch-task refuses a task containing the delimiter line.

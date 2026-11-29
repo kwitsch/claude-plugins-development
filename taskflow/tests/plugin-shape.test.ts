@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.4", () => {
-    expect(pkg.version).toBe("3.5.4");
+  test("package.json and plugin.json versions agree and are 3.5.5", () => {
+    expect(pkg.version).toBe("3.5.5");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -331,6 +331,12 @@ describe("build-task skill", () => {
     expect(fm).not.toMatch(/^arguments:/m);
     expect(read(F)).not.toContain("$task_description");
     expect(read(F).split("$ARGUMENTS")).toHaveLength(2); // exactly one occurrence
+  });
+
+  test("build-task SKILL.md and scripts drop the stale citations; step 5 suggests /steward only for GitHub", () => {
+    expectHas(`${SKILL}/SKILL.md`, ["/steward", "when the ship return's `platform` is `github`", "Without `--headless` and without `--skip-branch-check`"]);
+    expectLacks(`${SKILL}/SKILL.md`, ["script-authoring", "Fixed 2026-08-22"]);
+    for (const n of ["design", "plan", "implement", "ship"]) expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["script-authoring", "Fixed 2026-08-22"]);
   });
 });
 
