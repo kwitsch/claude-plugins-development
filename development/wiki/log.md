@@ -354,4 +354,4 @@ Source: user request after PR #164, branch `feature/ci-relevant-tests`; no plugi
 - `index.md`: the workflow-agents line names the bundled /ship and /steward fact.
 - `plugins/taskflow/design/workflows.md`: new bullet: build-task keeps its own Ship stage and, without `--headless` on a GitHub PR, its report suggests `/steward`.
 
-Source: taskflow 3.5.5 stale-prompt audit (`/doctor prompt-audit`, Claude Code 2.1.332), branch feature/taskflow-stale-prompts; no behaviour change.
+Source: taskflow 3.5.5 stale-prompt audit (`/doctor prompt-audit`, Claude Code 2.1.332), branch feature/taskflow-stale-prompts; ships: build-task's report suggests /steward on GitHub PRs (not headless, not dispatched via --skip-branch-check), and dispatch-task refuses a task containing the delimiter line.

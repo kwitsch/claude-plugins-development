@@ -61,8 +61,8 @@ Never guess a task.
 
    The task text is embedded inside a **single-quoted** heredoc, so nothing in it is ever
    shell-expanded or interpolated, whatever it is punctuated with. Use the fixed delimiter
-   `DISPATCH_TASK_PROMPT_EOF`. The single-quoted terminator plus a literal payload is
-   exactly what the proven `claude --worktree … --bg` dispatch pattern relies on.
+   `DISPATCH_TASK_PROMPT_EOF`. If any line of the task text is exactly
+   `DISPATCH_TASK_PROMPT_EOF`, stop and report instead of dispatching.
 
    Then embed the task text verbatim inside the quoted heredoc (never shell-expanded,
    whatever it is punctuated with), all in one Bash call:
