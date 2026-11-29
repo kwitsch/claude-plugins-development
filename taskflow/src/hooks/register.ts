@@ -16,7 +16,7 @@
  * read, and the file is read only for `lenses: true`; a stat without a finite size is refused. All three tools run without a
  * permission check. A tool call registers only its own tool. No engine type import: `types.ts` types the used `$`
  * members structurally. Only this file uses `$`; the size wording, threshold and answer reading (`size.ts`), the
- * environment rules (`environment.ts`) and the file-check input, byte count and lens lines (`check-file.ts`) are pure.
+ * environment rules (`environment.ts`) and the file-check input and lens lines (`check-file.ts`) are pure.
  * Built to `plugin/hooks/register.js` (compressed, never mangled).
  *
  * @packageDocumentation

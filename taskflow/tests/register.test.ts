@@ -316,19 +316,19 @@ it("an abandoned get-environment call answers a refusal", async () => {
 const check = async ($: Runner, input: Record<string, unknown>) => (await $.tool.call({ tool: CHECK_FILE, ...input })) as { result?: string; deny?: string };
 /** The JSON text check-file answers, keys in the answer's order. */
 const fileAnswer = (o: { exists: boolean; bytes: number; lensHeaders?: string[]; lensFooters?: string[] }) => JSON.stringify({ exists: o.exists, bytes: o.bytes, lensHeaders: o.lensHeaders ?? [], lensFooters: o.lensFooters ?? [] });
-/** The UTF-8 byte count of a string. */
+/** The fake stat's default size for a text: its UTF-8 byte length. */
 const bytesOf = (s: string) => new TextEncoder().encode(s).length;
 /** The exploration file path the check-file tests read. */
 const EXPLORE = "/s/explore-x.md";
 /** The exploration file text with two lenses, one with a multi-byte character. */
 const EXPLORE_TEXT = "# Exploration reports\n\n## Lens: a_b\nbody é\n_End of lens: a_b_\n\n## Lens: c\nx\n_End of lens: c_\n";
 
-test("check-file with lenses answers exists, the UTF-8 byte count and both lens lists", async ($, on) => {
+test("check-file with lenses answers exists, the stat size and both lens lists", async ($, on) => {
   setup(on, { world: { files: { [EXPLORE]: EXPLORE_TEXT } } });
   await $.session.start(START);
   const r = await check($, { path: EXPLORE, lenses: true });
   expect(r.deny).toBeUndefined();
-  // é is two bytes: the count is UTF-8, not UTF-16 code units
+  // the fake stat's default size is the text's UTF-8 length (é is two bytes), not its UTF-16 length
   expect(bytesOf(EXPLORE_TEXT)).toBe(EXPLORE_TEXT.length + 1);
   expect(r.result).toBe(fileAnswer({ exists: true, bytes: bytesOf(EXPLORE_TEXT), lensHeaders: ["a_b", "c"], lensFooters: ["a_b", "c"] }));
 });
