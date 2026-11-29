@@ -28,7 +28,7 @@ PR/MR url, and the failing jobs with log excerpts. Diagnose first, then act
      is advisory, advice from the monitor's jev-api hint and not evidence. When
      your prompt says jev-api rated every failing job as flaky/infra and no
      rerun was tried yet, prefer 'rerun', but still fix when the excerpt
-     plainly shows an error in the branch's code (a rerun costs one of the two fix rounds).
+     plainly shows an error in the branch's code (a rerun costs a fix round).
      A `code-caused` cause, or a job without one, is no signal: judge from the logs.
    - code-caused — the diff broke it → fix it.
    - out of scope — the BASE branch is broken (failure reproduces without
