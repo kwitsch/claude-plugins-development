@@ -110,6 +110,14 @@ Headless build-task run with the advisor, branch `feature/taskflow-ship-script`;
 - The 3.5.0 shipper ran `bin/ship-ensure-mergeable.mjs` with `bash` (live 2.1.332, installed taskflow 3.5.0): the call failed in runs 1 and 3; in runs 2 and 4 the shipper first tried `bash` and then retried with `node` by itself (2 hard failures, 2 self-recoveries). The 3.5.1 prompt (`node "<resolved bin path>"`) never ran in a real Ship. Fix: the new bin `bin/ship-pr.mjs` (`taskflow/src/bin/ship-pr.ts`) runs the whole Ship procedure in tested Node code: input files, preflight, non-force push, platform and auth detection, create-or-update, and the merge check in-process from the shared module `taskflow/src/bin/mergeable.ts`; one JSON line on stdout for every exit, one 540 s deadline. The shipper writes the title to `<bodyPath>.title` and runs `node "<ship-pr path>" … --merge-check` once (Bash timeout 600000 ms); contract in [migration.md](../notes/migration.md). Rejected: spawning `ship-ensure-mergeable.mjs` from ship-pr (a second process boundary whose stderr must be re-parsed), hardening the prompt again (3.5.1 did, the failures persisted), running the procedure in the workflow script (workflow scripts cannot spawn processes).
 - Not verified: GitLab create/update and the behind/conflict remediation through ship-pr are stub-tested only (`taskflow/tests/ship-pr.test.ts`: stubbed `gh`/`glab` on a reduced PATH, pushes to a local bare repo); the GitHub create/update path is checked live by the orchestrator, outside the implement tasks.
 
+## Open findings of the 3.5.8 review (not fixed)
+
+Kept as the 3.5.8 spec has them (headless build-task run, decided by the advisor, 2026-11-29); found by the review jobs, code reading, not run.
+
+- After a platform update-branch (GitHub) or rebase (GitLab) in the merge check, the local work branch is behind `origin/<branch>`; a later local commit then needs a pull first. Candidate: fast-forward to the remote tip after a successful update.
+- The GitLab rebase poll reads `rebase_in_progress` from `projects/:id/merge_requests/<iid>` without `include_rebase_in_progress=true`, so it may never see a rebase in progress (already so in `ship-ensure-mergeable` before 3.5.8). Candidate: request the field and treat a missing one as still in progress.
+- The preflight clean-tree check is a plain `git status --porcelain`, so `status.showUntrackedFiles=no` or a submodule ignore setting can hide changes (build-task and review-task use the same check). Candidate: `--untracked-files=normal --ignore-submodules=none`.
+
 ## Not verified
 
 - Live check not run in this change: `/taskflow:review-task --spec=<spec> main` on a scratch branch with a fix that contradicts the spec should show the four stages, a spec decide question, a `MODE: "fix"` re-entry after "Fix against the spec" and a report with the `Environment:` line. Record the result and the Claude Code version here when it is run.
