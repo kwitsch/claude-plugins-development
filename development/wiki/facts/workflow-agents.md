@@ -1,6 +1,6 @@
 # Workflow agents and skills
 
-What a skill does when a Workflow-tool agent runs it: which skills return their result there, and what a forked skill's own sub-agents do to the shared working tree.
+What a skill does when a Workflow-tool agent runs it: which skills return their result there, and what a forked skill's own sub-agents do to the shared working tree, and which bundled skills a model cannot start at all.
 
 ## Skills inside a workflow agent
 
@@ -12,3 +12,11 @@ What a skill does when a Workflow-tool agent runs it: which skills return their 
 ## Forked skills and the working tree
 
 - The bundled `code-review`, given a branch target, has `general-purpose` sub-agents (spawn depth 2) that run `git checkout -q --detach <target>` in the shared working tree; HEAD can be left detached for the caller (live 2.1.332; the evidence and what it does not cover are in [review-task.md](../plugins/taskflow/design/review-task.md)). A caller that commits afterwards must check `git branch --show-current` first: taskflow's guard is in [review-task.md](../plugins/taskflow/design/review-task.md).
+
+## Bundled /ship and /steward
+
+- The Skill tool cannot start them: it answers "Unknown skill: steward" / "Unknown skill: ship" (live 2.1.332, 2026-11-29).
+- `claude -p` does not start them: "Nothing started. Claude Code's built-in /steward doesn't start in this kind of session." (live 2.1.332, 2026-11-29).
+- Background sessions do not start them (docs: code.claude.com/docs/en/ship-command).
+- They work on GitHub pull requests only (docs: code.claude.com/docs/en/ship-command).
+- So only a user typing the command in an interactive session starts them, and a skill can only tell the user to type it: taskflow's handling is in [workflows.md](../plugins/taskflow/design/workflows.md).
