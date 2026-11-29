@@ -56,7 +56,7 @@ dispatched. There is no ship on/off arg: the script always ships when run.
 
 - The implement script and the review step completed: both result files exist and all
   work is committed on `BRANCH_NAME`. A missing or unreadable result file
-  surfaces through the pr-author (null twice → `ship.status: 'blocked'`). A pre-check (`test -s`) of the implement and review result files fails closed: a missing or empty file also yields `blocked`, before anything is pushed.
+  surfaces through the pr-author (null twice → `ship.status: 'blocked'`). A pre-check of the implement and review result files fails closed: a file passes only when `mcp__taskflow__check-file` answers `exists` true and `bytes` > 0 (a tool answer is final; `test -s` runs only when the tool has no schema or the call is denied or errors), and a missing or empty file also yields `blocked`, before anything is pushed.
 
 ## Result (exit contract)
 

@@ -102,6 +102,8 @@ result file could not be written, all tasks are committed on `BRANCH_NAME`.
   on `haiku` (`opus` for `complex` tasks); the per-task fixer reuses the
   implementer's model. Loader, merger and scribe run on `haiku`.
 - The result file is written by a `haiku` scribe with the Write tool (one retry,
-  same method), reported size from a separate `wc -c`; that size must equal the
-  expected byte count (or that plus a trailing newline; one retry) — a truncated JSON file is
-  never accepted.
+  same method); its size is the `bytes` that `mcp__taskflow__check-file`
+  answers (a tool answer is final; a separate `wc -c` runs only when the tool
+  has no schema or the call is denied or errors). That size must equal the
+  expected byte count (or that plus a trailing newline; one retry) — a
+  truncated JSON file is never accepted.

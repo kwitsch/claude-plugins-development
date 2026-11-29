@@ -477,14 +477,15 @@ if (implementFailed) {
 
 // ── Persist the result (read later by the pr-author of the ship script) ─────
 // The scribe writes with the Write tool (one retry, same method: the
-// worktree-isolation guard checks Bash command text, not Write); the reported
-// size must equal the expected UTF-8 byte count or one more (a trailing
-// newline): a truncated JSON file would break the pr-author's read, so no
-// other tolerance.
+// worktree-isolation guard checks Bash command text, not Write). Its size comes
+// from mcp__taskflow__check-file (a tool answer is final; `wc -c` only when the
+// tool has no schema or the call fails) and must equal the expected UTF-8 byte
+// count or one more (a trailing newline): a truncated JSON file would break the
+// pr-author's read, so no other tolerance.
 async function persist(path, obj) {
   const text = JSON.stringify(obj, null, 2);
   const expectedBytes = encodeURIComponent(text).replace(/%[0-9A-F]{2}/g, "x").length;
-  const prompt = `${NO_NARRATION}\n\nWrite the text between the BEGIN/END markers below to ${path} (create/overwrite), byte for byte — no edits, no summary, markers excluded — with the Write tool (absolute path; if the file already exists, Read it first, Write refuses to overwrite an unread file). Then run \`wc -c < "${path}"\` as a separate command and return structured output: status "written" plus bytes (that number), or "blocked" + detail if the write failed.\n<<<BEGIN>>>\n${text}\n<<<END>>>`;
+  const prompt = `${NO_NARRATION}\n\nWrite the text between the BEGIN/END markers below to ${path} (create/overwrite), byte for byte — no edits, no summary, markers excluded — with the Write tool (absolute path; if the file already exists, Read it first, Write refuses to overwrite an unread file). Then load the tool with ToolSearch(query: "select:mcp__taskflow__check-file") and call mcp__taskflow__check-file with path = ${path}; return structured output: status "written" plus bytes = its bytes, exactly as answered (also when exists is false or the number looks wrong; never re-check an answer). Only if ToolSearch returns no schema for the tool or the call is denied or errors, run \`wc -c < "${path}"\` as a separate command and return that number as bytes. Return "blocked" + detail if the write failed.\n<<<BEGIN>>>\n${text}\n<<<END>>>`;
   const isIntact = (w) => w && w.status === "written" && (w.bytes === expectedBytes || w.bytes === expectedBytes + 1);
   const opts = { label: "persist", phase: "Implement", schema: WRITE_RESULT, model: MODELS.scribe };
   let written = await agent(prompt, opts);

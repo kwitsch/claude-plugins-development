@@ -1075,6 +1075,15 @@ describe("build-task delivery scripts", () => {
     for (const d of [WF_RULE, DESIGN_REF, `${BT_WF}/implement.md`]) expectLacks(d, ["that count plus one", "byte count is verified"]);
   });
 
+  test("implement persist and ship's result-files check take check-file's answer as final, with the wc -c / test -s fallback", () => {
+    const impl = `${WORKFLOWS}/build-task-implement.workflow.js`;
+    expectHas(impl, ["select:mcp__taskflow__check-file", "call mcp__taskflow__check-file with path = ${path}", "exactly as answered", "never re-check an answer", "wc -c <", "as a separate command and return that number as bytes", "w.bytes === expectedBytes || w.bytes === expectedBytes + 1"]);
+    const ship = `${WORKFLOWS}/build-task-ship.workflow.js`;
+    expectHas(ship, ["select:mcp__taskflow__check-file", "call mcp__taskflow__check-file with that path", "exists true and bytes > 0", "an answer is final", "test -s", "with the Bash tool for that path instead", "label: \"result-files-check\""]);
+    expectHas(`${BT_WF}/implement.md`, ["`mcp__taskflow__check-file`", "`wc -c`", "a tool answer is final"]);
+    expectHas(`${BT_WF}/ship.md`, ["`mcp__taskflow__check-file`", "`test -s`", "a tool answer is final"]);
+  });
+
   test("rule, developer notes and SKILL.md describe the Write-only write path", () => {
     expectHas(WF_RULE, ["writes with the Write tool to the absolute scratchpad path", "the one retry is the same Write call", "a trailing newline", "pr-author writes `PR_BODY_PATH` with Write, its retry too", "end with `BASH_SHAPE_HINT`"]);
     expectLacks(WF_RULE, ["TASKFLOW_JSON_EOF", "TASKFLOW_MD_EOF", "never the Write or Edit tool", "the heredoc's newline"]);
