@@ -1,7 +1,6 @@
 // Runs under `claude plugin test` via development/scripts/plugin-test.ts (`pnpm --filter taskflow test:plugin`), on a temp
 // copy of the built plugin/. Imports the engine's own kit, not vitest (development/wiki/decisions/test-layers.md).
 // Covers what only the built register.js shows: it loads and passes the static check, session.start registers both
-// Covers what only the built register.js shows: it loads and passes the static check, session.start registers both
 // tools, tool.call answers size-task through jev-api's tool and through the model, and get-environment with its four
 // flags. jev-api, the model, the tool list, the files and the CLI are stubs.
 import { expect, mock, test } from "claude-code/testing";
