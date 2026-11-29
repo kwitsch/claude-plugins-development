@@ -258,7 +258,7 @@ if (!prText) {
   } else if (created.platform !== "github" && created.platform !== "gitlab") {
     ship = { status: "blocked", detail: "shipper returned " + created.status + " without platform (PR/MR: " + (created.url ?? "unknown") + ")" };
   } else {
-    ship = { status: "shipped", url: created.url, platform: created.platform, prAction: created.status, mergeState: created.mergeState, ci: { status: "unknown", monitorRounds: 0, fixRounds: 0 } };
+    ship = { status: "shipped", url: created.url, platform: created.platform, prAction: created.status, mergeState: created.mergeState, ...(created.detail ? { detail: created.detail } : {}), ci: { status: "unknown", monitorRounds: 0, fixRounds: 0 } };
     let rerunTried = false;
     for (let round = 1; round <= MAX_CI_MONITOR_ROUNDS; round++) {
       ship.ci.monitorRounds = round;
