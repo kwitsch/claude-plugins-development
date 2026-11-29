@@ -54,7 +54,12 @@ export type Engine = {
     /** A file's text. */
     read(path: string): Promise<string>;
     /** What a path is. */
-    stat(path: string): Promise<{ kind: "file" | "dir" | "other" }>;
+    stat(path: string): Promise<{
+      /** The kind of the path. */
+      kind: "file" | "dir" | "other";
+      /** The file size in bytes as the engine reports it; guard it at runtime, the field may be absent. */
+      size: number;
+    }>;
   };
   /** The session. */
   session: {

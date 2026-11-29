@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.6", () => {
-    expect(pkg.version).toBe("3.5.6");
+  test("package.json and plugin.json versions agree and are 3.5.7", () => {
+    expect(pkg.version).toBe("3.5.7");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -365,6 +365,7 @@ describe("build-task scripts", () => {
     const F = `${WORKFLOWS}/build-task-design.workflow.js`;
     expect(nonEmpty(F)).toBe(true);
     expectHas(F, ["export const meta = {", "name: \"build-task-design\"", "function decodeArgs", "decodeArgs([\"TASK\", \"EXPLORE_PATH\", \"DRAFT_PATH\"], { GRAPHMIND_AVAILABLE: false, REPO_PATH: \"\" })", NO_NARRATION_CONST, "scoutPrompt = `${NO_NARRATION}", "`${NO_NARRATION}\\n\\nYou are a read-only codebase explorer", "seenProposedNames", "explorer: \"haiku\"", "scribe: \"haiku\"", "size: \"haiku\"", "required: [\"subsystems\"]", "mcp__graphmind__gm_search", "mcp__graphmind__gm_memory_search", "project: \"${REPO}\"", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH", "must be an absolute path", "{ title: \"Scout\"", "{ title: \"Explore\"", "{ title: \"Scribe\"", "{ title: \"Size\"", "{ title: \"Design\"", "phase(\"Scout\")", "phase(\"Explore\")", "phase(\"Scribe\")", "phase(\"Size\")", "phase(\"Design\")", "label: s.name", "label: \"graphmind memory\"", "## Lens: ", "_End of lens: ", "lensHeaders", "lensFooters", "agentType: \"taskflow:explore-scribe\"", "stage: \"Scout\"", "stage: \"Explore\"", "stage: \"Scribe\"", "<<<BEGIN>>>", "label: \"scribe:retry\"", "scribe could not write EXPLORE_PATH", "explorePath: EXPLORE_PATH", "select:mcp__taskflow__size-task", "label: \"size\"", "label: \"size:retry\"", "size: { enum: [\"S\", \"M\", \"L\", \"XL\"] }", "M (size agent returned no result; default)", "own reasoning", "status: \"blocked\"", "\"Re-run explore\"", "\"Retry the design\"", "\"Run another design round\"", "id: \"explore\"", "id: \"design-blocked\"", "id: \"review-failed\"", "id: \"findings\"", "open design questions", "const DESIGN_MODEL = { S: { model: \"sonnet\", effort: \"medium\" }, M: { model: \"sonnet\", effort: \"high\" }, L: { model: \"opus\", effort: \"medium\" }, XL: { model: \"opus\", effort: \"high\" } };", "const designerModel = (s) => DESIGN_MODEL[String(s).toUpperCase()] || DESIGN_MODEL.M;", "const DESIGNER = designerModel(SIZE);", "model: DESIGNER.model, effort: DESIGNER.effort", "model: DESIGNER.model, effort: \"medium\"", "function hasContaminatedKeypoints", "if (d === null || hasContaminatedKeypoints(d))", "never embedded as text/tags", "agentType: \"taskflow:designer\"", "agentType: \"taskflow:design-reviewer\"", "Read the exploration file at ${EXPLORE_PATH} before designing", "per your role", "Apply your full checklist (role definition)", "minorFindings: (review.findings || []).filter((f) => f.severity === \"minor\")"]);
+    expectHas(F, ["mcp__taskflow__check-file", "report its lens headers and footers as the tool answers them", "Do not write anything. Check ${EXPLORE_PATH} with mcp__taskflow__check-file (lenses: true)"]);
     // exactly one phase() call per section: Scout, Explore, Scribe, Size, Design
     expect(countLines(F, "phase(\"")).toBe(5);
     expect(followedBy("graphmindExplorePrompt = (s) =>", "`${NO_NARRATION}\\n\\nYou are a read-only codebase explorer", F)).toBe(true);
@@ -948,7 +949,7 @@ describe("ponytail design-phase enforcement", () => {
       expectLacks(f, ["design-to-spec", "spec-driven-delivery"]);
     }
     expectHas(`${AGENTS}/design-reviewer.md`, ["You are read-only: never use Write, Edit, NotebookEdit, or a Bash command that changes files or git state."]);
-    expectHas(`${AGENTS}/explore-scribe.md`, ["tools: [\"Read\", \"Write\"]", "model: haiku"]);
+    expectHas(`${AGENTS}/explore-scribe.md`, ["tools: [\"Read\", \"Write\", \"ToolSearch\", \"mcp__taskflow__check-file\"]", "model: haiku"]);
     expect(existsSync(abs(`${WORKFLOWS}/design-to-spec.workflow.js`))).toBe(false);
   });
 
@@ -1056,12 +1057,12 @@ describe("build-task delivery scripts", () => {
     expect(countLines(F, "taskflow:spec-task") + countLines(F, "taskflow:plan-task")).toBeGreaterThanOrEqual(2);
   });
 
-  test("explore scribe is the Read/Write-only explore-scribe agent with a lens header/footer check and one retry; implement persist keeps the exact-size check", () => {
+  test("explore scribe is the explore-scribe agent with the check-file lens report, a lens header/footer check and one retry; implement persist keeps the exact-size check", () => {
     const ex = `${WORKFLOWS}/build-task-design.workflow.js`;
-    expectHas(ex, ["Retry: the file may already exist from an earlier attempt; Read it first, then overwrite it.", "{ ...scribeOpts, label: \"scribe:retry\" })", "const lensProblems = (w) =>", "missing lens header(s): ", "lens header(s) without footer: ", "differ from the expected lenses in count or order", "Do not write anything. Read ", "reserved for the memory recall"]);
+    expectHas(ex, ["Retry: the file may already exist from an earlier attempt; Read it first, then overwrite it.", "{ ...scribeOpts, label: \"scribe:retry\" })", "const lensProblems = (w) =>", "missing lens header(s): ", "lens header(s) without footer: ", "differ from the expected lenses in count or order", "Do not write anything. Check ", "mcp__taskflow__check-file", "reserved for the memory recall"]);
     expectLacks(ex, ["TASKFLOW_MD_EOF", "NEVER the Write or Edit tool", "scribeRetryPrompt", "isIntactRetry", "printf", "w.bytes", "0.9"]);
-    expectHas(`${AGENTS}/explore-scribe.md`, ["tools: [\"Read\", \"Write\"]", "with the Write tool", "Read the file back", "never what the prompt contained"]);
-    expectHas(DESIGN_REF, ["with the Write tool"]);
+    expectHas(`${AGENTS}/explore-scribe.md`, ["tools: [\"Read\", \"Write\", \"ToolSearch\", \"mcp__taskflow__check-file\"]", "with the Write tool", "Read the file back", "never what the prompt contained", "select:mcp__taskflow__check-file", "exactly as answered", "never re-check an answer by reading the file"]);
+    expectHas(DESIGN_REF, ["with the Write tool", "`mcp__taskflow__check-file`"]);
     for (const n of ["design", "implement"]) expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["printf", "retryPrompt"]);
     expectLacks(DESIGN_REF, ["heredoc"]);
     for (const n of ["implement"]) {
@@ -1072,6 +1073,15 @@ describe("build-task delivery scripts", () => {
       expectHas(`${BT_WF}/${n}.md`, ["with the Write tool", "a trailing newline"]);
     }
     for (const d of [WF_RULE, DESIGN_REF, `${BT_WF}/implement.md`]) expectLacks(d, ["that count plus one", "byte count is verified"]);
+  });
+
+  test("implement persist and ship's result-files check take check-file's answer as final, with the wc -c / test -s fallback", () => {
+    const impl = `${WORKFLOWS}/build-task-implement.workflow.js`;
+    expectHas(impl, ["select:mcp__taskflow__check-file", "call mcp__taskflow__check-file with path = ${path}", "exactly as answered", "never re-check an answer", "wc -c <", "as a separate command and return that number as bytes", "w.bytes === expectedBytes || w.bytes === expectedBytes + 1"]);
+    const ship = `${WORKFLOWS}/build-task-ship.workflow.js`;
+    expectHas(ship, ["select:mcp__taskflow__check-file", "call mcp__taskflow__check-file with that path", "exists true and bytes > 0", "an answer is final", "test -s", "with the Bash tool for that path instead", "label: \"result-files-check\""]);
+    expectHas(`${BT_WF}/implement.md`, ["`mcp__taskflow__check-file`", "`wc -c`", "a tool answer is final"]);
+    expectHas(`${BT_WF}/ship.md`, ["`mcp__taskflow__check-file`", "`test -s`", "a tool answer is final"]);
   });
 
   test("rule, developer notes and SKILL.md describe the Write-only write path", () => {
@@ -1137,14 +1147,14 @@ describe("explore lens check documentation", () => {
 
   test("design.md documents the explore phases, the explore-scribe agent and the lens pairs, no size floor", () => {
     const F = DESIGN_REF;
-    expectHas(F, ["`taskflow:explore-scribe`", "`## Lens: <name>`", "`_End of lens: <name>_`", "| `Scout`", "| `Explore`", "| `Scribe`", "never by re-running this script's Design stage", "`graphmind memory`", "with the Write tool"]);
+    expectHas(F, ["`taskflow:explore-scribe`", "`## Lens: <name>`", "`_End of lens: <name>_`", "| `Scout`", "| `Explore`", "| `Scribe`", "never by re-running this script's Design stage", "`graphmind memory`", "with the Write tool", "(Read, Write, `ToolSearch` and `mcp__taskflow__check-file`)", "a tool answer is final"]);
     expectLacks(F, ["90%", "wc -c", "Recorded project knowledge", "No plugin agent dependency", "(and spec)"]);
   });
 
   test("developer notes and the workflow rule describe the explore-scribe agent and the ten agentType roles", () => {
-    expectHas(DEV_NOTES, ["Ten of the plugin agents are build-task roles", "`explore-scribe`", "checks lens header/footer pairs instead of a byte count", "the lens header/footer lines come from the script", "(`SKILL.md` step 5)"]);
+    expectHas(DEV_NOTES, ["Ten of the plugin agents are build-task roles", "`explore-scribe`", "compares them with the expected lenses instead of a byte count", "the lens header/footer lines come from the script", "(`SKILL.md` step 5)", "a tool answer is final, `wc -c` / `test -s` run only when the tool has no schema or the call fails", "`explore-scribe` one of Read, Write, `ToolSearch` and `mcp__taskflow__check-file`, `spec-writer` one of Read and Write only"]);
     expectLacks(DEV_NOTES, ["in the explore, implement and review scripts", "(`SKILL.md` step 6)", "Eight of the plugin agents", "the other ten have one"]);
-    expectHas(WF_RULE, ["Ten roles are dispatched through a plugin `agentType`", "ten build-task roles", "`taskflow:explore-scribe` (`tools: Read, Write`)", "written as the lens `graphmind memory` (omitted when empty"]);
+    expectHas(WF_RULE, ["Ten roles are dispatched through a plugin `agentType`", "ten build-task roles", "`taskflow:explore-scribe` (`tools: Read, Write, ToolSearch, mcp__taskflow__check-file`)", "written as the lens `graphmind memory` (omitted when empty", "reports the `bytes` that `mcp__taskflow__check-file` answers", "`exists && bytes > 0`", "A tool answer is final in all three checks"]);
     expectLacks(WF_RULE, ["MIN_WRITE_RATIO", "Recorded project knowledge", "memory recall, scribe, spec writer", "Eleven roles", "Thirteen roles"]);
   });
 
@@ -1206,6 +1216,14 @@ describe("review-task wiki page", () => {
     expectHas("development/wiki/plugins/taskflow/design/decide.md", ["get-environment has no `advisor` key since 3.5.6"]);
     expectHas("development/wiki/facts/mods-engine-tools.md", ["taskflow 3.5.6 dropped the key"]);
     expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.6: review commit check, ponytail skip, branch-keyed test evidence, get-environment without advisor"]);
+  });
+
+  test("the page records the 3.5.7 check-file fix and drops the explore-scribe open finding; design-task, workflows and the log follow", () => {
+    expectHas(PAGE, ["## Fixed in 3.5.7 (2026-11-29)", "`mcp__taskflow__check-file`", "A tool answer is final", "used when the engine returns it", "file size unknown", "result-files check (`check-file`, `test -s` fallback)"]);
+    expectLacks(PAGE, ["Candidate: give it `Grep`, or check the footers in the script instead of in the agent."]);
+    expectHas("development/wiki/plugins/taskflow/design/design-task.md", ["fixed in 3.5.7"]);
+    expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["Since taskflow 3.5.7 the scribes take"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.7: check-file tool replaces the scribes' read-back"]);
   });
 });
 
@@ -1479,8 +1497,12 @@ describe("review-task stage workflow and get-environment documentation", () => {
     expectLacks(`${PLUGIN}/README.md`, ["--fix", "--use-credits", "ponytailReview", "review fixes that reverse the spec here"]);
   });
 
-  test("CLAUDE.md names both tools, the helper files, the stage script and the six workflow scripts", () => {
-    expectHas(DEV_NOTES, ["tools `size-task` and `get-environment`", "pure helpers in `size.ts` and `environment.ts`", "Five of the six scripts in `assets/workflows/`", "review-task-stages.workflow.js", "`taskflow:review-task-stages`", "assets/skills/review-task/workflows/review.md", "with `--spec=<SPEC_PATH>`"]);
+  test("README documents the check-file tool: metadata only, stat size when the engine returns it, no permission check, deny opt-out", () => {
+    expectHas(`${PLUGIN}/README.md`, ["`mcp__taskflow__check-file`", "`{exists, bytes, lensHeaders, lensFooters}`", "It answers existence, size and the lens names taken from the file's text, for any absolute path", "The file is read only for `lenses: true`", "the call is refused instead of reading", "`Read` deny rules do not apply to it", "it answers before Claude Code's permission check: there is no permission prompt and `ask` rules do not apply", "A `permissions.deny` rule for `mcp__taskflow__check-file` removes it"]);
+  });
+
+  test("CLAUDE.md names the three tools, the helper files, the stage script and the six workflow scripts", () => {
+    expectHas(DEV_NOTES, ["tools `size-task`, `get-environment` and `check-file`", "pure helpers in `size.ts`, `environment.ts` and `check-file.ts`", "Five of the six scripts in `assets/workflows/`", "review-task-stages.workflow.js", "`taskflow:review-task-stages`", "assets/skills/review-task/workflows/review.md", "with `--spec=<SPEC_PATH>`"]);
     expectLacks(DEV_NOTES, ["SKILL.md only (no workflow script)", "ponytailReview"]);
   });
 

@@ -17,6 +17,9 @@ export const JEV_REQUEST = "mcp__jev-api__request";
 /** The full name of the environment tool. */
 export const GET_ENVIRONMENT = "mcp__taskflow__get-environment";
 
+/** The full name of the file-check tool. */
+export const CHECK_FILE = "mcp__taskflow__check-file";
+
 /**
  * jev-api's result text for one choice answer.
  *

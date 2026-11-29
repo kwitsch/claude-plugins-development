@@ -180,9 +180,10 @@ const RESULT_FILES = "Pipeline result files (faithful source of truth — Read b
   + " (size, level, review commits, summary)";
 const CONTEXT_FILES = "Spec (context): " + SPEC_PATH + " — Plan (context): " + PLAN_PATH;
 // Fail closed: a missing or empty result file would silently drop open items from the PR/MR body.
+// The check-file answer is final; `test -s` only when the tool has no schema or the call fails.
 const filesCheck = await agent(
   NO_NARRATION
-    + "\n\nFor each absolute path below run `test -s \"<path>\"` with the Bash tool. Return ok=true only when every file exists and is non-empty, else ok=false with the failing paths in detail. Do not read or change anything.\n"
+    + "\n\nLoad the tool with ToolSearch(query: \"select:mcp__taskflow__check-file\"). For each absolute path below call mcp__taskflow__check-file with that path: the file passes only when its answer has exists true and bytes > 0; an answer is final (exists false or bytes 0 fails the file, never re-check it). Only if ToolSearch returns no schema for the tool, or the call for a path is denied or errors, run `test -s \"<path>\"` with the Bash tool for that path instead. Return ok=true only when every file passes, else ok=false with the failing paths in detail. Do not read or change anything.\n"
     + IMPLEMENT_PATH
     + "\n"
     + REVIEW_PATH

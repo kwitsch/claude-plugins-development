@@ -40,9 +40,10 @@ paths:
 
 ## Result files and the scribe
 
-- `persist()` (implement) has a `haiku` scribe that writes with the Write tool to the absolute scratchpad path, then reports `wc -c`; the one retry is the same Write call (the isolation guard checks Bash command text, not Write); only the exact byte count or one more (a trailing newline) passes: [why](../../../development/wiki/plugins/taskflow/design/workflows.md).
+- `persist()` (implement) has a `haiku` scribe that writes with the Write tool to the absolute scratchpad path, then reports the `bytes` that `mcp__taskflow__check-file` answers (`wc -c` only when the tool has no schema or the call fails); the one retry is the same Write call (the isolation guard checks Bash command text, not Write); only the exact byte count or one more (a trailing newline) passes: [why](../../../development/wiki/plugins/taskflow/design/workflows.md).
 - A failed write is an explicit `status: "error"` whose return still carries what the skill needs (Implement: `tasks`/`waves`/`results`/`minorFindings`).
-- The explore scribe is `taskflow:explore-scribe` (`tools: Read, Write`): it Writes the script-built text, Reads it back and returns the lens names of its `## Lens: <name>` headers and `_End of lens: <name>_` footers; the `Scribe` phase fails unless both lists equal the expected lenses in order. The one retry re-reads a written file and rewrites an unwritten one.
+- The explore scribe is `taskflow:explore-scribe` (`tools: Read, Write, ToolSearch, mcp__taskflow__check-file`): it Writes the script-built text and returns the lens names `mcp__taskflow__check-file` (`lenses: true`) answers for its `## Lens: <name>` headers and `_End of lens: <name>_` footers (a full Read-back only when the tool has no schema or fails); the `Scribe` phase fails unless both lists equal the expected lenses in order. The one retry re-checks a written file and rewrites an unwritten one.
+- Ship's result-files check passes a file only when `mcp__taskflow__check-file` answers `exists && bytes > 0` (`test -s` only when the tool has no schema or fails) and fails closed. A tool answer is final in all three checks; a fallback never re-checks an answer.
 - `build-task-ship.workflow.js`'s pr-author writes `PR_BODY_PATH` with Write, its retry too. No Bash-based write path anywhere (no heredoc, no printf).
 - The implementer, reviewer and fixer prompts in `build-task-implement.workflow.js` end with `BASH_SHAPE_HINT`.
 

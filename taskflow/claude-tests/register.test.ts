@@ -1,8 +1,8 @@
 // Runs under `claude plugin test` via development/scripts/plugin-test.ts (`pnpm --filter taskflow test:plugin`), on a temp
 // copy of the built plugin/. Imports the engine's own kit, not vitest (development/wiki/decisions/test-layers.md).
-// Covers what only the built register.js shows: it loads and passes the static check, session.start registers both
-// tools, tool.call answers size-task through jev-api's tool and through the model, and get-environment with its four
-// flags. jev-api, the model, the tool list, the files and the CLI are stubs.
+// Covers what only the built register.js shows: it loads and passes the static check, session.start registers the
+// three tools, tool.call answers size-task through jev-api's tool and through the model, get-environment with its four
+// flags, and check-file on a missing file. jev-api, the model, the tool list, the files and the CLI are stubs.
 import { expect, mock, test } from "claude-code/testing";
 
 /** The test's `on`, taken from the kit's own types. */
@@ -10,6 +10,8 @@ type On = Parameters<typeof mock.clock>[0];
 
 const SIZE_TASK = "mcp__taskflow__size-task";
 const GET_ENVIRONMENT = "mcp__taskflow__get-environment";
+/** The check-file tool's full name. */
+const CHECK_FILE = "mcp__taskflow__check-file";
 const JEV_REQUEST = "mcp__jev-api__request";
 
 /** jev-api's result text for one choice answer. */
@@ -50,10 +52,10 @@ function world(on: On, jev: string, model = "L") {
   return { registered, models };
 }
 
-test("the built mod loads and session.start registers size-task and get-environment (session.start)", async ($, on) => {
+test("the built mod loads and session.start registers size-task, get-environment and check-file (session.start)", async ($, on) => {
   const { registered } = world(on, answer("M", 0.9));
   await $.session.start({ source: "startup", cwd: "/proj" });
-  expect(registered).toEqual(["size-task", "get-environment"]);
+  expect(registered).toEqual(["size-task", "get-environment", "check-file"]);
 });
 
 test("a confident jev-api answer is the size, the model is not asked (tool.call)", async ($, on) => {
@@ -94,4 +96,12 @@ test("a call of another tool passes through the built mod unchanged (tool.call)"
   world(on, answer("S", 0.9));
   await $.session.start({ source: "startup", cwd: "/proj" });
   expect(JSON.stringify(await $.tool.call({ tool: "Bash", command: "ls" }))).toContain("tool output");
+});
+
+test("check-file answers a missing file with exists false and empty lists (tool.call)", async ($, on) => {
+  world(on, answer("S", 0.9));
+  await $.session.start({ source: "startup", cwd: "/proj" });
+  const r = (await $.tool.call({ tool: CHECK_FILE, path: "/s/missing.json", lenses: true })) as { result?: string; deny?: string };
+  expect(r.deny).toBeUndefined();
+  expect(r.result).toBe(JSON.stringify({ exists: false, bytes: 0, lensHeaders: [], lensFooters: [] }));
 });
