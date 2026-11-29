@@ -56,7 +56,7 @@ The plugin ships 12 agents: 10 build-task roles, dispatched via `agentType` by b
 | `planner`         | by size | Turns an approved spec into a dense, machine-executable implementation plan. Same size table as the designer.                                         |
 | `worktree-merger` | haiku   | Merges approved task branches into the work branch in order, worktree cleanup (multi-task waves only).                                                |
 | `pr-author`       | haiku   | Writes the PR/MR title and body from the implement and review result files and the repo template.                                                     |
-| `shipper`         | haiku   | Pushes, creates-or-updates the PR/MR, then auto-updates/auto-resolves its merge-state before CI monitoring. Never force-pushes or merges the PR.      |
+| `shipper`         | haiku   | Runs `bin/ship-pr.mjs`: push, create-or-update, merge-state remediation before CI monitoring. Never force-pushes or merges the PR.                    |
 | `ci-monitor`      | haiku   | Read-only bounded CI poll and classification (`passed`/`failed`/`running`/`none`).                                                                    |
 | `decider`         | opus    | Read-only headless decision maker for `decide` when the advisor tool is absent or unclear (`effort: high`).                                           |
 | `ci-fixer`        | sonnet  | Classifies flaky/infra vs. code-caused vs. base-broken CI failures and fixes in scope.                                                                |
@@ -81,7 +81,8 @@ taskflow/
 │   ├── pr-author.md        ├── shipper.md          ├── ci-monitor.md
 │   ├── ci-fixer.md         ├── decider.md          └── branch-reviewer.md
 ├── bin/                                   # on PATH when the plugin is enabled
-│   └── ship-ensure-mergeable.mjs           # Ship-phase PR/MR merge-state remediation
+│   ├── ship-pr.mjs                         # Ship-phase push and PR/MR create-or-update
+│   └── ship-ensure-mergeable.mjs           # Ship-phase PR/MR merge-state remediation (standalone)
 └── skills/
     ├── build-task/
     │   ├── SKILL.md                       # orchestrator

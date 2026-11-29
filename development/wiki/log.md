@@ -371,3 +371,11 @@ Source: Claude Code 2.1.332, taskflow 3.5.6, branch feature/taskflow-review-robu
 - `plugins/taskflow/design/workflows.md`: the scribes' size and lens names come from `check-file`.
 
 Source: Claude Code 2.1.332, taskflow 3.5.7, branch feature/taskflow-file-check.
+
+## [2026-11-29] ingest | taskflow 3.5.8: ship-pr bin runs the shipper's push and PR/MR create-or-update
+
+- `plugins/taskflow/design/review-task.md`: the shipper bash-vs-node bullet left "Not verified" for the new section "Fixed in 3.5.8 (2026-11-29)": `bin/ship-pr.mjs` runs the Ship procedure and the shipper runs it once; GitLab and the behind/conflict remediation through ship-pr are stub-tested only.
+- `plugins/taskflow/notes/migration.md`: new section "3.5.8: ship-pr.mjs and the shared mergeable module" with the ship-pr contract, the 540 s deadline and the one `ship-ensure-mergeable.mjs` contract change: a 120 s timeout per child process.
+- Behaviour change: an empty or unresolved PLUGIN_ROOT now blocks ship before the shipper runs (before: the shipper skipped remediation and reported mergeState `unknown`).
+
+Source: Claude Code 2.1.332, taskflow 3.5.8, branch feature/taskflow-ship-script.

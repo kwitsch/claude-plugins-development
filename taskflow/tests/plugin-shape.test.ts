@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.7", () => {
-    expect(pkg.version).toBe("3.5.7");
+  test("package.json and plugin.json versions agree and are 3.5.8", () => {
+    expect(pkg.version).toBe("3.5.8");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -240,6 +240,14 @@ describe("build output", () => {
     expect(existsSync(abs(f))).toBe(true);
     expect(statSync(abs(f)).mode & 0o111).not.toBe(0);
     expect(read(f).split("\n")[0]).toBe("#!/usr/bin/env node");
+  });
+
+  test("plugin/bin/ship-pr.mjs exists, is executable, starts with the node shebang and imports only node: builtins", () => {
+    const f = `${PLUGIN}/bin/ship-pr.mjs`;
+    expect(existsSync(abs(f))).toBe(true);
+    expect(statSync(abs(f)).mode & 0o111).not.toBe(0);
+    expect(read(f).split("\n")[0]).toBe("#!/usr/bin/env node");
+    expect(read(f)).not.toMatch(/from\s*["'](?!node:)/);
   });
 
   test("the repository layout check accepts plugin/", () => {
@@ -775,27 +783,30 @@ describe("ship merge-state remediation wiring", () => {
     expectHas(SHIP, ["mergeState: { enum: [\"clean\", \"rebased\", \"resolved\", \"unknown\"] }", "required: [\"status\"]"]);
   });
 
-  test("ship script decodes PLUGIN_ROOT and threads the script path into the shipper prompt", () => {
-    expectHas(SHIP, ["PLUGIN_ROOT", "ship-ensure-mergeable.mjs", "created.mergeState", "run it with node, never bash"]);
+  test("ship script decodes PLUGIN_ROOT, threads the ship-pr path into the shipper prompt, blocks without it and guards platform", () => {
+    expectHas(SHIP, ["PLUGIN_ROOT", "bin/ship-pr.mjs", "created.mergeState", "created.platform !== \"github\"", "run it with node, never bash", "PLUGIN_ROOT is empty or unresolved"]);
+    expectLacks(SHIP, ["ship-ensure-mergeable.mjs", "skip the mergeability step"]);
   });
 
   test("ship script's final ship comment documents the optional mergeState field", () => {
     expectHas(SHIP, ["mergeState?"]);
   });
 
-  test("shipper references the remediation script, platform merge-state fields, and mergeState return", () => {
-    expectHas(`${AGENTS}/shipper.md`, ["ship-ensure-mergeable.mjs", "mergeStateStatus", "detailed_merge_status", "mergeState"]);
+  test("shipper writes the title file, runs ship-pr.mjs once and returns its mergeState", () => {
+    expectHas(`${AGENTS}/shipper.md`, ["ship-pr.mjs", "mergeState", "--title-file", ".title", "--merge-check", "Read it first if it already exists", "600000", "Never run it a second time"]);
+    expectLacks(`${AGENTS}/shipper.md`, ["mergeStateStatus", "detailed_merge_status", "gh pr", "glab mr", "gh api", "glab api", "git push"]);
   });
 
-  test("shipper runs the Node mergeability script with node, never bash", () => {
-    expectHas(`${AGENTS}/shipper.md`, ["`node \"<resolved bin path>\" <platform> <branch> <base> <pr-id>`"]);
+  test("shipper runs ship-pr.mjs with node, never bash", () => {
+    expectHas(`${AGENTS}/shipper.md`, ["`node \"<resolved ship-pr.mjs path>\" \"<branch>\" \"<base>\" --title-file \"<bodyPath>.title\" --body-file \"<bodyPath>\" --merge-check`"]);
     // any shell interpreter before the script path, quoted or not, brings the bug back
-    expect(read(`${AGENTS}/shipper.md`)).not.toMatch(/\b(ba)?sh\s+"?<resolved bin path>/);
-    expectHas(`${BT_WF}/ship.md`, ["`node \"<PLUGIN_ROOT>/bin/ship-ensure-mergeable.mjs\"`"]);
+    expect(read(`${AGENTS}/shipper.md`)).not.toMatch(/\b(ba)?sh\s+"?<resolved/);
+    expectHas(`${BT_WF}/ship.md`, ["`node \"<PLUGIN_ROOT>/bin/ship-pr.mjs\"`"]);
   });
 
   test("build-task injects CLAUDE_PLUGIN_ROOT and passes PLUGIN_ROOT to the delivery workflow", () => {
-    expectHas(`${SKILL}/SKILL.md`, ["CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"]);
+    expectHas(`${SKILL}/SKILL.md`, ["CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT", "`bin/ship-pr.mjs` path from it"]);
+    expectLacks(`${SKILL}/SKILL.md`, ["ship-ensure-mergeable", "degrades to `mergeState: 'unknown'`"]);
   });
 
   test("build-task captures the plugin root via bare substitution, never a load-time shell injection", () => {
@@ -838,10 +849,10 @@ describe("PR/MR body handoff (pr-author → shipper)", () => {
     expectLacks(SHIP, ["<<<BODY"]);
   });
 
-  test("shipper reads the PR/MR body from a file, never retyping it", () => {
-    const F = `${AGENTS}/shipper.md`;
-    expectHas(F, ["--body-file", "-F body=@", "--description \"$(cat"]);
-    expectLacks(F, ["-f body="]);
+  test("ship-pr hands the PR/MR body over by file, never retyping it", () => {
+    expectHas("taskflow/src/bin/ship-pr.ts", ["-F", "body=@", "--body-file=", "--description="]);
+    expectLacks("taskflow/src/bin/ship-pr.ts", ["body=${", "-f body"]);
+    expectHas(`${AGENTS}/shipper.md`, ["--body-file \"<bodyPath>\""]);
   });
 
   test("pr-author writes the body to a file with the Write tool and returns bodyPath", () => {
@@ -888,17 +899,18 @@ describe("test-evidence handoff (implementer → reviewer)", () => {
 
 describe("ship merge-state documentation", () => {
   test("ship reference records mergeState in the ship contract and the auto-remediation roles", () => {
-    expectHas(`${BT_WF}/ship.md`, ["mergeState?", "ship-ensure-mergeable"]);
+    expectHas(`${BT_WF}/ship.md`, ["mergeState?", "ship-pr", "standalone tool"]);
     expect(read(`${BT_WF}/ship.md`).toLowerCase()).toContain("never merges the pr/mr itself");
   });
 
-  test("README shipper row and file tree document bin/ship-ensure-mergeable.mjs", () => {
-    expectHas(`${PLUGIN}/README.md`, ["ship-ensure-mergeable.mjs"]);
+  test("README shipper row and file tree document bin/ship-pr.mjs and bin/ship-ensure-mergeable.mjs", () => {
+    expectHas(`${PLUGIN}/README.md`, ["ship-ensure-mergeable.mjs", "ship-pr.mjs", "Runs `bin/ship-pr.mjs`"]);
     expect(read(`${PLUGIN}/README.md`).toLowerCase()).toContain("merge-state");
   });
 
-  test("CLAUDE.md documents ship-ensure-mergeable.mjs alongside the 12-agent roster", () => {
-    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "12 static role prompts", "`branch-reviewer` one of Read, Grep, Glob, Bash, `Skill`, `ToolSearch` and the graphmind tools"]);
+  test("CLAUDE.md documents ship-pr.mjs, the standalone ship-ensure-mergeable.mjs and the shared module alongside the 12-agent roster", () => {
+    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "ship-pr.mjs", "src/bin/mergeable.ts", "standalone", "`ship-pr.test.ts`", "`mergeable.test.ts`", "12 static role prompts", "`branch-reviewer` one of Read, Grep, Glob, Bash, `Skill`, `ToolSearch` and the graphmind tools"]);
+    expectLacks(DEV_NOTES, ["the one script is built from", "`shipper` runs it before the ci-monitor loop"]);
   });
 });
 
@@ -1025,7 +1037,7 @@ describe("build-task delivery scripts", () => {
   test("ship.workflow.js: result-file paths to pr-author, role files, CI loop bounds, reportable ship states", () => {
     const F = `${WORKFLOWS}/build-task-ship.workflow.js`;
     expect(nonEmpty(F)).toBe(true);
-    expectHas(F, ["name: \"build-task-ship\"", "decodeArgs([\"SPEC_PATH\", \"PLAN_PATH\", \"IMPLEMENT_PATH\", \"REVIEW_PATH\", \"PR_BODY_PATH\", \"BRANCH_NAME\"], { BASE_BRANCH: \"main\", PLUGIN_ROOT: \"\" })", "must be an absolute path", "A.PLUGIN_ROOT.includes(\"${\")", "prAuthor: \"haiku\"", "shipper: \"haiku\"", "ciMonitor: \"haiku\"", "ciFixer: \"sonnet\"", "agentType: \"taskflow:pr-author\"", "agentType: \"taskflow:shipper\"", "agentType: \"taskflow:ci-monitor\"", "agentType: \"taskflow:ci-fixer\"", "Pipeline result files (faithful source of truth — Read both): implement result ", "(tasks, waves, per-task minor findings), review result ", "(size, level, review commits, summary)", "PR_BODY_PATH", "bodyPath: { type: \"string\" }", "required: [\"title\", \"bodyPath\"]", "mergeState: { enum: [\"clean\", \"rebased\", \"resolved\", \"unknown\"] }", "required: [\"status\"]", "ship-ensure-mergeable.mjs", "created.mergeState", "mergeState?", "rerunId", "rerunTried", "const MAX_CI_MONITOR_ROUNDS = 6;", "const MAX_CI_FIX_ROUNDS = 2;", "with the Write tool", "label: \"pr-author:retry\"", "return { status: \"complete\", ship };"]);
+    expectHas(F, ["name: \"build-task-ship\"", "decodeArgs([\"SPEC_PATH\", \"PLAN_PATH\", \"IMPLEMENT_PATH\", \"REVIEW_PATH\", \"PR_BODY_PATH\", \"BRANCH_NAME\"], { BASE_BRANCH: \"main\", PLUGIN_ROOT: \"\" })", "must be an absolute path", "A.PLUGIN_ROOT.includes(\"${\")", "prAuthor: \"haiku\"", "shipper: \"haiku\"", "ciMonitor: \"haiku\"", "ciFixer: \"sonnet\"", "agentType: \"taskflow:pr-author\"", "agentType: \"taskflow:shipper\"", "agentType: \"taskflow:ci-monitor\"", "agentType: \"taskflow:ci-fixer\"", "Pipeline result files (faithful source of truth — Read both): implement result ", "(tasks, waves, per-task minor findings), review result ", "(size, level, review commits, summary)", "PR_BODY_PATH", "bodyPath: { type: \"string\" }", "required: [\"title\", \"bodyPath\"]", "mergeState: { enum: [\"clean\", \"rebased\", \"resolved\", \"unknown\"] }", "required: [\"status\"]", "bin/ship-pr.mjs", "created.mergeState", "...(created.detail ? { detail: created.detail } : {})", "mergeState?", "rerunId", "rerunTried", "const MAX_CI_MONITOR_ROUNDS = 6;", "const MAX_CI_FIX_ROUNDS = 2;", "with the Write tool", "label: \"pr-author:retry\"", "return { status: \"complete\", ship };"]);
     expectLacks(F, ["agent definition", "per your agent", "pipelineSummary", "SCRATCH_DIR", "if (SHIP)", "status: \"skipped\"", "stage: \"done\"", "classify", "PINNED_OPUS", "<<<BODY", "stage: \"Ship\"", "<<'EOF'", "WRITE_VIA_BASH_NOT_WRITE_EDIT", "NEVER the Write or Edit tool"]);
     // word boundary: a plain "prText.body" would match prText.bodyPath
     expect(read(F)).not.toMatch(/prText\.body\b/);
@@ -1036,7 +1048,7 @@ describe("build-task delivery scripts", () => {
   test("ship.md documents the ship script contract, mergeState and the stage's hard limits", () => {
     const F = `${BT_WF}/ship.md`;
     expect(nonEmpty(F)).toBe(true);
-    expectHas(F, ["taskflow:build-task-", "args global is undefined", "const args = { … }", "stage: 'args'", "`SPEC_PATH`", "`PLAN_PATH`", "`IMPLEMENT_PATH`", "`REVIEW_PATH`", "`PR_BODY_PATH`", "`BRANCH_NAME`", "`BASE_BRANCH`", "`PLUGIN_ROOT`", "`ship`", "mergeState?", "ship-ensure-mergeable", "taskflow:pr-author", "taskflow:shipper", "taskflow:ci-monitor", "taskflow:ci-fixer", "## Contents", "## Preconditions"]);
+    expectHas(F, ["taskflow:build-task-", "args global is undefined", "const args = { … }", "stage: 'args'", "`SPEC_PATH`", "`PLAN_PATH`", "`IMPLEMENT_PATH`", "`REVIEW_PATH`", "`PR_BODY_PATH`", "`BRANCH_NAME`", "`BASE_BRANCH`", "`PLUGIN_ROOT`", "`ship`", "mergeState?", "ship-pr", "taskflow:pr-author", "taskflow:shipper", "taskflow:ci-monitor", "taskflow:ci-fixer", "## Contents", "## Preconditions"]);
     expect(read(F).toLowerCase()).toContain("never merges the pr/mr itself");
     expectLacks(F, ["claude-opus-4-8", "spec-driven-delivery", "`SHIP`", "`skipped`"]);
   });
@@ -1224,6 +1236,13 @@ describe("review-task wiki page", () => {
     expectHas("development/wiki/plugins/taskflow/design/design-task.md", ["fixed in 3.5.7"]);
     expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["Since taskflow 3.5.7 the scribes take"]);
     expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.7: check-file tool replaces the scribes' read-back"]);
+  });
+
+  test("the page records the 3.5.8 ship-pr fix and drops the shipper's bash-vs-node open finding; migration and the log follow", () => {
+    expectHas(PAGE, ["## Fixed in 3.5.8 (2026-11-29)", "ship-pr.mjs", "stub-tested only"]);
+    expectLacks(PAGE, ["The shipper's mergeability call (live 2.1.332, installed taskflow 3.5.0)"]);
+    expectHas("development/wiki/plugins/taskflow/notes/migration.md", ["## 3.5.8: ship-pr.mjs and the shared mergeable module", "ship-pr.mjs", "120 s timeout", "an empty or unresolved `PLUGIN_ROOT`"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.8: ship-pr bin runs the shipper's push and PR/MR create-or-update", "120 s timeout per child process", "empty or unresolved PLUGIN_ROOT now blocks ship"]);
   });
 });
 

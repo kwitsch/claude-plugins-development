@@ -45,7 +45,7 @@ frontmatter model.
 | `REPO_PATH`           | string  | no       | `''` (default). Absolute checkout root (`git rev-parse --show-toplevel`). **Required when `GRAPHMIND_AVAILABLE` is `true`**                                                  |
 | `JEV_AVAILABLE`       | boolean | no       | `false` (default). `true` ⇒ the ci-monitor and ci-fixer get a hint to use jev-api's `request` tool (a `choice` question); they accept its answer only at `confidence >= 0.6` |
 | `BASE_BRANCH`         | string  | no       | Branch the work branch was cut from. Default `main`. PR/MR target                                                                                                            |
-| `PLUGIN_ROOT`         | string  | no       | Default `''`. Absolute plugin root; builds the `bin/ship-ensure-mergeable.mjs` path handed to the shipper. Empty or an unresolved `${…}` token → remediation skipped         |
+| `PLUGIN_ROOT`         | string  | no       | Default `''`. Absolute plugin root; builds the `bin/ship-pr.mjs` path handed to the shipper. Empty or an unresolved `${…}` token → ship `blocked` (no hand-run fallback)     |
 
 Guards: missing required keys, or a `SPEC_PATH`, `PLAN_PATH`,
 `IMPLEMENT_PATH`, `REVIEW_PATH`, or `PR_BODY_PATH` that is not an
@@ -64,9 +64,9 @@ One structured object; `status` is the discriminator. Consume only this return.
 
 ### `status: 'complete'`
 
-| Field  | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| :----- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ship` | `{status, url?, platform?, prAction?, mergeState?, ci?, detail?}` — `status`: `shipped` (CI green or no CI), `ci_failed` (red after fix budget — human takes over at `url`), `ci_timeout` (still running after monitor budget), `ci_unknown` (monitor failed), `blocked` (pr-author failed, push/CLI/auth problem OR merge-state remediation failure, see `detail`). Before CI monitoring, shipper auto-updates a `behind` branch and auto-resolves `-X ours`-clean conflicts, reporting `mergeState` (`clean`/`rebased`/`resolved`/`unknown`). `ci` carries `{status, monitorRounds, fixRounds, failedJobs?, fixDetail?}` |
+| Field  | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| :----- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ship` | `{status, url?, platform?, prAction?, mergeState?, ci?, detail?}` — `status`: `shipped` (CI green or no CI), `ci_failed` (red after fix budget — human takes over at `url`), `ci_timeout` (still running after monitor budget), `ci_unknown` (monitor failed), `blocked` (pr-author failed, empty `PLUGIN_ROOT`, push/CLI/auth problem, merge-state remediation failure or the 540 s ship-pr deadline, see `detail`). `platform` is present whenever `status` is not `blocked`. Before CI monitoring, `bin/ship-pr.mjs` auto-updates a `behind` branch and auto-resolves `-X ours`-clean conflicts, reporting `mergeState` (`clean`/`rebased`/`resolved`/`unknown`). `ci` carries `{status, monitorRounds, fixRounds, failedJobs?, fixDetail?}` |
 
 Ship problems are reportable states, never `status: 'error'` — the work is
 committed either way.
@@ -83,12 +83,17 @@ committed either way.
   the spec and plan and writes a faithful title/body (repo template respected;
   the review file carries size, level, review commits and summary);
   the body goes to `PR_BODY_PATH` with the Write tool (one retry).
-- `shipper` (`haiku`) pushes (NEVER force), creates-or-updates the PR/MR
-  idempotently, then runs `node "<PLUGIN_ROOT>/bin/ship-ensure-mergeable.mjs"` to ensure it is
-  mergeable before ci-monitor runs (auto-updates a `behind` branch via the
-  platform API; auto-resolves conflicts with a `git merge -X ours`, non-force,
-  bailing to `blocked` on conflicts `-X ours` cannot cleanly resolve),
-  reporting `mergeState`.
+- `shipper` (`haiku`) writes the title to `<PR_BODY_PATH>.title` and runs
+  `node "<PLUGIN_ROOT>/bin/ship-pr.mjs"` exactly once. The script pushes
+  (NEVER force), creates or updates the PR/MR idempotently and runs the merge
+  check (the `ship-ensure-mergeable` logic, from the shared module
+  `mergeable.ts`) before ci-monitor runs (auto-updates a `behind` branch via
+  the platform API; auto-resolves conflicts with a `git merge -X ours`,
+  non-force, bailing to `blocked` on conflicts `-X ours` cannot cleanly
+  resolve), reporting `mergeState`; one overall deadline of 540 s.
+  `bin/ship-ensure-mergeable.mjs` stays shipped as a standalone tool; nothing
+  in the plugin calls it. An empty or unresolved `PLUGIN_ROOT` returns
+  `ship.status: 'blocked'` before the shipper runs (no hand-run fallback).
 - `ci-monitor` (`haiku`, read-only by role-file instruction: Bash only) waits
   bounded (~5 min per round, max 6 rounds) and classifies; `ci-fixer`
   (`sonnet` alias) classifies flaky/infra (one rerun) vs code-caused (minimal
