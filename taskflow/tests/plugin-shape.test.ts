@@ -1609,3 +1609,23 @@ describe("jev-api hints: CI (taskflow 3.5.9)", () => {
     for (const [label, jobs, tried, want] of cases) expect(signal(jobs, tried), label).toBe(want);
   });
 });
+
+describe("jev-api hints: agents and ship usage doc (taskflow 3.5.9)", () => {
+  test("ci-monitor.md records cause and causeProbability only from jev-api's answer and carries no number", () => {
+    const F = `${AGENTS}/ci-monitor.md`;
+    expectHas(F, ["causeProbability", "never from your own judgment", "failedJobs [{name, reason, logExcerpt, rerunId, cause?, causeProbability?}]", "the orchestrating workflow re-dispatches you", "tools: [\"Bash\", \"ToolSearch\", \"mcp__jev-api__request\"]"]);
+    expectLacks(F, ["0.7"]);
+  });
+
+  test("ci-fixer.md treats cause and causeProbability as advisory, keeps the rerun-already-tried stop and carries no number", () => {
+    const F = `${AGENTS}/ci-fixer.md`;
+    expectHas(F, ["causeProbability", "advisory", "rerun was already tried", "plainly shows an error in the branch's code"]);
+    expectLacks(F, ["0.7"]);
+  });
+
+  test("ship.md documents the monitor-only hint, the new failedJobs fields and the script-built rerun hint", () => {
+    const F = `${BT_WF}/ship.md`;
+    expectHas(F, ["causeProbability", "rerunSignal", "flaky-infra or code-caused"]);
+    expectLacks(F, ["confidence >= 0.6", "the ci-monitor and ci-fixer get a hint to use jev-api"]);
+  });
+});
