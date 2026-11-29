@@ -355,3 +355,11 @@ Source: user request after PR #164, branch `feature/ci-relevant-tests`; no plugi
 - `plugins/taskflow/design/workflows.md`: new bullet: build-task keeps its own Ship stage and, without `--headless` on a GitHub PR, its report suggests `/steward`.
 
 Source: taskflow 3.5.5 stale-prompt audit (`/doctor prompt-audit`, Claude Code 2.1.332), branch feature/taskflow-stale-prompts; ships: build-task's report suggests /steward on GitHub PRs (not headless, not dispatched via --skip-branch-check), and dispatch-task refuses a task containing the delimiter line.
+
+## [2026-11-29] ingest | taskflow 3.5.6: review commit check, ponytail skip, branch-keyed test evidence, get-environment without advisor
+
+- `plugins/taskflow/design/review-task.md`: get-environment has four keys (the `advisor` key dropped) and reads the settings files, not the plugins loaded in the session. The advisor and fixer-commit bullets left the open-findings list for the new section "Fixed in 3.5.6 (2026-11-29)", which also covers the commit check, the ponytail skip and the branch-keyed test evidence.
+- `plugins/taskflow/design/decide.md`: get-environment has no `advisor` key since 3.5.6.
+- `facts/mods-engine-tools.md`: the `$.tool.list()` advisor fact notes that taskflow 3.5.6 dropped the key.
+
+Source: Claude Code 2.1.332, taskflow 3.5.6, branch feature/taskflow-review-robustness.

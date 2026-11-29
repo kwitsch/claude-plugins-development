@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.5", () => {
-    expect(pkg.version).toBe("3.5.5");
+  test("package.json and plugin.json versions agree and are 3.5.6", () => {
+    expect(pkg.version).toBe("3.5.6");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -1190,6 +1190,22 @@ describe("review-task wiki page", () => {
     ]);
     expectLacks(PAGE, ["cause unknown", "unexplained", "1 in 5", "one in five", "2 in 8", "4 of 4"]);
     expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.5.2: code-review job answers as JSON text with one re-dispatch", "Source: build-task run, branch feature/fix-review-code-review-job."]);
+  });
+
+  test("the page records the 3.5.6 fixes and drops the two fixed open findings; decide, the tools fact and the log follow", () => {
+    expectHas(PAGE, [
+      "## Fixed in 3.5.6 (2026-11-29)",
+      "answers `{jevApi, graphmind, ponytail, coderabbit}`",
+      "reads `enabledPlugins` from the settings files, not the plugins loaded in the session",
+      "`commitOf`, `/^[0-9a-f]{7,40} \\S/`",
+      "ponytail-review skill not loaded in this session",
+      "test-evidence-<branch slug>-task-<id>.txt",
+      "- Live check of 3.5.6:",
+    ]);
+    expectLacks(PAGE, ["Candidate: drop the key, or detect the advisor another way.", "Candidate: tighten the fixer's output contract"]);
+    expectHas("development/wiki/plugins/taskflow/design/decide.md", ["get-environment has no `advisor` key since 3.5.6"]);
+    expectHas("development/wiki/facts/mods-engine-tools.md", ["taskflow 3.5.6 dropped the key"]);
+    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.6: review commit check, ponytail skip, branch-keyed test evidence, get-environment without advisor"]);
   });
 });
 
