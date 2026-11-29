@@ -903,13 +903,14 @@ describe("ship merge-state documentation", () => {
     expect(read(`${BT_WF}/ship.md`).toLowerCase()).toContain("never merges the pr/mr itself");
   });
 
-  test("README shipper row and file tree document bin/ship-ensure-mergeable.mjs", () => {
-    expectHas(`${PLUGIN}/README.md`, ["ship-ensure-mergeable.mjs"]);
+  test("README shipper row and file tree document bin/ship-pr.mjs and bin/ship-ensure-mergeable.mjs", () => {
+    expectHas(`${PLUGIN}/README.md`, ["ship-ensure-mergeable.mjs", "ship-pr.mjs", "Runs `bin/ship-pr.mjs`"]);
     expect(read(`${PLUGIN}/README.md`).toLowerCase()).toContain("merge-state");
   });
 
-  test("CLAUDE.md documents ship-ensure-mergeable.mjs alongside the 12-agent roster", () => {
-    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "12 static role prompts", "`branch-reviewer` one of Read, Grep, Glob, Bash, `Skill`, `ToolSearch` and the graphmind tools"]);
+  test("CLAUDE.md documents ship-pr.mjs, the standalone ship-ensure-mergeable.mjs and the shared module alongside the 12-agent roster", () => {
+    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "ship-pr.mjs", "src/bin/mergeable.ts", "standalone", "`ship-pr.test.ts`", "`mergeable.test.ts`", "12 static role prompts", "`branch-reviewer` one of Read, Grep, Glob, Bash, `Skill`, `ToolSearch` and the graphmind tools"]);
+    expectLacks(DEV_NOTES, ["the one script is built from", "`shipper` runs it before the ci-monitor loop"]);
   });
 });
 
