@@ -1635,7 +1635,6 @@ describe("jev-api hints: wiki and developer notes (taskflow 3.5.9)", () => {
     const PAGE = "development/wiki/plugins/taskflow/design/jev-hints.md";
     expect(read(PAGE).startsWith("# jev-api hints: ")).toBe(true);
     expectHas(PAGE, ["not measured; reuses the size step's threshold", "not calibrated", "not a calibration", "0.9727059699581353", "0.904", "rerunSignal", "RERUN_MIN_PROBABILITY", "(measured 2026-11-29)", "## Not verified"]);
-    expectLacks(PAGE, ["- Live check of 3.5.9:"]);
   });
 
   test("the taskflow wiki index, the log, the size-calibration caveat and CLAUDE.md point at the page", () => {

@@ -29,7 +29,7 @@ What the two jev-api hints of taskflow 3.5.9 ask, how their answers are read, wh
 - Anything else is no signal: a `code-caused` job, a job below the bar, a job without a cause or probability, a probability that is not a number in [0, 1] (NaN, Infinity, negative, above 1, a string), an empty or missing list, a rerun already tried.
 - When true the script adds one sentence to the ci-fixer prompt ("jev-api rated every failing job as flaky/infra (p >= 0.7) and no rerun was tried yet: prefer a rerun, unless the excerpt plainly shows an error in the branch's code"). It is advisory: a rerun costs one of the two fix rounds, the fixer may still fix a plainly code-caused failure, and `rerunTried` stays the loop stop (with `MAX_CI_FIX_ROUNDS = 2` an endless rerun is impossible). A wrong signal costs at most one rerun round.
 - The agent files carry no number: the threshold is code, so a test can execute it (code, taskflow 3.5.9).
-- Executed test: `rerunSignal: a rerun is preferred only when none was tried ...` in `taskflow/tests/plugin-shape.test.ts` slices the helper out of the built script and runs it with `node:vm` (both sides of 0.7, mixed list, `rerunTried`, out-of-range values); it fails when the `RERUN_MIN_PROBABILITY` comparison or the `!rerunTried` term is removed (revert check run when the test was written).
+- Executed test: `rerunSignal: a rerun is preferred only when none was tried ...` in `taskflow/tests/plugin-shape.test.ts` slices the helper out of the built script and runs it with `node:vm` (both sides of 0.7, mixed list, `rerunTried`, out-of-range values); it fails when the `!rerunTried` term, the `RERUN_MIN_PROBABILITY` comparison, the `<= 1` bound or the `flaky-infra` cause check is removed (mutation run on the built script, 2026-11-29: each mutant fails one test, the original passes).
 
 ## Thresholds
 
@@ -45,6 +45,12 @@ Two live samples (Claude Code 2.1.332, `(measured 2026-11-29)`), recorded as sam
 - An assertion-failure excerpt (`AssertionError: expected 8 to be 2`, one failed test) returned `code-caused` at 0.904.
 
 Two data points say nothing about accuracy or about where 0.7 falls.
+
+## Live check of 3.5.9
+
+- Live check of 3.5.9: on the final branch head (live 2.1.332, 2026-11-29, built plugin via `claude -p --plugin-dir taskflow/plugin`, user settings loaded so jev-api answered; `--plugin-dir` won over the installed taskflow, its plugin root was the worktree).
+- CI hint: passed. The built `build-task-ship` on a scratch PR (#177) against an orphan scratch base whose one-job workflow failed with an npm `ETIMEDOUT` log on the first attempt only: ci-monitor sent the two-option `choice` request and got `flaky-infra` at `probabilities[choice]` 0.976, its return carried `cause: flaky-infra` and that `causeProbability`; the ci-fixer prompt held the rerun-signal sentence; the fixer ran exactly one `gh run rerun 46232687506 --failed` and no edit, commit or push; attempt 2 passed and ship ended `shipped`, CI `passed`, `fixRounds: 1`. PR #177 was closed and both scratch branches deleted.
+- Planner hint: not used. The built `build-task-plan` with `JEV_AVAILABLE: true` on a three-task spec of clearly different weight gave the planner the new `choice` hint, but the planner made no `ToolSearch` or jev-api call (10 tool calls: Read, Glob, Write, the structured output) and rated the tasks itself (`trivial`, `trivial`, `complex`, matching their weight). A prompt hint is optional for the agent, so the complexity answer is not guaranteed to come from jev-api; a mod tool like `size-task` (jev-api first, then a fallback) would make it deterministic. Not done here: it needs a calibration corpus first.
 
 ## Residuals
 
