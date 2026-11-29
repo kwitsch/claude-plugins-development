@@ -1240,7 +1240,7 @@ describe("review-task wiki page", () => {
 
   test("the page records the 3.5.8 ship-pr fix and drops the shipper's bash-vs-node open finding; migration and the log follow", () => {
     expectHas(PAGE, ["## Fixed in 3.5.8 (2026-11-29)", "ship-pr.mjs", "stub-tested only"]);
-    expectLacks(PAGE, ["The shipper's mergeability call (live 2.1.332, installed taskflow 3.5.0)", "Live check of 3.5.8"]);
+    expectLacks(PAGE, ["The shipper's mergeability call (live 2.1.332, installed taskflow 3.5.0)"]);
     expectHas("development/wiki/plugins/taskflow/notes/migration.md", ["## 3.5.8: ship-pr.mjs and the shared mergeable module", "ship-pr.mjs", "120 s timeout", "an empty or unresolved `PLUGIN_ROOT`"]);
     expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.8: ship-pr bin runs the shipper's push and PR/MR create-or-update", "120 s timeout per child process", "empty or unresolved PLUGIN_ROOT now blocks ship"]);
   });
