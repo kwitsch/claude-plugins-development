@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.4", () => {
-    expect(pkg.version).toBe("3.5.4");
+  test("package.json and plugin.json versions agree and are 3.5.5", () => {
+    expect(pkg.version).toBe("3.5.5");
     expect(manifest.version).toBe(pkg.version);
   });
 

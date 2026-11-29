@@ -19,4 +19,4 @@ What a skill does when a Workflow-tool agent runs it: which skills return their 
 - `claude -p` does not start them: "Nothing started. Claude Code's built-in /steward doesn't start in this kind of session." (live 2.1.332, 2026-11-29).
 - Background sessions do not start them (docs: code.claude.com/docs/en/ship-command).
 - They work on GitHub pull requests only (docs: code.claude.com/docs/en/ship-command).
-- So only a user typing the command in an interactive session starts them, and a skill can only tell the user to type it: taskflow's handling is in [workflows.md](../plugins/taskflow/design/workflows.md).
+- So only a user typing the command in an interactive session starts them, and a skill can only tell the user to type it (follows from the bullets above): taskflow's handling is in [workflows.md](../plugins/taskflow/design/workflows.md).
