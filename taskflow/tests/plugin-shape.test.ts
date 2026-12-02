@@ -1010,6 +1010,7 @@ describe("build-task delivery scripts", () => {
     expectLacks(F, ["claude-opus-4-8", "spec-driven-delivery", "design-to-spec"]);
     expectHas(F, ["`USER_INPUT`", "`user_input_required`", "`conflict`", "`rounds_exhausted`", "plan-task"]);
     expectLacks(F, ["still blocking after one revision round", "probed once by build-task"]);
+    expectHas(F, ["## Verification toolchain", "check 6"]);
   });
 
   test("implement.workflow.js: plan loader with validation, wave rules, merger role file, Write scribe with Write retry, uniform returns", () => {
@@ -1685,5 +1686,12 @@ describe("LSP for the four code-reading agents (taskflow 3.5.10)", () => {
     expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["## LSP for four code-reading agents (2026-11-29, taskflow 3.5.10)", "select:LSP"]);
     expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.10: LSP for designer, design-reviewer, planner and branch-reviewer", "Source: Claude Code 2.1.332, taskflow 3.5.10, branch feature/taskflow-agent-lsp."]);
     expectHas(DEV_NOTES, ["`ToolSearch`, `LSP`"]);
+  });
+});
+
+describe("verification toolchain: planner and plan checker (taskflow 3.6.0)", () => {
+  test("planner and plan checker require the verification toolchain and a test per behavior task", () => {
+    expectHas(`${AGENTS}/planner.md`, ["## Verification toolchain", "- Setup:", "- Test:", "- Lint:", "- Format check:", "- Coverage:", "<files>", "**Test:** none — <reason>", "runtime harness"]);
+    expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["6. Verification toolchain", "<files>", "runtime harness"]);
   });
 });
