@@ -58,14 +58,14 @@ Plan requirements (all mandatory):
 
 Verification toolchain (mandatory plan section, written directly after
 '## Global Constraints' under the heading '## Verification toolchain'):
-exactly these five bullet lines, each an exact command or the word `none`:
+exactly these five bullet lines, each an exact command or the word `none`; every command is wrapped in backticks, and the text after the closing backtick is a note the gate never runs:
 
 ```text
-- Setup: <exact commands a fresh checkout needs before the checks, in order (dependency install; a build when tests read build output) | none> (source: <file>)
-- Test: <exact command running the WHOLE test suite> (framework: <name>; source: <file>)
-- Lint: <exact check-only command, incl. type check when the repo runs it separately | none> (tool: <name>; source: <file>)
-- Format check: <exact check-only command that changes no file, with the literal placeholder <files> where the file paths go | none> (tool: <name>; source: <file>)
-- Coverage: <exact command that prints or writes per-file line coverage, using only what the repo already has installed/configured | none> (tool: <name>; source: <file>)
+- Setup: `<exact command>` (one backticked command per step, in order: dependency install; a build when tests read build output) | none (source: <file>)
+- Test: `<exact command running the WHOLE test suite>` (framework: <name>; source: <file>)
+- Lint: `<exact check-only command, incl. type check when the repo runs it separately>` | none (tool: <name>; source: <file>)
+- Format check: `<exact check-only command that changes no file, with the literal placeholder <files> where the file paths go>` | none (tool: <name>; source: <file>)
+- Coverage: `<exact command that prints or writes per-file line coverage, using only what the repo already has installed/configured>` | none (tool: <name>; source: <file>)
 ```
 
 - Detect the commands from the target repo: manifest scripts (`package.json`

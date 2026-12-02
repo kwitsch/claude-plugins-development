@@ -418,7 +418,7 @@ const gatePrompt = (label, baseline) =>
 You are the verification gate for branch ${BRANCH_NAME}. Change no source file and commit nothing.
 1. Branch check. Run \`git branch --show-current\`; any output other than ${BRANCH_NAME} → return status blocked with the reason in detail. Report the output of \`git rev-parse HEAD\` as head and the output of \`git rev-parse --show-toplevel\` as worktreeRoot.${baseline ? " In this mode also run `git status --porcelain`; any output means uncommitted changes, so return status blocked with the paths in detail." : ""}
 2. Read the toolchain. Read the '## Verification toolchain' section of ${PLAN_PATH}. If the section or any of its five lines (Setup, Test, Lint, Format check, Coverage) is missing, return status blocked with the reason in detail.
-3. Run the checks from the checkout root, each exactly as written apart from the <files> substitution: Setup first unless it is none, then Test, Lint and Format check.
+3. Run the checks from the checkout root, each exactly as written apart from the <files> substitution, running only the text inside the backticks (the note after the closing backtick is never run; Setup may hold several backticked commands, run in order): Setup first unless it is none, then Test, Lint and Format check.
 - Evidence: write each command and its full output to ${gateEvidencePath(label)} via tee. The first command overwrites the file (\`{ echo "\$ <cmd>"; <cmd>; echo "exit=\$?"; } 2>&1 | tee "<path>"\`), every later command appends (\`... | tee -a "<path>"\`); never write it with the Write tool.
 - Exit codes: read each one from its exit=<n> line, or put the command into a script file in ${SCRATCH_DIR} (written with the Write tool) that prints exit=<n>.
 - Run every check command with the Bash tool's maximum timeout. A command that is killed by the timeout prints no exit=<n> line: record it as a fail with 'timed out' in its description.
@@ -439,13 +439,27 @@ The Coverage command's output goes to the evidence file like every other command
   }
 5. Report failures: each failing check adds one failures entry (check, description, file) per failing test, lint finding, unformatted file, uncovered file or setup error.
 6. Status: green only when every check that applies ran with result pass and failures is empty; otherwise red. A check does not apply when its line is none (for the coverage check: when the Test line is none), or when it is the format check in baseline mode or with an empty file list; in final mode the coverage check otherwise applies.
-7. Leave the tree as found: run \`git status --porcelain\`; restore every tracked file a command modified (the tree was clean at the start, so any change is a command's) with \`git restore -- <path>\` and name it in detail. Never delete untracked, non-ignored files a command created; if any exist, the status is blocked and their paths go into detail.
+7. Leave the tree as found: run \`git status --porcelain\`; restore every tracked file a command modified (the tree was clean at the start, so any change is a command's) with \`git restore -- <path>\` and name it in detail. When the command that modified it was not Setup (Setup may normalize a lockfile or regenerate a file), also add a failures entry (check: that command's check name, description: 'modified a tracked file', file: the path), so the status is red. Never delete untracked, non-ignored files a command created: move each one into ${SCRATCH_DIR} (keep its relative path, create the directories) and name it in detail; this does not change the status.
 8. Return through the structured output schema, with evidencePath set to ${gateEvidencePath(label)}.
 ${BASH_SHAPE_HINT}`;
 
-// One gate run: dispatch plus one retry on null. Final and recheck runs report under the Gate phase.
+// Dedicated fixer for the gate's failures (not a per-task fixer): fix the failing checks, add missing tests, commit.
+const gateFixerPrompt = (failures) =>
+  `${NO_NARRATION}
+
+You are the verification gate fixer for branch ${BRANCH_NAME}. Work in the current checkout; verify with \`git branch --show-current\` that it is ${BRANCH_NAME}.
+Plan file: ${PLAN_PATH} (its '## Verification toolchain' section names the checks).
+Fix exactly these gate failures — nothing else: ${JSON.stringify(failures)}
+- A failing test, lint or format finding: fix the code.
+- A coverage failure: add the missing test, of the kind its description names, for the listed file.
+Never delete, skip or weaken a test, and never relax a lint, format or coverage setting, to make a check pass.
+Commit when done (repo conventions, no co-author trailers); leave no uncommitted change.
+${BASH_SHAPE_HINT}
+Return: STATUS: done|blocked, commit hash, what changed.`;
+
+// One gate run: dispatch plus one retry on null. Every run reports under the Gate phase.
 async function runGate(label, baseline) {
-  const opts = { label: "gate:" + label, phase: baseline ? "Gate" : "Implement", schema: GATE_RESULT, model: MODELS.gate };
+  const opts = { label: "gate:" + label, phase: "Gate", schema: GATE_RESULT, model: MODELS.gate };
   let g = await agent(gatePrompt(label, baseline), opts);
   if (g === null) g = await agent(gatePrompt(label, baseline), { ...opts, label: opts.label + ":retry" });
   return g;
@@ -504,7 +518,7 @@ let implementFailed = false;
 const baseline = await runGate("baseline", null);
 const gateOk = (g) => g && g.status === "green" && g.failures.length === 0 && !g.checks.some((c) => c.result === "fail");
 if (!gateOk(baseline) || !/^[0-9a-f]{40}$/.test(baseline.head)) {
-  return { status: "error", stage: "Gate", error: "verification gate baseline " + (baseline ? baseline.status + ": " + gateSummary(baseline) : "returned null twice") + " — the base is not green; nothing was implemented", tasks: tasks.map((t) => ({ id: t.id, title: t.title, complexity: t.complexity, model: implModel(t), status: "pending" })), waves, results, minorFindings: minorLedger };
+  return { status: "error", stage: "Gate", error: "verification gate baseline " + (baseline ? baseline.status + ": " + gateSummary(baseline) : "returned null twice") + " — the base is not green, or a toolchain command of the plan is wrong (check the evidence file); nothing was implemented", tasks: tasks.map((t) => ({ id: t.id, title: t.title, complexity: t.complexity, model: implModel(t), status: "pending" })), waves, results, minorFindings: minorLedger };
 }
 log("Gate baseline green at " + baseline.head);
 
@@ -577,9 +591,10 @@ if (implementFailed) {
 phase("Gate");
 let gate = await runGate("final", baseline);
 let fixRan = false;
-if (gate && gate.status === "red") {
+// A "green" result that still lists failures or failed checks is inconsistent: handle it like red.
+if (gate && gate.status !== "blocked" && !gateOk(gate)) {
   fixRan = true;
-  const fix = await agent(fixerPrompt({ id: "gate", title: "verification gate findings" }, gate.failures, gate.worktreeRoot, BRANCH_NAME), { label: "fix:gate", phase: "Gate", model: MODELS.gate });
+  const fix = await agent(gateFixerPrompt(gate.failures.length ? gate.failures : gate.checks.filter((c) => c.result === "fail")), { label: "fix:gate", phase: "Gate", model: MODELS.gate });
   log("Gate fix round: " + fix);
   // A blocked fixer may have left changes uncommitted; a recheck on that dirty tree could pass at a HEAD that still fails.
   if (/STATUS:\s*blocked/i.test(String(fix))) gate = { ...gate, status: "blocked" };

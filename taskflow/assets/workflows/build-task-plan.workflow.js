@@ -205,7 +205,7 @@ spec at ${SPEC_PATH} and the plan at ${PLAN_PATH}. Verify:
    resolutions, one short sentence each.
 6. Verification toolchain — the plan has '## Verification toolchain' directly
    after '## Global Constraints' with the five lines Setup, Test, Lint, Format
-   check and Coverage, each an exact command or 'none'. No check command
+   check and Coverage, each an exact command wrapped in backticks, or 'none'. No check command
    modifies tracked source files ('--fix', '--write'); Setup and coverage report output are exempt. The Format check command contains the
    placeholder <files> unless it is 'none'. Setup covers what a fresh checkout
    needs before Test can run. Every task that adds or changes behavior has a
