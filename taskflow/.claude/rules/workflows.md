@@ -61,5 +61,5 @@ paths:
 
 ## Verification gate (`build-task-implement.workflow.js`)
 
-- `GATE_RESULT`, `gateEvidencePath`, `gatePrompt`, `runGate` and `gateSummary` are declared before the baseline gate call, which sits between `let implementFailed = false;` and the wave `for` loop: a `const` used before its declaration throws only at runtime (TDZ); a shape pin checks the order: [verification-gate](../../../development/wiki/plugins/taskflow/design/verification-gate.md).
+- `GATE_RESULT`, `gateEvidencePath`, `gatePrompt`, `runGate` and `gateSummary` are declared before the baseline gate call, which sits between `let implementFailed = false;` and the wave `for` loop: [verification-gate](../../../development/wiki/plugins/taskflow/design/verification-gate.md).
 - A baseline that is not `green` (red, blocked, or null twice) returns `stage: "Gate"` before wave 1; never add an allow-list of base failures or compare failures away: [verification-gate](../../../development/wiki/plugins/taskflow/design/verification-gate.md).

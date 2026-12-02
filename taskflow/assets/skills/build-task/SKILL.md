@@ -278,7 +278,7 @@ Every pipeline file is session-only, never a repository file:
       `waves` and the implement `minorFindings`. The implement script starts
       and ends with the verification gate: a base that is not green (setup,
       tests or lint) stops it before any task runs, and a `Gate` error (still
-      not green after one fix round) stops the pipeline before Review under
+      not green after one fix round; a blocked or null final gate stops without one) stops the pipeline before Review under
       the one error rule below.
    3. **Review.** Invoke
       `Skill(skill: "taskflow:review-task", args: "--size=<SIZE> --spec=<SPEC_PATH> <BASE_BRANCH>")`

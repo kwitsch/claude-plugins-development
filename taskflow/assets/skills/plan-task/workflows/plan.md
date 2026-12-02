@@ -95,7 +95,7 @@ decision so far plus the findings that triggered the resume.
   `conflict`, together with any blocking findings) and `minor` (never returned).
 - Plan check 6 verifies the `## Verification toolchain` section (Setup, Test,
   Lint, Format check and Coverage, each an exact check-only command or
-  `none`; the Format check carries `<files>`), a test file and a failing-test
+  `none`; the Format check carries `<files>` and skips files outside its scope), a test file and a failing-test
   step on every task that adds or changes behavior, the test kind per runtime harness
   (a file with a runtime harness needs more than a shape or pin test), and
   `**Test:** none — <reason>` only on a task without a behavior change or

@@ -421,15 +421,15 @@ You are the verification gate for branch ${BRANCH_NAME}. Change no source file a
 3. Run the checks from the checkout root, each exactly as written apart from the <files> substitution: Setup first unless it is none, then Test, Lint and Format check.
 - Evidence: write each command and its full output to ${gateEvidencePath(label)} via tee. The first command overwrites the file (\`{ echo "\$ <cmd>"; <cmd>; echo "exit=\$?"; } 2>&1 | tee "<path>"\`), every later command appends (\`... | tee -a "<path>"\`); never write it with the Write tool.
 - Exit codes: read each one from its exit=<n> line, or put the command into a script file in ${SCRATCH_DIR} (written with the Write tool) that prints exit=<n>.
-- Run the test suite with the Bash tool's maximum timeout.
+- Run every check command with the Bash tool's maximum timeout. A command that is killed by the timeout prints no exit=<n> line: record it as a fail with 'timed out' in its description.
 - A Setup, Test, Lint or Format check line that is none becomes a check with result skipped.
 - A Setup failure is a setup check with result fail; record every later check as skipped.
 - The format check scope follows step 4.
 4. Mode.${
     baseline
       ? ` Final mode; the diff base is ${baseline.head}.
-- Format check: replace <files> with the literal paths that \`git diff --name-only --diff-filter=d ${baseline.head} HEAD\` prints (all changed, non-deleted files); the formatter's own config decides which of them it formats. An empty list makes the format check skipped. Put a long command into a script file in ${SCRATCH_DIR} (Write tool). A Format check command without <files> runs as written.
-- Coverage check, after the format check. Scope: start from \`git diff --name-only --diff-filter=d ${baseline.head} HEAD\` and keep only files that define behavior: code, and prompt assets a host executes (in this repo: src/**, assets/workflows/*.workflow.js, assets/agents/*.md, assets/skills/**). Exclude tests, docs (README, CLAUDE.md, wiki, .claude/rules), config, lockfiles, generated output, and the files of a plan task that carries a **Test:** none — <reason> line and has no behavior change. A **Test:** none line never drops from the scope the files of a task that adds or changes behavior in a repo with a test framework; those files stay in scope and are judged by the coverage rule. When the Test line is none, record the coverage check as skipped. When only the Coverage line is none, the coverage check still applies, judged by the rule below without the Coverage command.
+- Format check: replace <files> with the literal paths that \`git diff -z --name-only --diff-filter=d ${baseline.head} HEAD\` prints (NUL-delimited, so unusual paths are not C-quoted; pass each path as one literal argument; all changed, non-deleted files); the Format check command itself skips files outside its scope. An empty list makes the format check skipped. Put a long command into a script file in ${SCRATCH_DIR} (Write tool). A Format check command without <files> runs as written.
+- Coverage check, after the format check. Scope: start from \`git diff -z --name-only --diff-filter=d ${baseline.head} HEAD\` and keep only files that define behavior: code, and prompt assets a host executes (for example src/** modules; in a Claude Code plugin also workflow scripts and agent or skill assets). Exclude tests, docs (README, CLAUDE.md, wiki, .claude/rules), config, lockfiles, generated output, and the files of a plan task that carries a **Test:** none — <reason> line and has no behavior change. A **Test:** none line never drops from the scope the files of a task that adds or changes behavior in a repo with a test framework; those files stay in scope and are judged by the coverage rule. When the Test line is none, record the coverage check as skipped. When only the Coverage line is none, the coverage check still applies, judged by the rule below without the Coverage command.
 Coverage rule. A file in the coverage scope counts as covered only through test lines added or changed on the branch that target this file. Read them with git diff ${baseline.head} HEAD -- <test file> for each test file in the diff. A test file whose added or changed lines only touch assertions on other files covers nothing here.
 - A file with a runtime harness is code a test can import or run: a src/ module, a CLI, a hook, a built entry. It is covered when the added or changed test lines call code the test imports from this file, or run it through its public entry (its CLI, its hook or the built output). When the Coverage line is not none, run the Coverage command too: at least 80% of the file's added or changed executable lines (git diff -U0 ${baseline.head} HEAD -- <file>) must be covered. A test that only reads the file as text and asserts on strings in it (a shape or pin test) never covers a file with a runtime harness.
 - A file without a runtime harness is a script that only an external host runs (such as a *.workflow.js that only the Workflow tool runs) or a prompt asset (an agent or skill markdown file). It is covered when the added or changed test lines import it, run it, or read it and assert on its content or path (a shape or pin test). The Coverage command's report does not apply to it.
@@ -502,7 +502,8 @@ let implementFailed = false;
 
 // Strict baseline: the untouched branch must pass setup, tests and lint before any task runs; no failure is allow-listed.
 const baseline = await runGate("baseline", null);
-if (!baseline || baseline.status !== "green") {
+const gateOk = (g) => g && g.status === "green" && g.failures.length === 0 && !g.checks.some((c) => c.result === "fail");
+if (!gateOk(baseline) || !/^[0-9a-f]{40}$/.test(baseline.head)) {
   return { status: "error", stage: "Gate", error: "verification gate baseline " + (baseline ? baseline.status + ": " + gateSummary(baseline) : "returned null twice") + " — the base is not green; nothing was implemented", tasks: tasks.map((t) => ({ id: t.id, title: t.title, complexity: t.complexity, model: implModel(t), status: "pending" })), waves, results, minorFindings: minorLedger };
 }
 log("Gate baseline green at " + baseline.head);
@@ -575,13 +576,15 @@ if (implementFailed) {
 // ── Final verification gate (merged branch, before Review): one fix round, then a recheck ──
 phase("Gate");
 let gate = await runGate("final", baseline);
+let fixRan = false;
 if (gate && gate.status === "red") {
+  fixRan = true;
   const fix = await agent(fixerPrompt({ id: "gate", title: "verification gate findings" }, gate.failures, gate.worktreeRoot, BRANCH_NAME), { label: "fix:gate", phase: "Gate", model: MODELS.gate });
   log("Gate fix round: " + fix);
   gate = await runGate("recheck", baseline);
 }
-if (!gate || gate.status !== "green") {
-  return { status: "error", stage: "Gate", error: "verification gate " + (gate ? gate.status : "returned null twice") + " after one fix round: " + (gate ? gateSummary(gate) : "no result") + " — all tasks are committed on " + BRANCH_NAME + "; pipeline stopped before Review", tasks: taskList, waves, results, minorFindings: minorLedger, gate };
+if (!gateOk(gate)) {
+  return { status: "error", stage: "Gate", error: "verification gate " + (gate ? gate.status : "returned null twice") + (fixRan ? " after one fix round" : " (no fix round ran)") + ": " + (gate ? gateSummary(gate) : "no result") + " — all tasks are committed on " + BRANCH_NAME + "; pipeline stopped before Review", tasks: taskList, waves, results, minorFindings: minorLedger, gate };
 }
 log("Gate green at " + gate.head);
 

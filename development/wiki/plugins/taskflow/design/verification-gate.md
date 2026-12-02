@@ -8,7 +8,7 @@ How taskflow 3.6.0 makes build-task test-first in the plan and green before revi
 - Every task that adds or changes behavior lists a test in the detected framework; its verify step runs Lint and the Format check of the task's own files (code, taskflow 3.6.0).
 - `**Test:** none — <reason>` is valid only for a task with no behavior change, or for every task when the Test line is `none`; a behavior task in a repo with a test framework always needs a test (decision 2026-12-02, user).
 - Plan check 6 enforces the section and the per-task test rule; its violations are `blocking`, so the existing single revision round applies (code, taskflow 3.6.0).
-- The planner never adds a test framework or a coverage tool to a repo that lacks one (decision 2026-12-02).
+- The planner never adds a test framework or a coverage tool to a repo that lacks one (decision 2026-12-02, user).
 
 ## Gate
 
@@ -16,40 +16,40 @@ How taskflow 3.6.0 makes build-task test-first in the plan and green before revi
 - Strict baseline: any result other than `green` (red, blocked, or null twice) returns `stage: "Gate"` before any task runs. No allow-list of base failures and no "only new failures count" comparison (decision 2026-12-02, user: "all green"). The baseline gets no fix round: a red base is outside the change's scope.
 - `gate:final` runs after the last wave on the merged branch, only when no task failed: Setup, the whole test suite, Lint, the Format check of the changed files and the coverage check. Red → one `fix:gate` round → `gate:recheck`; anything other than `green` → `stage: "Gate"`, review-task and ship do not run (code, taskflow 3.6.0).
 - The gate fixer is the per-task `fixerPrompt` with the pseudo task `{id: "gate"}`; its added sentence forbids deleting, skipping or weakening a test and relaxing a lint, format or coverage setting, and binds the per-task fixer too (code, taskflow 3.6.0).
-- The gate and its fixer run on `sonnet` (`MODELS.gate`): changed-line coverage needs judgment and the fixer writes tests across tasks (decision 2026-12-02).
+- The gate and its fixer run on `sonnet` (`MODELS.gate`): changed-line coverage needs judgment and the fixer writes tests across tasks (decision 2026-12-02, user).
 - Evidence: `gate-evidence-<branch slug>-<label>.txt` in `SCRATCH_DIR` (label `baseline`, `final`, `recheck`), the tee convention of the test-evidence files, overwritten per run; the result file carries `gate: {status, head, checks, evidencePath}` (code, taskflow 3.6.0).
 - Green means every applicable check ran: a setup failure skips the later checks, so the gate is red. Apart from `none` lines the only skips are the format check at the baseline and with an empty changed-file list (code, taskflow 3.6.0).
 - Every gate declaration precedes the baseline call: a `const` used before its declaration throws a `ReferenceError` only at runtime, and no harness runs workflow scripts; a shape pin checks the order (code, taskflow 3.6.0).
 
 ## Format scope
 
-- The Format check runs only on changed files through the `<files>` placeholder; Test and Lint run on the whole repo, because a change can break untouched files through types or imports (decision 2026-12-02).
+- The Format check runs only on changed files through the `<files>` placeholder; Test and Lint run on the whole repo, because a change can break untouched files through types or imports (decision 2026-12-02, user).
 - Reason: a whole-repo `dprint check` reported 10 unformatted files on the base, e.g. `.github/scripts/test-set.sh` and `dprint/src/mcp/format.ts` (measured 2026-12-02); with the strict baseline a whole-repo check would stop every run. A task that touches an unformatted file formats it whole.
 
 ## Coverage rule
 
-- A changed file counts as covered only through test lines added or changed on the branch that target it; a test file whose changed lines only assert on other files covers nothing (decision 2026-12-02).
-- A file with a runtime harness (`src/` module, CLI, hook, built entry) needs a test that imports it or runs it through its public entry, plus at least 80% of its added or changed executable lines when the repo already has a coverage command; a shape or pin test never counts (decision 2026-12-02).
-- A file without a runtime harness (a `*.workflow.js` only the Workflow tool runs, agent and skill assets) is covered by a test that reads it and asserts on its content or path (decision 2026-12-02).
-- The 80% threshold is an assumption, not measured: 100% is brittle for defensive branches, and without a coverage tool no line threshold applies (decision 2026-12-02).
+- A changed file counts as covered only through test lines added or changed on the branch that target it; a test file whose changed lines only assert on other files covers nothing (decision 2026-12-02, user).
+- A file with a runtime harness (`src/` module, CLI, hook, built entry) needs a test that imports it or runs it through its public entry, plus at least 80% of its added or changed executable lines when the repo already has a coverage command; a shape or pin test never counts (decision 2026-12-02, user).
+- A file without a runtime harness (a `*.workflow.js` only the Workflow tool runs, agent and skill assets) is covered by a test that reads it and asserts on its content or path (decision 2026-12-02, user).
+- The 80% threshold is an assumption, not measured: 100% is brittle for defensive branches, and without a coverage tool no line threshold applies (decision 2026-12-02, user).
 
 ## Rejected alternatives
 
-- B, a per-task gate in `runTask` plus a post-merge gate per wave: every isolated worktree is a fresh checkout without `node_modules` or build output, so N tasks cost N full setup and suite runs, and only an end gate sees the integrated result (decision 2026-12-02).
-- C, the gate inside review-task: review-task has no plan and so no detected toolchain; a re-check after its Simplify and Fix commits is a follow-up (decision 2026-12-02).
-- D, deterministic detection as a mod tool plus a coverage diff script: every ecosystem's conventions and every coverage report format would be hard-coded (decision 2026-12-02).
+- B, a per-task gate in `runTask` plus a post-merge gate per wave: every isolated worktree is a fresh checkout without `node_modules` or build output, so N tasks cost N full setup and suite runs, and only an end gate sees the integrated result (decision 2026-12-02, user).
+- C, the gate inside review-task: review-task has no plan and so no detected toolchain; a re-check after its Simplify and Fix commits is a follow-up (decision 2026-12-02, user).
+- D, deterministic detection as a mod tool plus a coverage diff script: every ecosystem's conventions and every coverage report format would be hard-coded (decision 2026-12-02, user).
 - E, a baseline that only records `head`: a red base would surface only after every task ran, and the gate fixer would repair breakage the change never caused (decision 2026-12-02, user).
-- F, a whole-repo format check after fixing the format debt: debt is common, and here it belongs to other plugins' build inputs (decision 2026-12-02).
-- G1, import or run only: workflow scripts and prompt assets could never be covered. G2, any test that reads the file: string pins on `src/` code prove nothing. G3, a runtime harness for workflow scripts: too large. G4, file-level test matching: one shape-test file would cover every asset (decision 2026-12-02).
+- F, a whole-repo format check after fixing the format debt: debt is common, and here it belongs to other plugins' build inputs (decision 2026-12-02, user).
+- G1, import or run only: workflow scripts and prompt assets could never be covered. G2, any test that reads the file: string pins on `src/` code prove nothing. G3, a runtime harness for workflow scripts: too large. G4, file-level test matching: one shape-test file would cover every asset (decision 2026-12-02, user).
 - H, an allow-list of base failures: needs failure ids, counts and a comparison step, and an allow-listed setup failure would turn the gate green without running anything (decision 2026-12-02, user).
 
 ## Residuals
 
-- review-task's Simplify and Fix commits land after the gate; CI on the PR is the backstop (decision 2026-12-02).
+- review-task's Simplify and Fix commits land after the gate; CI on the PR is the backstop (decision 2026-12-02, user).
 - A red or flaky default branch stops every run at `gate:baseline`; the user reruns or fixes the base (decision 2026-12-02, user).
 - Runtime cost: two or three full setup-and-suite runs per build-task run (code, taskflow 3.6.0).
 - One Bash call is limited to 10 minutes; a longer suite needs the planner to split Test into several exact commands (docs).
-- Shape-test coverage of harness-less files proves the text exists, not the behavior (decision 2026-12-02).
+- Shape-test coverage of harness-less files proves the text exists, not the behavior (decision 2026-12-02, user).
 
 ## Not verified
 

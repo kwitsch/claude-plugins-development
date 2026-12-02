@@ -81,8 +81,10 @@ exactly these five bullet lines, each an exact command or the word `none`:
   nothing is found, the line says `none` explicitly.
 - The Format check is per file: the command carries the literal placeholder `<files>`
   and runs only on the files a change touches, so format debt elsewhere never
-  fails a build-task run. It must exit 0 when none of the given files is in
-  the formatter's scope (for dprint: `--allow-no-files`).
+  fails a build-task run. It must skip files outside the formatter's scope
+  and exit 0 when none is in scope (for dprint: `--allow-no-files`; for
+  prettier: `--ignore-unknown`; otherwise an extension filter), because the
+  gate passes every changed file.
 - Lint and Test run on the whole repo: a change can break an untouched file
   through types or imports.
 - Never add a test framework or a coverage tool to a repo that lacks one.
