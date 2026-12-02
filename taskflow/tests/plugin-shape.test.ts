@@ -1717,6 +1717,7 @@ describe("verification gate: implement script (taskflow 3.6.0)", () => {
       "stage: \"Gate\"",
       "the base is not green, or a toolchain command of the plan is wrong",
       "gateFixerPrompt = (failures) =>",
+      "step 7 restores files on the assumption that the tree started clean",
       "inconsistent",
       "## Verification toolchain",
       "--diff-filter=d",
@@ -1735,6 +1736,7 @@ describe("verification gate: implement script (taskflow 3.6.0)", () => {
 
   test("gate declarations precede the baseline call, which precedes the wave loop", () => {
     const src = read(F);
+    expect(src).not.toContain("In this mode also run");
     const call = src.indexOf("runGate(\"baseline\", null)");
     for (const d of ["const GATE_RESULT", "const gateEvidencePath", "const gatePrompt", "async function runGate", "const gateSummary"]) {
       const at = src.indexOf(d);
