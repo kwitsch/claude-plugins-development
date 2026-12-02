@@ -1019,9 +1019,9 @@ describe("build-task delivery scripts", () => {
     expectHas(F, ["name: \"build-task-implement\"", "decodeArgs([\"PLAN_PATH\", \"IMPLEMENT_PATH\", \"BRANCH_NAME\", \"SCRATCH_DIR\"]", "must be an absolute path", "loader: \"haiku\"", "merger: \"haiku\"", "scribe: \"haiku\"", "const implModel = (t) => (t.complexity === \"complex\" ? \"opus\" : \"haiku\");", "complex: \"sonnet\"", "label: \"load-plan\"", "label: \"load-plan:retry\"", "required: [\"constraints\", \"tasks\", \"taskHeadings\"]", "p.tasks.length === p.taskHeadings", "could not load the plan tasks from PLAN_PATH", "agentType: \"taskflow:worktree-merger\"", "protocol, and toplevel self-report per your role definition.", "testEvidencePath: { type: \"string\" }", "\"testEvidencePath\", \"deviations\"", "tevPathFor", "\"test-evidence-\" + BRANCH_SLUG + \"-task-\"", "BRANCH_SLUG = BRANCH_NAME.replace(/[^A-Za-z0-9._-]/g, \"_\")", "named by testEvidencePath", "isolated ? { isolation: \"worktree\" } : {}", "runTask(waveTasks[0], false)", "runTask(t, true)", "if (isolated && approved.length)", "single-task wave: no worktree, no merge step", "async function persist(path, obj)", "w.bytes === expectedBytes || w.bytes === expectedBytes + 1", "label: \"persist:retry\"", "with the Write tool", "agent(prompt, { ...opts, label: \"persist:retry\" })", "could not write IMPLEMENT_PATH — all tasks are committed on ", "return { status: \"complete\", implementPath: IMPLEMENT_PATH, tasks: taskList, waves, minorFindings: minorLedger };", "tasks: [], waves: [], results: [], minorFindings: []"]);
     for (const p of ["implementerPrompt = (t, isolated) =>", "reviewerPrompt = (t, implReport, isolated) =>", "fixerPrompt = (t, findings, worktreePath, branch) =>"]) expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
     expect(read(F).toLowerCase()).toContain("bash redirection");
-    // one definition plus one use in each of the implementer, reviewer and fixer prompts
-    expect(countLines(F, "BASH_SHAPE_HINT")).toBe(4);
-    expect(countLines(F, "${BASH_SHAPE_HINT}")).toBe(3);
+    // one definition plus one use in each of the implementer, reviewer, fixer and gate prompts
+    expect(countLines(F, "BASH_SHAPE_HINT")).toBe(5);
+    expect(countLines(F, "${BASH_SHAPE_HINT}")).toBe(4);
     expectHas(F, ["const BASH_SHAPE_HINT = \"Bash commands: the worktree-isolation guard refuses $(...), ${!var}, git -C and a cd to a computed path before git", "into a file in \" + SCRATCH_DIR + \" with the Write tool"]);
     expectLacks(F, ["TASKFLOW_JSON_EOF", "<<'", "WRITE_VIA_BASH_NOT_WRITE_EDIT", "NEVER the Write or Edit tool", "retryPrompt", "classify", "PINNED_OPUS", "difficulty", "agent definition", "stage: \"done\"", "even for wave size 1", "tasks.length > 4", "SPEC_PATH", "BASE_BRANCH", "\"worktreePath\", \"testEvidence\", \"deviations\"", "testEvidence: { type: \"string\" }"]);
     // every return after the args check carries tasks, waves and minorFindings
@@ -1693,5 +1693,56 @@ describe("verification toolchain: planner and plan checker (taskflow 3.6.0)", ()
   test("planner and plan checker require the verification toolchain and a test per behavior task", () => {
     expectHas(`${AGENTS}/planner.md`, ["## Verification toolchain", "- Setup:", "- Test:", "- Lint:", "- Format check:", "- Coverage:", "<files>", "**Test:** none — <reason>", "runtime harness"]);
     expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["6. Verification toolchain", "<files>", "runtime harness"]);
+  });
+});
+
+describe("verification gate: implement script (taskflow 3.6.0)", () => {
+  const F = `${WORKFLOWS}/build-task-implement.workflow.js`;
+
+  test("implement.workflow.js: verification gate", () => {
+    expectHas(F, [
+      "gate: \"sonnet\"",
+      "const GATE_RESULT = {",
+      "status: { enum: [\"green\", \"red\", \"blocked\"] }",
+      "name: { enum: [\"setup\", \"test\", \"lint\", \"format\", \"coverage\"] }",
+      "label: \"gate:\" + label",
+      "opts.label + \":retry\"",
+      "runGate(\"baseline\", null)",
+      "runGate(\"final\", baseline)",
+      "runGate(\"recheck\", baseline)",
+      "label: \"fix:gate\"",
+      "\"gate-evidence-\" + BRANCH_SLUG + \"-\"",
+      "stage: \"Gate\"",
+      "the base is not green; nothing was implemented",
+      "## Verification toolchain",
+      "--diff-filter=d",
+      "test lines added or changed on the branch that target this file",
+      "run it through its public entry (its CLI, its hook or the built output)",
+      "never covers a file with a runtime harness",
+      "read it and assert on its content or path (a shape or pin test)",
+      "only the Workflow tool runs",
+      "title: \"Gate\"",
+      "Never delete, skip or weaken a test",
+      "gate: { status: gate.status, head: gate.head, checks: gate.checks, evidencePath: gate.evidencePath }",
+    ]);
+    expect(followedBy("gatePrompt = (label, baseline) =>", "`${NO_NARRATION}", F)).toBe(true);
+    expect(() => parsesAsAsyncBody(read(F))).not.toThrow();
+  });
+
+  test("gate declarations precede the baseline call, which precedes the wave loop", () => {
+    const src = read(F);
+    const call = src.indexOf("runGate(\"baseline\", null)");
+    for (const d of ["const GATE_RESULT", "const gateEvidencePath", "const gatePrompt", "async function runGate", "const gateSummary"]) {
+      const at = src.indexOf(d);
+      expect(at, d).toBeGreaterThanOrEqual(0);
+      expect(at, d).toBeLessThan(call);
+    }
+    expect(call).toBeLessThan(src.indexOf("for (let i = 0; i < waves.length; i++)"));
+  });
+
+  test("every Gate return carries tasks, waves and minorFindings on its line", () => {
+    const lines = read(F).split("\n").filter((l) => l.includes("stage: \"Gate\""));
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    expect(lines.filter((l) => !/tasks: .*waves.*minorFindings/.test(l))).toEqual([]);
   });
 });
