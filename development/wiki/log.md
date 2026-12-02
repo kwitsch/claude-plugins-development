@@ -395,3 +395,11 @@ Source: Claude Code 2.1.332, taskflow 3.5.9, branch feature/taskflow-jev-hints.
 - `plugins/taskflow/design/workflows.md`: new section "LSP for four code-reading agents" with the reasons, the read-only note, the live measurement and what is not verified.
 
 Source: Claude Code 2.1.332, taskflow 3.5.10, branch feature/taskflow-agent-lsp.
+
+## [2026-12-02] ingest | taskflow 3.6.0: verification toolchain in the plan, pre-review gate in implement
+
+- `plugins/taskflow/design/verification-gate.md`: new page: the planner's `## Verification toolchain` section and per-task test rule, plan check 6, the strict baseline and final gate with one fix round, the changed-files format scope, the coverage rule split by runtime harness, the rejected alternatives B-H, residuals and what is not verified.
+- `taskflow/.claude/rules/workflows.md` and `taskflow/CLAUDE.md`: `MODELS.gate` on `sonnet`, the verification gate as an inline role, the declaration-order and strict-baseline constraints.
+- Behaviour change: the implement script stops with `stage: "Gate"` when the base is not green before wave 1, or when the merged branch is still not green after one gate fix round.
+
+Source: taskflow 3.6.0, branch feature/build-task-tdd-test-gate.

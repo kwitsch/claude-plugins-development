@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.5.10", () => {
-    expect(pkg.version).toBe("3.5.10");
+  test("package.json and plugin.json versions agree and are 3.6.0", () => {
+    expect(pkg.version).toBe("3.6.0");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -1752,5 +1752,20 @@ describe("verification gate: implement script (taskflow 3.6.0)", () => {
 describe("verification gate: README (taskflow 3.6.0)", () => {
   test("README names the verification gate in the implement row and the detected toolchain in the planner row", () => {
     expectHas(`${PLUGIN}/README.md`, ["with a verification gate before and after", "`## Verification toolchain`"]);
+  });
+});
+
+describe("verification gate: wiki and developer notes (taskflow 3.6.0)", () => {
+  test("the verification-gate page records the decisions, the rejected alternatives and what is not verified", () => {
+    const PAGE = "development/wiki/plugins/taskflow/design/verification-gate.md";
+    expect(read(PAGE).startsWith("# Verification gate: ")).toBe(true);
+    expectHas(PAGE, ["## Coverage rule", "## Rejected alternatives", "## Not verified", "gate-evidence-<branch slug>-<label>.txt", "runtime harness", "(decision 2026-12-02, user)"]);
+    expectHas("development/wiki/plugins/taskflow/index.md", ["(design/verification-gate.md)"]);
+    expectHas("development/wiki/log.md", ["## [2026-12-02] ingest | taskflow 3.6.0: verification toolchain in the plan, pre-review gate in implement", "Source: taskflow 3.6.0, branch feature/build-task-tdd-test-gate."]);
+  });
+
+  test("CLAUDE.md and the workflow rule name the verification gate, MODELS.gate and the strict baseline", () => {
+    expectHas(DEV_NOTES, ["implementer/reviewer/fixer, verification gate, result-file scribe"]);
+    expectHas(WF_RULE, ["`MODELS.gate`", "per-task implementer/reviewer/fixer, verification gate, result-file scribe", "The implementer, reviewer, fixer and verification gate prompts", "(../../../development/wiki/plugins/taskflow/design/verification-gate.md)", "never add an allow-list", "## Verification gate (`build-task-implement.workflow.js`)"]);
   });
 });
