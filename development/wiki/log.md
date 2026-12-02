@@ -403,3 +403,11 @@ Source: Claude Code 2.1.332, taskflow 3.5.10, branch feature/taskflow-agent-lsp.
 - Behaviour change: the implement script stops with `stage: "Gate"` when the base is not green before wave 1, or when the merged branch is still not green after one gate fix round.
 
 Source: taskflow 3.6.0, branch feature/build-task-tdd-test-gate.
+
+## [2026-12-02] ingest | taskflow 3.6.1: no printed result line, a sub-skill return never ends the turn
+
+- `plugins/taskflow/design/headless-stall-after-result-line.md`: new page: the headless stall after design-task's result line, its cause and the 3.6.1 change.
+- `design/design-task.md`, `design/spec-and-plan-skills.md`: the `RESULT:` line is now hand-over values held in the conversation.
+- Behaviour change: design-task, spec-task and plan-task print no `RESULT:` JSON; build-task reads their values and continues in the same turn.
+
+Source: taskflow 3.6.1, branch feature/no-result-line-continue-turn.
