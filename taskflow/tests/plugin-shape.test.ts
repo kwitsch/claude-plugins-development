@@ -1033,6 +1033,7 @@ describe("build-task delivery scripts", () => {
     expect(nonEmpty(F)).toBe(true);
     expectHas(F, ["taskflow:build-task-", "args global is undefined", "const args = { … }", "stage: 'args'", "`PLAN_PATH`", "`IMPLEMENT_PATH`", "`BRANCH_NAME`", "`SCRATCH_DIR`", "`implementPath`", "`tasks`", "`waves`", "`minorFindings`", "`results`", "single-task wave", "taskflow:worktree-merger", "taskResults", "## Contents", "## Preconditions"]);
     expectLacks(F, ["claude-opus-4-8", "spec-driven-delivery", "even for single-task waves"]);
+    expectHas(F, ["`Gate`", "gate-evidence-<branch slug>-<label>.txt", "runtime harness", "## Verification toolchain", "`gate:recheck`"]);
   });
 
   test("ship.workflow.js: result-file paths to pr-author, role files, CI loop bounds, reportable ship states", () => {
@@ -1067,6 +1068,7 @@ describe("build-task delivery scripts", () => {
     expectHas(F, ["Skill(skill: \"taskflow:plan-task\", args: \"--size=<SIZE> <SPEC_PATH>\")", "A last line starting `plan-task:`", "the plan findings", "`findings` of plan-task's `RESULT` line", "{PLAN_PATH, IMPLEMENT_PATH, BRANCH_NAME, SCRATCH_DIR, GRAPHMIND_AVAILABLE, REPO_PATH}", "Skill(skill: \"taskflow:review-task\", args: \"--size=<SIZE> --spec=<SPEC_PATH> <BASE_BRANCH>\")", "routes every fix that would contradict the spec through `decide` itself", "unresolved findings and the spec decisions", "{\"size\": \"<SIZE>\", \"level\": \"<level>\", \"commits\": [", "{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}", "PR/MR skipped at the user", "`SIZE` picks the designer model, the planner model and the review level.", "plannerModel", "never retry the merge", "half-implemented plan", "The one error rule for the script sub-steps"]);
     expectLacks(F, ["CLAUDE_PLUGIN_ROOT}/workflows", "Review error", "`S` or `M` → `high`", "taskflow:review-finder", "taskflow:review-verifier", "taskflow:fix-applier", "LEVEL, GRAPHMIND_AVAILABLE", "{SPEC_PATH, PLAN_PATH, SIZE, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}", "Then check every commit"]);
     expect(countLines(F, "--spec=<SPEC_PATH>")).toBe(1);
+    expectHas(F, ["verification gate"]);
     expect(countLines(F, "taskflow:spec-task") + countLines(F, "taskflow:plan-task")).toBeGreaterThanOrEqual(2);
   });
 
@@ -1744,5 +1746,11 @@ describe("verification gate: implement script (taskflow 3.6.0)", () => {
     const lines = read(F).split("\n").filter((l) => l.includes("stage: \"Gate\""));
     expect(lines.length).toBeGreaterThanOrEqual(2);
     expect(lines.filter((l) => !/tasks: .*waves.*minorFindings/.test(l))).toEqual([]);
+  });
+});
+
+describe("verification gate: README (taskflow 3.6.0)", () => {
+  test("README names the verification gate in the implement row and the detected toolchain in the planner row", () => {
+    expectHas(`${PLUGIN}/README.md`, ["with a verification gate before and after", "`## Verification toolchain`"]);
   });
 });
