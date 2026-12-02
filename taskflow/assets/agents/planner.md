@@ -77,7 +77,7 @@ exactly these five bullet lines, each an exact command or the word `none`:
   the repo's `CLAUDE.md` and README.
 - A configured tool without a script still counts: e.g. `dprint.json` exists
   but there is no `format` script → write the dprint CLI check command.
-- Commands only check and never change files: no `--fix`, no `--write`. When
+- Check commands never modify tracked source files: no `--fix`, no `--write` (Setup and coverage report output are exempt). When
   nothing is found, the line says `none` explicitly.
 - The Format check is per file: the command carries the literal placeholder `<files>`
   and runs only on the files a change touches, so format debt elsewhere never

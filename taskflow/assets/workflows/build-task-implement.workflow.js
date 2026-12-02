@@ -416,7 +416,7 @@ const gatePrompt = (label, baseline) =>
   `${NO_NARRATION}
 
 You are the verification gate for branch ${BRANCH_NAME}. Change no source file and commit nothing.
-1. Branch check. Run \`git branch --show-current\`; any output other than ${BRANCH_NAME} → return status blocked with the reason in detail. Report the output of \`git rev-parse HEAD\` as head and the output of \`git rev-parse --show-toplevel\` as worktreeRoot.
+1. Branch check. Run \`git branch --show-current\`; any output other than ${BRANCH_NAME} → return status blocked with the reason in detail. Report the output of \`git rev-parse HEAD\` as head and the output of \`git rev-parse --show-toplevel\` as worktreeRoot.${baseline ? " In this mode also run `git status --porcelain`; any output means uncommitted changes, so return status blocked with the paths in detail." : ""}
 2. Read the toolchain. Read the '## Verification toolchain' section of ${PLAN_PATH}. If the section or any of its five lines (Setup, Test, Lint, Format check, Coverage) is missing, return status blocked with the reason in detail.
 3. Run the checks from the checkout root, each exactly as written apart from the <files> substitution: Setup first unless it is none, then Test, Lint and Format check.
 - Evidence: write each command and its full output to ${gateEvidencePath(label)} via tee. The first command overwrites the file (\`{ echo "\$ <cmd>"; <cmd>; echo "exit=\$?"; } 2>&1 | tee "<path>"\`), every later command appends (\`... | tee -a "<path>"\`); never write it with the Write tool.
@@ -439,7 +439,7 @@ The Coverage command's output goes to the evidence file like every other command
   }
 5. Report failures: each failing check adds one failures entry (check, description, file) per failing test, lint finding, unformatted file, uncovered file or setup error.
 6. Status: green only when every check that applies ran with result pass and failures is empty; otherwise red. A check does not apply when its line is none (for the coverage check: when the Test line is none), or when it is the format check in baseline mode or with an empty file list; in final mode the coverage check otherwise applies.
-7. Leave the tree as found: run \`git status --porcelain\`; restore every tracked file a command modified with \`git restore -- <path>\` and name it in detail. Never delete untracked, non-ignored files a command created; if any exist, the status is blocked and their paths go into detail.
+7. Leave the tree as found: run \`git status --porcelain\`; restore every tracked file a command modified (the tree was clean at the start, so any change is a command's) with \`git restore -- <path>\` and name it in detail. Never delete untracked, non-ignored files a command created; if any exist, the status is blocked and their paths go into detail.
 8. Return through the structured output schema, with evidencePath set to ${gateEvidencePath(label)}.
 ${BASH_SHAPE_HINT}`;
 
@@ -581,7 +581,9 @@ if (gate && gate.status === "red") {
   fixRan = true;
   const fix = await agent(fixerPrompt({ id: "gate", title: "verification gate findings" }, gate.failures, gate.worktreeRoot, BRANCH_NAME), { label: "fix:gate", phase: "Gate", model: MODELS.gate });
   log("Gate fix round: " + fix);
-  gate = await runGate("recheck", baseline);
+  // A blocked fixer may have left changes uncommitted; a recheck on that dirty tree could pass at a HEAD that still fails.
+  if (/STATUS:\s*blocked/i.test(String(fix))) gate = { ...gate, status: "blocked" };
+  else gate = await runGate("recheck", baseline);
 }
 if (!gateOk(gate)) {
   return { status: "error", stage: "Gate", error: "verification gate " + (gate ? gate.status : "returned null twice") + (fixRan ? " after one fix round" : " (no fix round ran)") + ": " + (gate ? gateSummary(gate) : "no result") + " — all tasks are committed on " + BRANCH_NAME + "; pipeline stopped before Review", tasks: taskList, waves, results, minorFindings: minorLedger, gate };
