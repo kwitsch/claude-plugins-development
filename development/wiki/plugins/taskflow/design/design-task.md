@@ -4,7 +4,7 @@ Why build-task's explore, size, design and intent steps became the internal `des
 
 ## Decision (2026-11-28, user-approved spec)
 
-- build-task step 2 calls `Skill(skill: "taskflow:design-task", args: "[--headless] <task text>")` ([SKILL.md](../../../../../taskflow/assets/skills/design-task/SKILL.md)); it ends with `RESULT: {"explorePath", "size", "designPath", "findings"}` or a `design-task:` stop line. Internal ("not for direct use") and model-invocable, like spec-task. taskflow 3.3.0.
+- build-task step 2 calls `Skill(skill: "taskflow:design-task", args: "[--headless] <task text>")` ([SKILL.md](../../../../../taskflow/assets/skills/design-task/SKILL.md)); it hands over `explorePath`, `size`, `designPath` and `findings` as values held in the conversation (no printed result line since 3.6.1) or ends on a `design-task:` stop line. Internal ("not for direct use") and model-invocable, like spec-task. taskflow 3.3.0.
 - One script: `build-task-explore.workflow.js` was merged into `build-task-design.workflow.js`, phases Scout → Explore → Scribe → Size → Design ([usage reference](../../../../../taskflow/assets/skills/design-task/workflows/design.md)). The task makes the workflow the core and requires it to return the explore path and the size on every exit. The name `build-task-design` keeps the `build-task-<name>` naming of skill-owned scripts.
 - Size runs inside the script: a haiku inline agent calls `mcp__taskflow__size-task` with the same inputs as build-task's former size step, sizes by its own reasoning when the tool is missing or errors, and the script uses `M` when the agent returns nothing twice. An explore failure does not skip Size, so every return carries a size.
 - `blocked` instead of `error`: every failure after the args check returns `status: "blocked"` with a `reason` and 1-4 decide-ready `questions` (E1 exploration failed, D1 designer blocked, D2 reviewer returned nothing, D3 blocking findings after the revision round, D4 open design questions, the former `user_input_required`). Only malformed args stay `error`. Both files stay on disk and every stop line names them.
@@ -23,7 +23,7 @@ Why build-task's explore, size, design and intent steps became the internal `des
 
 ## Accepted losses
 
-- No design review on the designer-only path: after a decision or an intent correction the user's acceptance is the only gate; `findings` in `RESULT:` reflect the last workflow review only.
+- No design review on the designer-only path: after a decision or an intent correction the user's acceptance is the only gate; the handed-over `findings` reflect the last workflow review only.
 - No schema on the direct dispatch: the `keypoints`/`openQuestions` split rests on the prompt's JSON instruction plus the skill's check and one retry.
 - Design errors that used to stop a run now ask a decision; in headless mode the advisor or the decider answers, and each re-run counts against the cap.
 
