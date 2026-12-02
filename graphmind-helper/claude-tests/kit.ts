@@ -1,17 +1,17 @@
 // The fake environment of graphmind-helper's tests, bound to the source src/hooks/register.ts on claude-engine-vitest:
 // stubs answer the engine calls (tool list and calls, process.run, fs, env, cwd, toast); prompt.submit and tool.call end
 // in recording stubs, so the tests read the context the mod added (.claude/rules/hook-tests.md).
-import { createKit } from "claude-engine-vitest";
-import type { On } from "claude-engine-vitest";
-import { BIN, envValue, mcpText, OWN, processOut } from "../../claude-tests/world.js";
+import { mock } from "claude-code/testing";
+import type { TestApi } from "claude-code/testing";
+import { BIN, envValue, mcpText, OWN, processOut } from "./world.js";
+
+/** The test's `on`, taken from the kit's own types. */
+export type On = Parameters<typeof mock.clock>[0];
 
 export { BIN, OWN };
 
-/** The manifest defaults (package.json claudePlugin.userConfig): graphmind-helper has none. */
-export const DEFAULTS = {};
-
-/** The kit's mock helpers, as createKit returns them. */
-export type MockKit = ReturnType<typeof createKit>["mock"];
+/** The kit's mock helpers. */
+export type MockKit = typeof mock;
 
 /** The session's working directory. */
 export const CWD = "/proj";
@@ -21,18 +21,28 @@ export const SETTINGS = "/home/u/.claude/settings.json";
 export const SETUP = ["status", "map", "memory_list", "search"].map((t) => ({ name: `mcp__graphmind__gm_${t}`, description: "", mcp: true }));
 
 /**
- * A kit bound to src/hooks/register.ts with the given userConfig options.
+ * A tool.call answer both runners accept: `claude plugin test` wants `{ result }`, the vitest plugin 0.10.0 wants `{ value }`.
  *
- * @param options - The manifest defaults of the test.
- * @returns The kit's `test` and `mock`, and `setup` bound to that mock.
+ * @param r - The tool result.
+ * @returns The result under both keys.
  */
-export function makeKit(options: Record<string, unknown> = DEFAULTS) {
-  const kit = createKit({ module: new URL("../../src/hooks/register.ts", import.meta.url), plugin: "graphmind-helper", options });
-  return { ...kit, setup: (on: On, w?: World) => setupWith(kit.mock, on, w) };
+export function both<T extends object>(r: T) {
+  return { ...r, value: r };
 }
 
-/** The test's `$` (the kit does not export its type). */
-export type Runner = Parameters<Parameters<ReturnType<typeof makeKit>["test"]>[2]>[0];
+/**
+ * Stubs every engine call of the module with the fake world; see {@link setupWith}.
+ *
+ * @param on - The test's `on`.
+ * @param w - The fake world.
+ * @returns What the module did.
+ */
+export function setup(on: On, w?: World) {
+  return setupWith(mock, on, w);
+}
+
+/** The test's `$`, taken from the kit's own types. */
+export type Runner = TestApi;
 
 /** What the fake world looks like. */
 export type World = {
@@ -99,22 +109,22 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
     toasts.push(String(e.text));
     return { value: undefined };
   });
-  on("session.start", async () => ({}));
-  on("session.end", async () => ({}));
-  on("session.compact", async () => (w.compactSkip ? { skip: "not now" } : { messages: [] }));
+  on("session.start", async () => ({ cwd: CWD }));
+  on("session.end", async () => ({ sessionId: "s" }));
+  on("session.compact", async () => (w.compactSkip ? { skip: "not now" } : { messages: [{ role: "user", text: "summary", toolUses: [] }] }));
   on("prompt.submit", (_$, e) => {
     prompts.push({ context: e.context as readonly string[] | undefined });
-    return { value: {} };
+    return { text: String(e.text) };
   });
   on("tool.call", (_$, e, next) => {
     const tool = String(e.tool);
-    if (!tool.startsWith("mcp__")) return { result: "tool output" };
+    if (!tool.startsWith("mcp__")) return both({ result: "tool output" });
     calls.push({ ...e, tool });
-    if (tool.endsWith("__gm_status") && w.unregistered) return { value: { deny: "Project is not registered" } };
-    if (tool.endsWith("__gm_status") && w.emptyStatus) return { value: { result: [], text: "" } };
+    if (tool.endsWith("__gm_status") && w.unregistered) return { deny: "Project is not registered" };
+    if (tool.endsWith("__gm_status") && w.emptyStatus) return both({ result: [], text: "" });
     const text = mcpText(tool, w);
     // The shape of a real MCP tool result (live, Claude Code 2.1.325): text parts under `result` and the joined text.
-    return tool.includes("graphmind") ? { value: { result: [{ type: "text", text }], text } } : next(e);
+    return tool.includes("graphmind") ? both({ result: [{ type: "text", text }], text }) : next(e);
   });
   return { prompts, toasts, calls, runs, clock };
 }

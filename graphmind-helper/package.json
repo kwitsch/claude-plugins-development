@@ -1,6 +1,6 @@
 {
   "name": "graphmind-helper",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "private": true,
   "description": "Makes Claude Code use graphmind's code graph and memory: a project briefing, memory recall on each prompt and search hints, with the project indexed on first use.",
   "keywords": [
@@ -15,12 +15,12 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run --config \"$(git rev-parse --show-toplevel)/vitest.config.mts\"",
+    "test": "vitest run",
     "test:plugin": "node ../development/scripts/plugin-test.ts"
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "0.2.0",
-    "claude-engine-vitest": "workspace:*",
+    "@kwitsch/vitest-plugin-claude-code-mod": "0.10.0",
     "tsdown": "0.23.7"
   },
   "claudePlugin": {}
