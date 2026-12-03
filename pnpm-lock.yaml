@@ -24,8 +24,8 @@ importers:
   cc-knowledge:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
-        specifier: 0.2.0
-        version: 0.2.0(rolldown@1.3.3)(tsdown@0.23.7)
+        specifier: 0.5.1
+        version: 0.5.1(rolldown@1.3.3)(tsdown@0.23.7)
       claude-engine-vitest:
         specifier: workspace:*
         version: link:../development/vitest/claude-engine
@@ -53,8 +53,8 @@ importers:
         specifier: 0.1.1
         version: 0.1.1
       '@kwitsch/tsdown-preset-claude-code':
-        specifier: 0.4.1
-        version: 0.4.1(rolldown@1.3.3)(tsdown@0.23.7)
+        specifier: 0.5.1
+        version: 0.5.1(rolldown@1.3.3)(tsdown@0.23.7)
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -68,8 +68,8 @@ importers:
   graphmind-helper:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
-        specifier: 0.2.0
-        version: 0.2.0(rolldown@1.3.3)(tsdown@0.23.7)
+        specifier: 0.5.1
+        version: 0.5.1(rolldown@1.3.3)(tsdown@0.23.7)
       claude-engine-vitest:
         specifier: workspace:*
         version: link:../development/vitest/claude-engine
@@ -80,8 +80,8 @@ importers:
   jev-api:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
-        specifier: 0.2.0
-        version: 0.2.0(rolldown@1.3.3)(tsdown@0.23.7)
+        specifier: 0.5.1
+        version: 0.5.1(rolldown@1.3.3)(tsdown@0.23.7)
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -95,8 +95,8 @@ importers:
   jevfort:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
-        specifier: 0.2.0
-        version: 0.2.0(rolldown@1.3.3)(tsdown@0.23.7)
+        specifier: 0.5.1
+        version: 0.5.1(rolldown@1.3.3)(tsdown@0.23.7)
       claude-engine-vitest:
         specifier: workspace:*
         version: link:../development/vitest/claude-engine
@@ -107,8 +107,8 @@ importers:
   rc-enhancement:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
-        specifier: 0.2.0
-        version: 0.2.0(rolldown@1.3.3)(tsdown@0.23.7)
+        specifier: 0.5.1
+        version: 0.5.1(rolldown@1.3.3)(tsdown@0.23.7)
       tsdown:
         specifier: 0.23.7
         version: 0.23.7
@@ -116,8 +116,8 @@ importers:
   statusbar:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
-        specifier: 0.4.2
-        version: 0.4.2(rolldown@1.3.3)(tsdown@0.23.7)
+        specifier: 0.5.1
+        version: 0.5.1(rolldown@1.3.3)(tsdown@0.23.7)
       claude-engine-vitest:
         specifier: workspace:*
         version: link:../development/vitest/claude-engine
@@ -128,8 +128,8 @@ importers:
   taskflow:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
-        specifier: 0.3.0
-        version: 0.3.0(rolldown@1.3.3)(tsdown@0.23.7)
+        specifier: 0.5.1
+        version: 0.5.1(rolldown@1.3.3)(tsdown@0.23.7)
       claude-engine-vitest:
         specifier: workspace:*
         version: link:../development/vitest/claude-engine
@@ -140,8 +140,8 @@ importers:
   universal-format:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
-        specifier: 0.3.0
-        version: 0.3.0(rolldown@1.3.3)(tsdown@0.23.7)
+        specifier: 0.5.1
+        version: 0.5.1(rolldown@1.3.3)(tsdown@0.23.7)
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -167,8 +167,8 @@ importers:
   universal-lint:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
-        specifier: 0.4.2
-        version: 0.4.2(rolldown@1.3.3)(tsdown@0.23.7)
+        specifier: 0.5.1
+        version: 0.5.1(rolldown@1.3.3)(tsdown@0.23.7)
       claude-engine-vitest:
         specifier: workspace:*
         version: link:../development/vitest/claude-engine
@@ -208,66 +208,22 @@ packages:
     engines: {node: '>=26'}
     hasBin: true
 
-  '@kwitsch/claude-code-plugin-core@0.2.0':
-    resolution: {integrity: sha512-ksJ9ADip8WSAdcWUZamPnM3Gk/ya3KN8FhSl12aR5yJ81PgqkFwcNOTjNJplvqwC2zkemU5JnOY/bMGrpGPMNQ==}
-    engines: {node: '>=26'}
-
-  '@kwitsch/claude-code-plugin-core@0.3.0':
-    resolution: {integrity: sha512-SKnqsuQ6PGE8mtx9C+6GUBDCBV+zvCKw1HHw6EX9Oov1tU3ej00zpTbmZjciQVPrsHduncC8B/BH/On1Q5XjBQ==}
-    engines: {node: '>=26'}
-
   '@kwitsch/claude-code-plugin-core@0.4.1':
     resolution: {integrity: sha512-6HhNtU+HltG41FYmTCHGyoF122xfI7lglgXBwgAKaneQBzAT1GxTP0o/D9EYIlfaek7rYFuGFETtoDG+UDpaxw==}
     engines: {node: '>=26'}
 
-  '@kwitsch/claude-code-plugin-core@0.5.0':
-    resolution: {integrity: sha512-1XVKFREyB1LgG5CKTBg796DDOHv1wAY2v3DVdxKAAeU8g5/XAGscDY0xYQA1C8iTbi4aFHCcws/R8+lxxUAzWw==}
+  '@kwitsch/claude-code-plugin-core@0.6.1':
+    resolution: {integrity: sha512-EMfoYZ1EzTedkC3ZK98Uq3avUvLF0XnL4vy7sIwk0PIO7YirFkycFJF1nH7RDxkIgnMl+mDnA8ijPxSTRpyeWg==}
     engines: {node: '>=26'}
 
-  '@kwitsch/rolldown-plugin-claude-code@0.2.0':
-    resolution: {integrity: sha512-BRR7Mvi5BLMPfs8uULaUWzByI1GsyKxe5iidHsYd984NwPrXv+LU4XD1Gx7BeDgyi9QSW0qoI04y4RXCqXwEqw==}
-    engines: {node: '>=26'}
-    peerDependencies:
-      rolldown: ^1.3.0
-
-  '@kwitsch/rolldown-plugin-claude-code@0.3.0':
-    resolution: {integrity: sha512-KrF3QSGfJKW6rQAFAT3nyyzMnPAeNE7wIqobehS5x+Y8PMTjVi6MIVrXDJWvG+5pSV2j9g7zRkU4oNpfQnnT/w==}
+  '@kwitsch/rolldown-plugin-claude-code@0.5.1':
+    resolution: {integrity: sha512-i4nhl+9ni9lxMS37m3qQn4O7ersUgtNEi75Y1kLVjI1PB3o9j7zSdqeZWsu9daEFad5Ma/MQYcg+J8Q4ZcQwCQ==}
     engines: {node: '>=26'}
     peerDependencies:
       rolldown: ^1.3.0
 
-  '@kwitsch/rolldown-plugin-claude-code@0.4.1':
-    resolution: {integrity: sha512-hxBigVZHKe8shC9r681LHSrZbUSVttpD6kQbz2Yir5W+NL4pvoywGwk/tcpCnQw5sn39x8dwzFnwG8EQIwTtuw==}
-    engines: {node: '>=26'}
-    peerDependencies:
-      rolldown: ^1.3.0
-
-  '@kwitsch/rolldown-plugin-claude-code@0.4.2':
-    resolution: {integrity: sha512-xslrZ9eCZnkl3/Y+JWWb8E+C2iq71r1pEjAhpPReeq215kGdF8gn7bl5/XO5aIg9Codbai6pMiBZkZ8mvN0+UA==}
-    engines: {node: '>=26'}
-    peerDependencies:
-      rolldown: ^1.3.0
-
-  '@kwitsch/tsdown-preset-claude-code@0.2.0':
-    resolution: {integrity: sha512-KyYroUFkKyZwTr1Gy5TtttdWmL7iasIhlEV9mLxiFqMJXDSOVED7PbyfXgxDTgCYM8KtLQDpsOB8LJ0qKB9qsQ==}
-    engines: {node: '>=26'}
-    peerDependencies:
-      tsdown: ~0.23.7
-
-  '@kwitsch/tsdown-preset-claude-code@0.3.0':
-    resolution: {integrity: sha512-iInYJB38YqdXxmzCReMK5qZ6nP3k+Y0nFeT3fFb33kUXCm+u4VUZIAcaSzSazaoNgWcjSLtqANwp+Tbn/zSFcA==}
-    engines: {node: '>=26'}
-    peerDependencies:
-      tsdown: ~0.23.7
-
-  '@kwitsch/tsdown-preset-claude-code@0.4.1':
-    resolution: {integrity: sha512-xNZM5ucoDcPKoUGV8SDkyoQ2y1qXKkVtoHzo/bDCYmbGbfHu5Z0+JcH8r1QuznliEKdWn7TtAUdjALBb3MSXxw==}
-    engines: {node: '>=26'}
-    peerDependencies:
-      tsdown: ~0.23.7
-
-  '@kwitsch/tsdown-preset-claude-code@0.4.2':
-    resolution: {integrity: sha512-E/UhOnpj8naZLDCwXUQ4NipoM2+VxpXGFK4FYVHiPxHfS9cK4RuDZabKgcjiH7SnDdBDm8YQZaL1S4toATB9kQ==}
+  '@kwitsch/tsdown-preset-claude-code@0.5.1':
+    resolution: {integrity: sha512-IiaGV1OdcdHwR5/ROL3MJpCdl5miN6otzcC0Q6lbWXOzUP0YnWbA4xtZbM60R+2HGYGuyzfp9yJts34loEH55w==}
     engines: {node: '>=26'}
     peerDependencies:
       tsdown: ~0.23.7
@@ -1263,62 +1219,21 @@ snapshots:
     dependencies:
       '@kwitsch/claude-code-plugin-core': 0.4.1
 
-  '@kwitsch/claude-code-plugin-core@0.2.0': {}
-
-  '@kwitsch/claude-code-plugin-core@0.3.0': {}
-
   '@kwitsch/claude-code-plugin-core@0.4.1': {}
 
-  '@kwitsch/claude-code-plugin-core@0.5.0': {}
-
-  '@kwitsch/rolldown-plugin-claude-code@0.2.0(rolldown@1.3.3)':
+  '@kwitsch/claude-code-plugin-core@0.6.1':
     dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.2.0
+      es-module-lexer: 2.3.2
+
+  '@kwitsch/rolldown-plugin-claude-code@0.5.1(rolldown@1.3.3)':
+    dependencies:
+      '@kwitsch/claude-code-plugin-core': 0.6.1
       rolldown: 1.3.3
 
-  '@kwitsch/rolldown-plugin-claude-code@0.3.0(rolldown@1.3.3)':
+  '@kwitsch/tsdown-preset-claude-code@0.5.1(rolldown@1.3.3)(tsdown@0.23.7)':
     dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.3.0
-      rolldown: 1.3.3
-
-  '@kwitsch/rolldown-plugin-claude-code@0.4.1(rolldown@1.3.3)':
-    dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.4.1
-      rolldown: 1.3.3
-
-  '@kwitsch/rolldown-plugin-claude-code@0.4.2(rolldown@1.3.3)':
-    dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.5.0
-      rolldown: 1.3.3
-
-  '@kwitsch/tsdown-preset-claude-code@0.2.0(rolldown@1.3.3)(tsdown@0.23.7)':
-    dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.2.0
-      '@kwitsch/rolldown-plugin-claude-code': 0.2.0(rolldown@1.3.3)
-      tsdown: 0.23.7
-    transitivePeerDependencies:
-      - rolldown
-
-  '@kwitsch/tsdown-preset-claude-code@0.3.0(rolldown@1.3.3)(tsdown@0.23.7)':
-    dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.3.0
-      '@kwitsch/rolldown-plugin-claude-code': 0.3.0(rolldown@1.3.3)
-      tsdown: 0.23.7
-    transitivePeerDependencies:
-      - rolldown
-
-  '@kwitsch/tsdown-preset-claude-code@0.4.1(rolldown@1.3.3)(tsdown@0.23.7)':
-    dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.4.1
-      '@kwitsch/rolldown-plugin-claude-code': 0.4.1(rolldown@1.3.3)
-      tsdown: 0.23.7
-    transitivePeerDependencies:
-      - rolldown
-
-  '@kwitsch/tsdown-preset-claude-code@0.4.2(rolldown@1.3.3)(tsdown@0.23.7)':
-    dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.5.0
-      '@kwitsch/rolldown-plugin-claude-code': 0.4.2(rolldown@1.3.3)
+      '@kwitsch/claude-code-plugin-core': 0.6.1
+      '@kwitsch/rolldown-plugin-claude-code': 0.5.1(rolldown@1.3.3)
       tsdown: 0.23.7
     transitivePeerDependencies:
       - rolldown
