@@ -47,6 +47,8 @@ type World = {
   messages?: SessionMessage[];
   /** `$.session.messages({})` answers only after this promise settles. */
   messagesGate?: Promise<void>;
+  /** `fs.stat` of a path in `bins` answers only after this promise settles. */
+  binGate?: Promise<void>;
   /** Every probe stub refuses. */
   refuse?: boolean;
 };
@@ -107,11 +109,14 @@ function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } = {}) {
     if (w.hangRead) return new Promise(() => {});
     return !w.refuse && Object.hasOwn(files, p) ? { value: files[p] } : { deny: "ENOENT" };
   });
-  on("fs.stat", (_$, e) => {
+  on("fs.stat", async (_$, e) => {
     const p = String(e.path);
     fsCalls.push(`stat ${p}`);
     if (w.refuse) return { deny: "ENOENT" };
-    if ((w.bins ?? []).includes(p)) return { value: { kind: "file", size: 1 } };
+    if ((w.bins ?? []).includes(p)) {
+      await w.binGate;
+      return { value: { kind: "file", size: 1 } };
+    }
     if (dirs.includes(p)) return { value: { kind: "dir", size: 0 } };
     if (Object.hasOwn(files, p)) return { value: { kind: "file", size: w.sizes?.[p] ?? new TextEncoder().encode(files[p]).length } };
     return { deny: "ENOENT" };
@@ -283,6 +288,31 @@ test("get-environment runs graphmind which in the session cwd, bounded by 4000 m
   const i = runs.findIndex((a) => a[0] === GM_BIN && a[1] === "which");
   expect(i).toBeGreaterThan(-1);
   expect(inits[i]).toMatchObject({ cwd: "/wt", timeoutMs: 4000 });
+});
+
+test("a probe that outlives its 4000 ms bound spawns no CLI once the answer is out", async ($, on) => {
+  let release = () => {};
+  const binGate = new Promise<void>((r) => (release = r));
+  const { clock, runs } = setup(on, { world: { tools: [GM_SEARCH], bins: [BIN, GM_BIN], auth: AUTH_OK, which: WHICH_OK, binGate } });
+  await $.session.start(START);
+  const pending = environment($);
+  await clock.advance(4000);
+  expect(flags(await pending)).toEqual(ALL_FALSE);
+  const before = runs.length;
+  release();
+  await clock.advance(1);
+  expect(runs.slice(before)).toEqual([]);
+});
+
+test("graphmind not listed: which is never run, and the second call is served from the cache", async ($, on) => {
+  const { runs, fsCalls } = setup(on, { world: { bins: [GM_BIN], which: WHICH_OK } });
+  await $.session.start(START);
+  expect(flags(await environment($))).toEqual(ALL_FALSE);
+  expect(runs.filter((a) => a[1] === "which")).toEqual([]);
+  const probes = fsCalls.length;
+  expect(flags(await environment($))).toEqual(ALL_FALSE);
+  expect(fsCalls.length).toBe(probes);
+  expect(runs.filter((a) => a[1] === "which")).toEqual([]);
 });
 
 /** A settings text with chisle's entry. */
