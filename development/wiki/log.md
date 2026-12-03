@@ -445,7 +445,10 @@ Source: taskflow 3.7.0, branch feature/env-cache-chisle.
 
 Source: taskflow 3.7.0, branch feature/env-cache-chisle, user remark that the advisor is optional too.
 
-## [2026-12-03] ingest | cc-knowledge 2.2.4 moved to @kwitsch/vitest-plugin-claude-code-mod 0.18.0
+## [2026-12-03] ingest | taskflow 3.7.1: mod tests moved to @kwitsch/vitest-plugin-claude-code-mod 0.18.0
 
-- `cc-knowledge`: `claude-engine-vitest` replaced by the vitest plugin (own `vitest.config.ts`, `portable: "error"`); the hook tests of `tests/hook.test.ts` moved to `claude-tests/register.test.ts` and replace the 3 binary-only duplicates: 15 mod tests with identical names under vitest and `claude plugin test` (2.1.336); 309 tests under vitest as before. `tests/hook.test.ts` keeps the manifest and `claude plugin validate` checks.
-- Test-side fix the engine required: the engine adds `tool_use_id` to a `$.tool.call` input, so the 8 pass-through tests compare `{ ...call, tool_use_id: got.tool_use_id }`. The kit does not mint it (documented in its README deviation list); not filed as a gap because the test is correct either way. No other difference; no blocker.
+- `taskflow`: `claude-engine-vitest` replaced by the vitest plugin (own `vitest.config.ts`, `portable: "error"`); `tests/register.test.ts` and `tests/support/size-kit.ts` became `claude-tests/register.test.ts` plus `claude-tests/world.ts`, replacing the 7 binary-only duplicates there: 75 mod tests with identical names under vitest and `claude plugin test` (2.1.336). The 3 direct-hook tests (aborted signal, stat without size) stay in `tests/abandoned.test.ts` on plain vitest; `tests/world-drift.test.ts` keeps the four constants copied into `world.ts` in sync. Vitest total 446 before, 447 after (+1 drift test), lint green.
+- Test-side fixes the real engine forced: a `$.tool.call` stub answers `{ result }` or `{ deny }` (the legacy `{ value }` wrapper was rejected), `session.start` input carries `source`, `cwd`, `surface`, `isInteractive`, `expect.stringContaining` rewritten to `includes` checks, `toHaveLength` and `toBeGreaterThan` rewritten to the eight portable matchers.
+- No blocker: `Date.now()` is read only by the tool-registration back-off, whose test never advances time.
+
+Source: claude-code-plugin-tooling#41.
