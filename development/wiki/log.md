@@ -468,6 +468,6 @@ Source: taskflow 3.7.0, branch feature/env-cache-chisle, user remark that the ad
 ## [2026-12-03] ingest | dprint 0.15.1 partly moved to @kwitsch/vitest-plugin-claude-code-mod 0.18.0 (blocked, draft)
 
 - `dprint`: the notice hook tests moved to `claude-tests/notice.test.ts` (in-memory file tree instead of temp dirs, `node:assert` as `expect`, `session.start` with `cwd`): 41 cases with identical names under vitest and `claude plugin test` (2.1.336), replacing the 6 binary-only duplicates. 228 tests under vitest as before; lint green.
-- **Blocker:** 7 notice tests step the wall clock with `vi.setSystemTime`; the mod reads `Date.now()`, which `mock.clock` moves in neither runner (`$.clock.now()` would be moved, in both). They stay in `tests/notice.test.ts` on `claude-engine-vitest`, so the dependency stays. Filed as kwitsch/claude-code-plugin-tooling#ISSUE; no source change and no vitest-only layer. The PR stays a draft.
+- **Blocker:** 7 notice tests step the wall clock with `vi.setSystemTime`; the mod reads `Date.now()`, which `mock.clock` moves in neither runner (`$.clock.now()` would be moved, in both). They stay in `tests/notice.test.ts` on `claude-engine-vitest`, so the dependency stays. Filed as kwitsch/claude-code-plugin-tooling#203; no source change and no vitest-only layer. The PR stays a draft.
 
 Source: claude-code-plugin-tooling#41.
