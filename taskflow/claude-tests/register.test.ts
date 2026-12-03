@@ -1,7 +1,7 @@
 // Runs under `claude plugin test` via development/scripts/plugin-test.ts (`pnpm --filter taskflow test:plugin`), on a temp
 // copy of the built plugin/. Imports the engine's own kit, not vitest (development/wiki/decisions/test-layers.md).
 // Covers what only the built register.js shows: it loads and passes the static check, session.start registers the
-// three tools, tool.call answers size-task through jev-api's tool and through the model, get-environment with its five
+// three tools, tool.call answers size-task through jev-api's tool and through the model, get-environment with its six
 // flags (graphmind: listed and `graphmind which` exits 0), and check-file on a missing file. jev-api, the model, the
 // tool list, the session, the files and the CLIs are stubs.
 import { expect, mock, test } from "claude-code/testing";
@@ -86,15 +86,15 @@ test("an invalid call is refused (tool.call)", async ($, on) => {
   expect(JSON.stringify(await $.tool.call({ tool: SIZE_TASK, task: " " }))).toContain("size-task: task must be a non-blank string");
 });
 
-test("get-environment answers one JSON object of exactly the five booleans (tool.call)", async ($, on) => {
+test("get-environment answers one JSON object of exactly the six booleans (tool.call)", async ($, on) => {
   world(on, answer("S", 0.9));
   await $.session.start({ source: "startup", cwd: "/proj" });
   const r = (await $.tool.call({ tool: GET_ENVIRONMENT })) as { result?: string; deny?: string };
   expect(r.deny).toBeUndefined();
   const env = JSON.parse(String(r.result)) as Record<string, unknown>;
-  expect(Object.keys(env)).toEqual(["jevApi", "graphmind", "ponytail", "coderabbit", "chisle"]);
+  expect(Object.keys(env)).toEqual(["jevApi", "graphmind", "ponytail", "coderabbit", "chisle", "advisor"]);
   for (const v of Object.values(env)) expect(typeof v).toBe("boolean");
-  expect(env).toEqual({ jevApi: false, graphmind: true, ponytail: false, coderabbit: false, chisle: false });
+  expect(env).toEqual({ jevApi: false, graphmind: true, ponytail: false, coderabbit: false, chisle: false, advisor: false });
 });
 
 test("a call of another tool passes through the built mod unchanged (tool.call)", async ($, on) => {
