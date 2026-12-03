@@ -58,6 +58,7 @@ Why `review-task` reviews a branch with the bundled `simplify` and `code-review`
   - Why not lifecycle hooks: under the managed `cc-plugin-sec-default` policy `session.compact` is passed past every user-tier hook, so a compaction reset would never run there; `session.start` does not fire on `/clear`. Rejected as well: `$.store` keyed by session id (survives reloads, machine-wide, 4 MiB cap) and holding the answer in the calling skills (separate skills would still probe separately and cannot see a `/compact`).
   - chisle: `chisle` is the last key; review-task runs a `chisle-review` job (`chisle:chisle-review`, `sonnet`) exactly like the ponytail job, "Unknown skill" → `skipped`. Assumption, not verified: the skill accepts the same free-text `args` as ponytail-review; an unusable answer is `failed`, never blocking.
   - Known limits: the compaction mark depends on Claude Code's summary wording (live 2.1.325); a changed wording means `/compact` no longer drops the cache (session id, listing and reload still do). Enabling chisle or ponytail, or authenticating CodeRabbit, mid-session shows only after a drop; the CodeRabbit allowance can run out mid-session (the job reports `skipped`).
+- Live check of 3.7.0 (live 2.1.335, 2026-12-03, fake `graphmind` binary counting `which` runs): two calls in one turn ran `graphmind which` 1 time(s); after `/compact` the next call raised the count to 2, after `/clear` to 3.
 
 ## Open findings of the 3.4.0 build (not fixed)
 
