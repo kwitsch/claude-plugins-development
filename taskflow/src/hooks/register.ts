@@ -4,14 +4,19 @@
  * optional helpers review-task can use, and `check-file` (`mcp__taskflow__check-file`), which reports metadata of one
  * file for the pipeline's file checks. size-task input: the task text and optional subsystem lines; output: the size
  * letter (`S`, `M`, `L`, `XL`) first, then where it came from. get-environment: no input; output: one JSON object of
- * the four booleans `jevApi`, `graphmind`, `ponytail`, `coderabbit`. check-file input: an absolute `path` and optional
- * `lenses`; output: one JSON object `{exists, bytes, lensHeaders, lensFooters}`: existence, size and lens names taken from the file (any absolute path), no other file content.
+ * the five booleans `jevApi`, `graphmind`, `ponytail`, `coderabbit`, `chisle`. check-file input: an absolute `path` and
+ * optional `lenses`; output: one JSON object `{exists, bytes, lensHeaders, lensFooters}`: existence, size and lens names
+ * taken from the file (any absolute path), no other file content.
  *
  * @remarks
  * size-task order: jev-api's `request` tool (the calibrated `choice` question, taken at `probabilities[choice] >= 0.5`),
  * then a plain model call with the same descriptions, then jev-api's unsure answer after all; a refusal only when
- * nothing answered. get-environment runs its probes (tool list, `enabledPlugins` settings, CodeRabbit CLI) in
- * parallel, each bounded by {@link PROBE_MS} and failing to `false`; nothing is cached. check-file runs one probe
+ * nothing answered. get-environment runs its probes (tool list, `enabledPlugins` settings, CodeRabbit CLI,
+ * `graphmind which`) in parallel, each bounded by {@link PROBE_MS} and failing to `false`. Its answer is cached in
+ * module memory under a key read within {@link CACHE_KEY_MS} from the session id, the cwd, the compaction mark and the
+ * jev-api/graphmind listing; the cache drops on a new session id (`/clear`, `/resume`), a new compaction summary
+ * (`/compact`, auto-compact), a cwd change, a changed jev-api/graphmind listing and a module reload
+ * (`/reload-plugins`); a fallback or abandoned answer is never cached. check-file runs one probe
  * (exists, stat, read) bounded by {@link PROBE_MS}; `bytes` is the stat size, checked against the 8 MiB cap before any
  * read, and the file is read only for `lenses: true`; a stat without a finite size is refused. All three tools run without a
  * permission check. A tool call registers only its own tool. No engine type import: `types.ts` types the used `$`
@@ -24,7 +29,7 @@
 
 import { lensLines, MAX_READ_BYTES, parseCheckInput } from "./check-file.js";
 import type { FileCheck } from "./check-file.js";
-import { binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.js";
+import { binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, compactionMark, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.js";
 import type { Environment } from "./environment.js";
 import { FALLBACK_MODEL, MIN_PROBABILITY, MODEL_SYSTEM, modelPrompt, parseInput, QUESTION, readAnswer, readModelSize, textOf } from "./size.js";
 import type { Pick, Size } from "./size.js";
@@ -63,6 +68,9 @@ const REGISTER_WAIT_MS = 1000;
 /** How long each environment probe may take (ms): with the registration wait the call stays under the 10,000 ms hook budget. */
 const PROBE_MS = 4000;
 
+/** How long the get-environment cache key read may take (ms): registration wait 1000 + key 1000 + probes 4000 stays under the 10,000 ms hook budget. */
+const CACHE_KEY_MS = 1000;
+
 /** What `$.tool.register` gets: the tool is deferred (found through ToolSearch). */
 const SPEC: ToolSpec = {
   name: TOOL,
@@ -78,7 +86,7 @@ const SPEC: ToolSpec = {
 /** What `$.tool.register` gets for the environment tool: deferred, no input. */
 const ENV_SPEC: ToolSpec = {
   name: ENV_TOOL,
-  description: "Reports which optional review helpers this session can use: jev-api request, graphmind, the ponytail-review skill, and the CodeRabbit CLI with review allowance left. No input. Answers one JSON object of booleans.",
+  description: "Reports which optional helpers this session can use: jev-api request, graphmind (tool listed and this checkout registered), the ponytail and chisle plugins (their review skills), and the CodeRabbit CLI with review allowance left. No input. Answers one JSON object of booleans, cached per session, working directory, compaction and tool listing.",
   isDeferred: true,
   inputSchema: { type: "object", properties: {}, required: [] },
 };
@@ -236,18 +244,6 @@ async function askModel($: Engine, state: string, signal: AbortSignal): Promise<
 }
 
 /**
- * Bounds one environment probe: `fallback` when it rejects or takes longer than {@link PROBE_MS}.
- *
- * @param $ - The engine.
- * @param p - The probe.
- * @param fallback - The answer when the probe fails.
- * @returns The probe's answer, or `fallback`.
- */
-function bounded<T>($: Engine, p: Promise<T>, fallback: T): Promise<T> {
-  return within($, PROBE_MS, p, fallback).catch(() => fallback);
-}
-
-/**
  * Reads one settings file.
  *
  * @param $ - The engine.
@@ -263,17 +259,45 @@ async function readSettings($: Engine, path: string): Promise<string | undefined
 }
 
 /**
- * Whether the ponytail plugin is enabled in the local, project or user settings.
+ * Bounds one environment probe: `fallback` when it rejects or takes longer than {@link PROBE_MS}.
  *
  * @param $ - The engine.
- * @returns True when the most specific scope with a `ponytail@*` entry enables it.
+ * @param p - The probe.
+ * @param fallback - The answer when the probe fails.
+ * @returns The probe's answer, or `fallback`.
  */
-async function ponytailEnabled($: Engine): Promise<boolean> {
+function bounded<T>($: Engine, p: Promise<T>, fallback: T): Promise<T> {
+  return within($, PROBE_MS, p, fallback).catch(() => fallback);
+}
+
+/**
+ * The settings texts that decide `enabledPlugins`, most specific first: local and project settings at the session cwd,
+ * then the user settings (`CLAUDE_CONFIG_DIR`, else `~/.claude`). Read once per call for every plugin flag.
+ *
+ * @param $ - The engine.
+ * @returns One text per file, `undefined` for a missing or unreadable one.
+ */
+async function settingsTexts($: Engine): Promise<(string | undefined)[]> {
   const [cwd, home, configDir] = await Promise.all([$.session.cwd(), $.env.get("HOME"), $.env.get("CLAUDE_CONFIG_DIR")]);
   const userDir = configDir || (home ? `${home}/.claude` : "");
-  // shortcut: session cwd only, not its git root, and no --plugin-dir plugins; widen when a run misses an enabled ponytail
+  // shortcut: session cwd only, not its git root, and no --plugin-dir plugins; widen when a run misses an enabled ponytail or chisle
   const paths = [`${cwd}/.claude/settings.local.json`, `${cwd}/.claude/settings.json`, ...(userDir ? [`${userDir}/settings.json`] : [])];
-  return pluginEnabled(await Promise.all(paths.map((p) => readSettings($, p))), "ponytail");
+  return Promise.all(paths.map((p) => readSettings($, p)));
+}
+
+/**
+ * Finds an installed binary: the first of {@link binaryCandidates} that stats as anything but a directory.
+ *
+ * @param $ - The engine.
+ * @param name - The binary name.
+ * @returns Its path, or `undefined` when none is found.
+ */
+async function findBinary($: Engine, name: string): Promise<string | undefined> {
+  const [pathVar, home] = await Promise.all([$.env.get("PATH"), $.env.get("HOME")]);
+  const candidates = binaryCandidates(name, pathVar, home);
+  // shortcut: any non-directory counts (a symlinked install, e.g. Homebrew's, may not stat as a plain file); the run that follows proves it executes.
+  const found = await Promise.all(candidates.map((p) => $.fs.stat(p).then((s) => s.kind !== "dir", () => false)));
+  return candidates.find((_, i) => found[i]);
 }
 
 /**
@@ -283,11 +307,7 @@ async function ponytailEnabled($: Engine): Promise<boolean> {
  * @returns True when all three hold; no binary means false.
  */
 async function coderabbitReady($: Engine): Promise<boolean> {
-  const [pathVar, home] = await Promise.all([$.env.get("PATH"), $.env.get("HOME")]);
-  const candidates = binaryCandidates("coderabbit", pathVar, home);
-  // shortcut: any non-directory counts (a symlinked install, e.g. Homebrew's, may not stat as a plain file); the auth run below proves it executes.
-  const found = await Promise.all(candidates.map((p) => $.fs.stat(p).then((s) => s.kind !== "dir", () => false)));
-  const bin = candidates.find((_, i) => found[i]);
+  const bin = await findBinary($, "coderabbit");
   if (bin === undefined) return false;
   const [auth, usage] = await Promise.all([
     $.process.run([bin, "auth", "status", "--agent"], { timeoutMs: PROBE_MS }),
@@ -299,23 +319,117 @@ async function coderabbitReady($: Engine): Promise<boolean> {
 }
 
 /**
- * Answers `get-environment`: every probe in parallel, each failing to `false`.
+ * Whether the session cwd is a checkout registered with graphmind: `graphmind which` exits 0 there.
+ *
+ * @param $ - The engine.
+ * @returns True on exit 0; no binary means false and nothing runs.
+ */
+async function graphmindRegistered($: Engine): Promise<boolean> {
+  const bin = await findBinary($, "graphmind");
+  if (bin === undefined) return false;
+  return (await $.process.run([bin, "which"], { cwd: await $.session.cwd(), timeoutMs: PROBE_MS })).exitCode === 0;
+}
+
+/** The flags the tool listing decides (`jevApi`, `graphmind`). */
+type Listed = ReturnType<typeof listedTools>;
+
+/** One call's cache key and the listing read with it. */
+type KeyRead = {
+  /** Session id, cwd, compaction mark and the two listing flags, one per line. */
+  key: string;
+  /** The listing flags, reused as the tool-list probe. */
+  listed: Listed;
+};
+
+/**
+ * Reads the get-environment cache key: `$.session.id()`, `$.session.cwd()`, the compaction mark of
+ * `$.session.messages({})` and the jev-api/graphmind listing of `$.tool.list()`, bounded by {@link CACHE_KEY_MS}.
+ *
+ * @param $ - The engine.
+ * @returns The key and the listing, or `undefined` when a read was refused, threw or took too long (no caching for this call).
+ */
+async function cacheKey($: Engine): Promise<KeyRead | undefined> {
+  // An async wrapper, so a synchronous throw of a `$` call becomes a rejection that the catch turns into no key.
+  const read = (async (): Promise<KeyRead> => {
+    const [id, cwd, rows, tools] = await Promise.all([$.session.id(), $.session.cwd(), $.session.messages({}), $.tool.list()]);
+    const listed = listedTools(tools.map((t) => t.name));
+    return { key: [id, cwd, compactionMark(rows), listed.jevApi, listed.graphmind].join("\n"), listed };
+  })();
+  return within($, CACHE_KEY_MS, read, undefined).catch(() => undefined);
+}
+
+/** One bounded probe's answer and whether the probe itself gave it. */
+type Probed<T> = {
+  /** The answer, or the fallback. */
+  value: T;
+  /** False when the fallback stands in (timeout or rejection). */
+  complete: boolean;
+};
+
+/**
+ * Bounds one environment probe like {@link bounded} and says whether the answer is the probe's own.
+ *
+ * @typeParam T - The probe's answer type.
+ * @param $ - The engine.
+ * @param p - The probe.
+ * @param fallback - The answer when the probe fails or times out.
+ * @returns The answer, with `complete: false` for the fallback.
+ */
+function probe<T>($: Engine, p: Promise<T>, fallback: T): Promise<Probed<T>> {
+  return bounded<Probed<T>>($, p.then((value) => ({ value, complete: true })), { value: fallback, complete: false });
+}
+
+/**
+ * The get-environment cache of one module instance: the last complete answer and its key. Drop points (each changes
+ * the key or the instance): a new session id (`/clear`, in-process `/resume`), a new compaction summary (`/compact`,
+ * auto-compact), a cwd change (EnterWorktree, an isolated subagent), a changed jev-api/graphmind listing (an MCP server
+ * that connects late), a module reload (`/reload-plugins` loads a fresh vm context).
+ */
+type EnvCache = {
+  /** The key of the cached answer. */
+  key: string | undefined;
+  /** The cached answer's JSON. */
+  json: string | undefined;
+};
+
+/**
+ * Answers `get-environment`: the cached JSON on a key hit; otherwise every probe in parallel, each failing to `false`,
+ * and the answer is cached only when the key read succeeded and every probe completed.
  *
  * @param $ - The engine.
  * @param next - The rest of the chain; only its abort signal is read.
+ * @param cache - The module's cache; written only for a complete, not abandoned answer.
  * @returns The flags as JSON, or a refusal when the call was abandoned.
  */
-async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal }): Promise<{ result: string } | { deny: string }> {
-  const none = { jevApi: false, graphmind: false };
-  const [tools, ponytail, coderabbit] = await Promise.all([
-    // An async wrapper, so a synchronous throw of `$.tool.list` becomes a rejection that `bounded` turns into `none`.
-    bounded($, (async () => listedTools((await $.tool.list()).map((t) => t.name)))(), none),
-    bounded($, ponytailEnabled($), false),
-    bounded($, coderabbitReady($), false),
+async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal }, cache: EnvCache): Promise<{ result: string } | { deny: string }> {
+  const k = await cacheKey($);
+  if (k !== undefined && k.key === cache.key && cache.json !== undefined) return { result: cache.json };
+  const none: Listed = { jevApi: false, graphmind: false };
+  const off = { ponytail: false, chisle: false };
+  const [tools, plugins, coderabbit, registered] = await Promise.all([
+    k !== undefined
+      ? Promise.resolve<Probed<Listed>>({ value: k.listed, complete: true })
+      // An async wrapper, so a synchronous throw of `$.tool.list` becomes a rejection that `probe` turns into `none`.
+      : probe($, (async () => listedTools((await $.tool.list()).map((t) => t.name)))(), none),
+    probe($, settingsTexts($).then((t) => ({ ponytail: pluginEnabled(t, "ponytail"), chisle: pluginEnabled(t, "chisle") })), off),
+    probe($, coderabbitReady($), false),
+    probe($, graphmindRegistered($), false),
   ]);
   if (next.signal.aborted) return { deny: `${ENV_TOOL}: the call was abandoned` };
-  const env: Environment = { ...tools, ponytail, coderabbit };
-  return { result: JSON.stringify(env) };
+  const env: Environment = {
+    jevApi: tools.value.jevApi,
+    graphmind: tools.value.graphmind && registered.value,
+    ponytail: plugins.value.ponytail,
+    coderabbit: coderabbit.value,
+    chisle: plugins.value.chisle,
+  };
+  const json = JSON.stringify(env);
+  // A fallback answer is never cached: the next call probes again.
+  if (k !== undefined && tools.complete && plugins.complete && coderabbit.complete && registered.complete) {
+    cache.key = k.key;
+    cache.json = json;
+  }
+  return { result: json };
 }
 
 /**
@@ -360,6 +474,8 @@ export function register(on: On): void {
   const sizeSt = freshState(FULL);
   const envSt = freshState(ENV_FULL);
   const checkSt = freshState(CHECK_FULL);
+  /** The get-environment answer cache of this module instance (a reload gets a fresh one). */
+  const envCache: EnvCache = { key: undefined, json: undefined };
   on("session.start", async function onSessionStart($, e, next) {
     // All three registrations start before any is awaited, size-task's first.
     await Promise.all([ensureTool($, sizeSt, SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, envSt, ENV_SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, checkSt, CHECK_SPEC, 5 * REGISTER_WAIT_MS)]);
@@ -370,7 +486,7 @@ export function register(on: On): void {
       // Answered on every path, a throw too: a registered tool that no hook answers fails.
       try {
         if (!envSt.registered) await ensureTool($, envSt, ENV_SPEC, REGISTER_WAIT_MS);
-        return await answerEnvironment($, next);
+        return await answerEnvironment($, next, envCache);
       } catch (err) {
         return { deny: `${ENV_TOOL}: ${err instanceof Error ? err.message : String(err)}` };
       }

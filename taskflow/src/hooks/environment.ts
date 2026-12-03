@@ -8,16 +8,18 @@
 
 import type { SessionMessage } from "./types.js";
 
-/** Which optional review helpers the session can use; the result of `get-environment`, in this key order. */
+/** Which optional helpers the session can use; the result of `get-environment`, in this key order. */
 export type Environment = {
   /** jev-api's `request` tool is in the tool list. */
   jevApi: boolean;
-  /** graphmind's search tool is in the tool list. */
+  /** graphmind's search tool is listed and `graphmind which` exits 0 in the session cwd. */
   graphmind: boolean;
   /** The ponytail plugin (its `ponytail-review` skill) is enabled in the settings. */
   ponytail: boolean;
   /** The CodeRabbit CLI is installed and authenticated, and does not report its review allowance as used up. */
   coderabbit: boolean;
+  /** The chisle plugin (its `chisle-review` skill) is enabled in the settings. */
+  chisle: boolean;
 };
 
 /** The tool names whose presence in the tool list sets a flag (the names the existing probes use). */

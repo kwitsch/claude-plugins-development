@@ -73,6 +73,10 @@ export type Engine = {
   session: {
     /** The session's working directory. */
     cwd(): Promise<string>;
+    /** The session id; a new one after /clear and an in-process /resume. */
+    id(): Promise<string>;
+    /** The transcript rows; `{}` = the main conversation. */
+    messages(opts: { agentId?: string }): Promise<SessionMessage[]>;
   };
   /** Child processes. */
   process: {

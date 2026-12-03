@@ -1,12 +1,13 @@
 // Kit tests for src/hooks/register.ts of taskflow: the size-task tool (jev-api first, then a plain model), the
-// get-environment tool (tool list, enabledPlugins settings, CodeRabbit CLI) and the check-file tool (exists, stat
-// size cap, read, lens lines).
+// get-environment tool (tool list, enabledPlugins settings for ponytail and chisle, CodeRabbit CLI, graphmind which,
+// and its session cache with one test per drop point) and the check-file tool (exists, stat size cap, read, lens lines).
 import type { On } from "claude-engine-vitest";
 import { expect, it, vi } from "vitest";
 import { MAX_READ_BYTES } from "../src/hooks/check-file.ts";
+import { COMPACTION_PREFIX } from "../src/hooks/environment.ts";
 import { register } from "../src/hooks/register.ts";
 import { FALLBACK_MODEL } from "../src/hooks/size.ts";
-import type { Engine } from "../src/hooks/types.ts";
+import type { Engine, SessionMessage } from "../src/hooks/types.ts";
 import { CHECK_FILE, GET_ENVIRONMENT, JEV_REQUEST, jevAnswer, mock, SIZE_TASK, test } from "./support/size-kit.ts";
 import type { Runner } from "./support/size-kit.ts";
 
@@ -34,6 +35,16 @@ type World = {
   auth?: Run | "hang";
   /** What `coderabbit usage --agent` answers (default exit 0, `{}`). */
   usage?: Run;
+  /** What `graphmind which` answers (default exit 1); `"hang"` never answers. */
+  which?: Run | "hang";
+  /** The session id `$.session.id()` answers (default `s1`). */
+  sessionId?: string;
+  /** `$.session.id()` refuses. */
+  refuseId?: boolean;
+  /** The session cwd (default `/proj`). */
+  cwd?: string;
+  /** The main transcript rows `$.session.messages({})` answers (default none). */
+  messages?: SessionMessage[];
   /** Every probe stub refuses. */
   refuse?: boolean;
 };
@@ -48,6 +59,8 @@ function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } = {}) {
   const jevCalls: Record<string, unknown>[] = [];
   const asked: Record<string, unknown>[] = [];
   const runs: string[][] = [];
+  /** The `init` of every `process.run`, in call order (same index as `runs`). */
+  const inits: unknown[] = [];
   /** Every `fs.*` call as `<op> <path>`, in call order. */
   const fsCalls: string[] = [];
   const w = opts.world ?? {};
@@ -75,7 +88,9 @@ function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } = {}) {
   on("session.start", async (_$, e) => ({ cwd: e.cwd }));
   on("tool.list", () => (w.refuse ? refused : { value: (w.tools ?? []).map((name) => ({ name, description: "", mcp: true })) }));
   on("env.get", (_$, e) => (w.refuse ? refused : { value: env[String(e.name)] }));
-  on("session.cwd", () => (w.refuse ? refused : { value: "/proj" }));
+  on("session.cwd", () => (w.refuse ? refused : { value: w.cwd ?? "/proj" }));
+  on("session.id", () => (w.refuse || w.refuseId ? refused : { value: w.sessionId ?? "s1" }));
+  on("session.messages", () => (w.refuse ? refused : { value: w.messages ?? [] }));
   on("fs.exists", (_$, e) => {
     const p = String(e.path);
     fsCalls.push(`exists ${p}`);
@@ -99,17 +114,25 @@ function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } = {}) {
   on("process.run", (_$, e) => {
     const argv = [...(e.argv as string[])];
     runs.push(argv);
+    inits.push(e.init);
     if (w.refuse) return refused;
+    if (argv[1] === "which") return w.which === "hang" ? new Promise(() => {}) : { value: { ...(w.which ?? { exitCode: 1, stdout: "" }), stderr: "" } };
     if (argv[1] === "auth") return w.auth === "hang" ? new Promise(() => {}) : { value: { ...(w.auth ?? { exitCode: 1, stdout: "" }), stderr: "" } };
     return { value: { ...(w.usage ?? { exitCode: 0, stdout: "{}" }), stderr: "" } };
   });
-  return { specs, jevCalls, asked, runs, fsCalls, clock };
+  return { specs, jevCalls, asked, runs, inits, fsCalls, clock };
 }
 
 const size = async ($: Runner, input: Record<string, unknown> = { task: "Fix a typo in the README." }) => (await $.tool.call({ tool: SIZE_TASK, ...input })) as { result?: string; deny?: string };
 const environment = async ($: Runner) => (await $.tool.call({ tool: GET_ENVIRONMENT })) as { result?: string; deny?: string };
 const flags = (r: { result?: string }) => JSON.parse(r.result ?? "null") as Record<string, unknown>;
-const ALL_FALSE = { jevApi: false, graphmind: false, ponytail: false, coderabbit: false };
+const ALL_FALSE = { jevApi: false, graphmind: false, ponytail: false, coderabbit: false, chisle: false };
+/** graphmind's search tool, the listing half of the graphmind flag. */
+const GM_SEARCH = "mcp__graphmind__gm_search";
+/** A graphmind binary on the default PATH. */
+const GM_BIN = "/usr/bin/graphmind";
+/** `graphmind which` in a registered checkout: exit 0, the slug on stdout. */
+const WHICH_OK: Run = { exitCode: 0, stdout: "proj\n" };
 
 test("session.start registers size-task, then get-environment, then check-file, all deferred", async ($, on) => {
   const { specs } = setup(on);
@@ -205,13 +228,13 @@ test("a refused registration is retried once at once, then backs off instead of 
   expect(attempts).toBe(2);
 });
 
-test("get-environment in an empty world answers exactly the four keys, all false", async ($, on) => {
+test("get-environment in an empty world answers exactly the five keys, all false", async ($, on) => {
   setup(on);
   await $.session.start(START);
   const r = await environment($);
   expect(r.deny).toBeUndefined();
   expect(flags(r)).toEqual(ALL_FALSE);
-  expect(Object.keys(flags(r))).toEqual(["jevApi", "graphmind", "ponytail", "coderabbit"]);
+  expect(Object.keys(flags(r))).toEqual(["jevApi", "graphmind", "ponytail", "coderabbit", "chisle"]);
 });
 
 test("a get-environment call before session.start registers only that tool and answers", async ($, on) => {
@@ -220,11 +243,56 @@ test("a get-environment call before session.start registers only that tool and a
   expect(specs.map((s) => s.name)).toEqual(["get-environment"]);
 });
 
-for (const [name, key] of [["mcp__jev-api__request", "jevApi"], ["mcp__graphmind__gm_search", "graphmind"]] as const) {
-  test(`get-environment reports ${key} when ${name} is listed`, async ($, on) => {
-    setup(on, { world: { tools: [name, "mcp__other__x"] } });
+test("get-environment reports jevApi when mcp__jev-api__request is listed", async ($, on) => {
+  setup(on, { world: { tools: ["mcp__jev-api__request", "mcp__other__x"] } });
+  await $.session.start(START);
+  expect(flags(await environment($))).toEqual({ ...ALL_FALSE, jevApi: true });
+});
+
+/** graphmind = gm_search listed AND `graphmind which` exits 0. */
+const GRAPHMIND_ROWS: [string, World, boolean][] = [
+  ["listed and which exits 0", { tools: [GM_SEARCH, "mcp__other__x"], bins: [GM_BIN], which: WHICH_OK }, true],
+  ["listed and which exits 1", { tools: [GM_SEARCH], bins: [GM_BIN], which: { exitCode: 1, stdout: "" } }, false],
+  ["not listed and which exits 0", { bins: [GM_BIN], which: WHICH_OK }, false],
+  ["found in ~/.local/bin", { tools: [GM_SEARCH], bins: ["/home/u/.local/bin/graphmind"], which: WHICH_OK }, true],
+];
+for (const [name, world, want] of GRAPHMIND_ROWS) {
+  test(`get-environment: graphmind ${name}`, async ($, on) => {
+    setup(on, { world });
     await $.session.start(START);
-    expect(flags(await environment($))).toEqual({ ...ALL_FALSE, [key]: true });
+    expect(flags(await environment($))).toEqual({ ...ALL_FALSE, graphmind: want });
+  });
+}
+
+test("get-environment: graphmind without a binary is false and runs no which", async ($, on) => {
+  const { runs } = setup(on, { world: { tools: [GM_SEARCH], which: WHICH_OK } });
+  await $.session.start(START);
+  expect(flags(await environment($))).toEqual(ALL_FALSE);
+  expect(runs).toEqual([]);
+});
+
+test("get-environment runs graphmind which in the session cwd, bounded by 4000 ms", async ($, on) => {
+  const { runs, inits } = setup(on, { world: { tools: [GM_SEARCH], bins: [GM_BIN], which: WHICH_OK, cwd: "/wt" } });
+  await $.session.start(START);
+  await environment($);
+  const i = runs.findIndex((a) => a[0] === GM_BIN && a[1] === "which");
+  expect(i).toBeGreaterThan(-1);
+  expect(inits[i]).toMatchObject({ cwd: "/wt", timeoutMs: 4000 });
+});
+
+/** A settings text with chisle's entry. */
+const chisleEntry = (v: boolean) => JSON.stringify({ enabledPlugins: { "chisle@chisle": v } });
+const CHISLE_ROWS: [string, Record<string, string>, boolean][] = [
+  ["enabled in the project settings", { "/proj/.claude/settings.json": chisleEntry(true) }, true],
+  ["enabled in the user settings", { "/home/u/.claude/settings.json": chisleEntry(true) }, true],
+  ["disabled locally although the project enables it", { "/proj/.claude/settings.local.json": chisleEntry(false), "/proj/.claude/settings.json": chisleEntry(true) }, false],
+  ["absent from every scope", {}, false],
+];
+for (const [name, files, want] of CHISLE_ROWS) {
+  test(`get-environment: chisle ${name}`, async ($, on) => {
+    setup(on, { world: { files } });
+    await $.session.start(START);
+    expect(flags(await environment($))).toEqual({ ...ALL_FALSE, chisle: want });
   });
 }
 
@@ -271,7 +339,7 @@ test("get-environment without a coderabbit binary runs no CLI", async ($, on) =>
 });
 
 test("a CodeRabbit probe that never answers counts as false at 4000 ms, not before, and the other flags still answer", async ($, on) => {
-  const { clock } = setup(on, { world: { tools: ["mcp__graphmind__gm_search"], bins: [BIN], auth: "hang" } });
+  const { clock } = setup(on, { world: { tools: [GM_SEARCH], bins: [BIN, GM_BIN], auth: "hang", which: WHICH_OK } });
   await $.session.start(START);
   let settled = false;
   const pending = environment($).then((r) => {
@@ -292,24 +360,122 @@ test("every probe stub refusing still answers, all false", async ($, on) => {
   expect(flags(r)).toEqual(ALL_FALSE);
 });
 
+// The get-environment cache. A module reload (/reload-plugins, an edit, enabling the plugin) loads the module into a
+// fresh vm context: the kit gives every test a fresh register(), so every test starts uncached (the reload drop point).
+
+/** The project settings file at the default cwd. */
+const PROJECT_SETTINGS = "/proj/.claude/settings.json";
+/** A compaction summary row. */
+const summary = (text: string): SessionMessage => ({ role: "user", text: `${COMPACTION_PREFIX} ${text}` });
+
+/**
+ * Calls get-environment, lets `change` alter the world, calls it again and reports both answers and what the second
+ * call probed (every probe run reads the settings files, so a re-probe always shows `fs` calls).
+ *
+ * @param $ - The test's `$`.
+ * @param on - The test's `on`.
+ * @param change - Alters the world fields and the settings files between the calls.
+ * @param base - The world fields before the first call; the settings files start empty.
+ * @returns Both answers and the `fs` calls of the second call.
+ */
+async function twoCalls($: Runner, on: On, change: (w: World, files: Record<string, string>) => void, base: World = {}) {
+  const files: Record<string, string> = {};
+  const world: World = { ...base, files };
+  const { fsCalls } = setup(on, { world });
+  await $.session.start(START);
+  const first = flags(await environment($));
+  const before = fsCalls.length;
+  change(world, files);
+  const second = flags(await environment($));
+  return { first, second, probed: fsCalls.slice(before) };
+}
+
+test("get-environment: a second call with the same key answers from the cache and probes nothing", async ($, on) => {
+  const { first, second, probed } = await twoCalls($, on, (_w, files) => {
+    files[PROJECT_SETTINGS] = ponytailEntry(true);
+  }, { bins: [BIN], auth: AUTH_OK });
+  expect(first).toEqual({ ...ALL_FALSE, coderabbit: true });
+  expect(second).toEqual(first);
+  expect(probed).toEqual([]);
+});
+
+/** Each drop point: the world before the first call, and the change that must force a re-probe (ponytail turns on). */
+const DROP_ROWS: [string, World, (w: World, files: Record<string, string>) => void][] = [
+  ["a new session id (/clear, /resume)", {}, (w, files) => {
+    w.sessionId = "s2";
+    files[PROJECT_SETTINGS] = ponytailEntry(true);
+  }],
+  ["a first compaction summary (/compact)", { messages: [{ role: "user", text: "hi" }] }, (w, files) => {
+    w.messages = [{ role: "user", text: "hi" }, summary("one")];
+    files[PROJECT_SETTINGS] = ponytailEntry(true);
+  }],
+  ["a second compaction summary with the earlier one kept (/compact)", { messages: [summary("one")] }, (w, files) => {
+    w.messages = [summary("one"), { role: "user", text: "hi" }, summary("two")];
+    files[PROJECT_SETTINGS] = ponytailEntry(true);
+  }],
+  ["an auto-compaction that restarts the rows at a new summary", { messages: [summary("one"), { role: "user", text: "hi" }] }, (w, files) => {
+    w.messages = [summary("two")];
+    files[PROJECT_SETTINGS] = ponytailEntry(true);
+  }],
+  ["a cwd change (worktree switch)", {}, (w, files) => {
+    w.cwd = "/other";
+    files["/other/.claude/settings.json"] = ponytailEntry(true);
+  }],
+];
+for (const [name, base, change] of DROP_ROWS) {
+  test(`get-environment: ${name} drops the cache and probes again`, async ($, on) => {
+    const { first, second, probed } = await twoCalls($, on, change, base);
+    expect(first).toEqual(ALL_FALSE);
+    expect(second).toEqual({ ...ALL_FALSE, ponytail: true });
+    expect(probed.length).toBeGreaterThan(0);
+  });
+}
+
+test("get-environment: a graphmind tool that appears in the listing drops the cache and graphmind turns true", async ($, on) => {
+  const { first, second, probed } = await twoCalls($, on, (w) => {
+    w.tools = [GM_SEARCH];
+  }, { bins: [GM_BIN], which: WHICH_OK });
+  expect(first).toEqual(ALL_FALSE);
+  expect(second).toEqual({ ...ALL_FALSE, graphmind: true });
+  expect(probed.length).toBeGreaterThan(0);
+});
+
+test("get-environment: a refused session id means no caching, both calls probe", async ($, on) => {
+  const { first, second, probed } = await twoCalls($, on, (_w, files) => {
+    files[PROJECT_SETTINGS] = ponytailEntry(true);
+  }, { refuseId: true });
+  expect(first).toEqual(ALL_FALSE);
+  expect(second).toEqual({ ...ALL_FALSE, ponytail: true });
+  expect(probed.length).toBeGreaterThan(0);
+});
+
+test("get-environment: an answer with a timed-out probe is not cached, the next call probes again", async ($, on) => {
+  const world: World = { bins: [BIN], auth: "hang" };
+  const { clock, runs } = setup(on, { world });
+  await $.session.start(START);
+  const pending = environment($);
+  await clock.advance(4000);
+  expect(flags(await pending)).toEqual(ALL_FALSE);
+  const before = runs.length;
+  world.auth = AUTH_OK;
+  expect(flags(await environment($))).toEqual({ ...ALL_FALSE, coderabbit: true });
+  expect(runs.slice(before).map((a) => a[1])).toContain("auth");
+});
+
 // The kit drops whatever an abandoned dispatch returns, so this drives the hook directly with an aborted signal.
-it("an abandoned get-environment call answers a refusal", async () => {
+it("an abandoned get-environment call answers a refusal and caches nothing: the next call probes again", async () => {
   const hooks = new Map<string, (...args: unknown[]) => Promise<unknown>>();
   register(((event: string, hook: (...args: unknown[]) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
-  const $ = {
-    tool: { register: async (s: { name: string }) => ({ tool: `mcp__taskflow__${s.name}` }), list: async () => [], call: async () => ({}) },
-    env: { get: async () => undefined },
-    fs: { exists: async () => false, read: async () => "", stat: async () => Promise.reject(new Error("ENOENT")) },
-    session: { cwd: async () => "/proj" },
-    process: { run: async () => ({ exitCode: 1, stdout: "", stderr: "" }) },
-    clock: { after: () => ({ cancel() {} }) },
-    ui: { log: () => undefined },
-    model: { complete: async () => ({ isAnswered: false, reason: "unused" }) },
-  };
+  const exists = vi.fn(async () => false);
+  const $ = fakeEngine({ exists, read: async () => "", stat: async () => Promise.reject(new Error("ENOENT")) });
+  const call = (signal: AbortSignal) => hooks.get("tool.call")?.($, { tool: GET_ENVIRONMENT }, Object.assign(async () => ({}), { signal }));
   const ctl = new AbortController();
   ctl.abort();
-  const r = await hooks.get("tool.call")?.($, { tool: GET_ENVIRONMENT }, Object.assign(async () => ({}), { signal: ctl.signal }));
-  expect(r).toEqual({ deny: "get-environment: the call was abandoned" });
+  expect(await call(ctl.signal)).toEqual({ deny: "get-environment: the call was abandoned" });
+  const before = exists.mock.calls.length;
+  expect(before).toBeGreaterThan(0);
+  expect(await call(new AbortController().signal)).toEqual({ result: JSON.stringify(ALL_FALSE) });
+  expect(exists.mock.calls.length).toBeGreaterThan(before);
 });
 
 /** Calls check-file with the given input and returns its result or denial. */
@@ -428,7 +594,7 @@ function fakeEngine(fs: Engine["fs"]): Engine {
     tool: { register: async (s) => ({ tool: `mcp__taskflow__${s.name}` }), list: async () => [], call: async () => ({}) },
     env: { get: async () => undefined },
     fs,
-    session: { cwd: async () => "/proj" },
+    session: { cwd: async () => "/proj", id: async () => "s1", messages: async () => [] },
     process: { run: async () => ({ exitCode: 1, stdout: "", stderr: "" }) },
     clock: { after: () => ({ cancel() {} }) },
     ui: { log: () => undefined },
