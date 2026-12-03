@@ -50,8 +50,8 @@ importers:
   dprint:
     devDependencies:
       '@kwitsch/claude-code-plugin-cli':
-        specifier: 0.1.1
-        version: 0.1.1
+        specifier: 0.3.1
+        version: 0.3.1
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 0.5.1
         version: 0.5.1(rolldown@1.3.3)(tsdown@0.23.7)
@@ -203,14 +203,10 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@kwitsch/claude-code-plugin-cli@0.1.1':
-    resolution: {integrity: sha512-468we1W+rJUF6PYZJtvA0MvLbcOyCBJkab5O8HeVDy4Uhm3WWLurnY4O6c3gK9t5fbTijLO2olThZBa/5L/sLQ==}
+  '@kwitsch/claude-code-plugin-cli@0.3.1':
+    resolution: {integrity: sha512-SlyMwIFPTwtiXT1VLuAFAq8BKK8GJe+7QDZWllx/mmJxiVfPU+WtTsAA2f62WctlmB/O8yg0JCauRzeCvXlqUg==}
     engines: {node: '>=26'}
     hasBin: true
-
-  '@kwitsch/claude-code-plugin-core@0.4.1':
-    resolution: {integrity: sha512-6HhNtU+HltG41FYmTCHGyoF122xfI7lglgXBwgAKaneQBzAT1GxTP0o/D9EYIlfaek7rYFuGFETtoDG+UDpaxw==}
-    engines: {node: '>=26'}
 
   '@kwitsch/claude-code-plugin-core@0.6.1':
     resolution: {integrity: sha512-EMfoYZ1EzTedkC3ZK98Uq3avUvLF0XnL4vy7sIwk0PIO7YirFkycFJF1nH7RDxkIgnMl+mDnA8ijPxSTRpyeWg==}
@@ -1218,11 +1214,9 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@kwitsch/claude-code-plugin-cli@0.1.1':
+  '@kwitsch/claude-code-plugin-cli@0.3.1':
     dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.4.1
-
-  '@kwitsch/claude-code-plugin-core@0.4.1': {}
+      '@kwitsch/claude-code-plugin-core': 0.6.1
 
   '@kwitsch/claude-code-plugin-core@0.6.1':
     dependencies:
