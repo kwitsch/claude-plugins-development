@@ -1,9 +1,8 @@
 // The rules of the hooks helper (src/hooks/terms.ts), tested through what they cause in the module the kit loads from
 // src/hooks/register.ts: search terms, recall gating, the code pre-fetch, the nudge rule, the output budget, tool names.
-import { expect } from "vitest";
-import { makeKit, OWN, prompt, SETUP, toolCall } from "./support/kit.ts";
+import { expect, test } from "claude-code/testing";
+import { CWD, OWN, prompt, setup, SETUP, toolCall } from "./kit.js";
 
-const { test, setup } = makeKit();
 
 /** A prompt that is recallable and yields search terms. */
 const ASK = "where is foo_bar defined in the code";
@@ -23,7 +22,7 @@ const entryRows = [
 for (const c of entryRows) {
   test(`entry ids: only a line's leading id counts (${c.name})`, async ($, on) => {
     const { prompts } = setup(on, { priority: `>> p\n${c.line}\n`, search: `>> 1 result(s):\n\n${c.hit}\n` });
-    await $.session.start({ source: "startup" });
+    await $.session.start({ source: "startup", cwd: CWD });
     await prompt($, ASK);
     expect((prompts[0].context ?? []).join("\n").includes("hit note")).toBe(c.kept);
   });
@@ -38,7 +37,7 @@ const termRows = [
 for (const c of termRows) {
   test(`search terms: ${c.name}`, async ($, on) => {
     const { runs } = setup(on);
-    await $.session.start({ source: "startup" });
+    await $.session.start({ source: "startup", cwd: CWD });
     await prompt($, c.text);
     expect(runs.find((r) => r[2] === "search")?.[3]).toBe(c.terms);
   });
@@ -54,7 +53,7 @@ const recallRows = [
 for (const c of recallRows) {
   test(`recall: ${c.name}`, async ($, on) => {
     const { prompts, runs } = setup(on);
-    await $.session.start({ source: "startup" });
+    await $.session.start({ source: "startup", cwd: CWD });
     await prompt($, c.text);
     expect(runs.some((r) => r[1] === "memory" && r[2] === "search")).toBe(c.recalled);
     expect(prompts[0].context === undefined).toBe(!c.recalled);
@@ -76,7 +75,7 @@ const codeRows = [
 for (const c of codeRows) {
   test(`code pre-fetch: ${JSON.stringify(c.text.slice(0, 40))}`, async ($, on) => {
     const { calls, runs } = setup(on);
-    await $.session.start({ source: "startup" });
+    await $.session.start({ source: "startup", cwd: CWD });
     await prompt($, c.text);
     // the prompt was searched, so only the code rule decides about gm_search
     expect(runs.some((r) => r[2] === "search")).toBe(true);
@@ -100,7 +99,7 @@ const nudgeRows: { name: string; call: Record<string, unknown>; nudge: boolean }
 for (const c of nudgeRows) {
   test(`nudge: ${c.name}`, async ($, on) => {
     setup(on);
-    await $.session.start({ source: "startup" });
+    await $.session.start({ source: "startup", cwd: CWD });
     const r = await toolCall($, c.call);
     expect((r.context ?? []).some((x) => /graphmind-indexed/.test(x))).toBe(c.nudge);
   });
@@ -114,21 +113,21 @@ const BIG_MAP = Array.from({ length: 20 }, (_, i) => `  src/file${i}.ts ${"y".re
 // The hook always fits to MAX_CHARS = 9000: the old custom-budget edge (463 characters, a cut that removes only a newline) has no hook-level equivalent and is not ported.
 test("output budget: a briefing over 9000 characters is cut, marked and stays within the budget", async ($, on) => {
   const { prompts } = setup(on, { priority: BIG_PRIORITY, map: BIG_MAP });
-  await $.session.start({ source: "startup" });
+  await $.session.start({ source: "startup", cwd: CWD });
   await prompt($, ASK);
   const first = prompts[0].context?.[0] ?? "";
   expect(first).toContain(CUT);
-  expect(first.length).toBeLessThanOrEqual(9000);
+  expect(first.length <= 9000).toBe(true);
 });
 
 test("output budget: the priority entries not shown whole in the briefing, and only those, are offered on the next prompt", async ($, on) => {
   const { prompts } = setup(on, { priority: BIG_PRIORITY, map: BIG_MAP });
-  await $.session.start({ source: "startup" });
+  await $.session.start({ source: "startup", cwd: CWD });
   await prompt($, ASK);
   const first = prompts[0].context?.[0] ?? "";
   const shown = BIG_LINES.filter((l) => first.includes(`${l}\n`));
-  expect(shown.length).toBeGreaterThan(0);
-  expect(shown.length).toBeLessThan(BIG_LINES.length);
+  expect(shown.length > 0).toBe(true);
+  expect(shown.length < BIG_LINES.length).toBe(true);
   await prompt($, "something else entirely about parseConfig here");
   const second = (prompts[1].context ?? []).join("\n");
   expect(second).toContain("[graphmind ★ new priority context]");
@@ -141,7 +140,7 @@ for (const map of [">> map\n  top file", ">> map\n  top files"]) {
   test(`output budget: the cut never splits an astral character (map of ${map.length} characters)`, async ($, on) => {
     const priority = `>> 20\n${Array.from({ length: 20 }, (_, i) => `★ ${String(i).padStart(8, "c")} [pattern] note ${"🚀".repeat(230)}`).join("\n")}\n`;
     const { prompts } = setup(on, { priority, map });
-    await $.session.start({ source: "startup" });
+    await $.session.start({ source: "startup", cwd: CWD });
     await prompt($, ASK);
     const first = prompts[0].context?.[0] ?? "";
     expect(first).toContain(CUT);
@@ -151,7 +150,7 @@ for (const map of [">> map\n  top file", ">> map\n  top files"]) {
 
 test("output budget: the closing line goes in as plain text, without a title line", async ($, on) => {
   const { prompts } = setup(on);
-  await $.session.start({ source: "startup" });
+  await $.session.start({ source: "startup", cwd: CWD });
   await prompt($, ASK);
   expect((prompts[0].context?.[0] ?? "").endsWith(`(id: x)\n\n${AUTO_MEMORY}`)).toBe(true);
 });
@@ -166,7 +165,7 @@ const toolRows = [
 for (const c of toolRows) {
   test(`tool names: ${c.name}`, async ($, on) => {
     const { prompts, calls } = setup(on, { tools: c.tools });
-    await $.session.start({ source: "startup" });
+    await $.session.start({ source: "startup", cwd: CWD });
     await prompt($, ASK);
     // "" = no usable tool set: nothing is called and nothing added
     expect(calls.length > 0).toBe(c.prefix !== "");
