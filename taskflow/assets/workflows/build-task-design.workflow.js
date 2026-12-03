@@ -288,7 +288,7 @@ async function runExplore() {
   phase("Scout");
   log("Explore path: " + (USE_GRAPHMIND ? "graphmind MCP tools" : "Explore agent"));
 
-  const scoutPrompt = `${NO_NARRATION}\n\nYou are a read-only scout. Task to be designed:\n${TASK}\n
+  const scoutPrompt = `${NO_NARRATION}\n\nYou are a read-only scout (never edit anything). Task to be designed:\n${TASK}\n
 Survey the repository just enough to answer:
 1. subsystems — the 1-${MAX_PARALLEL_EXPLORES} lenses an explorer should each dig into
    (name: a short lens name of a few words, used as the job label and section

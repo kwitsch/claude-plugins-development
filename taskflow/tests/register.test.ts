@@ -45,6 +45,8 @@ type World = {
   cwd?: string;
   /** The main transcript rows `$.session.messages({})` answers (default none). */
   messages?: SessionMessage[];
+  /** `$.session.messages({})` answers only after this promise settles. */
+  messagesGate?: Promise<void>;
   /** Every probe stub refuses. */
   refuse?: boolean;
 };
@@ -90,7 +92,10 @@ function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } = {}) {
   on("env.get", (_$, e) => (w.refuse ? refused : { value: env[String(e.name)] }));
   on("session.cwd", () => (w.refuse ? refused : { value: w.cwd ?? "/proj" }));
   on("session.id", () => (w.refuse || w.refuseId ? refused : { value: w.sessionId ?? "s1" }));
-  on("session.messages", () => (w.refuse ? refused : { value: w.messages ?? [] }));
+  on("session.messages", async () => {
+    await w.messagesGate;
+    return w.refuse ? refused : { value: w.messages ?? [] };
+  });
   on("fs.exists", (_$, e) => {
     const p = String(e.path);
     fsCalls.push(`exists ${p}`);
@@ -282,6 +287,7 @@ test("get-environment runs graphmind which in the session cwd, bounded by 4000 m
 
 /** A settings text with chisle's entry. */
 const chisleEntry = (v: boolean) => JSON.stringify({ enabledPlugins: { "chisle@chisle": v } });
+/** Settings scopes and whether chisle counts as enabled in them. */
 const CHISLE_ROWS: [string, Record<string, string>, boolean][] = [
   ["enabled in the project settings", { "/proj/.claude/settings.json": chisleEntry(true) }, true],
   ["enabled in the user settings", { "/home/u/.claude/settings.json": chisleEntry(true) }, true],
@@ -447,6 +453,29 @@ test("get-environment: a refused session id means no caching, both calls probe",
   expect(first).toEqual(ALL_FALSE);
   expect(second).toEqual({ ...ALL_FALSE, ponytail: true });
   expect(probed.length).toBeGreaterThan(0);
+});
+
+/** Calls get-environment while the key read settles after `ms` ms, then calls it again with the read instant; returns the second call's `fs` calls. */
+async function keyReadAfter($: Runner, on: On, ms: number): Promise<string[]> {
+  let open!: () => void;
+  const world: World = { messagesGate: new Promise<void>((r) => (open = r)) };
+  const { clock, fsCalls } = setup(on, { world });
+  await $.session.start(START);
+  const pending = environment($);
+  await clock.advance(ms);
+  open();
+  await pending;
+  const before = fsCalls.length;
+  await environment($);
+  return fsCalls.slice(before);
+}
+
+test("get-environment: a key read that settles just before CACHE_KEY_MS is cached", async ($, on) => {
+  expect(await keyReadAfter($, on, 999)).toEqual([]);
+});
+
+test("get-environment: a key read that outlasts CACHE_KEY_MS is not cached, the next call probes again", async ($, on) => {
+  expect((await keyReadAfter($, on, 1000)).length).toBeGreaterThan(0);
 });
 
 test("get-environment: an answer with a timed-out probe is not cached, the next call probes again", async ($, on) => {

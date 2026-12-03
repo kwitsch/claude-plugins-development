@@ -304,11 +304,12 @@ async function findBinary($: Engine, name: string): Promise<string | undefined> 
  * Whether the CodeRabbit CLI can review: installed, authenticated and with review allowance left as far as it says.
  *
  * @param $ - The engine.
- * @returns True when all three hold; no binary means false.
+ * @param live - Whether the hook is still answering; nothing is spawned once it is false (an out-of-frame run is not permission-checked).
+ * @returns True when all three hold; no binary, or a hook that has answered, means false.
  */
-async function coderabbitReady($: Engine): Promise<boolean> {
+async function coderabbitReady($: Engine, live: () => boolean): Promise<boolean> {
   const bin = await findBinary($, "coderabbit");
-  if (bin === undefined) return false;
+  if (bin === undefined || !live()) return false;
   const [auth, usage] = await Promise.all([
     $.process.run([bin, "auth", "status", "--agent"], { timeoutMs: PROBE_MS }),
     $.process.run([bin, "usage", "--agent"], { timeoutMs: PROBE_MS }).catch(() => undefined),
@@ -322,12 +323,15 @@ async function coderabbitReady($: Engine): Promise<boolean> {
  * Whether the session cwd is a checkout registered with graphmind: `graphmind which` exits 0 there.
  *
  * @param $ - The engine.
- * @returns True on exit 0; no binary means false and nothing runs.
+ * @param live - Whether the hook is still answering; nothing is spawned once it is false (an out-of-frame run is not permission-checked).
+ * @returns True on exit 0; no binary, or a hook that has answered, means false and nothing runs.
  */
-async function graphmindRegistered($: Engine): Promise<boolean> {
+async function graphmindRegistered($: Engine, live: () => boolean): Promise<boolean> {
   const bin = await findBinary($, "graphmind");
   if (bin === undefined) return false;
-  return (await $.process.run([bin, "which"], { cwd: await $.session.cwd(), timeoutMs: PROBE_MS })).exitCode === 0;
+  const cwd = await $.session.cwd();
+  if (!live()) return false;
+  return (await $.process.run([bin, "which"], { cwd, timeoutMs: PROBE_MS })).exitCode === 0;
 }
 
 /** The flags the tool listing decides (`jevApi`, `graphmind`). */
@@ -406,15 +410,22 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
   if (k !== undefined && k.key === cache.key && cache.json !== undefined) return { result: cache.json };
   const none: Listed = { jevApi: false, graphmind: false };
   const off = { ponytail: false, chisle: false };
+  // Closed once the probes are settled or the call is abandoned: a probe that outlives its bound must not spawn.
+  let open = true;
+  const live = (): boolean => open && !next.signal.aborted;
   const [tools, plugins, coderabbit, registered] = await Promise.all([
     k !== undefined
       ? Promise.resolve<Probed<Listed>>({ value: k.listed, complete: true })
       // An async wrapper, so a synchronous throw of `$.tool.list` becomes a rejection that `probe` turns into `none`.
       : probe($, (async () => listedTools((await $.tool.list()).map((t) => t.name)))(), none),
     probe($, settingsTexts($).then((t) => ({ ponytail: pluginEnabled(t, "ponytail"), chisle: pluginEnabled(t, "chisle") })), off),
-    probe($, coderabbitReady($), false),
-    probe($, graphmindRegistered($), false),
+    probe($, coderabbitReady($, live), false),
+    // The which result is irrelevant when graphmind's search tool is not listed: spawn nothing.
+    k !== undefined && !k.listed.graphmind
+      ? Promise.resolve<Probed<boolean>>({ value: false, complete: true })
+      : probe($, graphmindRegistered($, live), false),
   ]);
+  open = false;
   if (next.signal.aborted) return { deny: `${ENV_TOOL}: the call was abandoned` };
   const env: Environment = {
     jevApi: tools.value.jevApi,
