@@ -16,6 +16,14 @@ export type ToolResult = {
   text?: unknown;
 };
 
+/** One transcript row as `$.session.messages` lists it (the fields this module reads). */
+export type SessionMessage = {
+  /** Who wrote it. */
+  role: "user" | "assistant";
+  /** Its text. */
+  text: string;
+};
+
 /** The part of `$` this module uses. */
 export type Engine = {
   /** Tools. */
@@ -65,6 +73,10 @@ export type Engine = {
   session: {
     /** The session's working directory. */
     cwd(): Promise<string>;
+    /** The session id; a new one after /clear and an in-process /resume. */
+    id(): Promise<string>;
+    /** The transcript rows; `{}` = the main conversation. */
+    messages(opts: { agentId?: string }): Promise<SessionMessage[]>;
   };
   /** Child processes. */
   process: {

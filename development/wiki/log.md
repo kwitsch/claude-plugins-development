@@ -428,3 +428,19 @@ Source: claude-code-plugin-tooling#41.
 - Still open: tooling#33 (stubs answering `{}` for `session.start`/`prompt.submit`, `{ value: {} }` for `prompt.submit` are accepted by vitest, the engine answers "no implementation for ..."). Nothing else to remove: `tsconfig.tests.json` mapping stays until every plugin migrated.
 
 Source: claude-code-plugin-tooling#41.
+
+## [2026-12-03] ingest | taskflow 3.7.0: get-environment session cache, chisle-review job, graphmind for restricted agents
+
+- `plugins/taskflow/design/review-task.md`: get-environment answers five keys (`chisle` last), `graphmind` needs `graphmind which` exit 0, the module-memory cache with its drop points and why not lifecycle hooks, the chisle-review job and its unverified argument assumption.
+- `plugins/taskflow/design/workflows.md`: graphmind detection moved into get-environment; the scout leaves Explore under graphmind; the restricted-agent scope rule (decider, pr-author, scout; spec-writer, explore-scribe, ci-monitor excluded).
+- `taskflow/CLAUDE.md`, `taskflow/.claude/rules/workflows.md`: get-environment is the only availability probe; decider and pr-author allowlists; chisle job on `sonnet`.
+- Behaviour change: build-task, design-task, plan-task and decide call get-environment instead of their own ToolSearch/`graphmind which` probes; review-task runs a chisle-review job when chisle is enabled.
+
+Source: taskflow 3.7.0, branch feature/env-cache-chisle.
+
+## [2026-12-03] ingest | taskflow 3.7.0: get-environment reports the advisor from advisorModel
+
+- `plugins/taskflow/design/decide.md`: the `advisor` key is back, read from a non-empty `advisorModel` in the settings (`$.tool.list()` never lists the advisor); decide asks the advisor only when it is true and falls back to the decider agent when the call fails.
+- Behaviour change: get-environment answers six keys (`advisor` last); decide step 4 reads it instead of checking its own tool list.
+
+Source: taskflow 3.7.0, branch feature/env-cache-chisle, user remark that the advisor is optional too.

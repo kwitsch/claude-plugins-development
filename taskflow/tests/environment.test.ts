@@ -1,7 +1,8 @@
 // Unit tests of src/hooks/environment.ts: the pure rules behind the get-environment tool.
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, listedTools, pluginEnabled, TOOL_NAMES } from "../src/hooks/environment.ts";
+import { advisorConfigured, binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, COMPACTION_PREFIX, compactionMark, listedTools, pluginEnabled, TOOL_NAMES } from "../src/hooks/environment.ts";
+import type { SessionMessage } from "../src/hooks/types.ts";
 
 /** The captured, redacted output of `coderabbit usage --agent`. */
 const FIXTURE = readFileSync(new URL("./fixtures/coderabbit-usage.json", import.meta.url), "utf8");
@@ -23,6 +24,17 @@ describe("listedTools", () => {
   });
 });
 
+describe("advisorConfigured", () => {
+  const rows: [string, (string | undefined)[], boolean][] = [
+    ["a non-empty advisorModel", ["{\"advisorModel\":\"fable\"}"], true],
+    ["an empty advisorModel", ["{\"advisorModel\":\"\"}"], false],
+    ["a non-string advisorModel", ["{\"advisorModel\":true}"], false],
+    ["malformed first scope, set in the next", ["{", "{\"advisorModel\":\"opus\"}"], true],
+    ["missing files and no key", [undefined, "{}"], false],
+  ];
+  for (const [name, texts, want] of rows) test(name, () => expect(advisorConfigured(texts)).toBe(want));
+});
+
 describe("pluginEnabled", () => {
   /** One settings text with the given `enabledPlugins` entries. */
   const s = (entries: Record<string, unknown>) => JSON.stringify({ enabledPlugins: entries });
@@ -41,6 +53,14 @@ describe("pluginEnabled", () => {
     ["no settings at all", [], false],
   ];
   for (const [name, texts, want] of rows) test(name, () => expect(pluginEnabled(texts, "ponytail")).toBe(want));
+
+  /** chisle uses the same rule (its user settings hold `"chisle@chisle": true`). */
+  const chisleRows: [string, (string | undefined)[], boolean][] = [
+    ["chisle enabled", [s({ "chisle@chisle": true })], true],
+    ["chisle disabled locally although the project enables it", [s({ "chisle@chisle": false }), s({ "chisle@chisle": true })], false],
+    ["a name that only starts with chisle does not count", [s({ "chisle-extra@m": true })], false],
+  ];
+  for (const [name, texts, want] of chisleRows) test(name, () => expect(pluginEnabled(texts, "chisle")).toBe(want));
 });
 
 describe("binaryCandidates", () => {
@@ -145,4 +165,27 @@ describe("coderabbitAllowanceLeft", () => {
     ["empty output means unknown", "", true],
   ];
   for (const [name, stdout, want] of rows) test(name, () => expect(coderabbitAllowanceLeft(stdout)).toBe(want));
+});
+
+describe("compactionMark", () => {
+  /** A user row. */
+  const user = (text: string): SessionMessage => ({ role: "user", text });
+  /** An assistant row. */
+  const assistant = (text: string): SessionMessage => ({ role: "assistant", text });
+  const one = `${COMPACTION_PREFIX} Summary one.`;
+  const two = `${COMPACTION_PREFIX} Summary two.`;
+
+  test("COMPACTION_PREFIX is Claude Code's summary opening", () => {
+    expect(COMPACTION_PREFIX).toBe("This session is being continued from a previous conversation that ran out of context.");
+  });
+
+  const rows: [string, SessionMessage[], string][] = [
+    ["no rows", [], "0:"],
+    ["no summary", [user("hi"), assistant("hello")], "0:"],
+    ["one summary", [user(one), user("go on"), assistant("ok")], `1:${one}`],
+    ["two summaries: the count and the last text", [user(one), user("x"), user(two), assistant("ok")], `2:${two}`],
+    ["an assistant row with the prefix does not count", [assistant(one)], "0:"],
+    ["a user row with the prefix later in its text does not count", [user(`quoted: ${COMPACTION_PREFIX}`)], "0:"],
+  ];
+  for (const [name, input, want] of rows) test(name, () => expect(compactionMark(input)).toBe(want));
 });

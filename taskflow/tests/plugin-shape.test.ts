@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.6.1", () => {
-    expect(pkg.version).toBe("3.6.1");
+  test("package.json and plugin.json versions agree and are 3.7.0", () => {
+    expect(pkg.version).toBe("3.7.0");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -292,7 +292,7 @@ describe("build-task skill", () => {
   });
 
   test("build-task SKILL.md runs implement and ship by name, design, spec and plan through their skills, and reviews with review-task", () => {
-    expectHas(F, ["Never use `scriptPath`", "taskflow:build-task-<name>", "build-task-design", "build-task-spec", "args global is undefined", "select:mcp__jev-api__request", "The skill never Reads these files", "EXPLORE_PATH", "SIZE", "build-task-plan", "build-task-implement", "build-task-ship", "IMPLEMENT_PATH", "REVIEW_PATH", "PR_BODY_PATH", "implement-<slug>.json", "review-<slug>.json", "pr-body-<slug>.md", "Review level: <level> (size <X>)", "taskflow:review-task", "--size=<SIZE>", "except `REVIEW_PATH`, which the skill writes itself in step 4.3", "taskflow:spec-task", "taskflow:plan-task", "build-task-plan`", "taskflow:design-task", "[design-task](../design-task/SKILL.md)"]);
+    expectHas(F, ["Never use `scriptPath`", "taskflow:build-task-<name>", "build-task-design", "build-task-spec", "args global is undefined", "select:mcp__taskflow__get-environment", "The skill never Reads these files", "EXPLORE_PATH", "SIZE", "build-task-plan", "build-task-implement", "build-task-ship", "IMPLEMENT_PATH", "REVIEW_PATH", "PR_BODY_PATH", "implement-<slug>.json", "review-<slug>.json", "pr-body-<slug>.md", "Review level: <level> (size <X>)", "taskflow:review-task", "--size=<SIZE>", "except `REVIEW_PATH`, which the skill writes itself in step 4.3", "taskflow:spec-task", "taskflow:plan-task", "build-task-plan`", "taskflow:design-task", "[design-task](../design-task/SKILL.md)"]);
     expect(read(F)).toMatch(/^allowed-tools:.*"Skill"/m);
     expectLacks(F, ["design-to-spec", "difficulty", "spec-driven-delivery", "SHIP: false", "invoke by name", "build-task-review", "escalatedToUser", "ponytailReview", "workflows/review.md", "build-task-explore", "mcp__taskflow__size-task", "Size: <result>", "RESUME", "USER_INPUT", "user_input_required", "workflows/explore.md", "workflows/design.md"]);
     expect((read(F).match(/\n/g) ?? []).length).toBeLessThan(500);
@@ -460,8 +460,16 @@ describe("agents", () => {
 
   test("decider: opus at effort high, read-only Read/Grep/Glob, answers as a JSON array", () => {
     const F = `${AGENTS}/decider.md`;
-    expectHas(F, ["name: decider", "description: INTERNAL ONLY", "model: opus", "effort: high", "tools: [\"Read\", \"Grep\", \"Glob\"]", "You are read-only: never use Write, Edit, NotebookEdit, or a Bash command that changes files or git state.", "\"answer\": \"<option text verbatim or free text>\""]);
+    expectHas(F, ["name: decider", "description: INTERNAL ONLY", "model: opus", "effort: high", "tools: [\"Read\", \"Grep\", \"Glob\", \"ToolSearch\", \"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"]", "You are read-only: never use Write, Edit, NotebookEdit, or a Bash command that changes files or git state.", "\"answer\": \"<option text verbatim or free text>\""]);
     expect(read(F)).not.toMatch(/^tools:.*(Write|Edit|Bash)/m);
+  });
+
+  test("decider uses graphmind only with the prompt's flag; decide reads get-environment and passes the flag", () => {
+    expectHas(`${AGENTS}/decider.md`, ["When the prompt JSON carries `\"graphmind\": true`", "ToolSearch(query: \"select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps\")", "your absolute primary working directory", "fall back to Read/Grep when a call errors or returns nothing", "No narrative text between tool calls"]);
+    const D = `${PLUGIN}/skills/decide/SKILL.md`;
+    for (const t of ["AskUserQuestion", "Agent", "ToolSearch", "mcp__taskflow__get-environment"]) expect(read(D)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    expectHas(D, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "\"graphmind\": true", "never stops the decision"]);
+    expectLacks(D, ["graphmind which", "select:mcp__graphmind__gm_search\")"]);
   });
 
   test("branch-reviewer: opus, read-only allowlist with Skill for the review skills, read-only wording, no fix or credit flags", () => {
@@ -654,11 +662,11 @@ describe("review-task skill", () => {
   });
 
   test("review-task parses --size and --spec, sizes itself, maps size to level, reads the environment and runs the stage workflow by name", () => {
-    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>", "object of four booleans, `jevApi`, `graphmind`, `ponytail` and", "all four `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
+    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>", "object of six booleans, `jevApi`, `graphmind`, `ponytail`, `coderabbit`,", "all six `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
     expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes", "advisor"]);
     expectLacks(`${REVIEW_TASK}/workflows/review.md`, ["advisor"]);
     expectLacks(`${WORKFLOWS}/review-task-stages.workflow.js`, ["advisor"]);
-    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of four booleans: `jevApi` (jev-api's `request` tool is listed), `graphmind`"]);
+    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of six booleans: `jevApi` (jev-api's `request` tool is listed), `graphmind`"]);
     const size = read(F).indexOf("then the `--size=<v>` token");
     expect(size).toBeGreaterThan(-1);
     expect(size).toBeLessThan(read(F).indexOf("then the `--spec=<path>` token"));
@@ -731,7 +739,7 @@ describe("decide skill", () => {
 describe("spec-task and plan-task skills", () => {
   const SKILLS = [
     { name: "spec-task", input: "draft", dir: SPEC_TASK, ref: SPEC_REF, script: "taskflow:build-task-spec", extra: ["`reviewed` = `REVIEWED`", "\"id\": \"intent\"", "Does this spec match the approved design?", "draft-"] },
-    { name: "plan-task", input: "spec", dir: PLAN_TASK, ref: PLAN_REF, script: "taskflow:build-task-plan", extra: ["Hand-over values: `path` = `OUTPUT_PATH`", "graphmind which", "select:mcp__graphmind__gm_search", "select:mcp__jev-api__request", "git rev-parse --show-toplevel", "Does this plan implement the approved spec?", "spec-"] },
+    { name: "plan-task", input: "spec", dir: PLAN_TASK, ref: PLAN_REF, script: "taskflow:build-task-plan", extra: ["Hand-over values: `path` = `OUTPUT_PATH`", "select:mcp__taskflow__get-environment", "ENV.graphmind === true", "ENV.jevApi === true", "git rev-parse --show-toplevel", "Does this plan implement the approved spec?", "spec-"] },
   ];
   for (const s of SKILLS) {
     const F = `${s.dir}/SKILL.md`;
@@ -763,7 +771,7 @@ describe("design-task skill", () => {
     expect(read(F)).toMatch(/^name: design-task$/m);
     expect(read(F)).toMatch(/^argument-hint: "\[--headless\] <task prompt>"$/m);
     for (const t of ["Read", "Bash", "Workflow", "ToolSearch", "Skill", "Agent"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
-    expectHas(F, ["taskflow:build-task-design", "args global is undefined", "Never use `scriptPath`", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "context: whyItMatters", "Re-run explore", "Retry the design", "Run another design round", "subagent_type: \"taskflow:designer\"", "There is no StructuredOutput tool in this run", "<openQuestions", "DECISIONS_SO_FAR", "\"id\": \"intent\"", "\"Yes — proceed\", \"No — needs changes\"", "\"id\": \"changes\"", "headless design did not converge after 3 re-runs", "headless intent check rejected the design without corrections", "Print no `RESULT:` line and no JSON", "is not the end of the turn", "Hand-over values:", "design-task: missing task prompt", "Size: <sizeLine>", "`Decided ...`", "workflows/design.md", "graphmind which", "select:mcp__graphmind__gm_search", "explore-<slug>.md", "draft-<slug>.md"]);
+    expectHas(F, ["taskflow:build-task-design", "args global is undefined", "Never use `scriptPath`", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "context: whyItMatters", "Re-run explore", "Retry the design", "Run another design round", "subagent_type: \"taskflow:designer\"", "There is no StructuredOutput tool in this run", "<openQuestions", "DECISIONS_SO_FAR", "\"id\": \"intent\"", "\"Yes — proceed\", \"No — needs changes\"", "\"id\": \"changes\"", "headless design did not converge after 3 re-runs", "headless intent check rejected the design without corrections", "Print no `RESULT:` line and no JSON", "is not the end of the turn", "Hand-over values:", "design-task: missing task prompt", "Size: <sizeLine>", "`Decided ...`", "workflows/design.md", "select:mcp__taskflow__get-environment", "ENV.graphmind === true", "explore-<slug>.md", "draft-<slug>.md"]);
     expectLacks(F, ["!`", "context: fork", "disable-model-invocation", "--size="]);
     // AskUserQuestion appears only in the never-call sentence
     for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) expect(l).toMatch(/never call `AskUserQuestion` directly/);
@@ -975,8 +983,8 @@ describe("graphmind", () => {
     expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["GRAPHMIND_AVAILABLE", "mcp__graphmind__gm_search", "project: \"${REPO}\"", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH"]);
   });
 
-  test("build-task probes graphmind once and threads it to both workflows", () => {
-    expectHas(`${SKILL}/SKILL.md`, ["select:mcp__graphmind__gm_search", "graphmind which", "GRAPHMIND_AVAILABLE, REPO_PATH}"]);
+  test("build-task reads graphmind from get-environment once and threads it to both workflows", () => {
+    expectHas(`${SKILL}/SKILL.md`, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "GRAPHMIND_AVAILABLE, REPO_PATH}"]);
   });
 
   test("reference docs document GRAPHMIND_AVAILABLE and REPO_PATH for the design script and the plan script", () => {
@@ -985,7 +993,7 @@ describe("graphmind", () => {
 
   test("the workflow rule documents the conditional graphmind path and README mentions graphmind", () => {
     expectHas(WF_RULE, ["## Conditional graphmind path (build-task explorers, delivery planner)", "graphmindExplorePrompt"]);
-    expectHas(`${PLUGIN}/README.md`, ["graphmind which"]);
+    expectHas(`${PLUGIN}/README.md`, ["the `get-environment` tool runs `graphmind which`"]);
   });
 
   test("taskflow carries no repo-explorer references", () => {
@@ -1135,7 +1143,7 @@ describe("build-task delivery scripts", () => {
     expectHas(WF_RULE, ["build-task-design.workflow.js", "assets/skills/design-task/SKILL.md", "size agent"]);
     expectLacks(WF_RULE, ["build-task-explore", "has no inline prompt and no `NO_NARRATION` constant", "six `build-task-*.workflow.js`"]);
     expectLacks(DEV_NOTES, ["build-task-explore", "Six scripts"]);
-    expectLacks(`${PLUGIN}/README.md`, ["build-task-explore", "six"]);
+    expectLacks(`${PLUGIN}/README.md`, ["build-task-explore", "six build-task"]);
     expectLacks(WF_RULE, ["CLASSIFY_SCHEMA", "simple → sonnet", "hardest", "agents/planner.md", "`LEVEL`", "changes-review", "build-task-review", "ponytailReview", "fix-applier", "review-finder"]);
     expectHas(`${PLUGIN}/README.md`, ["plan.workflow.js", "implement.workflow.js", "ship.workflow.js", "planner.md", "ci-fixer.md"]);
     expectLacks(`${PLUGIN}/README.md`, ["references/"]);
@@ -1145,7 +1153,7 @@ describe("build-task delivery scripts", () => {
   test("tool hints: scripts append graphmind/jev-api hints only when the skill detected the tool", () => {
     for (const n of ["design", "implement", "ship"]) expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["const gmHint = (purpose, project) =>", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH"]);
     for (const n of ["plan", "ship"]) expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["A.JEV_AVAILABLE === true", "mcp__jev-api__request"]);
-    expectHas(`${SKILL}/SKILL.md`, ["JEV_AVAILABLE = true"]);
+    expectHas(`${SKILL}/SKILL.md`, ["JEV_AVAILABLE = ENV.jevApi === true"]);
   });
 });
 
@@ -1220,7 +1228,7 @@ describe("review-task wiki page", () => {
   test("the page records the 3.5.6 fixes and drops the two fixed open findings; decide, the tools fact and the log follow", () => {
     expectHas(PAGE, [
       "## Fixed in 3.5.6 (2026-11-29)",
-      "answers `{jevApi, graphmind, ponytail, coderabbit}`",
+      "answers `{jevApi, graphmind, ponytail, coderabbit, chisle}`",
       "reads `enabledPlugins` from the settings files, not the plugins loaded in the session",
       "`commitOf`, `/^[0-9a-f]{7,64} \\S/`",
       "ponytail-review skill not loaded in this session",
@@ -1228,7 +1236,7 @@ describe("review-task wiki page", () => {
       "- Live check of 3.5.6:",
     ]);
     expectLacks(PAGE, ["Candidate: drop the key, or detect the advisor another way.", "Candidate: tighten the fixer's output contract"]);
-    expectHas("development/wiki/plugins/taskflow/design/decide.md", ["get-environment has no `advisor` key since 3.5.6"]);
+    expectHas("development/wiki/plugins/taskflow/design/decide.md", ["get-environment has an `advisor` key again since 3.7.0"]);
     expectHas("development/wiki/facts/mods-engine-tools.md", ["taskflow 3.5.6 dropped the key"]);
     expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.6: review commit check, ponytail skip, branch-keyed test evidence, get-environment without advisor"]);
   });
@@ -1281,12 +1289,12 @@ describe("review-task stage script", () => {
   const F = `${WORKFLOWS}/review-task-stages.workflow.js`;
   const REF = `${REVIEW_TASK}/workflows/review.md`;
   /** The head of every prompt definition; each is followed by `${NO_NARRATION}`. */
-  const PROMPTS = ["simplifyPrompt = () =>", "codeReviewPrompt = () =>", "ponytailPrompt = () =>", "coderabbitPrompt = () =>", "organizePrompt = (raw) =>", "specCheckPrompt = (batch, simplifyCommit) =>", "fixerPrompt = (findings) =>", "rereviewPrompt = (findings, pre) =>"];
+  const PROMPTS = ["simplifyPrompt = () =>", "codeReviewPrompt = () =>", "ponytailPrompt = () =>", "chislePrompt = () =>", "coderabbitPrompt = () =>", "organizePrompt = (raw) =>", "specCheckPrompt = (batch, simplifyCommit) =>", "fixerPrompt = (findings) =>", "rereviewPrompt = (findings, pre) =>"];
 
   test("parses as an async function body; meta, args guards, MODELS aliases, the four phases and the jobs", () => {
     expect(nonEmpty(F)).toBe(true);
     expect(() => parsesAsAsyncBody(read(F))).not.toThrow();
-    expectHas(F, ["export const meta = {", "name: \"review-task-stages\"", "function decodeArgs", "args global is ", "decodeArgs([\"MODE\", \"BASE\", \"BRANCH\", \"LEVEL\", \"ENV\", \"REPO_PATH\"], { SPEC_PATH: \"\", FINDINGS: [] })", "stage: \"args\"", NO_NARRATION_CONST, "simplifier: \"sonnet\"", "codeReviewer: \"opus\"", "ponytail: \"sonnet\"", "coderabbitReviewer: \"haiku\"", "organizer: \"opus\"", "specChecker: \"sonnet\"", "fixer: \"sonnet\"", "rereviewer: \"opus\"", "parallel(", "MODE", "\"simplify\"", "\"code-review\"", "ponytail:ponytail-review", "coderabbit review --agent --committed --base", "agentType: \"taskflow:branch-reviewer\"", "phase(\"Simplify\")", "phase(\"Review\")", "phase(\"Organize\")", "phase(\"Fix\")", "Simplify branch changes", "Apply review fixes", "const MAX_FIX_ROUNDS = 2;", "const SPEC_BATCH = 8;", "report findings only; apply no fix, spend no CodeRabbit credits", "severity: { enum: [\"critical\", \"major\", \"minor\", \"trivial\"] }", "verdict: { enum: [\"fix\", \"dismiss\"] }", "a review job modified the working tree: ", "spec check failed", "simplifySpecConflict", "specFindings", "status: \"complete\""]);
+    expectHas(F, ["export const meta = {", "name: \"review-task-stages\"", "function decodeArgs", "args global is ", "decodeArgs([\"MODE\", \"BASE\", \"BRANCH\", \"LEVEL\", \"ENV\", \"REPO_PATH\"], { SPEC_PATH: \"\", FINDINGS: [] })", "stage: \"args\"", NO_NARRATION_CONST, "simplifier: \"sonnet\"", "codeReviewer: \"opus\"", "ponytail: \"sonnet\"", "chisle: \"sonnet\"", "chisle:chisle-review", "coderabbitReviewer: \"haiku\"", "organizer: \"opus\"", "specChecker: \"sonnet\"", "fixer: \"sonnet\"", "rereviewer: \"opus\"", "parallel(", "MODE", "\"simplify\"", "\"code-review\"", "ponytail:ponytail-review", "coderabbit review --agent --committed --base", "agentType: \"taskflow:branch-reviewer\"", "phase(\"Simplify\")", "phase(\"Review\")", "phase(\"Organize\")", "phase(\"Fix\")", "Simplify branch changes", "Apply review fixes", "const MAX_FIX_ROUNDS = 2;", "const SPEC_BATCH = 8;", "report findings only; apply no fix, spend no CodeRabbit credits", "severity: { enum: [\"critical\", \"major\", \"minor\", \"trivial\"] }", "verdict: { enum: [\"fix\", \"dismiss\"] }", "a review job modified the working tree: ", "spec check failed", "simplifySpecConflict", "specFindings", "status: \"complete\""]);
     for (const p of PROMPTS) expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
     // the only plugin agentType is branch-reviewer: every taskflow:<name> in a workflow needs an agents/<name>.md
     expect([...new Set([...read(F).matchAll(/taskflow:([a-z-]+)/g)].map((m) => m[1]))]).toEqual(["branch-reviewer"]);
@@ -1341,8 +1349,8 @@ describe("review-task stage script", () => {
       "j.source === \"code-review\" ? codeReview(j.prompt)",
       "Final message: ONE JSON object and nothing else",
     ]);
-    // the completion-only rule sits in the simplify, ponytail and code-review prompts
-    expect([...read(F).matchAll(/Skill execution completed/g)].length).toBeGreaterThanOrEqual(3);
+    // the completion-only rule sits in the simplify, ponytail, chisle and code-review prompts
+    expect([...read(F).matchAll(/Skill execution completed/g)].length).toBeGreaterThanOrEqual(4);
     // the job's call carries no schema: only codeReviewOpts builds its options
     expect(read(F)).not.toMatch(/codeReviewOpts[^\n]*schema/);
   });
@@ -1468,15 +1476,46 @@ describe("review-task stage script", () => {
       "s != null ? simplifyOf(s) :",
       "the simplify job reported committed without a valid commit (it may have committed: check git log)",
       "\"ponytail-review skill not loaded in this session\"",
+      "\"chisle-review skill not loaded in this session\"",
       "\"Unknown skill\"",
     ]);
     expectLacks(F, ["if (fx.commit)", "!fx.commit"]);
     expectHas(REF, [
       "`ponytail-review` (`ENV.ponytail`; the skill not loaded in the session is `skipped`)",
+      "`chisle-review` (`ENV.chisle`; the skill not loaded in the session is `skipped`)",
       "A non-empty fixer commit report that is not `<hash> <subject>` is never listed; with a hash `pre` the rereview judges the round, else its findings stay unresolved.",
       "`committed` without a valid `<hash> <subject>` commit is reported `failed`.",
       "including jobs `skipped` as not available or not loaded",
     ]);
+  });
+
+  test("the chisle-review job mirrors the ponytail job: model, prompt, order after ponytail and before coderabbit, skipped entry, code-review first", () => {
+    expectHas(F, [
+      "chisle: \"sonnet\", // runs the chisle-review skill, findings only",
+      "Skill(skill: \"chisle:chisle-review\", args: \"the changes of git diff ${BASE}...HEAD\")",
+      "gmHint(\"to check the changed code's callers and existing helpers\")",
+      "You run the review job \"chisle-review\" on branch ${BRANCH} (base ${BASE}) in ${REPO_PATH}.",
+      "Collect every finding it reports (its report lists one finding per line; map each to the fields below)",
+      "...(flag(\"chisle\") ? [{ source: \"chisle-review\", model: MODELS.chisle, prompt: chislePrompt() }] : []),",
+      "if (!flag(\"chisle\")) reviews.push({ source: \"chisle-review\", status: \"skipped\", reason: \"not available (get-environment)\", count: 0 });",
+      "ENV       — the get-environment object { jevApi, graphmind, ponytail, coderabbit, chisle }",
+      "Read-only jobs in parallel: code-review always, ponytail-review, chisle-review and CodeRabbit when available",
+    ]);
+    const src = read(F);
+    const jobs = src.slice(src.indexOf("const jobs = ["), src.indexOf("const outs = await parallel(jobs"));
+    const at = (s: string): number => jobs.indexOf(`source: "${s}"`);
+    expect(at("code-review")).toBeGreaterThan(-1);
+    expect(at("code-review")).toBeLessThan(at("ponytail-review"));
+    expect(at("ponytail-review")).toBeLessThan(at("chisle-review"));
+    expect(at("chisle-review")).toBeLessThan(at("coderabbit"));
+    const skip = (s: string): number => src.indexOf(`if (!flag("${s}")) reviews.push(`);
+    expect(skip("ponytail")).toBeLessThan(skip("chisle"));
+    expect(skip("chisle")).toBeLessThan(skip("coderabbit"));
+    const prompt = src.slice(src.indexOf("const chislePrompt = () =>"), src.indexOf("const coderabbitPrompt = () =>"));
+    expect(prompt).toContain("Skill execution completed");
+    expect(prompt).toContain("\"chisle-review skill not loaded in this session\"");
+    expect(prompt).toContain("${READ_ONLY}");
+    expectHas(REF, ["The simplify, ponytail and chisle jobs count a skill", "simplifier, ponytail and chisle jobs, spec checker and"]);
   });
 
   test("review.md documents the script contract", () => {
@@ -1771,5 +1810,54 @@ describe("verification gate: wiki and developer notes (taskflow 3.6.0)", () => {
   test("CLAUDE.md and the workflow rule name the verification gate, MODELS.gate and the strict baseline", () => {
     expectHas(DEV_NOTES, ["implementer/reviewer/fixer, verification gate, result-file scribe"]);
     expectHas(WF_RULE, ["`MODELS.gate`", "per-task implementer/reviewer/fixer, verification gate, result-file scribe", "The implementer, reviewer, fixer and verification gate prompts", "(../../../development/wiki/plugins/taskflow/design/verification-gate.md)", "never add an allow-list", "## Verification gate (`build-task-implement.workflow.js`)"]);
+  });
+});
+
+describe("get-environment as the one availability probe (taskflow 3.7.0)", () => {
+  test("build-task, design-task and plan-task read graphmind and jev-api from get-environment, never with their own probes", () => {
+    for (const f of [`${SKILL}/SKILL.md`, `${DESIGN_TASK}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) {
+      expect(read(f), f).toMatch(/^allowed-tools:.*"mcp__taskflow__get-environment"/m);
+      expectHas(f, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "not a JSON object"]);
+      expectLacks(f, ["graphmind which", "select:mcp__jev-api__request", "select:mcp__graphmind__gm_search\")"]);
+    }
+    for (const f of [`${SKILL}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) expectHas(f, ["ENV.jevApi === true"]);
+  });
+});
+
+describe("graphmind for pr-author and the design scout (taskflow 3.7.0)", () => {
+  test("pr-author holds ToolSearch and the graphmind tools; both pr-author prompts append the flag-gated hint without NO_NARRATION", () => {
+    expectHas(`${AGENTS}/pr-author.md`, ["tools: [\"Read\", \"Write\", \"Grep\", \"Glob\", \"Bash\", \"ToolSearch\", \"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"]"]);
+    const SHIP = `${WORKFLOWS}/build-task-ship.workflow.js`;
+    const src = read(SHIP);
+    expect(src.split("gmHint(\"to look up the changed symbols the PR body describes\", JSON.stringify(REPO))").length - 1).toBe(2);
+    const pr = src.slice(src.indexOf("const prOpts ="), src.indexOf("if (!prText)"));
+    expect(pr.split("gmHint(").length - 1).toBe(2);
+    expect(pr).not.toContain("NO_NARRATION");
+    expectHas(`${BT_WF}/ship.md`, ["the ci-fixer and the pr-author get a hint to use the graphmind MCP tools"]);
+  });
+
+  test("the scout leaves the Explore agent only under graphmind and then gets the hint", () => {
+    const F = `${WORKFLOWS}/build-task-design.workflow.js`;
+    expectHas(F, [
+      "Do not design anything. Structured output only.${gmHint(\"to survey the repository's modules\", JSON.stringify(REPO))}`;",
+      "const scoutOpts = { label: \"scout\", phase: \"Scout\", schema: SCOUT_SCHEMA, model: MODELS.scout };",
+      "const scout = await agent(scoutPrompt, USE_GRAPHMIND ? scoutOpts : { ...scoutOpts, agentType: \"Explore\" });",
+    ]);
+    expectHas(DESIGN_REF, ["the scout runs as a default subagent with a graphmind hint", "`GRAPHMIND_AVAILABLE` only adds a hint to the designer and design-reviewer prompts"]);
+  });
+});
+
+describe("get-environment cache, chisle and restricted-agent graphmind documentation (taskflow 3.7.0)", () => {
+  test("README, developer notes, workflow rule, wiki and log record the 3.7.0 changes", () => {
+    expectHas(`${PLUGIN}/README.md`, ["The answer is cached for the session", "`chisle` (the chisle plugin is enabled in the same settings)", "ponytail-review, chisle-review and the CodeRabbit CLI", "plus the optional ponytail, chisle and CodeRabbit jobs"]);
+    expectHas(DEV_NOTES, ["the skill reads `mcp__taskflow__get-environment` once (step 2.1)", "get-environment is the only availability probe", "`decider` one of Read, Grep, Glob, `ToolSearch` and the graphmind tools (read-only by instruction)", "plus `ToolSearch` and the graphmind tools) carry one too", "`chisle:chisle-review`", "ci-fixer, pr-author and the scout (plus explorers and planner)"]);
+    expectLacks(DEV_NOTES, ["probes graphmind and jev-api itself", "it probes graphmind, derives", "the skill probes graphmind and jev-api once"]);
+    expectHas(WF_RULE, ["The scout leaves Explore under graphmind", "ponytail and chisle jobs, spec checker and fixer on `sonnet`", "the `mcp__taskflow__get-environment` call", "the script adds the ponytail, chisle and coderabbit review jobs"]);
+    expectLacks(WF_RULE, ["The scout stays on `agentType: \"Explore\"`", "select:mcp__graphmind__gm_search` probe"]);
+    expectHas("development/wiki/plugins/taskflow/design/review-task.md", ["cached in module memory", "`session.compact` is passed past every user-tier hook", "`graphmind which` exiting 0 in the session cwd"]);
+    expectLacks("development/wiki/plugins/taskflow/design/review-task.md", ["fails to `false`; nothing is cached"]);
+    expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["Restricted agents and graphmind (2026-12-03, taskflow 3.7.0", "the scout leaves the built-in `Explore` agent under graphmind"]);
+    expectLacks("development/wiki/plugins/taskflow/design/workflows.md", ["The scout stays on `agentType: \"Explore\"` because"]);
+    expectHas("development/wiki/log.md", ["## [2026-12-03] ingest | taskflow 3.7.0: get-environment session cache, chisle-review job, graphmind for restricted agents"]);
   });
 });

@@ -1,21 +1,27 @@
 /**
- * Pure rules of taskflow's `get-environment` tool: which optional review helpers a session can use. No `$` here (the
- * engine rejects the mods API outside `register.ts`); `register.ts` reads the tool list, the settings files and the
- * CodeRabbit CLI and passes the texts in.
+ * Pure rules of taskflow's `get-environment` tool: which optional review helpers a session can use and when its cached
+ * answer is stale. No `$` here (the engine rejects the mods API outside `register.ts`); `register.ts` reads the tool
+ * list, the settings files, the CodeRabbit CLI, `graphmind which` and the transcript and passes the values in.
  *
  * @packageDocumentation
  */
 
-/** Which optional review helpers the session can use; the result of `get-environment`, in this key order. */
+import type { SessionMessage } from "./types.js";
+
+/** Which optional helpers the session can use; the result of `get-environment`, in this key order. */
 export type Environment = {
   /** jev-api's `request` tool is in the tool list. */
   jevApi: boolean;
-  /** graphmind's search tool is in the tool list. */
+  /** graphmind's search tool is listed and `graphmind which` exits 0 in the session cwd. */
   graphmind: boolean;
   /** The ponytail plugin (its `ponytail-review` skill) is enabled in the settings. */
   ponytail: boolean;
   /** The CodeRabbit CLI is installed and authenticated, and does not report its review allowance as used up. */
   coderabbit: boolean;
+  /** The chisle plugin (its `chisle-review` skill) is enabled in the settings. */
+  chisle: boolean;
+  /** An advisor model is set (`advisorModel`) in the settings, so the model-side `advisor` tool is expected. */
+  advisor: boolean;
 };
 
 /** The tool names whose presence in the tool list sets a flag (the names the existing probes use). */
@@ -58,6 +64,27 @@ export function pluginEnabled(settingsTexts: (string | undefined)[], plugin: str
 }
 
 /**
+ * Whether an advisor model is configured: the first settings text (most specific first) that parses and has a
+ * non-empty string `advisorModel` enables. `$.tool.list()` never lists the model-side `advisor` tool, so the setting
+ * stands in; a wrong `true` is harmless because decide falls back to the decider agent when the advisor call fails.
+ *
+ * @param settingsTexts - The settings files' texts, most specific first; `undefined` for a missing file.
+ * @returns True when an advisor model is set.
+ */
+export function advisorConfigured(settingsTexts: (string | undefined)[]): boolean {
+  for (const text of settingsTexts) {
+    if (text === undefined) continue;
+    try {
+      const model = (JSON.parse(text) as { advisorModel?: unknown } | null)?.advisorModel;
+      if (typeof model === "string" && model !== "") return true;
+    } catch {
+      continue; // malformed: next scope
+    }
+  }
+  return false;
+}
+
+/**
  * The paths where a binary may be, in lookup order: each `PATH` directory, then `<home>/.local/bin`.
  *
  * @param name - The binary name.
@@ -69,6 +96,31 @@ export function binaryCandidates(name: string, pathVar: string | undefined, home
   const dirs = (pathVar ?? "").split(":").filter((d) => d !== "");
   if (home) dirs.push(`${home}/.local/bin`);
   return [...new Set(dirs.map((d) => `${d.replace(/\/+$/, "")}/${name}`))];
+}
+
+/** The start of the user row Claude Code writes after a compaction (`/compact` and auto-compact; live 2.1.325). */
+export const COMPACTION_PREFIX = "This session is being continued from a previous conversation that ran out of context.";
+
+/**
+ * The compaction mark of the main transcript: how many compaction summaries it holds and the text of the last one. A
+ * manual compaction adds a summary row (the count grows, earlier rows stay); an auto-compaction restarts the rows at a
+ * new summary (the text changes). Either way the mark changes.
+ *
+ * @param rows - The main conversation's rows as `$.session.messages({})` answers them.
+ * @returns `<count>:<text of the last summary>`; `"0:"` when there is none. Only user rows whose text starts with
+ * {@link COMPACTION_PREFIX} count.
+ */
+export function compactionMark(rows: readonly SessionMessage[]): string {
+  let count = 0;
+  let last = "";
+  for (const r of rows) {
+    // The engine's rows are not validated at runtime: a row without a string text is skipped.
+    const text: unknown = r.text;
+    if (r.role !== "user" || typeof text !== "string" || !text.startsWith(COMPACTION_PREFIX)) continue;
+    count++;
+    last = text;
+  }
+  return `${count}:${last}`;
 }
 
 /**
