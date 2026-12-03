@@ -2,7 +2,6 @@
 // this file next to a temp copy of the built plugin/. Imports the engine's own kit, not vitest; why this is not part of
 // `pnpm test`: development/wiki/decisions/test-layers.md. Together the tests fire all 5 events the built register.js registers.
 import { expect, mock, test } from "claude-code/testing";
-import { both } from "./kit.js";
 import { BIN, envValue, mcpText, OWN, processOut } from "./world.js";
 
 /** The test's `on`, taken from the kit's own types. */
@@ -37,7 +36,7 @@ function world(on: On, opts: { noBinary?: boolean } = {}) {
     toasts.push(String(e.text));
     return { value: undefined };
   });
-  // The official kit refuses a session.start answer without `cwd` (claude-engine-vitest accepts `{}`).
+  // The official kit refuses a session.start answer without `cwd`.
   on("session.start", async () => ({ cwd: "/proj" }));
   on("session.end", async () => ({ sessionId: "s" }));
   on("session.compact", async () => ({ messages: [{ role: "user", text: "summary", toolUses: [] }] }));
@@ -47,10 +46,10 @@ function world(on: On, opts: { noBinary?: boolean } = {}) {
   });
   on("tool.call", (_$, e) => {
     const tool = String(e.tool);
-    if (!tool.startsWith("mcp__")) return both({ result: "tool output" });
+    if (!tool.startsWith("mcp__")) return { result: "tool output" };
     const text = mcpText(tool);
     // The shape of a real MCP tool result: text parts under `result` and the joined text.
-    return both({ result: [{ type: "text", text }], text });
+    return { result: [{ type: "text", text }], text };
   });
   return { prompts, toasts, clock };
 }

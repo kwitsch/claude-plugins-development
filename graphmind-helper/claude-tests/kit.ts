@@ -1,4 +1,4 @@
-// The fake environment of graphmind-helper's tests, bound to the source src/hooks/register.ts on claude-engine-vitest:
+// The fake environment of graphmind-helper's tests, bound to the source src/hooks/register.ts on the vitest plugin:
 // stubs answer the engine calls (tool list and calls, process.run, fs, env, cwd, toast); prompt.submit and tool.call end
 // in recording stubs, so the tests read the context the mod added (.claude/rules/hook-tests.md).
 import { mock } from "claude-code/testing";
@@ -19,16 +19,6 @@ export const CWD = "/proj";
 export const SETTINGS = "/home/u/.claude/settings.json";
 /** A `graphmind setup` server's tools. */
 export const SETUP = ["status", "map", "memory_list", "search"].map((t) => ({ name: `mcp__graphmind__gm_${t}`, description: "", mcp: true }));
-
-/**
- * A tool.call answer both runners accept: `claude plugin test` wants `{ result }`, the vitest plugin 0.10.0 wants `{ value }`.
- *
- * @param r - The tool result.
- * @returns The result under both keys.
- */
-export function both<T extends object>(r: T) {
-  return { ...r, value: r };
-}
 
 /**
  * Stubs every engine call of the module with the fake world; see {@link setupWith}.
@@ -118,13 +108,13 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
   });
   on("tool.call", (_$, e, next) => {
     const tool = String(e.tool);
-    if (!tool.startsWith("mcp__")) return both({ result: "tool output" });
+    if (!tool.startsWith("mcp__")) return { result: "tool output" };
     calls.push({ ...e, tool });
     if (tool.endsWith("__gm_status") && w.unregistered) return { deny: "Project is not registered" };
-    if (tool.endsWith("__gm_status") && w.emptyStatus) return both({ result: [], text: "" });
+    if (tool.endsWith("__gm_status") && w.emptyStatus) return { result: [], text: "" };
     const text = mcpText(tool, w);
     // The shape of a real MCP tool result (live, Claude Code 2.1.325): text parts under `result` and the joined text.
-    return tool.includes("graphmind") ? both({ result: [{ type: "text", text }], text }) : next(e);
+    return tool.includes("graphmind") ? { result: [{ type: "text", text }], text } : next(e);
   });
   return { prompts, toasts, calls, runs, clock };
 }

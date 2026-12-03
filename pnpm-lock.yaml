@@ -71,8 +71,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0(rolldown@1.3.3)(tsdown@0.23.7)
       '@kwitsch/vitest-plugin-claude-code-mod':
-        specifier: 0.10.0
-        version: 0.10.0(vite@8.3.5(@types/node@26.6.6)(terser@5.51.2))(vitest@5.1.1(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(terser@5.51.2)))
+        specifier: 0.17.1
+        version: 0.17.1(vite@8.3.5(@types/node@26.6.6)(terser@5.51.2))(vitest@5.1.1(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(terser@5.51.2)))
       tsdown:
         specifier: 0.23.7
         version: 0.23.7
@@ -208,8 +208,8 @@ packages:
     engines: {node: '>=26'}
     hasBin: true
 
-  '@kwitsch/claude-code-plugin-core@0.14.0':
-    resolution: {integrity: sha512-1llhSBiYuxdhQyTzViYsNUN5tynqRY720DQ0dXAi/16jtLHzPfbx4OPQ4Sz+hs3Au16W0huNZ4043n6bxHhXmg==}
+  '@kwitsch/claude-code-plugin-core@0.17.0':
+    resolution: {integrity: sha512-yYINzugXSmzX5tZX6Dp4FI+gHSqaebCwVc+cEvqhkJvP0v1riLG/Q2aiYWhzv1VIcOmARbeQ2tMd+Q0EvhQwig==}
     engines: {node: '>=26'}
 
   '@kwitsch/claude-code-plugin-core@0.2.0':
@@ -276,8 +276,8 @@ packages:
     peerDependencies:
       tsdown: ~0.23.7
 
-  '@kwitsch/vitest-plugin-claude-code-mod@0.10.0':
-    resolution: {integrity: sha512-i4QjRDetkNQaA36ZRDxcVy3q9jxOey4ysa4yoZDDUY3A6gEimtCjq/Aa29+5eCyqORZioH4zPRAUnzmkpeJM9g==}
+  '@kwitsch/vitest-plugin-claude-code-mod@0.17.1':
+    resolution: {integrity: sha512-mtE60AckNC1a8/JrCR/oWrQWRoDCOu+W4sPLt+96PexHgS5T+fLiiBdk8XPAzz0xzQlYahMvX/nISZ8d9S/SNw==}
     engines: {node: '>=26'}
     peerDependencies:
       vite: '>=6.4.0'
@@ -1399,7 +1399,7 @@ snapshots:
     dependencies:
       '@kwitsch/claude-code-plugin-core': 0.4.1
 
-  '@kwitsch/claude-code-plugin-core@0.14.0':
+  '@kwitsch/claude-code-plugin-core@0.17.0':
     dependencies:
       oxc-parser: 0.160.0
 
@@ -1463,9 +1463,9 @@ snapshots:
     transitivePeerDependencies:
       - rolldown
 
-  '@kwitsch/vitest-plugin-claude-code-mod@0.10.0(vite@8.3.5(@types/node@26.6.6)(terser@5.51.2))(vitest@5.1.1(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(terser@5.51.2)))':
+  '@kwitsch/vitest-plugin-claude-code-mod@0.17.1(vite@8.3.5(@types/node@26.6.6)(terser@5.51.2))(vitest@5.1.1(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(terser@5.51.2)))':
     dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.14.0
+      '@kwitsch/claude-code-plugin-core': 0.17.0
       vite: 8.3.5(@types/node@26.6.6)(terser@5.51.2)
       vitest: 5.1.1(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(terser@5.51.2))
 

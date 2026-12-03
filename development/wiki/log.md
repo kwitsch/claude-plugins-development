@@ -420,3 +420,11 @@ Source: taskflow 3.6.1, branch feature/no-result-line-continue-turn.
 - `tsconfig.tests.json` maps `claude-code/testing` to the plugin's types (all plugins' claude-tests still type-check); the ambient declaration of the legacy kit is deleted. Open: the other plugins, then removal of `development/vitest/claude-engine/`; rerun against a published release before the 0.1.0 gate counts.
 
 Source: claude-code-plugin-tooling#41.
+
+## [2026-12-03] ingest | pilot re-run against @kwitsch/vitest-plugin-claude-code-mod 0.17.1
+
+- `graphmind-helper` 0.2.8 moved from 0.10.0 to 0.17.1: 93 tests in vitest, 78 under `claude plugin test` (2.1.335), lint green.
+- Workaround removed: `both()` in `claude-tests/kit.ts` and `built.test.ts` (tooling#147 fixed: a `tool.call` stub answering only `{ value }` now fails like the engine). tooling#148 fixed too: `portable: "error"` rejects an inline `register` that uses an outer variable.
+- Still open: tooling#33 (stubs answering `{}` for `session.start`/`prompt.submit`, `{ value: {} }` for `prompt.submit` are accepted by vitest, the engine answers "no implementation for ..."). Nothing else to remove: `tsconfig.tests.json` mapping stays until every plugin migrated.
+
+Source: claude-code-plugin-tooling#41.
