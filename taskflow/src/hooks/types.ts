@@ -16,6 +16,14 @@ export type ToolResult = {
   text?: unknown;
 };
 
+/** One transcript row as `$.session.messages` lists it (the fields this module reads). */
+export type SessionMessage = {
+  /** Who wrote it. */
+  role: "user" | "assistant";
+  /** Its text. */
+  text: string;
+};
+
 /** The part of `$` this module uses. */
 export type Engine = {
   /** Tools. */

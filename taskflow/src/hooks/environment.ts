@@ -1,10 +1,12 @@
 /**
- * Pure rules of taskflow's `get-environment` tool: which optional review helpers a session can use. No `$` here (the
- * engine rejects the mods API outside `register.ts`); `register.ts` reads the tool list, the settings files and the
- * CodeRabbit CLI and passes the texts in.
+ * Pure rules of taskflow's `get-environment` tool: which optional review helpers a session can use and when its cached
+ * answer is stale. No `$` here (the engine rejects the mods API outside `register.ts`); `register.ts` reads the tool
+ * list, the settings files, the CodeRabbit CLI, `graphmind which` and the transcript and passes the values in.
  *
  * @packageDocumentation
  */
+
+import type { SessionMessage } from "./types.js";
 
 /** Which optional review helpers the session can use; the result of `get-environment`, in this key order. */
 export type Environment = {
@@ -69,6 +71,31 @@ export function binaryCandidates(name: string, pathVar: string | undefined, home
   const dirs = (pathVar ?? "").split(":").filter((d) => d !== "");
   if (home) dirs.push(`${home}/.local/bin`);
   return [...new Set(dirs.map((d) => `${d.replace(/\/+$/, "")}/${name}`))];
+}
+
+/** The start of the user row Claude Code writes after a compaction (`/compact` and auto-compact; live 2.1.325). */
+export const COMPACTION_PREFIX = "This session is being continued from a previous conversation that ran out of context.";
+
+/**
+ * The compaction mark of the main transcript: how many compaction summaries it holds and the text of the last one. A
+ * manual compaction adds a summary row (the count grows, earlier rows stay); an auto-compaction restarts the rows at a
+ * new summary (the text changes). Either way the mark changes.
+ *
+ * @param rows - The main conversation's rows as `$.session.messages({})` answers them.
+ * @returns `<count>:<text of the last summary>`; `"0:"` when there is none. Only user rows whose text starts with
+ * {@link COMPACTION_PREFIX} count.
+ */
+export function compactionMark(rows: readonly SessionMessage[]): string {
+  let count = 0;
+  let last = "";
+  for (const r of rows) {
+    // The engine's rows are not validated at runtime: a row without a string text is skipped.
+    const text: unknown = r.text;
+    if (r.role !== "user" || typeof text !== "string" || !text.startsWith(COMPACTION_PREFIX)) continue;
+    count++;
+    last = text;
+  }
+  return `${count}:${last}`;
 }
 
 /**
