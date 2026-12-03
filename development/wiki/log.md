@@ -444,3 +444,11 @@ Source: taskflow 3.7.0, branch feature/env-cache-chisle.
 - Behaviour change: get-environment answers six keys (`advisor` last); decide step 4 reads it instead of checking its own tool list.
 
 Source: taskflow 3.7.0, branch feature/env-cache-chisle, user remark that the advisor is optional too.
+
+## [2026-12-03] ingest | statusbar 0.1.1 migrated to @kwitsch/vitest-plugin-claude-code-mod 0.18.0
+
+- `statusbar`: `claude-engine-vitest` replaced by the vitest plugin (own `vitest.config.ts`, `portable: "error"`); `tests/register.test.ts` moved to `claude-tests/` and replaces the 5 binary-only duplicates there: 12 mod tests with identical names under vitest and `claude plugin test` (2.1.336), plus 49 pure `statusLine` tests in `tests/line.test.ts`.
+- Test-side fixes the engine required (no tooling gap): `session.start` input and answer with `cwd`, `session.measure` answering `{ changed }`, `session.end` answering `{ sessionId }`, a `ui.render` stub without an escape sequence in its tree, a full `turn.complete` input.
+- No blocker. `development/vitest/claude-engine/` stays until every plugin has moved.
+
+Source: claude-code-plugin-tooling#41.
