@@ -456,6 +456,6 @@ Source: taskflow 3.7.0, branch feature/env-cache-chisle, user remark that the ad
 
 - `universal-lint`: `claude-engine-vitest` replaced by the vitest plugin (own `vitest.config.ts`, `portable: "error"`); `tests/register.test.ts` moved to `claude-tests/` and replaces the 5 binary-only duplicates there: 33 mod tests with identical names in both runners, 542 under vitest as before (509 in `tests/`). `node:assert` calls became `expect`, `WAKE_TEXT` is a literal in the test (a built plugin has no `src/` beside it), the 5000-key test takes `timeoutMs: 30_000` (the engine's default is 5 s).
 - Test-side fixes the engine required: `cwd` in the `session.start` input and answer, `session.end` answering `{ sessionId }`, a full `turn.complete` input.
-- **Blocker:** a mod's own `$.prompt.submit({ text })` needs a stub answering `{ text }` under `claude plugin test` and `{ value }` under the vitest plugin; no stub passes both, so 2 wake tests fail under vitest (33 pass under the engine). Filed in claude-code-plugin-tooling; no bridging helper added. The PR stays a draft.
+- **Blocker:** a mod's own `$.prompt.submit({ text })` needs a stub answering `{ text }` under `claude plugin test` and `{ value }` under the vitest plugin; no stub passes both, so 2 wake tests fail under vitest (33 pass under the engine). Filed as kwitsch/claude-code-plugin-tooling#202; no bridging helper added. The PR stays a draft.
 
 Source: claude-code-plugin-tooling#41.
