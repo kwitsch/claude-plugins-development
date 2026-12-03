@@ -1,7 +1,8 @@
 ---
 paths:
   - "src/hooks/**/*.ts"
-  - "tests/register.test.ts"
+  - "claude-tests/register.test.ts"
+  - "tests/direct.test.ts"
 ---
 
 # jev-api hooks sources

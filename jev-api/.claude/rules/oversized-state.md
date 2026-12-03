@@ -4,7 +4,7 @@ paths:
   - "src/hooks/jev.ts"
   - "src/hooks/input.ts"
   - "src/hooks/register.ts"
-  - "tests/overflow.test.ts"
+  - "claude-tests/overflow.test.ts"
   - "tests/size-knowledge.test.ts"
 ---
 

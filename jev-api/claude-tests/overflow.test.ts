@@ -1,12 +1,20 @@
-// Kit tests for F21 of jev-api: the oversized-state handling (preflight bounds, the 400 oracle, the overflow modes, the
-// learned characters per token), run against src/hooks/register.ts.
-import type { On } from "claude-engine-vitest";
-import { expect } from "vitest";
-import { call, mock, one, QUESTION, test, TOOL } from "./support/questions.js";
+// Mod tests for F21 of jev-api: the oversized-state handling (preflight bounds, the 400 oracle, the overflow modes, the
+// learned characters per token), run on src/hooks/register.ts under vitest and on the built plugin under `claude plugin test`.
+import { expect, mock, test } from "claude-code/testing";
+import { call, one, QUESTION, START, TOOL } from "./kit.js";
+import type { On, Result } from "./kit.js";
 
 type Reply = { value: { status: number; ok: boolean; headers: Record<string, string>; text: string } } | { deny: string };
 type Fetched = { url: string; body: { model: string; state: string; questions: Record<string, Record<string, unknown>> } };
-type Result = { result?: string; deny?: string };
+
+/**
+ * Whether two numbers agree to 6 digits (the portable stand-in for `toBeCloseTo(b, 6)`).
+ *
+ * @param a - The measured value.
+ * @param b - The expected value.
+ * @returns True when they differ by less than 5e-7.
+ */
+const near = (a: number, b: number) => Math.abs(a - b) < 5e-7;
 
 const JEV = { JEV_URL: "https://jev.example/v1/systemone", TYPESAFE_API_KEY: "sk-test-key-123456" };
 
@@ -29,7 +37,9 @@ function setup(on: On, opts: { env?: Record<string, string>; replies?: Reply[]; 
   const fetched: Fetched[] = [];
   const specs: Record<string, unknown>[] = [];
   const store: Store = { data: new Map(Object.entries(opts.store ?? {})), sets: [], gets: [], failGet: false, failSet: false };
-  mock.env(on, opts.env ?? JEV);
+  // The env is read at call time (a test switches a variable between calls); `mock.env` takes a copy under `claude plugin test`.
+  const env = opts.env ?? JEV;
+  on("env.get", (_$, e) => ({ value: Object.hasOwn(env, String(e.name)) ? env[String(e.name)] : undefined }));
   const clock = mock.clock(on);
   on("tool.register", async (_$, e) => {
     specs.push(e);
@@ -61,11 +71,11 @@ function setup(on: On, opts: { env?: Record<string, string>; replies?: Reply[]; 
 
 test("the request input schema offers the overflow modes and does not require them", async ($, on) => {
   const { specs } = setup(on);
-  await $.session.start({ cwd: "/proj", surface: "terminal", isInteractive: true });
-  expect(specs).toHaveLength(1);
+  await $.session.start(START);
+  expect(specs.length).toBe(1);
   const schema = specs[0]["inputSchema"] as { properties: Record<string, { enum?: string[] }>; required: string[] };
   expect(schema.properties["overflow"]?.enum).toEqual(["error", "truncate", "haiku"]);
-  expect(schema.required).not.toContain("overflow");
+  expect(schema.required.includes("overflow")).toBe(false);
 });
 
 for (const bad of ["fail", "", 1, null, ["error"]]) {
@@ -73,7 +83,7 @@ for (const bad of ["fail", "", 1, null, ["error"]]) {
     const { fetched } = setup(on);
     const r = await call($, "noul", { overflow: bad });
     expect(r.deny).toBe("request: overflow must be one of error, truncate, haiku");
-    expect(fetched).toHaveLength(0);
+    expect(fetched.length).toBe(0);
   });
 }
 
@@ -83,7 +93,7 @@ test("a request accepts each valid overflow value and answers normally for a sma
     const r = await call($, "noul", { overflow });
     expect(r.deny).toBeUndefined();
   }
-  expect(fetched).toHaveLength(3);
+  expect(fetched.length).toBe(3);
 });
 
 // --- Phase 3: what ask() learns and reports ----------------------------------------------------------------------------
@@ -99,10 +109,10 @@ const SMALL = { state: "a".repeat(20_000), timeout: 30 };
 test("a successful answer teaches the density, and a large move is stored as { v, n }", async ($, on) => {
   const { fetched, store } = setup(on, { replies: [okReply(3000)] });
   expect((await call($, "noul", SMALL)).deny).toBeUndefined();
-  expect(store.sets).toHaveLength(1);
+  expect(store.sets.length).toBe(1);
   const [key, value] = store.sets[0] as [string, { v: number; n: number }];
   expect(key).toBe("density");
-  expect(value.v).toBeCloseTo(smoothed(3, promptChars(fetched[0]) / (3000 - 26)), 6);
+  expect(near(value.v, smoothed(3, promptChars(fetched[0]) / (3000 - 26)))).toBe(true);
   expect(value.n).toBe(1);
 });
 
@@ -110,34 +120,34 @@ test("a move of 10 % or less is not stored", async ($, on) => {
   // 20066 chars / 4974 tokens = 4.03: 3.0 -> 3.21 (+6.9 %): stays in memory only.
   const { store } = setup(on, { replies: [okReply(5000)] });
   await call($, "noul", SMALL);
-  expect(store.sets).toHaveLength(0);
+  expect(store.sets.length).toBe(0);
 });
 
 test("a move just over 10 % is stored", async ($, on) => {
   // Sample 4.7 moves 3.0 to 3.34 (+11.3 %).
   const { store, fetched } = setup(on, { replies: [okReply(4300)] });
   await call($, "noul", SMALL);
-  expect(promptChars(fetched[0]) / (4300 - 26)).toBeGreaterThan(4.6);
-  expect(store.sets).toHaveLength(1);
+  expect(promptChars(fetched[0]) / (4300 - 26) > 4.6).toBe(true);
+  expect(store.sets.length).toBe(1);
 });
 
 test("an answer reporting 399 prompt tokens teaches nothing", async ($, on) => {
   const { store } = setup(on, { replies: [okReply(399)] });
   await call($, "noul", { state: "a".repeat(3000) });
-  expect(store.sets).toHaveLength(0);
+  expect(store.sets.length).toBe(0);
 });
 
 test("an answer reporting 400 prompt tokens teaches (sample clamped to 8: 3.0 -> 4.0)", async ($, on) => {
   const { store } = setup(on, { replies: [okReply(400)] });
   await call($, "noul", { state: "a".repeat(3000) });
-  expect(store.sets).toHaveLength(1);
-  expect((store.sets[0][1] as { v: number }).v).toBeCloseTo(4, 6);
+  expect(store.sets.length).toBe(1);
+  expect(near((store.sets[0][1] as { v: number }).v, 4)).toBe(true);
 });
 
 test("a tiny sample counts as 1 character per token (3.0 -> 2.6)", async ($, on) => {
   const { store } = setup(on, { replies: [okReply(3026)] });
   await call($, "noul", { state: "a".repeat(600) });
-  expect((store.sets[0][1] as { v: number }).v).toBeCloseTo(2.6, 6);
+  expect(near((store.sets[0][1] as { v: number }).v, 2.6)).toBe(true);
 });
 
 for (const [name, usage] of [["no usage", undefined], ["a text token count", "5000"], ["a negative token count", -5000], ["a zero token count", 0], ["a null token count", null]] as const) {
@@ -145,7 +155,7 @@ for (const [name, usage] of [["no usage", undefined], ["a text token count", "50
     const reply = httpReply(200, JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } }, usage: usage === undefined ? undefined : { input_tokens: usage } }));
     const { store } = setup(on, { replies: [reply] });
     expect((await call($, "noul", SMALL)).deny).toBeUndefined();
-    expect(store.sets).toHaveLength(0);
+    expect(store.sets.length).toBe(0);
   });
 }
 
@@ -153,7 +163,7 @@ test("the stored density is the starting point of a new module instance", async 
   const { store, fetched } = setup(on, { replies: [okReply(3000)], store: { density: { v: 1.5, n: 3 } } });
   await call($, "noul", SMALL);
   const stored = store.sets[0][1] as { v: number; n: number };
-  expect(stored.v).toBeCloseTo(smoothed(1.5, promptChars(fetched[0]) / (3000 - 26)), 6);
+  expect(near(stored.v, smoothed(1.5, promptChars(fetched[0]) / (3000 - 26)))).toBe(true);
   expect(stored.n).toBe(4);
 });
 
@@ -161,7 +171,7 @@ for (const [name, bad] of [["out of range", { v: 99, n: 1 }], ["below 1", { v: 0
   test(`a stored density that is ${name} is ignored`, async ($, on) => {
     const { store, fetched } = setup(on, { replies: [okReply(3000)], store: { density: bad } });
     await call($, "noul", SMALL);
-    expect((store.sets[0][1] as { v: number }).v).toBeCloseTo(smoothed(3, promptChars(fetched[0]) / (3000 - 26)), 6);
+    expect(near((store.sets[0][1] as { v: number }).v, smoothed(3, promptChars(fetched[0]) / (3000 - 26)))).toBe(true);
   });
 }
 
@@ -170,16 +180,16 @@ test("a store read that outlasts the wait is never overwritten by a density lear
   let release = (_v: unknown) => {};
   store.late = new Promise((r) => (release = r));
   const first = call($, "noul", SMALL);
-  await $.session.start({ cwd: "/proj", surface: "terminal", isInteractive: true });
+  await $.session.start(START);
   await clock.advance(1000);
   expect((await first).deny).toBeUndefined();
-  expect(store.sets).toHaveLength(0);
+  expect(store.sets.length).toBe(0);
   // the late answer replaces the one-sample density: the next sample is folded into the stored 500
   release({ v: 2, n: 500 });
   await call($, "noul", SMALL);
-  expect(store.sets).toHaveLength(1);
+  expect(store.sets.length).toBe(1);
   const stored = store.sets[0][1] as { v: number; n: number };
-  expect(stored.v).toBeCloseTo(smoothed(2, promptChars(fetched[1]) / (3000 - 26)), 6);
+  expect(near(stored.v, smoothed(2, promptChars(fetched[1]) / (3000 - 26)))).toBe(true);
   expect(stored.n).toBe(501);
 });
 
@@ -187,7 +197,7 @@ test("a store read that fails is never overwritten by a density learned from one
   const { store } = setup(on, { replies: [okReply(3000)], store: { density: { v: 2, n: 500 } } });
   store.failGet = true;
   await call($, "noul", { state: "a".repeat(20000), timeout: 30 });
-  expect(store.sets).toHaveLength(0);
+  expect(store.sets.length).toBe(0);
 });
 
 test("a failed store read is read again by the next call, which then stores a large move", async ($, on) => {
@@ -195,12 +205,12 @@ test("a failed store read is read again by the next call, which then stores a la
   const { store } = setup(on, { replies: [okReply(2000)], store: { density: { v: 3, n: 10 } } });
   store.failGet = true;
   await call($, "noul", SMALL);
-  expect(store.sets).toHaveLength(0);
+  expect(store.sets.length).toBe(0);
   store.failGet = false;
   await call($, "noul", SMALL);
   expect(store.gets).toEqual(["density", "density"]);
-  expect(store.sets).toHaveLength(1);
-  expect((store.sets[0][1] as { v: number; n: number }).v).toBeCloseTo(4, 6);
+  expect(store.sets.length).toBe(1);
+  expect(near((store.sets[0][1] as { v: number; n: number }).v, 4)).toBe(true);
 });
 
 test("a store read that times out and is then refused is read again by the next call", async ($, on) => {
@@ -208,7 +218,7 @@ test("a store read that times out and is then refused is read again by the next 
   let refuse = (_e: unknown) => {};
   store.late = new Promise((_, rej) => (refuse = rej));
   const first = call($, "noul", SMALL);
-  await $.session.start({ cwd: "/proj", surface: "terminal", isInteractive: true });
+  await $.session.start(START);
   await clock.advance(1000);
   expect((await first).deny).toBeUndefined();
   refuse(new Error("store gone"));
@@ -216,7 +226,7 @@ test("a store read that times out and is then refused is read again by the next 
   store.late = undefined;
   await call($, "noul", SMALL);
   expect(store.gets).toEqual(["density", "density"]);
-  expect(store.sets).toHaveLength(1);
+  expect(store.sets.length).toBe(1);
 });
 
 test("a store read that answers after the wait still counts: a missing key lets a large move be stored", async ($, on) => {
@@ -224,14 +234,14 @@ test("a store read that answers after the wait still counts: a missing key lets 
   let release = (_v: unknown) => {};
   store.late = new Promise((r) => (release = r));
   const first = call($, "noul", SMALL);
-  await $.session.start({ cwd: "/proj", surface: "terminal", isInteractive: true });
+  await $.session.start(START);
   await clock.advance(1000);
   expect((await first).deny).toBeUndefined();
-  expect(store.sets).toHaveLength(0);
+  expect(store.sets.length).toBe(0);
   release(undefined);
   await call($, "noul", SMALL);
   expect(store.gets).toEqual(["density"]);
-  expect(store.sets).toHaveLength(1);
+  expect(store.sets.length).toBe(1);
 });
 
 test("the store is read once per module instance, not on every call", async ($, on) => {
@@ -254,8 +264,8 @@ test("a call with no System One access (Haiku) never touches the store", async (
   const { store } = setup(on, { env: {} });
   on("model.complete", () => ({ value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.5 } } }), usage: {} } }));
   await call($, "noul", SMALL);
-  expect(store.gets).toHaveLength(0);
-  expect(store.sets).toHaveLength(0);
+  expect(store.gets.length).toBe(0);
+  expect(store.sets.length).toBe(0);
 });
 
 /** The state characters the translated error allows: the limit minus overhead and margin, scaled, minus the questions, in hundreds. */
@@ -272,7 +282,7 @@ test("the server's context rejection becomes a clear refusal with the numbers an
   // The 30 s timeout allows fewer tokens than the limit, so the aim is sized to the timeout.
   const aim = allowedState(fetched[0], 40025, Math.min(budgetTokens(30), 32767));
   expect(r.deny).toBe(`request: state too large for System One: the request has 40025 tokens, the limit is 32767; shorten the state to about ${aim} characters`);
-  expect(fetched).toHaveLength(1);
+  expect(fetched.length).toBe(1);
 });
 
 test("the size to aim for after a refusal fits the timeout at the refusal's exact density", async ($, on) => {
@@ -280,7 +290,7 @@ test("the size to aim for after a refusal fits the timeout at the refusal's exac
   const r = await call($, "noul", { state: "x".repeat(90_000), timeout: 20, overflow: "error" });
   const aim = Number(/about (\d+) characters/.exec(r.deny ?? "")?.[1]);
   const density = promptChars(fetched[0]) / (36_000 - 26);
-  expect(Math.ceil((aim + NOUL_QUESTION_CHARS) / density) + 26).toBeLessThanOrEqual(budgetTokens(20));
+  expect(Math.ceil((aim + NOUL_QUESTION_CHARS) / density) + 26 <= budgetTokens(20)).toBe(true);
 });
 
 test("the limit is the server's n_ctx minus one", async ($, on) => {
@@ -293,7 +303,7 @@ test("the limit is the server's n_ctx minus one", async ($, on) => {
 test("a rejection teaches the density from its exact token count", async ($, on) => {
   const { store, fetched } = setup(on, { replies: [tooBig(20000, 16384)] });
   await call($, "noul", BIG);
-  expect((store.sets[0][1] as { v: number }).v).toBeCloseTo(smoothed(3, promptChars(fetched[0]) / (20000 - 26)), 6);
+  expect(near((store.sets[0][1] as { v: number }).v, smoothed(3, promptChars(fetched[0]) / (20000 - 26)))).toBe(true);
 });
 
 test("a learned context window does not outlive a model switch", async ($, on) => {
@@ -325,13 +335,13 @@ for (const seconds of [4, 20, 30]) {
     const edge = Math.floor(edgeState(budgetTokens(seconds), 6));
     const fits = setup(on);
     expect((await call($, "noul", { state: "a".repeat(edge), timeout: seconds, overflow: "error" })).deny).toBeUndefined();
-    expect(fits.fetched).toHaveLength(1);
+    expect(fits.fetched.length).toBe(1);
   });
   test(`at ${seconds} s a state one character over the time budget is refused without a request`, async ($, on) => {
     const edge = Math.floor(edgeState(budgetTokens(seconds), 6));
     const { fetched } = setup(on);
     const r = await call($, "noul", { state: "a".repeat(edge + 1), timeout: seconds, overflow: "error" });
-    expect(fetched).toHaveLength(0);
+    expect(fetched.length).toBe(0);
     expect(r.deny).toMatch(new RegExp(`^request: state too large for the timeout of ${seconds} s: at least ${budgetTokens(seconds) + 1} tokens, about ${budgetTokens(seconds)} fit; shorten the state to about \\d+ characters or raise the timeout`));
   });
 }
@@ -339,7 +349,7 @@ for (const seconds of [4, 20, 30]) {
 test("a timeout below the smallest budget refuses a large state without naming a size taken from the floor", async ($, on) => {
   const { fetched } = setup(on);
   const r = await call($, "noul", { state: "word ".repeat(4000), timeout: 0.1, overflow: "error" });
-  expect(fetched).toHaveLength(0);
+  expect(fetched.length).toBe(0);
   expect(r.deny).toMatch(/^request: state too large for the timeout of 0\.1 s: at least \d+ tokens; raise the timeout \(at most 30 s\)$/);
 });
 
@@ -347,7 +357,7 @@ test("a timeout below the smallest budget never refuses a small state (the call 
   const { fetched } = setup(on);
   const r = await call($, "noul", { state: "Hello there!", timeout: 0.05, overflow: "error" });
   expect(r.deny).toBeUndefined();
-  expect(fetched).toHaveLength(1);
+  expect(fetched.length).toBe(1);
 });
 
 test("below the smallest budget a state at the 1000-token floor is sent and one character more is refused", async ($, on) => {
@@ -355,9 +365,9 @@ test("below the smallest budget a state at the 1000-token floor is sent and one 
   const edge = Math.floor(edgeState(1000, 6));
   const { fetched } = setup(on);
   expect((await call($, "noul", { state: "a".repeat(edge), timeout: 0.05, overflow: "error" })).deny).toBeUndefined();
-  expect(fetched).toHaveLength(1);
+  expect(fetched.length).toBe(1);
   expect((await call($, "noul", { state: "a".repeat(edge + 1), timeout: 0.05, overflow: "error" })).deny).toMatch(/^request: state too large for the timeout of 0\.05 s/);
-  expect(fetched).toHaveLength(1);
+  expect(fetched.length).toBe(1);
 });
 
 test("the questions count towards the preflight", async ($, on) => {
@@ -369,29 +379,29 @@ test("the questions count towards the preflight", async ($, on) => {
   expect(alone.deny).toBeUndefined();
   const withQuestions = await call($, "choice", { state, criteria, timeout: 4, overflow: "error" });
   expect(withQuestions.deny).toMatch(/^request: state too large for the timeout of 4 s/);
-  expect(fetched).toHaveLength(1);
+  expect(fetched.length).toBe(1);
 });
 
 test("a learned dense density does not tighten the edge below the default's optimistic 6", async ($, on) => {
   // Live: emoji and hex calls lowered the stored density, then a 70000-character prose state (12692 real tokens) was refused at 20 s.
   const { fetched } = setup(on, { store: { density: { v: 1, n: 9 } } });
   expect((await call($, "noul", { state: "a".repeat(70_000), timeout: 20, overflow: "error" })).deny).toBeUndefined();
-  expect(fetched).toHaveLength(1);
+  expect(fetched.length).toBe(1);
   const edge = Math.floor(edgeState(budgetTokens(20), 6));
   expect((await call($, "noul", { state: "a".repeat(edge), timeout: 20, overflow: "error" })).deny).toBeUndefined();
-  expect(fetched).toHaveLength(2);
+  expect(fetched.length).toBe(2);
   expect((await call($, "noul", { state: "a".repeat(edge + 1), timeout: 20, overflow: "error" })).deny).toMatch(/^request: state too large for the timeout of 20 s/);
-  expect(fetched).toHaveLength(2);
+  expect(fetched.length).toBe(2);
 });
 
 test("a learned sparse density widens the edge up to 8 characters per token", async ($, on) => {
   const { fetched } = setup(on, { store: { density: { v: 7.9, n: 9 } } });
   const edge = Math.floor(edgeState(budgetTokens(20), 8));
   expect((await call($, "noul", { state: "a".repeat(edge), timeout: 20, overflow: "error" })).deny).toBeUndefined();
-  expect(fetched).toHaveLength(1);
+  expect(fetched.length).toBe(1);
   const over = await call($, "noul", { state: "a".repeat(edge + 1), timeout: 20, overflow: "error" });
   expect(over.deny).toMatch(/^request: state too large/);
-  expect(fetched).toHaveLength(1);
+  expect(fetched.length).toBe(1);
 });
 
 test("the context window the server reported replaces 32768 in the next preflight", async ($, on) => {
@@ -405,7 +415,7 @@ test("the context window the server reported replaces 32768 in the next prefligh
   expect(inside.deny).toBeUndefined();
   const outside = await call($, "noul", { state: "a".repeat(edge + 1), timeout: 30, overflow: "error" });
   expect(outside.deny).toMatch(/^request: state too large for System One: at least 4096 tokens, the limit is 4095; shorten the state to about \d+ characters$/);
-  expect(fetched).toHaveLength(2);
+  expect(fetched.length).toBe(2);
 });
 
 const HUGE = "a".repeat(100_000);
@@ -416,8 +426,8 @@ test("without an option or an input the overflow mode is haiku", async ($, on) =
   const asked: Record<string, unknown>[] = [];
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify(answers), usage: {} } }));
   expect((await call($, "noul", { state: HUGE, timeout: 20 })).deny).toBeUndefined();
-  expect(asked).toHaveLength(1);
-  expect(t.fetched).toHaveLength(0);
+  expect(asked.length).toBe(1);
+  expect(t.fetched.length).toBe(0);
 });
 
 test("the overflow option is used when the call names none, and the call's own value wins", { options: { overflow: "error" } }, async ($, on) => {
@@ -426,17 +436,18 @@ test("the overflow option is used when the call names none, and the call's own v
   expect(withOption.deny).toMatch(/^request: state too large for the timeout/);
   const own = await call($, "noul", { state: HUGE, timeout: 20, overflow: "truncate" });
   expect(own.deny).toBeUndefined();
-  expect(fetched).toHaveLength(1);
+  expect(fetched.length).toBe(1);
 });
 
-for (const bad of ["fail", 5, null]) {
+// Another type than a string never reaches the mod: the engine checks an option against userConfig (tests/direct.test.ts holds those rows).
+for (const bad of ["fail"]) {
   test(`an invalid overflow option ${JSON.stringify(bad)} counts as haiku`, { options: { overflow: bad } }, async ($, on) => {
     const t = setup(on);
     const asked: unknown[] = [];
     on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.5 } } }), usage: {} } }));
     await call($, "noul", { state: HUGE, timeout: 20 });
-    expect(asked).toHaveLength(1);
-    expect(t.fetched).toHaveLength(0);
+    expect(asked.length).toBe(1);
+    expect(t.fetched.length).toBe(0);
   });
 }
 
@@ -446,8 +457,8 @@ test("haiku mode answers an oversized call through the model with the whole stat
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } } }), usage: {} } }));
   const r = await call($, "noul", { state: HUGE, timeout: 20, overflow: "haiku" });
   expect(JSON.parse(r.result ?? "null")).toMatchObject([{ type: "noul" }]);
-  expect(fetched).toHaveLength(0);
-  expect(asked).toHaveLength(1);
+  expect(fetched.length).toBe(0);
+  expect(asked.length).toBe(1);
   expect(String(asked[0]["prompt"])).toContain(HUGE);
 });
 
@@ -457,10 +468,10 @@ test("haiku mode cuts a state over 150000 characters, a state of exactly 150000 
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } } }), usage: {} } }));
   await call($, "noul", { state: "b".repeat(150_000), timeout: 20, overflow: "haiku" });
   expect(String(asked[0]["prompt"])).toContain("b".repeat(150_000));
-  expect(String(asked[0]["prompt"])).not.toContain("omitted");
+  expect(String(asked[0]["prompt"]).includes("omitted")).toBe(false);
   await call($, "noul", { state: "b".repeat(150_001), timeout: 20, overflow: "haiku" });
   expect(String(asked[1]["prompt"])).toContain("characters omitted");
-  expect(String(asked[1]["prompt"]).length).toBeLessThan(150_000 + 1000);
+  expect(String(asked[1]["prompt"]).length < 150_000 + 1000).toBe(true);
 });
 
 test("haiku mode passes Haiku's own failure on", async ($, on) => {
@@ -481,7 +492,7 @@ test("truncate mode cuts the middle of an oversized state to what the time budge
   const { fetched } = setup(on);
   const r = await call($, "noul", { state, timeout: 20, overflow: "truncate" });
   expect(r.deny).toBeUndefined();
-  expect(fetched).toHaveLength(1);
+  expect(fetched.length).toBe(1);
   // The characters kept: the budget minus overhead and margin at the learned 3.0 per token, minus the question.
   const keep = Math.floor((budgetTokens(20) - 26 - 64) * 3) - NOUL_QUESTION_CHARS;
   expect(fetched[0].body.state).toBe(cut(state, keep));
@@ -491,7 +502,7 @@ test("truncate mode refuses instead of sending an empty state when the questions
   const { fetched } = setup(on);
   const r = await call($, "noul", { instructions: "Is this about animals? " + "x".repeat(3000), state: "The cat sat on the mat. ".repeat(400), timeout: 1, overflow: "truncate" });
   expect(r.deny).toMatch(/state too large/);
-  expect(fetched).toHaveLength(0);
+  expect(fetched.length).toBe(0);
 });
 
 test("truncate mode sends a state that fits unchanged", async ($, on) => {
@@ -507,7 +518,7 @@ test("truncate mode never leaves half of a surrogate pair at a cut", async ($, o
   for (const state of [pairs, `x${pairs}`]) {
     await call($, "noul", { state, timeout: 20, overflow: "truncate" });
   }
-  expect(fetched).toHaveLength(2);
+  expect(fetched.length).toBe(2);
   for (const f of fetched) {
     expect(f.body.state).toContain("characters omitted");
     expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(f.body.state)).toBe(false);
@@ -520,7 +531,7 @@ test("truncate mode with a state that cannot keep a character refuses and sends 
   const { fetched } = setup(on, { replies: [okReply()] });
   const r = await call($, "choice", { state: "x".repeat(20_000), criteria, timeout: 1, overflow: "truncate" });
   expect(r.deny).toMatch(/state too large/);
-  expect(fetched).toHaveLength(0);
+  expect(fetched.length).toBe(0);
 });
 
 test("after the server's refusal truncate retries once with the exact cut and answers", async ($, on) => {
@@ -528,7 +539,7 @@ test("after the server's refusal truncate retries once with the exact cut and an
   const state = "A".repeat(60_000) + "B".repeat(40_000);
   const r = await call($, "noul", { state, timeout: 30, overflow: "truncate" });
   expect(r.deny).toBeUndefined();
-  expect(fetched).toHaveLength(2);
+  expect(fetched.length).toBe(2);
   const keep = Math.max(0, Math.floor((8191 - 26 - 64) * ((state.length + NOUL_QUESTION_CHARS) / (40025 - 26))) - NOUL_QUESTION_CHARS);
   expect(fetched[1].body.state).toBe(cut(state, keep));
 });
@@ -539,7 +550,7 @@ test("after a refusal the cut also respects the timeout, sized with the exact de
   const { fetched } = setup(on, { replies: [tooBig(47_000), okReply()] });
   const r = await call($, "noul", { state, timeout: 20, overflow: "truncate" });
   expect(r.deny).toBeUndefined();
-  expect(fetched).toHaveLength(2);
+  expect(fetched.length).toBe(2);
   const keep = Math.floor((budgetTokens(20) - 26 - 64) * ((state.length + NOUL_QUESTION_CHARS) / (47_000 - 26))) - NOUL_QUESTION_CHARS;
   expect(fetched[1].body.state).toBe(cut(state, keep));
 });
@@ -547,7 +558,7 @@ test("after a refusal the cut also respects the timeout, sized with the exact de
 test("a second refusal after the retry is answered with the numbers and nothing is sent a third time", async ($, on) => {
   const { fetched } = setup(on, { replies: [tooBig(40025, 8192), tooBig(9000, 8192)] });
   const r = await call($, "noul", { state: "a".repeat(100_000), timeout: 30, overflow: "truncate" });
-  expect(fetched).toHaveLength(2);
+  expect(fetched.length).toBe(2);
   expect(r.deny).toMatch(/^request: state too large for System One: the request has 9000 tokens, the limit is 8191; shorten the state to about \d+ characters$/);
 });
 
@@ -572,7 +583,7 @@ test("after the server's refusal haiku answers through the model", async ($, on)
   on("model.complete", () => ({ value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } } }), usage: {} } }));
   const r = await call($, "noul", { state: "a".repeat(100_000), timeout: 30, overflow: "haiku" });
   expect(JSON.parse(r.result ?? "null")).toMatchObject([{ type: "noul" }]);
-  expect(fetched).toHaveLength(1);
+  expect(fetched.length).toBe(1);
 });
 
 test("a request with several questions is cut and answered like one question, with its answer shape unchanged", async ($, on) => {
@@ -596,8 +607,8 @@ test("a cut sent after the preflight said no, then refused, is cut once more at 
   const { fetched } = setup(on, { replies: [tooBig(46_000), okReply()] });
   const r = await call($, "noul", { state: "x".repeat(150_000), timeout: 20, overflow: "truncate" });
   expect(r.deny).toBeUndefined();
-  expect(fetched).toHaveLength(2);
-  expect(fetched[1].body.state.length).toBeLessThan(fetched[0].body.state.length);
+  expect(fetched.length).toBe(2);
+  expect(fetched[1].body.state.length < fetched[0].body.state.length).toBe(true);
 });
 
 test("a state over 150000 characters is cut for the Haiku stand-in when no Jev access is configured", async ($, on) => {
@@ -606,5 +617,5 @@ test("a state over 150000 characters is cut for the Haiku stand-in when no Jev a
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } } }), usage: {} } }));
   await call($, "noul", { state: "b".repeat(1_000_000), timeout: 20 });
   expect(String(asked[0]["prompt"])).toContain("characters omitted");
-  expect(String(asked[0]["prompt"]).length).toBeLessThan(150_000 + 1000);
+  expect(String(asked[0]["prompt"]).length < 150_000 + 1000).toBe(true);
 });

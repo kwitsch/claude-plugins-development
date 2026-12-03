@@ -1,6 +1,6 @@
 {
   "name": "jev-api",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "private": true,
   "description": "Lets Claude put yes/no, choice and score questions about a text to TypeSafe's Jev System One in one request.",
   "keywords": [
@@ -16,13 +16,13 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run --config \"$(git rev-parse --show-toplevel)/vitest.config.mts\"",
+    "test": "vitest run",
     "test:plugin": "node ../development/scripts/plugin-test.ts"
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "0.5.1",
+    "@kwitsch/vitest-plugin-claude-code-mod": "0.18.0",
     "@modelcontextprotocol/server": "2.4.0",
-    "claude-engine-vitest": "workspace:*",
     "tsdown": "0.23.7"
   },
   "claudePlugin": {

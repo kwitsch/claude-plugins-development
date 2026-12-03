@@ -1,12 +1,5 @@
-// Shared test kit of jev-api: the kit bound to the source src/hooks/register.ts, and the default `request` call with
-// one valid question per type (unit layer; the built register.js is covered by claude-tests/).
-import { createKit } from "claude-engine-vitest";
-
-/** The kit bound to the built plugin: `test` runs a test against a fake engine, `mock` stubs the engine calls most tests share. */
-export const { test, mock } = createKit({ module: new URL("../../src/hooks/register.ts", import.meta.url), plugin: "jev-api" });
-
-/** The test's `$` (the kit does not export its type). */
-export type Runner = Parameters<Parameters<typeof test>[2]>[0];
+// Shared helpers of jev-api's vitest-only tests: the default `request` call with one valid question per type. The mod
+// tests in claude-tests/ keep a copy (kit.ts), which tests/kit-drift.test.ts holds in step with this file.
 
 /**
  * The full name the engine gives a tool of jev-api.
@@ -37,18 +30,4 @@ export const one = (type: string, over: Record<string, unknown> = {}) => {
   const { instructions, criteria, ...input } = over;
   const question = { ...QUESTION[type], ...("instructions" in over ? { instructions } : {}), ...("criteria" in over ? { criteria } : {}) };
   return { tool: TOOL("request"), state: STATE, questions: [question], ...input };
-};
-
-/**
- * Calls `request` with one question; an HTTP error status is taken over by Haiku, and most tests have no Haiku, so its
- * failure text is cut off to compare the HTTP error alone.
- *
- * @param $ - The test's `$`.
- * @param type - The question type.
- * @param input - Overrides, as {@link one} takes them.
- * @returns The tool result.
- */
-export const call = async ($: Runner, type: string, input: Record<string, unknown> = {}) => {
-  const r = (await $.tool.call(one(type, input))) as { result?: string; deny?: string };
-  return r.deny === undefined ? r : { ...r, deny: r.deny.replace(/; fallback: [\s\S]*$/, "") };
 };
