@@ -465,4 +465,9 @@ Source: taskflow 3.7.0, branch feature/env-cache-chisle, user remark that the ad
 - Update 2026-12-04: plugin 0.26.1 fixes tooling#208, #209 and #232 (`strictSandbox: { size: false }`); nothing is blocked any more. Original state: the sandbox check refuses `src/hooks/register.ts` (73874 characters, limit 65536; built bundle 42477), so all 361 fail under vitest (against the built `register.js` 355 pass); six tests that hook ahead of a mock's stub with closures throw `mock: pass the test's own on` under vitest and pass under the engine. Filed as kwitsch/claude-code-plugin-tooling#208 (mod source above the size limit), #209 (mock with a wrapped `on`) and #210 (`clock.set` backwards); the other lax points are #205, #206, #207. Related to tooling#197, #33, #203 (jevfort needs no controlled `Date.now()`).
 - Page: `development/wiki/plugins/jevfort/design/vitest-plugin-migration.md`.
 
+## [2026-12-03] ingest | dprint 0.15.1 partly moved to @kwitsch/vitest-plugin-claude-code-mod 0.18.0 (blocked, draft)
+
+- `dprint`: the notice hook tests moved to `claude-tests/notice.test.ts` (in-memory file tree instead of temp dirs, `node:assert` as `expect`, `session.start` with `cwd`): 41 cases with identical names under vitest and `claude plugin test` (2.1.336), replacing the 6 binary-only duplicates. 228 tests under vitest as before; lint green.
+- **Blocker:** 7 notice tests step the wall clock with `vi.setSystemTime`; the mod reads `Date.now()`, which `mock.clock` moves in neither runner (`$.clock.now()` would be moved, in both). They stay in `tests/notice.test.ts` on `claude-engine-vitest`, so the dependency stays. Filed as kwitsch/claude-code-plugin-tooling#ISSUE; no source change and no vitest-only layer. The PR stays a draft.
+
 Source: claude-code-plugin-tooling#41.

@@ -67,6 +67,4 @@ with `$.process.run`:
 
 ## Tests
 
-`tests/notice.test.ts` drives `src/hooks/register.ts` through `createKit` from `claude-engine-vitest` (stubs for
-`fs.exists`, `session.cwd`, `env.get`, `process.run`, `ui.toast`; `mock.clock(on).settle()` waits for the detached
-check). `claude-tests/register.test.ts` fires all four registrations on the built `register.js` under `claude plugin test`.
+`claude-tests/notice.test.ts` drives `src/hooks/register.ts` through `claude-code/testing` (an in-memory file tree behind `fs.exists`; stubs for `session.cwd`, `env.get`, `process.run`, `ui.toast`; `mock.clock(on).settle()` waits for the detached check) and runs unchanged on the built `register.js` under `claude plugin test`. `tests/notice.test.ts` keeps the tests that step `Date.now()` (`createKit` from `claude-engine-vitest`, `vi.setSystemTime`), the drift checks of the copied constants and the built-file check; the config names for the mod tests are copied in `claude-tests/config-names.ts`.
