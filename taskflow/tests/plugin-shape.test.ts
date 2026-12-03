@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.6.1", () => {
-    expect(pkg.version).toBe("3.6.1");
+  test("package.json and plugin.json versions agree and are 3.7.0", () => {
+    expect(pkg.version).toBe("3.7.0");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -666,7 +666,7 @@ describe("review-task skill", () => {
     expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes", "advisor"]);
     expectLacks(`${REVIEW_TASK}/workflows/review.md`, ["advisor"]);
     expectLacks(`${WORKFLOWS}/review-task-stages.workflow.js`, ["advisor"]);
-    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of four booleans: `jevApi` (jev-api's `request` tool is listed), `graphmind`"]);
+    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of five booleans: `jevApi` (jev-api's `request` tool is listed), `graphmind`"]);
     const size = read(F).indexOf("then the `--size=<v>` token");
     expect(size).toBeGreaterThan(-1);
     expect(size).toBeLessThan(read(F).indexOf("then the `--spec=<path>` token"));
@@ -993,7 +993,7 @@ describe("graphmind", () => {
 
   test("the workflow rule documents the conditional graphmind path and README mentions graphmind", () => {
     expectHas(WF_RULE, ["## Conditional graphmind path (build-task explorers, delivery planner)", "graphmindExplorePrompt"]);
-    expectHas(`${PLUGIN}/README.md`, ["graphmind which"]);
+    expectHas(`${PLUGIN}/README.md`, ["the `get-environment` tool runs `graphmind which`"]);
   });
 
   test("taskflow carries no repo-explorer references", () => {
@@ -1228,7 +1228,7 @@ describe("review-task wiki page", () => {
   test("the page records the 3.5.6 fixes and drops the two fixed open findings; decide, the tools fact and the log follow", () => {
     expectHas(PAGE, [
       "## Fixed in 3.5.6 (2026-11-29)",
-      "answers `{jevApi, graphmind, ponytail, coderabbit}`",
+      "answers `{jevApi, graphmind, ponytail, coderabbit, chisle}`",
       "reads `enabledPlugins` from the settings files, not the plugins loaded in the session",
       "`commitOf`, `/^[0-9a-f]{7,64} \\S/`",
       "ponytail-review skill not loaded in this session",
@@ -1844,5 +1844,20 @@ describe("graphmind for pr-author and the design scout (taskflow 3.7.0)", () => 
       "const scout = await agent(scoutPrompt, USE_GRAPHMIND ? scoutOpts : { ...scoutOpts, agentType: \"Explore\" });",
     ]);
     expectHas(DESIGN_REF, ["the scout runs as a default subagent with a graphmind hint", "`GRAPHMIND_AVAILABLE` only adds a hint to the designer and design-reviewer prompts"]);
+  });
+});
+
+describe("get-environment cache, chisle and restricted-agent graphmind documentation (taskflow 3.7.0)", () => {
+  test("README, developer notes, workflow rule, wiki and log record the 3.7.0 changes", () => {
+    expectHas(`${PLUGIN}/README.md`, ["The answer is cached for the session", "`chisle` (the chisle plugin is enabled in the same settings)", "ponytail-review, chisle-review and the CodeRabbit CLI", "plus the optional ponytail, chisle and CodeRabbit jobs"]);
+    expectHas(DEV_NOTES, ["the skill reads `mcp__taskflow__get-environment` once (step 2.1)", "get-environment is the only availability probe", "`decider` one of Read, Grep, Glob, `ToolSearch` and the graphmind tools (read-only by instruction)", "plus `ToolSearch` and the graphmind tools) carry one too", "`chisle:chisle-review`", "ci-fixer, pr-author and the scout (plus explorers and planner)"]);
+    expectLacks(DEV_NOTES, ["probes graphmind and jev-api itself", "it probes graphmind, derives", "the skill probes graphmind and jev-api once"]);
+    expectHas(WF_RULE, ["The scout leaves Explore under graphmind", "ponytail and chisle jobs, spec checker and fixer on `sonnet`", "the `mcp__taskflow__get-environment` call", "the script adds the ponytail, chisle and coderabbit review jobs"]);
+    expectLacks(WF_RULE, ["The scout stays on `agentType: \"Explore\"`", "select:mcp__graphmind__gm_search` probe"]);
+    expectHas("development/wiki/plugins/taskflow/design/review-task.md", ["cached in module memory", "`session.compact` is passed past every user-tier hook", "`graphmind which` exiting 0 in the session cwd"]);
+    expectLacks("development/wiki/plugins/taskflow/design/review-task.md", ["fails to `false`; nothing is cached"]);
+    expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["Restricted agents and graphmind (2026-12-03, taskflow 3.7.0", "the scout leaves the built-in `Explore` agent under graphmind"]);
+    expectLacks("development/wiki/plugins/taskflow/design/workflows.md", ["The scout stays on `agentType: \"Explore\"` because"]);
+    expectHas("development/wiki/log.md", ["## [2026-12-03] ingest | taskflow 3.7.0: get-environment session cache, chisle-review job, graphmind for restricted agents"]);
   });
 });
