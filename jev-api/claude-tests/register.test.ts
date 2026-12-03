@@ -637,15 +637,16 @@ test("the Haiku timeout is a whole number of milliseconds", async ($, on) => {
   expect(asked.map((r) => r["timeoutMs"])).toEqual([2010, 1]);
 });
 
-// The Haiku reply cleanup must not take quadratic time on a long whitespace run.
-test("a Haiku reply with a long whitespace run is cleaned in linear time", async ($, on) => {
-  const pad = " ".repeat(80_000);
+// The Haiku reply cleanup must not take quadratic time on a long whitespace run: no wall-clock threshold, the run is long
+// enough (3*10^5 characters, about 10^11 steps if quadratic) that a quadratic cleanup stalls the run for minutes. A
+// synchronous regex cannot be cut off by `timeoutMs` (probed: a quadratic `\s+$` hung vitest for over 200 s), so a
+// regression shows as a stalled job, not as a fast failure; the linear cleanup finishes in milliseconds.
+test("a Haiku reply with a long whitespace run is cleaned in linear time", { timeoutMs: 5_000 }, async ($, on) => {
+  const pad = " ".repeat(300_000);
   haiku(on, () => said(`{"answers":{"q0":{"type":"noul","noul":0.5}${pad}}}`));
   mock.env(on, {});
-  const t0 = Date.now();
   const r = await call($, "noul");
   expect(r.result).toBeDefined();
-  expect(Date.now() - t0 < 1000).toBe(true);
 });
 
 // F04: the Haiku output budget grows with the options a choice answer has to list.
