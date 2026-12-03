@@ -16,7 +16,7 @@ relying on a number.
   `EVALUATION-2026-11-14.md`.
 - Compaction ranking: System One answers a batch question by question; 30 compaction-sized questions took 4.1 to
   5.1 s, hence `COMPACT_TIMEOUT_MS` 9 s.
-- Effort rule: the 120-point measurement of 2026-11-13 (`tests/fixtures/effort-scores.json`, `d1-3b`) set
+- Effort rule: the 120-point measurement of 2026-11-13 (`claude-tests/fixtures/effort-scores.ts`, `d1-3b`) set
   `EFFORT_CUTS` and `MECHANICAL_FROM` (0.8 sent 16 of 24 medium prompts to `minEffort`).
 
 ## History

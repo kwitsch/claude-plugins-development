@@ -18,7 +18,7 @@ Checked against 0.12.0 (2026-11-14), still open, waiting for a user decision; no
 
 - One request before the first token: the `turn.step` hook's step-0 batch (effort + mechanical, plus `next_action` with take-steps) with the state `request` (`clip(ctx.request, 4000)`), `previous_reply` (800), `recent` (`summarize(ctx.steps)`, empty at step 0 of a fresh turn) and `cwd`. With take-steps (default on, `takeOnlyForBypass` decides where) later steps send the same state with a full `recent`.
 - The task-end question in `contextCompact`, only at >= `taskCompactPercent` fill and `reason: "answer"`: `clip(ctx.request, 3000)`, `final_message` 2000, `recent`.
-- No change is free: the step-0 state is what the effort rule was calibrated on (`EFFORT_CUTS`, `MECHANICAL_FROM`), and `next_action` and the task-end question read `recent`. `tests/fixtures/effort-scores.json` holds only the recorded scores, not the 60 prompts, so approach 3 (re-run A1-A5 with shorter states) cannot run from this repository; the prompts would have to be recovered or a new prompt set measured. Trimming `recent` for the task end (approach 1) saves at most ~0.5 s on a rare path (high context fill) without an accuracy measurement either.
+- No change is free: the step-0 state is what the effort rule was calibrated on (`EFFORT_CUTS`, `MECHANICAL_FROM`), and `next_action` and the task-end question read `recent`. `claude-tests/fixtures/effort-scores.ts` holds only the recorded scores, not the 60 prompts, so approach 3 (re-run A1-A5 with shorter states) cannot run from this repository; the prompts would have to be recovered or a new prompt set measured. Trimming `recent` for the task end (approach 1) saves at most ~0.5 s on a rare path (high context fill) without an accuracy measurement either.
 - Decision needed (user, or a decision agent with the prompt set): whether to accept an unmeasured accuracy risk for ~0.16 ms per byte, or to close F02 as a measurement record. Without the calibration prompts the recommendation is to leave the states as they are.
 
 ## Problem
@@ -33,7 +33,7 @@ The step-k measurement (removed in 0.12.0) added one such request per main-loop 
 
 ## Evidence
 
-Proven, real System One through jev-api 0.3.2's built hook with the batch inputs jevfort 0.10.1's built hooks produced (3-5 runs each; tables in the evaluation). Tiny `noul` 45.7 ms; done check 0.6 / 3.1 / 9.7 KB state: 149 / 659 / 1706 ms; a second question in the same batch adds ~100 ms (done + task end 762 ms vs 659 ms). Same endpoint speed as the jev-api evaluation of 2026-11-13 (batch of one short score 146 ms then). Estimated: the accuracy cost of shorter clips (not measured; the effort calibration of 0.9.0, `tests/fixtures/effort-scores.json`, was measured with the states as they are).
+Proven, real System One through jev-api 0.3.2's built hook with the batch inputs jevfort 0.10.1's built hooks produced (3-5 runs each; tables in the evaluation). Tiny `noul` 45.7 ms; done check 0.6 / 3.1 / 9.7 KB state: 149 / 659 / 1706 ms; a second question in the same batch adds ~100 ms (done + task end 762 ms vs 659 ms). Same endpoint speed as the jev-api evaluation of 2026-11-13 (batch of one short score 146 ms then). Estimated: the accuracy cost of shorter clips (not measured; the effort calibration of 0.9.0, `claude-tests/fixtures/effort-scores.ts`, was measured with the states as they are).
 
 ## Code locations
 

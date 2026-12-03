@@ -1,8 +1,10 @@
-// What the fake Jev of jevfort answers, shared by tests/support/kit.ts (vitest, claude-engine-vitest) and
-// register.test.ts (`claude plugin test`). No imports: `claude plugin test` runs it from a temp copy without node_modules.
+// What the fake Jev of jevfort answers, shared by kit.ts and the test files (vitest and `claude plugin test`). No imports: `claude plugin test` runs it from a temp copy without node_modules.
 
-/** jev-api's request tool, the name jevfort asks Jev through (equals `JEV_REQUEST` of src/hooks/jev.ts; tests/jev.test.ts would fail on drift of the source). */
-export const REQUEST_TOOL = "mcp__jev-api__request";
+/** The prefix of every jev-api tool name (equals `JEV_TOOL_PREFIX` of src/hooks/jev.ts; tests/pure.test.ts fails on drift of the source). */
+export const TOOL_PREFIX = "mcp__jev-api__";
+
+/** jev-api's request tool, the name jevfort asks Jev through (equals `JEV_REQUEST` of src/hooks/jev.ts; tests/pure.test.ts fails on drift of the source). */
+export const REQUEST_TOOL = TOOL_PREFIX + "request";
 
 /**
  * The id of a request question by its instructions (the start of each question jevfort asks).

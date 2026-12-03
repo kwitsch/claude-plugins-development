@@ -43,7 +43,7 @@ Measured with a `score` question of `mcp__jev-api__request` and fixed deltas (on
 | Read of a one-line file                           | 0.33     | 0.60     |
 | Edit that renames a function                      | 0.89     | 0.78     |
 
-The new text asks for the difficulty of the work that follows the delta, not of the last tool call. Hard deltas now clear 1.05, trivial ones stay under it; the margin is small (1.15 against 1.05) and measured once, so the cuts for steps may still need their own calibration (`tests/fixtures/effort-scores.json` holds step 0 only). Open: no live run after the change, and no case with a delta between the two groups (a small edit with a clear instruction).
+The new text asks for the difficulty of the work that follows the delta, not of the last tool call. Hard deltas now clear 1.05, trivial ones stay under it; the margin is small (1.15 against 1.05) and measured once, so the cuts for steps may still need their own calibration (`claude-tests/fixtures/effort-scores.ts` holds step 0 only). Open: no live run after the change, and no case with a delta between the two groups (a small edit with a clear instruction).
 
 ### Step cuts (0.13.1)
 

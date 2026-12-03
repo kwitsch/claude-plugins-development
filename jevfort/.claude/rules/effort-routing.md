@@ -2,9 +2,9 @@
 paths:
   - "src/hooks/policy.ts"
   - "src/hooks/candidates.ts"
-  - "tests/policy.test.ts"
-  - "tests/candidates.test.ts"
-  - "tests/effort-fixture.test.ts"
+  - "claude-tests/policy.test.ts"
+  - "claude-tests/candidates.test.ts"
+  - "claude-tests/effort-fixture.test.ts"
 ---
 
 # Effort estimate
@@ -12,7 +12,7 @@ paths:
 - `estimateEffort` (`policy.ts`) is the single effort rule of step 0 and step effort; its two questions go out with the
   other step-0 questions in the same request call. Upstream's difficulty->effort mapping and its difficulty question are
   gone.
-- Rule, calibrated on `tests/fixtures/effort-scores.json` (numbers in the `MECHANICAL_FROM`/`EFFORT_CUTS` comments,
+- Rule, calibrated on `claude-tests/fixtures/effort-scores.ts` (numbers in the `MECHANICAL_FROM`/`EFFORT_CUTS` comments,
   history in `development/wiki/plugins/jevfort/evaluations/EVALUATION-2026-11-15-live-notes.md`): p >= `MECHANICAL_FROM` gives `minEffort`; a missing or
   non-finite score gives the unclamped `defaultEffort`; otherwise `effortLevel(score)`, rounded and clamped.
 - The score's confidence is NOT checked: the discarded scores were as accurate as the kept ones, and a threshold
@@ -20,7 +20,7 @@ paths:
 - No model bias (never validated, it shifted the calibrated cuts per model): the same score gives every model the same
   level, and `estimateEffort` never reads `EstimateBounds.model`. The cuts are for `d1-3b` and were not re-measured for
   jev-api's Haiku fallback, which jev-api calibrates toward Jev on its side (`jev-api/.claude/rules/haiku-fallback.md`).
-- `tests/effort-fixture.test.ts` pins the acceptance numbers (A1 to A5).
+- `claude-tests/effort-fixture.test.ts` pins the acceptance numbers (A1 to A5).
 - Opus/Sonnet sessions are estimated every turn; Haiku/Fable sessions only on each loop's first turn, whose estimate is
   then held while the session effort is unchanged. A model switch starts a new first turn.
 - With `stepEffort` (default off) Opus/Sonnet steps k > 0 add `stepEffortQuestion` to the step's Jev request (delta since
