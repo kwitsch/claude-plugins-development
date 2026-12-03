@@ -122,9 +122,9 @@ Print one line `Review level: <level> (size <X>)`.
 
 `ToolSearch(query: "select:mcp__taskflow__get-environment")`, then call
 `mcp__taskflow__get-environment` with no input. Its result is one JSON
-object of five booleans, `jevApi`, `graphmind`, `ponytail`, `coderabbit` and
-`chisle`; that object is `ENV`. Tool missing, a refusal, or text that is
-not such an object → `ENV` = all five `false`, and note "get-environment
+object of six booleans, `jevApi`, `graphmind`, `ponytail`, `coderabbit`,
+`chisle` and one more flag this skill ignores; that object is `ENV`. Tool missing, a refusal, or text that is
+not such an object → `ENV` = all six `false`, and note "get-environment
 unavailable: only the code-review job runs" for the report. Print one line:
 
 `Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>`

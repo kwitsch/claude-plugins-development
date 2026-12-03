@@ -4,7 +4,7 @@
  * optional helpers review-task can use, and `check-file` (`mcp__taskflow__check-file`), which reports metadata of one
  * file for the pipeline's file checks. size-task input: the task text and optional subsystem lines; output: the size
  * letter (`S`, `M`, `L`, `XL`) first, then where it came from. get-environment: no input; output: one JSON object of
- * the five booleans `jevApi`, `graphmind`, `ponytail`, `coderabbit`, `chisle`. check-file input: an absolute `path` and
+ * the six booleans `jevApi`, `graphmind`, `ponytail`, `coderabbit`, `chisle`, `advisor`. check-file input: an absolute `path` and
  * optional `lenses`; output: one JSON object `{exists, bytes, lensHeaders, lensFooters}`: existence, size and lens names
  * taken from the file (any absolute path), no other file content.
  *
@@ -29,7 +29,7 @@
 
 import { lensLines, MAX_READ_BYTES, parseCheckInput } from "./check-file.js";
 import type { FileCheck } from "./check-file.js";
-import { binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, compactionMark, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.js";
+import { advisorConfigured, binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, compactionMark, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.js";
 import type { Environment } from "./environment.js";
 import { FALLBACK_MODEL, MIN_PROBABILITY, MODEL_SYSTEM, modelPrompt, parseInput, QUESTION, readAnswer, readModelSize, textOf } from "./size.js";
 import type { Pick, Size } from "./size.js";
@@ -86,7 +86,7 @@ const SPEC: ToolSpec = {
 /** What `$.tool.register` gets for the environment tool: deferred, no input. */
 const ENV_SPEC: ToolSpec = {
   name: ENV_TOOL,
-  description: "Reports which optional helpers this session can use: jev-api request, graphmind (tool listed and this checkout registered), the ponytail and chisle plugins (their review skills), and the CodeRabbit CLI with review allowance left. No input. Answers one JSON object of booleans, cached per session, working directory, compaction and tool listing.",
+  description: "Reports which optional helpers this session can use: jev-api request, graphmind (tool listed and this checkout registered), the ponytail and chisle plugins (their review skills), the CodeRabbit CLI with review allowance left, and the advisor (an `advisorModel` in the settings). No input. Answers one JSON object of booleans, cached per session, working directory, compaction and tool listing.",
   isDeferred: true,
   inputSchema: { type: "object", properties: {}, required: [] },
 };
@@ -413,7 +413,7 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
   const k = await cacheKey($);
   if (k !== undefined && k.key === cache.key && cache.json !== undefined) return { result: cache.json };
   const none: Listed = { jevApi: false, graphmind: false };
-  const off = { ponytail: false, chisle: false };
+  const off = { ponytail: false, chisle: false, advisor: false };
   // Closed once the probes are settled or the call is abandoned: a probe that outlives its bound must not spawn.
   let open = true;
   const live = (): boolean => open && !next.signal.aborted;
@@ -422,7 +422,7 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
       ? Promise.resolve<Probed<Listed>>({ value: k.listed, complete: true })
       // An async wrapper, so a synchronous throw of `$.tool.list` becomes a rejection that `probe` turns into `none`.
       : probe($, (async () => listedTools((await $.tool.list()).map((t) => t.name)))(), none),
-    probe($, settingsTexts($, k?.cwd).then((t) => ({ ponytail: pluginEnabled(t, "ponytail"), chisle: pluginEnabled(t, "chisle") })), off),
+    probe($, settingsTexts($, k?.cwd).then((t) => ({ ponytail: pluginEnabled(t, "ponytail"), chisle: pluginEnabled(t, "chisle"), advisor: advisorConfigured(t) })), off),
     probe($, coderabbitReady($, live), false),
     // The which result is irrelevant when graphmind's search tool is not listed: spawn nothing.
     k !== undefined && !k.listed.graphmind
@@ -437,6 +437,7 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
     ponytail: plugins.value.ponytail,
     coderabbit: coderabbit.value,
     chisle: plugins.value.chisle,
+    advisor: plugins.value.advisor,
   };
   const json = JSON.stringify(env);
   // A fallback answer is never cached: the next call probes again.

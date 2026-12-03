@@ -1,7 +1,7 @@
 // Unit tests of src/hooks/environment.ts: the pure rules behind the get-environment tool.
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, COMPACTION_PREFIX, compactionMark, listedTools, pluginEnabled, TOOL_NAMES } from "../src/hooks/environment.ts";
+import { advisorConfigured, binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, COMPACTION_PREFIX, compactionMark, listedTools, pluginEnabled, TOOL_NAMES } from "../src/hooks/environment.ts";
 import type { SessionMessage } from "../src/hooks/types.ts";
 
 /** The captured, redacted output of `coderabbit usage --agent`. */
@@ -22,6 +22,17 @@ describe("listedTools", () => {
   test("TOOL_NAMES are the names the existing probes use, without the advisor", () => {
     expect(TOOL_NAMES).toEqual({ jevApi: "mcp__jev-api__request", graphmind: "mcp__graphmind__gm_search" });
   });
+});
+
+describe("advisorConfigured", () => {
+  const rows: [string, (string | undefined)[], boolean][] = [
+    ["a non-empty advisorModel", ["{\"advisorModel\":\"fable\"}"], true],
+    ["an empty advisorModel", ["{\"advisorModel\":\"\"}"], false],
+    ["a non-string advisorModel", ["{\"advisorModel\":true}"], false],
+    ["malformed first scope, set in the next", ["{", "{\"advisorModel\":\"opus\"}"], true],
+    ["missing files and no key", [undefined, "{}"], false],
+  ];
+  for (const [name, texts, want] of rows) test(name, () => expect(advisorConfigured(texts)).toBe(want));
 });
 
 describe("pluginEnabled", () => {

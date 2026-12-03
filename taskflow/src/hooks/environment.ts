@@ -20,6 +20,8 @@ export type Environment = {
   coderabbit: boolean;
   /** The chisle plugin (its `chisle-review` skill) is enabled in the settings. */
   chisle: boolean;
+  /** An advisor model is set (`advisorModel`) in the settings, so the model-side `advisor` tool is expected. */
+  advisor: boolean;
 };
 
 /** The tool names whose presence in the tool list sets a flag (the names the existing probes use). */
@@ -57,6 +59,27 @@ export function pluginEnabled(settingsTexts: (string | undefined)[], plugin: str
     if (typeof enabled !== "object" || enabled === null) continue;
     const entries = Object.entries(enabled).filter(([k]) => k.startsWith(`${plugin}@`));
     if (entries.length > 0) return entries.some(([, v]) => v === true);
+  }
+  return false;
+}
+
+/**
+ * Whether an advisor model is configured: the first settings text (most specific first) that parses and has a
+ * non-empty string `advisorModel` enables. `$.tool.list()` never lists the model-side `advisor` tool, so the setting
+ * stands in; a wrong `true` is harmless because decide falls back to the decider agent when the advisor call fails.
+ *
+ * @param settingsTexts - The settings files' texts, most specific first; `undefined` for a missing file.
+ * @returns True when an advisor model is set.
+ */
+export function advisorConfigured(settingsTexts: (string | undefined)[]): boolean {
+  for (const text of settingsTexts) {
+    if (text === undefined) continue;
+    try {
+      const model = (JSON.parse(text) as { advisorModel?: unknown } | null)?.advisorModel;
+      if (typeof model === "string" && model !== "") return true;
+    } catch {
+      continue; // malformed: next scope
+    }
   }
   return false;
 }

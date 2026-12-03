@@ -662,11 +662,11 @@ describe("review-task skill", () => {
   });
 
   test("review-task parses --size and --spec, sizes itself, maps size to level, reads the environment and runs the stage workflow by name", () => {
-    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>", "object of five booleans, `jevApi`, `graphmind`, `ponytail`, `coderabbit` and", "all five `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
+    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>", "object of six booleans, `jevApi`, `graphmind`, `ponytail`, `coderabbit`,", "all six `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
     expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes", "advisor"]);
     expectLacks(`${REVIEW_TASK}/workflows/review.md`, ["advisor"]);
     expectLacks(`${WORKFLOWS}/review-task-stages.workflow.js`, ["advisor"]);
-    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of five booleans: `jevApi` (jev-api's `request` tool is listed), `graphmind`"]);
+    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of six booleans: `jevApi` (jev-api's `request` tool is listed), `graphmind`"]);
     const size = read(F).indexOf("then the `--size=<v>` token");
     expect(size).toBeGreaterThan(-1);
     expect(size).toBeLessThan(read(F).indexOf("then the `--spec=<path>` token"));
@@ -1143,7 +1143,7 @@ describe("build-task delivery scripts", () => {
     expectHas(WF_RULE, ["build-task-design.workflow.js", "assets/skills/design-task/SKILL.md", "size agent"]);
     expectLacks(WF_RULE, ["build-task-explore", "has no inline prompt and no `NO_NARRATION` constant", "six `build-task-*.workflow.js`"]);
     expectLacks(DEV_NOTES, ["build-task-explore", "Six scripts"]);
-    expectLacks(`${PLUGIN}/README.md`, ["build-task-explore", "six"]);
+    expectLacks(`${PLUGIN}/README.md`, ["build-task-explore", "six build-task"]);
     expectLacks(WF_RULE, ["CLASSIFY_SCHEMA", "simple → sonnet", "hardest", "agents/planner.md", "`LEVEL`", "changes-review", "build-task-review", "ponytailReview", "fix-applier", "review-finder"]);
     expectHas(`${PLUGIN}/README.md`, ["plan.workflow.js", "implement.workflow.js", "ship.workflow.js", "planner.md", "ci-fixer.md"]);
     expectLacks(`${PLUGIN}/README.md`, ["references/"]);
@@ -1236,7 +1236,7 @@ describe("review-task wiki page", () => {
       "- Live check of 3.5.6:",
     ]);
     expectLacks(PAGE, ["Candidate: drop the key, or detect the advisor another way.", "Candidate: tighten the fixer's output contract"]);
-    expectHas("development/wiki/plugins/taskflow/design/decide.md", ["get-environment has no `advisor` key since 3.5.6"]);
+    expectHas("development/wiki/plugins/taskflow/design/decide.md", ["get-environment has an `advisor` key again since 3.7.0"]);
     expectHas("development/wiki/facts/mods-engine-tools.md", ["taskflow 3.5.6 dropped the key"]);
     expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.6: review commit check, ponytail skip, branch-keyed test evidence, get-environment without advisor"]);
   });

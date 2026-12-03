@@ -136,7 +136,7 @@ function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } = {}) {
 const size = async ($: Runner, input: Record<string, unknown> = { task: "Fix a typo in the README." }) => (await $.tool.call({ tool: SIZE_TASK, ...input })) as { result?: string; deny?: string };
 const environment = async ($: Runner) => (await $.tool.call({ tool: GET_ENVIRONMENT })) as { result?: string; deny?: string };
 const flags = (r: { result?: string }) => JSON.parse(r.result ?? "null") as Record<string, unknown>;
-const ALL_FALSE = { jevApi: false, graphmind: false, ponytail: false, coderabbit: false, chisle: false };
+const ALL_FALSE = { jevApi: false, graphmind: false, ponytail: false, coderabbit: false, chisle: false, advisor: false };
 /** graphmind's search tool, the listing half of the graphmind flag. */
 const GM_SEARCH = "mcp__graphmind__gm_search";
 /** A graphmind binary on the default PATH. */
@@ -238,13 +238,13 @@ test("a refused registration is retried once at once, then backs off instead of 
   expect(attempts).toBe(2);
 });
 
-test("get-environment in an empty world answers exactly the five keys, all false", async ($, on) => {
+test("get-environment in an empty world answers exactly the six keys, all false", async ($, on) => {
   setup(on);
   await $.session.start(START);
   const r = await environment($);
   expect(r.deny).toBeUndefined();
   expect(flags(r)).toEqual(ALL_FALSE);
-  expect(Object.keys(flags(r))).toEqual(["jevApi", "graphmind", "ponytail", "coderabbit", "chisle"]);
+  expect(Object.keys(flags(r))).toEqual(["jevApi", "graphmind", "ponytail", "coderabbit", "chisle", "advisor"]);
 });
 
 test("a get-environment call before session.start registers only that tool and answers", async ($, on) => {
@@ -329,6 +329,21 @@ for (const [name, files, want] of CHISLE_ROWS) {
     setup(on, { world: { files } });
     await $.session.start(START);
     expect(flags(await environment($))).toEqual({ ...ALL_FALSE, chisle: want });
+  });
+}
+
+/** Settings scopes and whether an advisor model counts as configured in them. */
+const ADVISOR_ROWS: [string, Record<string, string>, boolean][] = [
+  ["set in the user settings", { "/home/u/.claude/settings.json": JSON.stringify({ advisorModel: "fable" }) }, true],
+  ["set in the project settings", { "/proj/.claude/settings.json": JSON.stringify({ advisorModel: "opus" }) }, true],
+  ["empty string", { "/proj/.claude/settings.json": JSON.stringify({ advisorModel: "" }) }, false],
+  ["absent from every scope", {}, false],
+];
+for (const [name, files, want] of ADVISOR_ROWS) {
+  test(`get-environment: advisor ${name}`, async ($, on) => {
+    setup(on, { world: { files } });
+    await $.session.start(START);
+    expect(flags(await environment($))).toEqual({ ...ALL_FALSE, advisor: want });
   });
 }
 

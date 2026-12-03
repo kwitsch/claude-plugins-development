@@ -420,3 +420,10 @@ Source: taskflow 3.6.1, branch feature/no-result-line-continue-turn.
 - Behaviour change: build-task, design-task, plan-task and decide call get-environment instead of their own ToolSearch/`graphmind which` probes; review-task runs a chisle-review job when chisle is enabled.
 
 Source: taskflow 3.7.0, branch feature/env-cache-chisle.
+
+## [2026-12-03] ingest | taskflow 3.7.0: get-environment reports the advisor from advisorModel
+
+- `plugins/taskflow/design/decide.md`: the `advisor` key is back, read from a non-empty `advisorModel` in the settings (`$.tool.list()` never lists the advisor); decide asks the advisor only when it is true and falls back to the decider agent when the call fails.
+- Behaviour change: get-environment answers six keys (`advisor` last); decide step 4 reads it instead of checking its own tool list.
+
+Source: taskflow 3.7.0, branch feature/env-cache-chisle, user remark that the advisor is optional too.
