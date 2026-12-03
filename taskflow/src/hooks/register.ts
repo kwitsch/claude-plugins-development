@@ -275,10 +275,11 @@ function bounded<T>($: Engine, p: Promise<T>, fallback: T): Promise<T> {
  * then the user settings (`CLAUDE_CONFIG_DIR`, else `~/.claude`). Read once per call for every plugin flag.
  *
  * @param $ - The engine.
+ * @param knownCwd - The cwd the cache key was read with; read again only when absent.
  * @returns One text per file, `undefined` for a missing or unreadable one.
  */
-async function settingsTexts($: Engine): Promise<(string | undefined)[]> {
-  const [cwd, home, configDir] = await Promise.all([$.session.cwd(), $.env.get("HOME"), $.env.get("CLAUDE_CONFIG_DIR")]);
+async function settingsTexts($: Engine, knownCwd?: string): Promise<(string | undefined)[]> {
+  const [cwd, home, configDir] = await Promise.all([knownCwd ?? $.session.cwd(), $.env.get("HOME"), $.env.get("CLAUDE_CONFIG_DIR")]);
   const userDir = configDir || (home ? `${home}/.claude` : "");
   // shortcut: session cwd only, not its git root, and no --plugin-dir plugins; widen when a run misses an enabled ponytail or chisle
   const paths = [`${cwd}/.claude/settings.local.json`, `${cwd}/.claude/settings.json`, ...(userDir ? [`${userDir}/settings.json`] : [])];
@@ -324,12 +325,13 @@ async function coderabbitReady($: Engine, live: () => boolean): Promise<boolean>
  *
  * @param $ - The engine.
  * @param live - Whether the hook is still answering; nothing is spawned once it is false (an out-of-frame run is not permission-checked).
+ * @param knownCwd - The cwd the cache key was read with; read again only when absent.
  * @returns True on exit 0; no binary, or a hook that has answered, means false and nothing runs.
  */
-async function graphmindRegistered($: Engine, live: () => boolean): Promise<boolean> {
+async function graphmindRegistered($: Engine, live: () => boolean, knownCwd?: string): Promise<boolean> {
   const bin = await findBinary($, "graphmind");
   if (bin === undefined) return false;
-  const cwd = await $.session.cwd();
+  const cwd = knownCwd ?? await $.session.cwd();
   if (!live()) return false;
   return (await $.process.run([bin, "which"], { cwd, timeoutMs: PROBE_MS })).exitCode === 0;
 }
@@ -343,6 +345,8 @@ type KeyRead = {
   key: string;
   /** The listing flags, reused as the tool-list probe. */
   listed: Listed;
+  /** The cwd in the key; the probes use it so an answer is never cached under another directory's key. */
+  cwd: string;
 };
 
 /**
@@ -357,7 +361,7 @@ async function cacheKey($: Engine): Promise<KeyRead | undefined> {
   const read = (async (): Promise<KeyRead> => {
     const [id, cwd, rows, tools] = await Promise.all([$.session.id(), $.session.cwd(), $.session.messages({}), $.tool.list()]);
     const listed = listedTools(tools.map((t) => t.name));
-    return { key: [id, cwd, compactionMark(rows), listed.jevApi, listed.graphmind].join("\n"), listed };
+    return { key: [id, cwd, compactionMark(rows), listed.jevApi, listed.graphmind].join("\n"), listed, cwd };
   })();
   return within($, CACHE_KEY_MS, read, undefined).catch(() => undefined);
 }
@@ -418,12 +422,12 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
       ? Promise.resolve<Probed<Listed>>({ value: k.listed, complete: true })
       // An async wrapper, so a synchronous throw of `$.tool.list` becomes a rejection that `probe` turns into `none`.
       : probe($, (async () => listedTools((await $.tool.list()).map((t) => t.name)))(), none),
-    probe($, settingsTexts($).then((t) => ({ ponytail: pluginEnabled(t, "ponytail"), chisle: pluginEnabled(t, "chisle") })), off),
+    probe($, settingsTexts($, k?.cwd).then((t) => ({ ponytail: pluginEnabled(t, "ponytail"), chisle: pluginEnabled(t, "chisle") })), off),
     probe($, coderabbitReady($, live), false),
     // The which result is irrelevant when graphmind's search tool is not listed: spawn nothing.
     k !== undefined && !k.listed.graphmind
       ? Promise.resolve<Probed<boolean>>({ value: false, complete: true })
-      : probe($, graphmindRegistered($, live), false),
+      : probe($, graphmindRegistered($, live, k?.cwd), false),
   ]);
   open = false;
   if (next.signal.aborted) return { deny: `${ENV_TOOL}: the call was abandoned` };
