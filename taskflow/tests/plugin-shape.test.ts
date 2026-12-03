@@ -292,7 +292,7 @@ describe("build-task skill", () => {
   });
 
   test("build-task SKILL.md runs implement and ship by name, design, spec and plan through their skills, and reviews with review-task", () => {
-    expectHas(F, ["Never use `scriptPath`", "taskflow:build-task-<name>", "build-task-design", "build-task-spec", "args global is undefined", "select:mcp__jev-api__request", "The skill never Reads these files", "EXPLORE_PATH", "SIZE", "build-task-plan", "build-task-implement", "build-task-ship", "IMPLEMENT_PATH", "REVIEW_PATH", "PR_BODY_PATH", "implement-<slug>.json", "review-<slug>.json", "pr-body-<slug>.md", "Review level: <level> (size <X>)", "taskflow:review-task", "--size=<SIZE>", "except `REVIEW_PATH`, which the skill writes itself in step 4.3", "taskflow:spec-task", "taskflow:plan-task", "build-task-plan`", "taskflow:design-task", "[design-task](../design-task/SKILL.md)"]);
+    expectHas(F, ["Never use `scriptPath`", "taskflow:build-task-<name>", "build-task-design", "build-task-spec", "args global is undefined", "select:mcp__taskflow__get-environment", "The skill never Reads these files", "EXPLORE_PATH", "SIZE", "build-task-plan", "build-task-implement", "build-task-ship", "IMPLEMENT_PATH", "REVIEW_PATH", "PR_BODY_PATH", "implement-<slug>.json", "review-<slug>.json", "pr-body-<slug>.md", "Review level: <level> (size <X>)", "taskflow:review-task", "--size=<SIZE>", "except `REVIEW_PATH`, which the skill writes itself in step 4.3", "taskflow:spec-task", "taskflow:plan-task", "build-task-plan`", "taskflow:design-task", "[design-task](../design-task/SKILL.md)"]);
     expect(read(F)).toMatch(/^allowed-tools:.*"Skill"/m);
     expectLacks(F, ["design-to-spec", "difficulty", "spec-driven-delivery", "SHIP: false", "invoke by name", "build-task-review", "escalatedToUser", "ponytailReview", "workflows/review.md", "build-task-explore", "mcp__taskflow__size-task", "Size: <result>", "RESUME", "USER_INPUT", "user_input_required", "workflows/explore.md", "workflows/design.md"]);
     expect((read(F).match(/\n/g) ?? []).length).toBeLessThan(500);
@@ -731,7 +731,7 @@ describe("decide skill", () => {
 describe("spec-task and plan-task skills", () => {
   const SKILLS = [
     { name: "spec-task", input: "draft", dir: SPEC_TASK, ref: SPEC_REF, script: "taskflow:build-task-spec", extra: ["`reviewed` = `REVIEWED`", "\"id\": \"intent\"", "Does this spec match the approved design?", "draft-"] },
-    { name: "plan-task", input: "spec", dir: PLAN_TASK, ref: PLAN_REF, script: "taskflow:build-task-plan", extra: ["Hand-over values: `path` = `OUTPUT_PATH`", "graphmind which", "select:mcp__graphmind__gm_search", "select:mcp__jev-api__request", "git rev-parse --show-toplevel", "Does this plan implement the approved spec?", "spec-"] },
+    { name: "plan-task", input: "spec", dir: PLAN_TASK, ref: PLAN_REF, script: "taskflow:build-task-plan", extra: ["Hand-over values: `path` = `OUTPUT_PATH`", "select:mcp__taskflow__get-environment", "ENV.graphmind === true", "ENV.jevApi === true", "git rev-parse --show-toplevel", "Does this plan implement the approved spec?", "spec-"] },
   ];
   for (const s of SKILLS) {
     const F = `${s.dir}/SKILL.md`;
@@ -763,7 +763,7 @@ describe("design-task skill", () => {
     expect(read(F)).toMatch(/^name: design-task$/m);
     expect(read(F)).toMatch(/^argument-hint: "\[--headless\] <task prompt>"$/m);
     for (const t of ["Read", "Bash", "Workflow", "ToolSearch", "Skill", "Agent"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
-    expectHas(F, ["taskflow:build-task-design", "args global is undefined", "Never use `scriptPath`", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "context: whyItMatters", "Re-run explore", "Retry the design", "Run another design round", "subagent_type: \"taskflow:designer\"", "There is no StructuredOutput tool in this run", "<openQuestions", "DECISIONS_SO_FAR", "\"id\": \"intent\"", "\"Yes — proceed\", \"No — needs changes\"", "\"id\": \"changes\"", "headless design did not converge after 3 re-runs", "headless intent check rejected the design without corrections", "Print no `RESULT:` line and no JSON", "is not the end of the turn", "Hand-over values:", "design-task: missing task prompt", "Size: <sizeLine>", "`Decided ...`", "workflows/design.md", "graphmind which", "select:mcp__graphmind__gm_search", "explore-<slug>.md", "draft-<slug>.md"]);
+    expectHas(F, ["taskflow:build-task-design", "args global is undefined", "Never use `scriptPath`", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "context: whyItMatters", "Re-run explore", "Retry the design", "Run another design round", "subagent_type: \"taskflow:designer\"", "There is no StructuredOutput tool in this run", "<openQuestions", "DECISIONS_SO_FAR", "\"id\": \"intent\"", "\"Yes — proceed\", \"No — needs changes\"", "\"id\": \"changes\"", "headless design did not converge after 3 re-runs", "headless intent check rejected the design without corrections", "Print no `RESULT:` line and no JSON", "is not the end of the turn", "Hand-over values:", "design-task: missing task prompt", "Size: <sizeLine>", "`Decided ...`", "workflows/design.md", "select:mcp__taskflow__get-environment", "ENV.graphmind === true", "explore-<slug>.md", "draft-<slug>.md"]);
     expectLacks(F, ["!`", "context: fork", "disable-model-invocation", "--size="]);
     // AskUserQuestion appears only in the never-call sentence
     for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) expect(l).toMatch(/never call `AskUserQuestion` directly/);
@@ -975,8 +975,8 @@ describe("graphmind", () => {
     expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["GRAPHMIND_AVAILABLE", "mcp__graphmind__gm_search", "project: \"${REPO}\"", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH"]);
   });
 
-  test("build-task probes graphmind once and threads it to both workflows", () => {
-    expectHas(`${SKILL}/SKILL.md`, ["select:mcp__graphmind__gm_search", "graphmind which", "GRAPHMIND_AVAILABLE, REPO_PATH}"]);
+  test("build-task reads graphmind from get-environment once and threads it to both workflows", () => {
+    expectHas(`${SKILL}/SKILL.md`, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "GRAPHMIND_AVAILABLE, REPO_PATH}"]);
   });
 
   test("reference docs document GRAPHMIND_AVAILABLE and REPO_PATH for the design script and the plan script", () => {
@@ -1145,7 +1145,7 @@ describe("build-task delivery scripts", () => {
   test("tool hints: scripts append graphmind/jev-api hints only when the skill detected the tool", () => {
     for (const n of ["design", "implement", "ship"]) expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["const gmHint = (purpose, project) =>", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH"]);
     for (const n of ["plan", "ship"]) expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["A.JEV_AVAILABLE === true", "mcp__jev-api__request"]);
-    expectHas(`${SKILL}/SKILL.md`, ["JEV_AVAILABLE = true"]);
+    expectHas(`${SKILL}/SKILL.md`, ["JEV_AVAILABLE = ENV.jevApi === true"]);
   });
 });
 
@@ -1802,5 +1802,16 @@ describe("verification gate: wiki and developer notes (taskflow 3.6.0)", () => {
   test("CLAUDE.md and the workflow rule name the verification gate, MODELS.gate and the strict baseline", () => {
     expectHas(DEV_NOTES, ["implementer/reviewer/fixer, verification gate, result-file scribe"]);
     expectHas(WF_RULE, ["`MODELS.gate`", "per-task implementer/reviewer/fixer, verification gate, result-file scribe", "The implementer, reviewer, fixer and verification gate prompts", "(../../../development/wiki/plugins/taskflow/design/verification-gate.md)", "never add an allow-list", "## Verification gate (`build-task-implement.workflow.js`)"]);
+  });
+});
+
+describe("get-environment as the one availability probe (taskflow 3.7.0)", () => {
+  test("build-task, design-task and plan-task read graphmind and jev-api from get-environment, never with their own probes", () => {
+    for (const f of [`${SKILL}/SKILL.md`, `${DESIGN_TASK}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) {
+      expect(read(f), f).toMatch(/^allowed-tools:.*"mcp__taskflow__get-environment"/m);
+      expectHas(f, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "not a JSON object"]);
+      expectLacks(f, ["graphmind which", "select:mcp__jev-api__request", "select:mcp__graphmind__gm_search\")"]);
+    }
+    for (const f of [`${SKILL}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) expectHas(f, ["ENV.jevApi === true"]);
   });
 });
