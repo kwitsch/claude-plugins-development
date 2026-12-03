@@ -294,15 +294,12 @@ Survey the repository just enough to answer:
    (name: a short lens name of a few words, used as the job label and section
    header; focus: one line on what to find there). For a single-subsystem
    task, return exactly one subsystem covering the whole task.
-Do not design anything. Structured output only.`;
+Do not design anything. Structured output only.${gmHint("to survey the repository's modules", JSON.stringify(REPO))}`;
 
-  const scout = await agent(scoutPrompt, {
-    label: "scout",
-    phase: "Scout",
-    schema: SCOUT_SCHEMA,
-    model: MODELS.scout,
-    agentType: "Explore",
-  });
+  // Under graphmind the scout runs as a default subagent (like the graphmind explorers) so it can load the graphmind
+  // tools; its prompt keeps it read-only. Without graphmind it stays on the built-in read-only Explore agent.
+  const scoutOpts = { label: "scout", phase: "Scout", schema: SCOUT_SCHEMA, model: MODELS.scout };
+  const scout = await agent(scoutPrompt, USE_GRAPHMIND ? scoutOpts : { ...scoutOpts, agentType: "Explore" });
   if (!scout) return { stage: "Scout", error: "scout returned no result" };
 
   // Dedup WITHIN this single scout response (trim+lowercase exact-match key) — a

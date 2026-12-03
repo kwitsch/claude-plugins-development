@@ -1823,3 +1823,26 @@ describe("get-environment as the one availability probe (taskflow 3.7.0)", () =>
     for (const f of [`${SKILL}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) expectHas(f, ["ENV.jevApi === true"]);
   });
 });
+
+describe("graphmind for pr-author and the design scout (taskflow 3.7.0)", () => {
+  test("pr-author holds ToolSearch and the graphmind tools; both pr-author prompts append the flag-gated hint without NO_NARRATION", () => {
+    expectHas(`${AGENTS}/pr-author.md`, ["tools: [\"Read\", \"Write\", \"Grep\", \"Glob\", \"Bash\", \"ToolSearch\", \"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"]"]);
+    const SHIP = `${WORKFLOWS}/build-task-ship.workflow.js`;
+    const src = read(SHIP);
+    expect(src.split("gmHint(\"to look up the changed symbols the PR body describes\", JSON.stringify(REPO))").length - 1).toBe(2);
+    const pr = src.slice(src.indexOf("const prOpts ="), src.indexOf("if (!prText)"));
+    expect(pr.split("gmHint(").length - 1).toBe(2);
+    expect(pr).not.toContain("NO_NARRATION");
+    expectHas(`${BT_WF}/ship.md`, ["the ci-fixer and the pr-author get a hint to use the graphmind MCP tools"]);
+  });
+
+  test("the scout leaves the Explore agent only under graphmind and then gets the hint", () => {
+    const F = `${WORKFLOWS}/build-task-design.workflow.js`;
+    expectHas(F, [
+      "Do not design anything. Structured output only.${gmHint(\"to survey the repository's modules\", JSON.stringify(REPO))}`;",
+      "const scoutOpts = { label: \"scout\", phase: \"Scout\", schema: SCOUT_SCHEMA, model: MODELS.scout };",
+      "const scout = await agent(scoutPrompt, USE_GRAPHMIND ? scoutOpts : { ...scoutOpts, agentType: \"Explore\" });",
+    ]);
+    expectHas(DESIGN_REF, ["the scout runs as a default subagent with a graphmind hint", "`GRAPHMIND_AVAILABLE` only adds a hint to the designer and design-reviewer prompts"]);
+  });
+});
