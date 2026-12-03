@@ -654,7 +654,7 @@ describe("review-task skill", () => {
   });
 
   test("review-task parses --size and --spec, sizes itself, maps size to level, reads the environment and runs the stage workflow by name", () => {
-    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>", "object of four booleans, `jevApi`, `graphmind`, `ponytail` and", "all four `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
+    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>", "object of five booleans, `jevApi`, `graphmind`, `ponytail`, `coderabbit` and", "all five `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
     expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes", "advisor"]);
     expectLacks(`${REVIEW_TASK}/workflows/review.md`, ["advisor"]);
     expectLacks(`${WORKFLOWS}/review-task-stages.workflow.js`, ["advisor"]);
@@ -1281,12 +1281,12 @@ describe("review-task stage script", () => {
   const F = `${WORKFLOWS}/review-task-stages.workflow.js`;
   const REF = `${REVIEW_TASK}/workflows/review.md`;
   /** The head of every prompt definition; each is followed by `${NO_NARRATION}`. */
-  const PROMPTS = ["simplifyPrompt = () =>", "codeReviewPrompt = () =>", "ponytailPrompt = () =>", "coderabbitPrompt = () =>", "organizePrompt = (raw) =>", "specCheckPrompt = (batch, simplifyCommit) =>", "fixerPrompt = (findings) =>", "rereviewPrompt = (findings, pre) =>"];
+  const PROMPTS = ["simplifyPrompt = () =>", "codeReviewPrompt = () =>", "ponytailPrompt = () =>", "chislePrompt = () =>", "coderabbitPrompt = () =>", "organizePrompt = (raw) =>", "specCheckPrompt = (batch, simplifyCommit) =>", "fixerPrompt = (findings) =>", "rereviewPrompt = (findings, pre) =>"];
 
   test("parses as an async function body; meta, args guards, MODELS aliases, the four phases and the jobs", () => {
     expect(nonEmpty(F)).toBe(true);
     expect(() => parsesAsAsyncBody(read(F))).not.toThrow();
-    expectHas(F, ["export const meta = {", "name: \"review-task-stages\"", "function decodeArgs", "args global is ", "decodeArgs([\"MODE\", \"BASE\", \"BRANCH\", \"LEVEL\", \"ENV\", \"REPO_PATH\"], { SPEC_PATH: \"\", FINDINGS: [] })", "stage: \"args\"", NO_NARRATION_CONST, "simplifier: \"sonnet\"", "codeReviewer: \"opus\"", "ponytail: \"sonnet\"", "coderabbitReviewer: \"haiku\"", "organizer: \"opus\"", "specChecker: \"sonnet\"", "fixer: \"sonnet\"", "rereviewer: \"opus\"", "parallel(", "MODE", "\"simplify\"", "\"code-review\"", "ponytail:ponytail-review", "coderabbit review --agent --committed --base", "agentType: \"taskflow:branch-reviewer\"", "phase(\"Simplify\")", "phase(\"Review\")", "phase(\"Organize\")", "phase(\"Fix\")", "Simplify branch changes", "Apply review fixes", "const MAX_FIX_ROUNDS = 2;", "const SPEC_BATCH = 8;", "report findings only; apply no fix, spend no CodeRabbit credits", "severity: { enum: [\"critical\", \"major\", \"minor\", \"trivial\"] }", "verdict: { enum: [\"fix\", \"dismiss\"] }", "a review job modified the working tree: ", "spec check failed", "simplifySpecConflict", "specFindings", "status: \"complete\""]);
+    expectHas(F, ["export const meta = {", "name: \"review-task-stages\"", "function decodeArgs", "args global is ", "decodeArgs([\"MODE\", \"BASE\", \"BRANCH\", \"LEVEL\", \"ENV\", \"REPO_PATH\"], { SPEC_PATH: \"\", FINDINGS: [] })", "stage: \"args\"", NO_NARRATION_CONST, "simplifier: \"sonnet\"", "codeReviewer: \"opus\"", "ponytail: \"sonnet\"", "chisle: \"sonnet\"", "chisle:chisle-review", "coderabbitReviewer: \"haiku\"", "organizer: \"opus\"", "specChecker: \"sonnet\"", "fixer: \"sonnet\"", "rereviewer: \"opus\"", "parallel(", "MODE", "\"simplify\"", "\"code-review\"", "ponytail:ponytail-review", "coderabbit review --agent --committed --base", "agentType: \"taskflow:branch-reviewer\"", "phase(\"Simplify\")", "phase(\"Review\")", "phase(\"Organize\")", "phase(\"Fix\")", "Simplify branch changes", "Apply review fixes", "const MAX_FIX_ROUNDS = 2;", "const SPEC_BATCH = 8;", "report findings only; apply no fix, spend no CodeRabbit credits", "severity: { enum: [\"critical\", \"major\", \"minor\", \"trivial\"] }", "verdict: { enum: [\"fix\", \"dismiss\"] }", "a review job modified the working tree: ", "spec check failed", "simplifySpecConflict", "specFindings", "status: \"complete\""]);
     for (const p of PROMPTS) expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
     // the only plugin agentType is branch-reviewer: every taskflow:<name> in a workflow needs an agents/<name>.md
     expect([...new Set([...read(F).matchAll(/taskflow:([a-z-]+)/g)].map((m) => m[1]))]).toEqual(["branch-reviewer"]);
@@ -1341,8 +1341,8 @@ describe("review-task stage script", () => {
       "j.source === \"code-review\" ? codeReview(j.prompt)",
       "Final message: ONE JSON object and nothing else",
     ]);
-    // the completion-only rule sits in the simplify, ponytail and code-review prompts
-    expect([...read(F).matchAll(/Skill execution completed/g)].length).toBeGreaterThanOrEqual(3);
+    // the completion-only rule sits in the simplify, ponytail, chisle and code-review prompts
+    expect([...read(F).matchAll(/Skill execution completed/g)].length).toBeGreaterThanOrEqual(4);
     // the job's call carries no schema: only codeReviewOpts builds its options
     expect(read(F)).not.toMatch(/codeReviewOpts[^\n]*schema/);
   });
@@ -1468,15 +1468,46 @@ describe("review-task stage script", () => {
       "s != null ? simplifyOf(s) :",
       "the simplify job reported committed without a valid commit (it may have committed: check git log)",
       "\"ponytail-review skill not loaded in this session\"",
+      "\"chisle-review skill not loaded in this session\"",
       "\"Unknown skill\"",
     ]);
     expectLacks(F, ["if (fx.commit)", "!fx.commit"]);
     expectHas(REF, [
       "`ponytail-review` (`ENV.ponytail`; the skill not loaded in the session is `skipped`)",
+      "`chisle-review` (`ENV.chisle`; the skill not loaded in the session is `skipped`)",
       "A non-empty fixer commit report that is not `<hash> <subject>` is never listed; with a hash `pre` the rereview judges the round, else its findings stay unresolved.",
       "`committed` without a valid `<hash> <subject>` commit is reported `failed`.",
       "including jobs `skipped` as not available or not loaded",
     ]);
+  });
+
+  test("the chisle-review job mirrors the ponytail job: model, prompt, order after ponytail and before coderabbit, skipped entry, code-review first", () => {
+    expectHas(F, [
+      "chisle: \"sonnet\", // runs the chisle-review skill, findings only",
+      "Skill(skill: \"chisle:chisle-review\", args: \"the changes of git diff ${BASE}...HEAD\")",
+      "gmHint(\"to check the changed code's callers and existing helpers\")",
+      "You run the review job \"chisle-review\" on branch ${BRANCH} (base ${BASE}) in ${REPO_PATH}.",
+      "Collect every finding it reports (its report lists one finding per line; map each to the fields below)",
+      "...(flag(\"chisle\") ? [{ source: \"chisle-review\", model: MODELS.chisle, prompt: chislePrompt() }] : []),",
+      "if (!flag(\"chisle\")) reviews.push({ source: \"chisle-review\", status: \"skipped\", reason: \"not available (get-environment)\", count: 0 });",
+      "ENV       — the get-environment object { jevApi, graphmind, ponytail, coderabbit, chisle }",
+      "Read-only jobs in parallel: code-review always, ponytail-review, chisle-review and CodeRabbit when available",
+    ]);
+    const src = read(F);
+    const jobs = src.slice(src.indexOf("const jobs = ["), src.indexOf("const outs = await parallel(jobs"));
+    const at = (s: string): number => jobs.indexOf(`source: "${s}"`);
+    expect(at("code-review")).toBeGreaterThan(-1);
+    expect(at("code-review")).toBeLessThan(at("ponytail-review"));
+    expect(at("ponytail-review")).toBeLessThan(at("chisle-review"));
+    expect(at("chisle-review")).toBeLessThan(at("coderabbit"));
+    const skip = (s: string): number => src.indexOf(`if (!flag("${s}")) reviews.push(`);
+    expect(skip("ponytail")).toBeLessThan(skip("chisle"));
+    expect(skip("chisle")).toBeLessThan(skip("coderabbit"));
+    const prompt = src.slice(src.indexOf("const chislePrompt = () =>"), src.indexOf("const coderabbitPrompt = () =>"));
+    expect(prompt).toContain("Skill execution completed");
+    expect(prompt).toContain("\"chisle-review skill not loaded in this session\"");
+    expect(prompt).toContain("${READ_ONLY}");
+    expectHas(REF, ["The simplify, ponytail and chisle jobs count a skill", "simplifier, ponytail and chisle jobs, spec checker and"]);
   });
 
   test("review.md documents the script contract", () => {
