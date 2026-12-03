@@ -411,3 +411,20 @@ Source: taskflow 3.6.0, branch feature/build-task-tdd-test-gate.
 - Behaviour change: design-task, spec-task and plan-task print no `RESULT:` JSON; build-task reads their values and continues in the same turn.
 
 Source: taskflow 3.6.1, branch feature/no-result-line-continue-turn.
+
+## [2026-12-02] ingest | pilot migration graphmind-helper 0.2.8 to @kwitsch/vitest-plugin-claude-code-mod 0.10.0
+
+- `graphmind-helper`: `claude-engine-vitest` replaced by the vitest plugin (own `vitest.config.ts`, `portable: "error"`); `tests/register.test.ts`, `tests/terms.test.ts`, `tests/support/kit.ts` moved to `claude-tests/` and run under both runners: 78 tests with identical names in both, plus 15 process tests (`tests/mcp.test.ts`), 93 in all as before (87 + 6).
+- Tests that were green only under vitest, fixed: session.start without `cwd`, compact without messages, stubs of `session.start`/`prompt.submit` with the wrong result shape, an inline plugin closing over test-file state, and uses of matchers outside the official eight.
+- Tooling findings: kwitsch/claude-code-plugin-tooling#147 (tool.call `{ result }`), #148 (closure in inline plugin), #33 comment (input and result validation). Workaround for #147: `both()` in `claude-tests/kit.ts`.
+- `tsconfig.tests.json` maps `claude-code/testing` to the plugin's types (all plugins' claude-tests still type-check); the ambient declaration of the legacy kit is deleted. Open: the other plugins, then removal of `development/vitest/claude-engine/`; rerun against a published release before the 0.1.0 gate counts.
+
+Source: claude-code-plugin-tooling#41.
+
+## [2026-12-03] ingest | pilot re-run against @kwitsch/vitest-plugin-claude-code-mod 0.17.1
+
+- `graphmind-helper` 0.2.8 moved from 0.10.0 to 0.17.1: 93 tests in vitest, 78 under `claude plugin test` (2.1.335), lint green.
+- Workaround removed: `both()` in `claude-tests/kit.ts` and `built.test.ts` (tooling#147 fixed: a `tool.call` stub answering only `{ value }` now fails like the engine). tooling#148 fixed too: `portable: "error"` rejects an inline `register` that uses an outer variable.
+- Still open: tooling#33 (stubs answering `{}` for `session.start`/`prompt.submit`, `{ value: {} }` for `prompt.submit` are accepted by vitest, the engine answers "no implementation for ..."). Nothing else to remove: `tsconfig.tests.json` mapping stays until every plugin migrated.
+
+Source: claude-code-plugin-tooling#41.
