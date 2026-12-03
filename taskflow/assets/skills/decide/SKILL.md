@@ -6,7 +6,7 @@ description: >-
   --headless lets the advisor tool or the taskflow:decider agent decide.
   Invoked by those skills with a JSON argument; not for direct use.
 argument-hint: "[--headless] <JSON: {content, questions}>"
-allowed-tools: ["AskUserQuestion", "Agent"]
+allowed-tools: ["AskUserQuestion", "Agent", "ToolSearch", "mcp__taskflow__get-environment"]
 ---
 
 # decide — one decision step for taskflow's skills
@@ -60,8 +60,14 @@ question without a clear pick → step 5 for exactly those questions.
 
 ## 5. Headless: decider agent
 
+First read the environment once: `ToolSearch(query: "select:mcp__taskflow__get-environment")`,
+then call `mcp__taskflow__get-environment` with no input; its result is one
+JSON object of booleans, `ENV`. `GRAPHMIND = ENV.graphmind === true`; tool
+missing, a refusal, or a result that is not a JSON object ⇒ `GRAPHMIND` =
+`false`. This call never stops the decision.
+
 Call
-`Agent(subagent_type: "taskflow:decider", description: "Headless decision", prompt: <JSON object {"content", "questions"} with the content and only the remaining questions>)`.
+`Agent(subagent_type: "taskflow:decider", description: "Headless decision", prompt: <JSON object {"content", "questions"} with the content and only the remaining questions, plus "graphmind": true when GRAPHMIND>)`.
 Its final message is a JSON array `[{"id", "answer", "reason"}]`. An entry
 counts when its `id` is one of the asked ids and its `answer` is non-empty;
 an answer equal to an option text is that option, any other string is a

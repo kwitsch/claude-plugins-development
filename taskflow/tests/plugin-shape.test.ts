@@ -460,8 +460,16 @@ describe("agents", () => {
 
   test("decider: opus at effort high, read-only Read/Grep/Glob, answers as a JSON array", () => {
     const F = `${AGENTS}/decider.md`;
-    expectHas(F, ["name: decider", "description: INTERNAL ONLY", "model: opus", "effort: high", "tools: [\"Read\", \"Grep\", \"Glob\"]", "You are read-only: never use Write, Edit, NotebookEdit, or a Bash command that changes files or git state.", "\"answer\": \"<option text verbatim or free text>\""]);
+    expectHas(F, ["name: decider", "description: INTERNAL ONLY", "model: opus", "effort: high", "tools: [\"Read\", \"Grep\", \"Glob\", \"ToolSearch\", \"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"]", "You are read-only: never use Write, Edit, NotebookEdit, or a Bash command that changes files or git state.", "\"answer\": \"<option text verbatim or free text>\""]);
     expect(read(F)).not.toMatch(/^tools:.*(Write|Edit|Bash)/m);
+  });
+
+  test("decider uses graphmind only with the prompt's flag; decide reads get-environment and passes the flag", () => {
+    expectHas(`${AGENTS}/decider.md`, ["When the prompt JSON carries `\"graphmind\": true`", "ToolSearch(query: \"select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps\")", "your absolute primary working directory", "fall back to Read/Grep when a call errors or returns nothing", "No narrative text between tool calls"]);
+    const D = `${PLUGIN}/skills/decide/SKILL.md`;
+    for (const t of ["AskUserQuestion", "Agent", "ToolSearch", "mcp__taskflow__get-environment"]) expect(read(D)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    expectHas(D, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "\"graphmind\": true", "never stops the decision"]);
+    expectLacks(D, ["graphmind which", "select:mcp__graphmind__gm_search\")"]);
   });
 
   test("branch-reviewer: opus, read-only allowlist with Skill for the review skills, read-only wording, no fix or credit flags", () => {
