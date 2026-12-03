@@ -8,10 +8,10 @@
     "lint": "oxlint && node development/scripts/wiki-check.ts && pnpm -r lint"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2008",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@11.20.0"
 }
