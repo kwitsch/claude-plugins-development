@@ -83,7 +83,7 @@ export function makeEnv(): LintEnv {
       chmodSync(p, 0o755);
     },
     recStub(name, exitCode) {
-      env.stub(name, `printf "%s %s\\n" "${name}" "$*" >> "$RECORD"`, "printf '%s\\n' \"$OUT\"", `exit ${exitCode}`);
+      env.stub(name, `printf "%s %s\\n" "${name}" "$*" >> "$RECORD"`, String.raw`printf '%s\n' "$OUT"`, `exit ${exitCode}`);
     },
     lines: () => readFileSync(record, "utf8").split("\n").filter(Boolean),
   };

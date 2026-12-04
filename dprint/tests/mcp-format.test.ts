@@ -306,7 +306,7 @@ test("formatPre guards fail open with {} before touching dprint", async () => {
   assert.deepEqual(await formatPre(undefined), {});
 });
 
-test("applyTextEdits: a position past the end of a CRLF line clamps before the \\r", () => {
+test(String.raw`applyTextEdits: a position past the end of a CRLF line clamps before the \r`, () => {
   assert.equal(
     applyTextEdits("a  \r\nb\r\n", [
       {

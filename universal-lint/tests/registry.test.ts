@@ -1357,12 +1357,12 @@ test("editRanges: a pure deletion gives the two lines around the deletion point"
 });
 
 test("editRanges: several hunks and runs each give a range; `\\ No newline` is not a line", () => {
-  const hunks = [{ newStart: 1, lines: ["+x", " a", "-b", "+y", "\\ No newline at end of file"] }, { newStart: 20, lines: [" c", "+z"] }];
+  const hunks = [{ newStart: 1, lines: ["+x", " a", "-b", "+y", String.raw`\ No newline at end of file`] }, { newStart: 20, lines: [" c", "+z"] }];
 
   assert.deepEqual(editRanges(editArgs(hunks)), [[0, 0], [2, 2], [20, 20]]);
 
   // mid-hunk marker (old last line replaced): counting it as a line would widen and shift the range
-  assert.deepEqual(editRanges(editArgs([{ newStart: 1, lines: [" a", "-b", "\\ No newline at end of file", "+B", "\\ No newline at end of file"] }])), [[1, 1]]);
+  assert.deepEqual(editRanges(editArgs([{ newStart: 1, lines: [" a", "-b", String.raw`\ No newline at end of file`, "+B", String.raw`\ No newline at end of file`] }])), [[1, 1]]);
 });
 
 test("editRanges: Write, a missing or a malformed patch gives null (whole file)", () => {
@@ -1826,9 +1826,9 @@ test("writtenContent: Write content; Edit hunks applied to originalFile (inserti
 
   assert.equal(edit("a\nb\nc\n", [{ oldStart: 1, oldLines: 2, lines: [" a", "-b"] }]), "a\nc\n");
 
-  assert.equal(edit("a\nb", [{ oldStart: 2, oldLines: 1, lines: ["-b", "\\ No newline at end of file", "+c", "\\ No newline at end of file"] }]), "a\nc");
+  assert.equal(edit("a\nb", [{ oldStart: 2, oldLines: 1, lines: ["-b", String.raw`\ No newline at end of file`, "+c", String.raw`\ No newline at end of file`] }]), "a\nc");
 
-  assert.equal(edit("a\nb", [{ oldStart: 2, oldLines: 1, lines: ["-b", "\\ No newline at end of file", "+c"] }]), "a\nc\n");
+  assert.equal(edit("a\nb", [{ oldStart: 2, oldLines: 1, lines: ["-b", String.raw`\ No newline at end of file`, "+c"] }]), "a\nc\n");
 
   assert.equal(edit("", [{ oldStart: 0, oldLines: 0, lines: ["+x"] }]), "x\n");
 

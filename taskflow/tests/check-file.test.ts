@@ -5,7 +5,7 @@ import { lensLines, MAX_LENS_NAME_CHARS, MAX_LENSES, MAX_READ_BYTES, parseCheckI
 describe("parseCheckInput", () => {
   it.each([
     [{ path: "/tmp/x.md" }, { path: "/tmp/x.md", lenses: false }],
-    [{ path: "C:\\x" }, { path: "C:\\x", lenses: false }],
+    [{ path: String.raw`C:\x` }, { path: String.raw`C:\x`, lenses: false }],
     [{ path: "C:/x" }, { path: "C:/x", lenses: false }],
     [{ path: "/a", lenses: true }, { path: "/a", lenses: true }],
     [{ path: "/a", lenses: false }, { path: "/a", lenses: false }],

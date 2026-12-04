@@ -159,7 +159,7 @@ export function hide(text: string, url: string, placeholder: string): string {
  * @returns The escaped text.
  */
 function escapeRe(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 }
 
 /**

@@ -70,7 +70,7 @@ describe("run()", () => {
   });
 
   test("stdout and stderr are captured: stdout without trailing newlines, stderr trimmed", () => {
-    const r = run(process.execPath, ["-e", "process.stdout.write('out\\n\\n'); process.stderr.write(' err \\n'); process.exitCode = 3"]);
+    const r = run(process.execPath, ["-e", String.raw`process.stdout.write('out\n\n'); process.stderr.write(' err \n'); process.exitCode = 3`]);
 
     expect(r.ok).toBe(false);
     expect(r.out).toBe("out");

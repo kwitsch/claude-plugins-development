@@ -129,7 +129,7 @@ const sweep = (rels: string[], re: RegExp): string[] => files(rels).filter((f) =
  * @param s - The literal.
  * @returns The escaped pattern.
  */
-const lit = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const lit = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 /**
  * Whether a line containing `head` contains `next` itself or on the line after it (grep -A1 -F head | grep -F next).
@@ -1548,7 +1548,7 @@ describe("review-task stage script", () => {
 
   test("the fix stage lists only checked commits and never writes off a malformed report as nothing committed; the ponytail job skips an unloaded skill", () => {
     expectHas(F, [
-      "const COMMIT_RE = /^[0-9a-f]{7,64} \\S/;",
+      String.raw`const COMMIT_RE = /^[0-9a-f]{7,64} \S/;`,
       "const PRE_RE = /^[0-9a-f]{7,64}$/;",
       "const c = commitOf(fx.commit);",
       "if (c.kind === \"ok\") commits.push(c.commit);",

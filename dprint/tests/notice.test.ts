@@ -62,7 +62,7 @@ plainTest("the probe constants, MIN_VERSION and version regex equal the shared s
 
   assert.equal(min(notice), min(check));
 
-  const versionRe = "/^dprint (\\d+)\\.(\\d+)\\.(\\d+)(-\\S+)?/";
+  const versionRe = String.raw`/^dprint (\d+)\.(\d+)\.(\d+)(-\S+)?/`;
 
   assert.ok(check.includes(versionRe) && notice.includes(versionRe), "version regex");
 

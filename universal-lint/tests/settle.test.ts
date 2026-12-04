@@ -105,7 +105,7 @@ test("editHunks: a pure deletion shrinks the new side, an insertion grows it", (
 });
 
 test("editHunks: `\\ No newline at end of file` is not a line", () => {
-  const patch = [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: ["-a", "\\ No newline at end of file", "+b", "\\ No newline at end of file"] }];
+  const patch = [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: ["-a", String.raw`\ No newline at end of file`, "+b", String.raw`\ No newline at end of file`] }];
 
   assert.deepEqual(editHunks(edit(patch) as HookInput), [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, map: [-1] }]);
 });
@@ -193,7 +193,7 @@ const OLD_PATH = process.env.PATH;
 beforeAll(() => {
   mkdirSync(STUB_BIN, { recursive: true });
 
-  const out = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `a.sh:${n}:1: note: sweep-marker${n} [SC2086]`).join("\\n\\n");
+  const out = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `a.sh:${n}:1: note: sweep-marker${n} [SC2086]`).join(String.raw`\n\n`);
 
   writeFileSync(path.join(STUB_BIN, "shellcheck"), `#!/bin/sh\nprintf '${out}\\n'\nexit 1\n`, { mode: 0o755 });
 

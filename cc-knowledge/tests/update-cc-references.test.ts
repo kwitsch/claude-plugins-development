@@ -69,7 +69,7 @@ function world(opts: { curlBody?: string; curlFail?: boolean; pnpmFail?: boolean
     "  if [ \"$1\" = \"-o\" ]; then out=\"$2\"; shift; fi",
     "  shift",
     "done",
-    "printf '%s\\n' \"$CURL_BODY\" > \"$out\"",
+    String.raw`printf '%s\n' "$CURL_BODY" > "$out"`,
   ]);
 
   const pnpmLog = join(dir, "pnpm.log");
