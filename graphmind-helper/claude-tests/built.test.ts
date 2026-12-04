@@ -1,6 +1,6 @@
 // Runs under `claude plugin test` via scripts/plugin-test.ts (`pnpm --filter graphmind-helper test:plugin`), which copies
-// this file next to a temp copy of the built plugin/. Imports the engine's own kit, not vitest; why this is not part of
-// `pnpm test`: development/wiki/decisions/test-layers.md. Together the tests fire all 5 events the built register.js registers.
+// this file next to a temp copy of the built plugin/. Imports the engine's own kit, not vitest; it is not part of
+// `pnpm test`. Together the tests fire all 5 events the built register.js registers.
 import { expect, mock, test } from "claude-code/testing";
 import { BIN, envValue, mcpText, OWN, processOut } from "./world.js";
 

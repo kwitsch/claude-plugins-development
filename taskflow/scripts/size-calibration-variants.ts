@@ -1,7 +1,6 @@
 /**
  * The prompts the calibration compares: the request (state and questions) as a function of the task, and how the
- * answers become a size and a confidence. Only the baseline and the shipped question are kept; the rejected wordings
- * and their numbers are in `development/wiki/plugins/taskflow/design/size-calibration.md`.
+ * answers become a size and a confidence. Only the baseline and the shipped question are kept.
  *
  * - `v0`: the old `score` question ("How large is the work?" over four short criteria), accepted at confidence 0.6.
  * - `c8`: the shipped `choice` question (its one source is `src/hooks/size.ts`), read as `probabilities[choice]`.

@@ -14,13 +14,6 @@ const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const tmp = mkdtempSync(path.join(os.tmpdir(), "ships-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-/**
- * The real wiki log's repo path, built from parts on purpose: test-set.sh searches every file under a package's tests/
- * folder for the literal path of a changed docs page, so a literal here would make this file a reader of the real log.
- * Every other *.md path in this file is a fixture path that does not exist in the repo.
- */
-const LOG = ["development", "wiki", "log.md"].join("/");
-
 // the caller's git state (a hook's GIT_DIR, user or system config) must not reach the throwaway repo
 const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
 env.GIT_CONFIG_NOSYSTEM = "1";
@@ -55,8 +48,7 @@ beforeAll(() => {
   write("q/package.json", pkg("q"));
   write("q/tsdown.config.ts", "export default { alias: { \"@shared\": \"../development/shared/src\" } };\n");
   write("development/shared/src/s.ts", "export const s = 1;\n");
-  write("development/wiki/fixture-old.md", "x\n"); // the rename case
-  write(LOG, "## [2026-01-01] ingest | first\n");
+  write("docs/fixture-old.md", "x\n"); // the rename case
   git("add", "-A");
   git("commit", "-q", "-m", "base");
   base = git("rev-parse", "HEAD");
@@ -217,51 +209,32 @@ function expectSet(stdout: string): void {
 const WORKSPACE_GLOBS = ["*", "development/vitest/*", "development/scripts", "development/shared"];
 
 test("test-set.sh: docs paths that no test names add nothing and exit 0 (git grep status 1 is no error)", () => {
-  change({ "development/wiki/fixture-note.md": "x\n", ".claude/rules/fixture.md": "x\n", "NOTES.md": "x\n" });
+  change({ "docs/fixture-note.md": "x\n", ".claude/rules/fixture.md": "x\n", "NOTES.md": "x\n" });
   expectSet("");
 });
 
 test("test-set.sh: a package whose tests name the changed docs path is added", () => {
   change({
-    "q/tests/r.test.ts": "readFileSync(\"development/wiki/fixture-page.md\")\n",
-    "development/wiki/fixture-page.md": "x\n",
+    "q/tests/r.test.ts": "readFileSync(\"docs/fixture-page.md\")\n",
+    "docs/fixture-page.md": "x\n",
   });
   expectSet("q\n");
 });
 
 test("test-set.sh: a reader under a nested tests/ folder resolves to its owning package", () => {
   change({
-    "q/assets/tests/x.test.ts": "readFileSync(\"development/wiki/fixture-nested.md\")\n",
-    "development/wiki/fixture-nested.md": "x\n",
+    "q/assets/tests/x.test.ts": "readFileSync(\"docs/fixture-nested.md\")\n",
+    "docs/fixture-nested.md": "x\n",
   });
   expectSet("q\n");
 });
 
 test("test-set.sh: a renamed docs page is looked up under its old path too", () => {
   change({
-    "q/tests/r.test.ts": "readFileSync(\"development/wiki/fixture-old.md\")\n",
-    "development/wiki/fixture-old.md": null,
-    "development/wiki/fixture-new.md": "x\n",
+    "q/tests/r.test.ts": "readFileSync(\"docs/fixture-old.md\")\n",
+    "docs/fixture-old.md": null,
+    "docs/fixture-new.md": "x\n",
   });
-  expectSet("q\n");
-});
-
-test("test-set.sh: a wiki-only change under plugins/<plugin>/ adds exactly that plugin", () => {
-  change({
-    "taskflow/package.json": pkg("taskflow"),
-    "development/wiki/plugins/taskflow/design/x.md": "x\n",
-    [LOG]: "## [2026-01-01] ingest | first\n## [2026-01-02] ingest | second\n",
-  });
-  expectSet("taskflow\n");
-});
-
-test("test-set.sh: a log append is not looked up, an edited or removed log line is", () => {
-  const reader = { "q/tests/r.test.ts": `readFileSync("${LOG}")\n` };
-  change({ ...reader, "p/src/a.ts": "export const a = 5;\n", [LOG]: "## [2026-01-01] ingest | first\n## [2026-01-02] ingest | second\n" });
-  expectSet("");
-  change({ ...reader, [LOG]: "## [2026-01-01] ingest | edited\n" });
-  expectSet("q\n");
-  change({ ...reader, [LOG]: "" });
   expectSet("q\n");
 });
 
@@ -301,16 +274,6 @@ test("test-set.sh fails closed on an unknown <from>: non-zero exit, empty stdout
   const r = testSet("no-such-ref");
   assert.notEqual(r.status, 0);
   assert.equal(r.stdout, "");
-});
-
-test("test-set.sh: the wiki section of a former plugin (no package) adds nothing and exits 0", () => {
-  change({ "development/wiki/plugins/fixture-gone/design/x.md": "x\n" });
-  expectSet("");
-});
-
-test("test-set.sh: a page directly under the plugins folder adds nothing and exits 0", () => {
-  change({ "development/wiki/plugins/fixture-index.md": "x\n" });
-  expectSet("");
 });
 
 test("test-set.sh: pkg_dir recognises exactly the packages: list of pnpm-workspace.yaml", () => {

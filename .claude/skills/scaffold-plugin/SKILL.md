@@ -30,13 +30,9 @@ sed -e "s/__NAME__/$name/g" -e "s/__DESCRIPTION__/<description>/g" -e "s/__AUTHO
 cp "$T/tsdown.config.ts" "$name/tsdown.config.ts"
 sed "s/__NAME__/$name/g" "$T/CLAUDE.md" > "$name/CLAUDE.md"
 sed "s/__NAME__/$name/g" "$T/README.md" > "$name/assets/README.md"
-mkdir -p "development/wiki/plugins/$name"
-sed "s/__NAME__/$name/g" "$T/wiki-index.md" > "development/wiki/plugins/$name/index.md"
 ```
 
 In `$name/tsdown.config.ts`, delete the `hooksTemplate` line when neither `hook` nor `mods` was chosen and the `mcpTemplate` line when `mcp` was not chosen. The build is the published preset `@kwitsch/tsdown-preset-claude-code` (`.claude/rules/tsdown-build.md`); hand-written shipped files go in `assets/` at their `plugin/` path, never in `plugin/` (the build empties it).
-
-Then add `- [<name>](<name>/index.md): <description>` to `development/wiki/plugins/index.md` (alphabetical). Every plugin has a wiki section with its own `index.md`, linked from there; `wiki-check.ts` (part of `pnpm lint`) fails without it. A task list `TASKS.md` is added only when a worklist exists (format: `.claude/rules/plugin-docs-tasks.md`).
 
 Per selected component:
 
@@ -46,7 +42,7 @@ Per selected component:
 - **agent** → `assets/agents/<agent-name>.md` with frontmatter `name`, `description`, `tools`.
 - **mcp** → `src/bin/mcp.ts` (zero-dep stdio JSON-RPC, line 1 `#!/usr/bin/env node`) and `mcp.template.json` = `{ "mcpServers": { "<name>": { "command": "./src/bin/mcp.ts" } } }`; built to `plugin/mcp/mcp.mjs`, and the generated `.mcp.json` starts it with `node`. Dual-era from the start (answer `initialize` and `server/discover`): follow `.claude/rules/mcp-dual-era.md`. Add a test for both eras.
 
-If none of `hook`, `mods` and `mcp` was chosen there is no source entry, and the standard has no build for such a plugin (`development/wiki/decisions/tsdown-plugin-build.md`, "Skills-only plugins"): stop and report that a skills-only plugin is not supported yet.
+If none of `hook`, `mods` and `mcp` was chosen there is no source entry, and the standard has no build for such a plugin: stop and report that a skills-only plugin is not supported yet.
 
 ## Step 3 — Build and verify
 

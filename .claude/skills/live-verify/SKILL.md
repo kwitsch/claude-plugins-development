@@ -6,7 +6,7 @@ argument-hint: "<plugin-name> <scenario>"
 
 # live-verify
 
-Recipe worked out for the dprint plugin; see `.claude/rules/claude-code-tool-hook-facts.md` (tool hooks, FileChanged, watchPaths), `.claude/rules/claude-code-hook-facts.md` (mods engine `$`) and `.claude/rules/claude-code-skill-facts.md` (tools a skill uses) for the facts it established. To see only what a hook payload or a hook's environment looks like, the smaller probe in `development/wiki/methods/hook-payload-probe.md` is enough. File what a run establishes with the `wiki` skill.
+Recipe worked out for the dprint plugin; see `.claude/rules/claude-code-tool-hook-facts.md` (tool hooks, FileChanged, watchPaths), `.claude/rules/claude-code-hook-facts.md` (mods engine `$`) and `.claude/rules/claude-code-skill-facts.md` (tools a skill uses) for the facts it established.
 
 ## Setup (always a throwaway)
 
@@ -37,4 +37,4 @@ claude -p --plugin-dir <worktree>/<plugin>/plugin \
 
 ## Report
 
-Numbers from one machine, the Claude Code version, what was not exercised. Put results in `development/wiki/plugins/<plugin>/evaluations/EVALUATION-<date>[-<topic>].md` (sections Method, Results, Bug hunt, Live validation; list it in the plugin's `index.md`; a Claude Code behaviour that holds beyond the plugin goes to `development/wiki/facts/` with the `wiki` skill), run `node development/scripts/wiki-check.ts`, and stop when the next run would repeat an earlier one.
+Numbers from one machine, the Claude Code version, what was not exercised. Report the results in the answer or PR, put a Claude Code behaviour that holds beyond the plugin into the matching `.claude/rules/claude-code-*-facts.md`, and stop when the next run would repeat an earlier one.

@@ -1,7 +1,6 @@
 /**
  * The size question of `build-task`, pure: the calibrated question for System One, how its answer and a plain model
  * answer are read, and how the tool input becomes the state. No engine access here (only `register.ts` touches `$`).
- * Why this wording and threshold: `development/wiki/plugins/taskflow/design/size-calibration.md`.
  *
  * @packageDocumentation
  */
@@ -37,7 +36,7 @@ export const MAX_SUBSYSTEMS = 8;
 /** The longest subsystem line taken (characters). */
 export const MAX_SUBSYSTEM_CHARS = 300;
 
-/** The model of the plain fallback (measured: `development/wiki/plugins/taskflow/design/size-calibration.md`). */
+/** The model of the plain fallback. */
 export const FALLBACK_MODEL = "claude-opus-5-5";
 
 /** The question as `mcp__jev-api__request` takes it. */

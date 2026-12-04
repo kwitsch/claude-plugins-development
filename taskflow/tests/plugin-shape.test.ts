@@ -216,8 +216,8 @@ describe("manifest", () => {
     expect(manifest).not.toHaveProperty("userConfig");
   });
 
-  test("package.json and plugin.json versions agree and are 3.7.2", () => {
-    expect(pkg.version).toBe("3.7.2");
+  test("package.json and plugin.json versions agree and are 3.7.3", () => {
+    expect(pkg.version).toBe("3.7.3");
     expect(manifest.version).toBe(pkg.version);
   });
 
@@ -1139,17 +1139,11 @@ describe("explore lens check documentation", () => {
   });
 });
 
-describe("review-task docs", () => {
-});
-
 describe("spec-task and plan-task documentation", () => {
   test("README, developer notes, workflow rule describe the two internal skills", () => {
     expectHas(`${PLUGIN}/README.md`, ["| `spec-task`", "| `plan-task`", "spec-task/", "plan-task/", "implement.md  ship.md", "| `design-task`", "design-task/"]);
     expectLacks(`${PLUGIN}/README.md`, ["explore.md  design.md"]);
   });
-});
-
-describe("design-task docs", () => {
 });
 
 describe("review-task stage script", () => {

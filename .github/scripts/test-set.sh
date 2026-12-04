@@ -14,7 +14,6 @@ pkg_dir() {
   esac
 }
 is_pkg() { git cat-file -e "$from:$1/package.json" 2>/dev/null || git cat-file -e "$to:$1/package.json" 2>/dev/null; }
-removed=$(git diff --numstat "$from...$to" -- development/wiki/log.md | cut -f2) # empty when log.md is unchanged
 files=$(git -c core.quotePath=false diff --no-renames --name-only "$from...$to") # both paths of a rename
 docs=()
 while IFS= read -r f; do
@@ -26,7 +25,6 @@ while IFS= read -r f; do
     echo ALL
     exit 0
     ;;
-  development/wiki/log.md) [ "${removed:-0}" = 0 ] || docs+=("$f") ;; # append-only by the wiki's rule: an append is read by no test
   *.md | LICENSE) docs+=("$f") ;;
   *)
     echo ALL
@@ -35,11 +33,11 @@ while IFS= read -r f; do
   esac
 done <<<"$files"
 [ ${#docs[@]} -gt 0 ] || exit 0
-dirs=$(printf '%s\n' "${docs[@]}" | sed -n 's#^development/wiki/plugins/\([^/]*\)/.*#\1#p') # a plugin's wiki section
+dirs=
 args=()
 for f in "${docs[@]}"; do args+=(-e "$f"); done
 hits=$(git grep -lF "${args[@]}" "$to" -- '*/tests/*' || [ $? -eq 1 ]) # tests naming a changed path; status 1 = no test names it: not an error
-while IFS= read -r h; do # "<to>:<path>"; the owning package, not a cut at /tests/ (a nested <pkg>/assets/tests/ has no package.json)
+while IFS= read -r h; do                                               # "<to>:<path>"; the owning package, not a cut at /tests/ (a nested <pkg>/assets/tests/ has no package.json)
   [ -n "$h" ] && dirs+=$'\n'$(pkg_dir "${h#*:}")
 done <<<"$hits"
 sort -u <<<"$dirs" | while read -r d; do
