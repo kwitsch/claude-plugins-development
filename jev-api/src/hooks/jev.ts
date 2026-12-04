@@ -191,7 +191,7 @@ export async function answerJev($: Engine, input: { state: string; questions: Ar
     }
 
     if (left < 1) {
-      return tooBigError(refused!, budget);
+      return refused ? tooBigError(refused, budget) : preflightError(estimate, budget, limit, timeoutMs, stateForBudget(budget, know.density, questionsChars));
     }
 
     return await askHaiku($, cutState(input.state, HAIKU_MAX_CHARS), input.questions, Math.round(left), signal);
@@ -205,7 +205,7 @@ export async function answerJev($: Engine, input: { state: string; questions: Ar
     const left = afterRequest ? timeoutMs - ((await now($)) - started) : timeoutMs;
 
     if (left < 1) {
-      return tooBigError(r!, budget);
+      return r ? tooBigError(r, budget) : preflightError(estimate, budget, limit, timeoutMs, stateForBudget(budget, know.density, questionsChars));
     }
 
     const cutBudget = Math.min(limit, timeBudgetTokens(left));

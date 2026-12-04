@@ -397,7 +397,8 @@ function applyProposals(
       // Scoped to exactly what was applied — never the catalog server's
       // other sibling extensions the caller didn't target.
       // (the block exists here: it was found above or created just before)
-      result[p.server].extensionToLanguage![p.ext] = p.languageId;
+      const languages = result[p.server].extensionToLanguage ?? (result[p.server].extensionToLanguage = {});
+      languages[p.ext] = p.languageId;
 
       applied.push(p.ext);
     }
