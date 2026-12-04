@@ -12,7 +12,6 @@ const debt = {
   "quality/no-unknown-returns": "off", // 113
   "landmines/test-file-names": "off", // 97
   "quality/no-known-value-widening": "off", // 94
-  "no-console": "off", // 85
   "unicorn/consistent-function-scoping": "off", // 77
   "landmines/test-dir-only-cross-functional": "off", // 43
   "landmines/colocated-tests": "off", // 37
@@ -84,6 +83,18 @@ export default defineConfig({
     "typescript/no-misused-spread": "off",
   },
   overrides: [
+    {
+      // command-line entry points: stdout/stderr is their interface
+      files: [
+        "cc-knowledge/src/skills/*/scripts/*.ts",
+        "development/scripts/*.ts",
+        "jevfort/scripts/*.ts",
+        "universal-format/src/skills/universal-format/format-files.ts",
+        "universal-lint/scripts/*.ts",
+        "universal-lint/src/skills/universal-lint/lint-files.ts",
+      ],
+      rules: { "no-console": "off" },
+    },
     {
       // these tests run through the kit's own `test` (the engine under test), which the vitest rules do not recognise
       files: ["development/vitest/claude-engine/tests/**"],
