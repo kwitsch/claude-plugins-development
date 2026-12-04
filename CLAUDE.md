@@ -26,7 +26,7 @@ Development repository for Claude Code plugins. One top-level directory per plug
 
 One config for all packages, at the repo root; no per-plugin lint or vitest config. Formatting stays with dprint (`dprint.json`); everything else is oxc.
 
-- Lint + type check: root `.oxlintrc.json` (oxlint, type-aware) with the solution `tsconfig.json` (`tsconfig.src.json` strict, `tsconfig.tests.json` relaxed for plugin `*/tests/` and `*/claude-tests/`); `pnpm lint` is the type check. Details: `.claude/rules/lint-config.md`.
+- Lint + type check: root `oxlint.config.ts` (oxlint, type-aware) with the solution `tsconfig.json` (`tsconfig.src.json` strict, `tsconfig.tests.json` relaxed for plugin `*/tests/` and `*/claude-tests/`); `pnpm lint` is the type check. Details: `.claude/rules/lint-config.md`.
 - Build: `tsdown` with the published preset `@kwitsch/tsdown-preset-claude-code` (Node 26) builds each entry into one self-contained file, generates `plugin.json` from `package.json` (plus `claudePlugin`, passed as `manifest`), `hooks/hooks.json` and `.mcp.json` from the templates, and copies `assets/`; a plugin's `build` script may run its own steps before `tsdown`. `pluginBuild.assets` lists files the CI layout check (`development/scripts/check-plugin-layout.ts`) allows in `plugin/` beside its allowlist, by exact path (universal-format's wasm files). Details: `.claude/rules/tsdown-build.md`.
 - `vitest.config.mts` at the root is the one vitest config. Tooling is root devDependencies only, except the build preset and `tsdown`, pinned in each plugin. Details: `.claude/rules/lint-config.md`.
 

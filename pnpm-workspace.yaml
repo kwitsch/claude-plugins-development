@@ -4,6 +4,24 @@ packages:
   - "development/scripts"
   - "development/shared"
 
+catalog:
+  "@kwitsch/tsdown-preset-claude-code": 0.5.1
+  "@modelcontextprotocol/server": 2.4.0
+  "@types/node": 26.6.11
+  oxlint-tsgolint: 7.0.2008
+  tsdown: 0.23.7
+  vitest: 5.1.2
+
 # pnpm 11 rejects releases younger than a day; the preset is installed minutes after its release.
 minimumReleaseAgeExclude:
   - "@kwitsch/*"
+
+permissions:
+  "@cloudflare/oxlint-config":
+    skills: true
+  tsdown:
+    skills: true
+
+skills:
+  dirs:
+    - .claude/skills

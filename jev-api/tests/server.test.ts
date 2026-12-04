@@ -12,10 +12,7 @@ const KEY = "test-key-123456";
 const MODERN = "2026-07-28";
 const META = { "io.modelcontextprotocol/protocolVersion": MODERN, "io.modelcontextprotocol/clientInfo": { name: "test", version: "0" }, "io.modelcontextprotocol/clientCapabilities": {} };
 
-// The messages are untyped JSON-RPC: any keeps the assertions readable (the test file is relaxed, but this rule is not).
-// oxlint-disable-next-line typescript/no-explicit-any -- untyped JSON-RPC test messages
 type Msg = Record<string, any>;
-// oxlint-disable-next-line typescript/no-explicit-any -- untyped JSON-RPC test messages
 type Outcome = Record<string, any>;
 
 /** A local stand-in for System One: behaviour per test, and a record of requests that were cut off. */

@@ -8,10 +8,12 @@
     "lint": "oxlint && node development/scripts/wiki-check.ts && pnpm -r lint"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
-    "oxlint": "^1.94.0",
-    "oxlint-tsgolint": "^7.0.2008",
-    "vitest": "^5.1.2"
+    "@cloudflare/oxlint-config": "0.2.0",
+    "@interfere/landmines": "^0.4.0",
+    "@types/node": "catalog:",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "catalog:",
+    "vitest": "catalog:"
   },
   "packageManager": "pnpm@11.20.0",
   "devEngines": {

@@ -67,7 +67,7 @@ jobs:
           cache: true
           require-lockfile: true
 
-      # one workspace-wide oxlint run (root .oxlintrc.json): lint + type check of every hand-written .mts
+      # one workspace-wide oxlint run (root oxlint.config.ts): lint + type check of every hand-written .mts
       - name: Lint
         run: pnpm exec oxlint
 

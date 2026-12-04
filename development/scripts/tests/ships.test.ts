@@ -269,7 +269,7 @@ test("test-set.sh: a changed file outside the packages that is no *.md or LICENS
   for (
     const f of [
       "tsconfig.json",
-      ".oxlintrc.json",
+      "oxlint.config.ts",
       "package.json",
       "pnpm-lock.yaml",
       ".gitignore",
