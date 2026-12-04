@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import type { SpawnSyncReturns } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { test, vi } from "vitest";
+import { afterEach, test, vi } from "vitest";
+import { makeEnv } from "../../test/support/lint-hook.ts";
 import { configExists } from "./config/config-lookup.ts";
 import { oxlintConfigTypeChecks, resolveCargoManifest, resolveCheckstyleConfig, resolveOxlintConfig, resolveTsconfig } from "./config/config-resolve.ts";
 import { looksLikeSolutionStyleTsconfig, stripTrailingCommas } from "./config/json-text.ts";
@@ -27,7 +28,6 @@ import { classifyCheckstyleOutput, classifyExit } from "./tools/exit-classify.ts
 import { buildArgv } from "./tools/lint-args.ts";
 import { isToolAvailable, onPath } from "./tools/probe.ts";
 import { tsBuildInfoPathFor, tscOutputHasSourceDiagnostic } from "./tools/type-check.ts";
-import { makeEnv } from "../../test/support/lint-hook.ts";
 
 const probe = (): Promise<boolean> => runInCall(new AbortController().signal, () => Promise.resolve(onPath("ttl-probe-tool")));
 
@@ -640,6 +640,10 @@ test("acquireSlot: a waiter whose deadline passes gets null and is no longer ser
   }
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 function stubRun(result: Partial<SpawnSyncReturns<string>> = {}, inside: () => void | Promise<void> = () => {}) {
   const calls = { n: 0 };
 
@@ -662,6 +666,10 @@ async function oldFile(): Promise<string> {
   const past = new Date(Date.now() - 5000);
 
   utimesSync(file, past, past);
+
+  vi.useFakeTimers({ toFake: ["Date"] });
+
+  vi.setSystemTime(Date.now() + 10_000);
 
   return file;
 }
@@ -701,13 +709,21 @@ test("coalesceProjectCheck: a file changed after the run is not covered", async 
 
   const { run, calls } = stubRun();
 
+  const stamp = Math.ceil(statSync(file).ctimeMs) + 1;
+
+  vi.setSystemTime(stamp);
+
   await coalesceProjectCheck("m3", file, 45_000, run);
 
-  writeFileSync(file, "export const a = 2;\n");
+  assert.equal(await coalesceProjectCheck("m3", file, 45_000, run), null);
 
-  const later = new Date(Date.now() + 5000);
+  assert.equal(calls.n, 1);
 
-  utimesSync(file, later, later);
+  for (let i = 0; i < 1_000_000 && statSync(file).ctimeMs <= stamp; i++) {
+    writeFileSync(file, `export const a = ${i};\n`);
+  }
+
+  assert.ok(statSync(file).ctimeMs > stamp);
 
   assert.equal((await coalesceProjectCheck("m3", file, 45_000, run))?.status, 0);
 
@@ -1821,7 +1837,6 @@ test("fileChangedHandler: a call that was aborted while it waited for a git perm
     const ac = new AbortController();
     const run = runInCall(ac.signal, () => fileChangedHandler(args));
 
-    // oxlint-disable-next-line landmines/no-fixed-sleep -- the call waits for a permit on real timers; nothing observable signals that it is waiting
     await sleep(50);
 
     ac.abort("deadline");
