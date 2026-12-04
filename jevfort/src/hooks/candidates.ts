@@ -147,7 +147,7 @@ export const isSafeToOffer = (file: string, cwd?: string): boolean => !/(^|\/)\.
  * @param p - A path as written.
  * @returns The absolute path.
  */
-export const absolute = (cwd: string, p: string): string => (p.startsWith("/") ? p : `${cwd}/${p}`).replace(/\/(?:\.\/)+/g, "/");
+export const absolute = (cwd: string, p: string): string => (p.startsWith("/") ? p : `${cwd}/${p}`).replaceAll(/\/(?:\.\/)+/g, "/");
 
 /** A tool call, for comparison. */
 type Call = { tool: string; input: Record<string, unknown> };
@@ -238,7 +238,7 @@ export function relevant<T extends { name: string; description: string }>(prompt
   if (!want.size) return [];
 
   const scored = items.map((item) => {
-    const name = words(item.name.replace(/^mcp__/, "").replace(/[_:]+/g, " "));
+    const name = words(item.name.replace(/^mcp__/, "").replaceAll(/[_:]+/g, " "));
     const desc = words(item.description);
     let score = 0;
 

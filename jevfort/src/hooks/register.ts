@@ -1625,7 +1625,7 @@ export const register = (on: On, options: Options): void => {
     if (pick) {
       turn.taken += 1;
 
-      const id = `toolu_jev_${crypto.randomUUID().replace(/-/g, "")}`;
+      const id = `toolu_jev_${crypto.randomUUID().replaceAll('-', "")}`;
 
       ownCalls.add(id);
 

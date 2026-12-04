@@ -28,8 +28,8 @@ type StopInput = {
  */
 const endsInQuestion = (answer: string): boolean => {
   const text = answer
-    .replace(/```[\s\S]*?```/g, "")
-    .replace(/`[^`\n]*`/g, "")
+    .replaceAll(/```[\s\S]*?```/g, "")
+    .replaceAll(/`[^`\n]*`/g, "")
     .split("\n")
     .filter((l) => !l.trimStart().startsWith(">"))
     .join("\n")

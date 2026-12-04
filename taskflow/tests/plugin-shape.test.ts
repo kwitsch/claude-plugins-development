@@ -129,7 +129,7 @@ const sweep = (rels: string[], re: RegExp): string[] => files(rels).filter((f) =
  * @param s - The literal.
  * @returns The escaped pattern.
  */
-const lit = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+const lit = (s: string): string => s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 /**
  * Whether a line containing `head` contains `next` itself or on the line after it (grep -A1 -F head | grep -F next).

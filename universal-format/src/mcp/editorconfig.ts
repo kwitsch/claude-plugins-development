@@ -113,7 +113,7 @@ export function findNativeConfig(fileDir: string, cwd: string, entries: (string 
         // unreadable: treated as absent
       }
 
-      const escaped = entry.section.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+      const escaped = entry.section.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
       if (new RegExp(String.raw`^\s*\[` + escaped + String.raw`(\.[^\]]*)?\]`, "m").test(text)) return true;
     }
@@ -257,7 +257,7 @@ function globToRegExp(glob: string): RegExp | null {
 
   if (/\{[^}]*\.\.[^}]*\}/.test(glob)) return null; // brace range {1..9}
 
-  const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  const escape = (s: string): string => s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   let re = "";
 
   for (let i = 0; i < glob.length; i++) {

@@ -149,7 +149,7 @@ export function hide(text: string, url: string, placeholder: string): string {
   // Also the percent-encoded echo (`http%3A%2F%2F...`), any hex case.
   const enc = [...new Set([href, url])].map((u) => escapeRe(encodeURIComponent(u))).join("|");
 
-  return text.replaceAll(href, placeholder).replaceAll(url, placeholder).replace(new RegExp(enc, "gi"), placeholder);
+  return text.replaceAll(href, placeholder).replaceAll(url, placeholder).replaceAll(new RegExp(enc, "gi"), placeholder);
 }
 
 /**
@@ -159,7 +159,7 @@ export function hide(text: string, url: string, placeholder: string): string {
  * @returns The escaped text.
  */
 function escapeRe(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 }
 
 /**
@@ -221,7 +221,7 @@ export function hideHost(text: string, url: string): string {
   let t = text;
 
   for (const h of new Set([host, host.replace(/^\[(.*)\]$/, "$1")])) {
-    t = t.replace(new RegExp(`(?:(?<![\\w.-])|(?<=%[0-9a-f]{2}))${escapeRe(h)}(?![\\w-])`, "gi"), "<host>");
+    t = t.replaceAll(new RegExp(`(?:(?<![\\w.-])|(?<=%[0-9a-f]{2}))${escapeRe(h)}(?![\\w-])`, "gi"), "<host>");
   }
 
   return t;

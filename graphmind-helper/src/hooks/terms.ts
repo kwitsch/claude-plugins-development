@@ -65,10 +65,10 @@ export function isCodePrompt(prompt: string): boolean {
  */
 export function searchTerms(prompt: string): string {
   // No symbol is 200+ chars; dropping such runs (hex dumps, base32) keeps the backtracking below off the event loop.
-  const text = prompt.replace(/[A-Za-z0-9_.]{200,}/g, " ");
+  const text = prompt.replaceAll(/[A-Za-z0-9_.]{200,}/g, " ");
   // Dotted first: JS alternation is leftmost-first, the setup script's grep -oE leftmost-longest.
   const idents = (text.match(/[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+|[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+|[A-Za-z][A-Za-z0-9]*[a-z0-9][A-Z][A-Za-z0-9]*/g) ?? []).map((w) => w.toLowerCase());
-  const words = text.toLowerCase().replace(/[^a-z0-9_]+/g, " ").split(" ").filter((w) => /^[a-z_][a-z0-9_]{2,}$/.test(w) && !STOPWORDS.has(w));
+  const words = text.toLowerCase().replaceAll(/[^a-z0-9_]+/g, " ").split(" ").filter((w) => /^[a-z_][a-z0-9_]{2,}$/.test(w) && !STOPWORDS.has(w));
 
   return [...new Set([...idents, ...words])].slice(0, 5).join(" ");
 }

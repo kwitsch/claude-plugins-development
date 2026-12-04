@@ -49,8 +49,8 @@ function stripJsonc(text: string): string {
   const keep = (m: string) => (m[0] === "\"" ? m : "");
 
   return text
-    .replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, keep)
-    .replace(/"(?:\\.|[^"\\])*"|,(?=\s*[\]}])/g, keep);
+    .replaceAll(/"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, keep)
+    .replaceAll(/"(?:\\.|[^"\\])*"|,(?=\s*[\]}])/g, keep);
 }
 
 /**

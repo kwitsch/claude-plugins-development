@@ -32,8 +32,8 @@ function normalize(value: unknown): string {
   // a non-string can never spell the guide, so it normalizes to ""
   return (typeof value === "string" ? value : "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^-+|-+$/g, "");
 }
 
 /**

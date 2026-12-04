@@ -26,7 +26,6 @@ const debt = {
   "landmines/no-test-doubles": "off", // 28
   "landmines/max-exports-per-module": "off", // 27
   "vitest/valid-expect": "off", // 25
-  "unicorn/prefer-string-replace-all": "off", // 24
   "quality/no-conditional-empty-object-spread": "off", // 23
   "landmines/no-flake-masking": "off", // 22
   "quality/no-chained-type-assertions": "off", // 21

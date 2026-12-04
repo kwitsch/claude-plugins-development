@@ -94,7 +94,7 @@ function isSensitivePath(filepath: string): boolean {
 
   if (parts.some((p) => SENSITIVE_PATH_COMPONENTS.has(p))) return true;
 
-  const lowered = name.toLowerCase().replace(/[_\-\s.]/g, "");
+  const lowered = name.toLowerCase().replaceAll(/[_\-\s.]/g, "");
 
   return SENSITIVE_NAME_TOKENS.some((tok) => lowered.includes(tok));
 }

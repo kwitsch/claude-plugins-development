@@ -1766,7 +1766,7 @@ export function classifyCheckstyleOutput(stdout: string): { status: "clean" | "i
  * @returns The text trimmed, collapsed and capped.
  */
 export function truncate(text: string, max = MAX_CONTEXT_CHARS): string {
-  const collapsed = text.replace(/\n{3,}/g, "\n\n").trim();
+  const collapsed = text.replaceAll(/\n{3,}/g, "\n\n").trim();
 
   if (collapsed.length <= max) return collapsed;
 
@@ -2036,7 +2036,7 @@ const ANSI_SGR_RE = /\x1b\[[0-9;]*m/g;
  * @returns True when a diagnostic is anchored to a real source file.
  */
 export function tscOutputHasSourceDiagnostic(text: string): boolean {
-  const plain = text.replace(ANSI_SGR_RE, "");
+  const plain = text.replaceAll(ANSI_SGR_RE, "");
 
   return TSC_SOURCE_DIAGNOSTIC_RE.test(plain);
 }
@@ -2434,7 +2434,7 @@ export function gateFinding(finding: Finding, ranges: Array<[number, number]> | 
   const hit = (line: number): "hit" | "miss" => (ranges === null || ranges.some(([s, e]) => s <= line - 1 && line - 1 <= e) ? "hit" : "miss");
 
   const classify = (raw: string): "hit" | "miss" | "foreign" | null => {
-    const plain = raw.replace(ANSI_SGR_RE, "");
+    const plain = raw.replaceAll(ANSI_SGR_RE, "");
 
     if (finding.tool === "shellcheck" && !SHELLCHECK_GCC_RE.test(plain)) {
       // tty format echoes the source line and fix without a gutter (`curl 127.0.0.1:8080`): only the header is a location
