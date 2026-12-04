@@ -36,7 +36,6 @@ const debt = {
   "landmines/declared-test-inputs": "off", // 9
   "quality/no-array-filter-map": "off", // 8
   "landmines/max-file-lines": "off", // 6
-  "typescript/use-unknown-in-catch-callback-variable": "off", // 4
   "no-useless-assignment": "off", // 3
   "vitest/require-mock-type-parameters": "off", // 2
   "landmines/no-elapsed-time-bound": "off", // 2

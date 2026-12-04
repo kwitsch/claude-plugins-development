@@ -763,7 +763,7 @@ class Engine {
 
           fn();
         } while (repeat);
-      })().catch((error) => ctl.signal.aborted || this.report(hook, error));
+      })().catch((error: unknown) => ctl.signal.aborted || this.report(hook, error));
 
       return { cancel: () => ctl.abort() };
     };
@@ -789,14 +789,14 @@ class Engine {
 
             // Like the real engine, these return undefined: a `.catch` on them throws.
             if (event === "ui.invalidate" || event === "ui.log") {
-              return (...args: Array<unknown>) => void call(event, input(event, args)).catch((error) => this.report(hook, error));
+              return (...args: Array<unknown>) => void call(event, input(event, args)).catch((error: unknown) => this.report(hook, error));
             }
 
             return (...args: Array<unknown>) => {
               const p = call(event, input(event, args));
 
               // A call the mod never awaits (a void $.ui.log) rejects into the engine report, not as an unhandled rejection.
-              p.catch((error) => this.reported.push(`in ${hook.plugin}'s ${hook.event} hook: $.${event} rejected: ${message(error)}`));
+              p.catch((error: unknown) => this.reported.push(`in ${hook.plugin}'s ${hook.event} hook: $.${event} rejected: ${message(error)}`));
 
               return p;
             };
@@ -827,7 +827,7 @@ class Engine {
       this.activity++;
     };
 
-    site.redraw = () => (site.drawing = site.drawing.then(render).catch((error) => this.reported.push(`ui.render: ${message(error)}`)));
+    site.redraw = () => (site.drawing = site.drawing.then(render).catch((error: unknown) => this.reported.push(`ui.render: ${message(error)}`)));
 
     this.mounts.add(site);
 
