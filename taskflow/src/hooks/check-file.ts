@@ -23,9 +23,9 @@ export type FileCheck = {
   /** The file's stat size in bytes; 0 when missing. */
   bytes: number;
   /** The names of the `## Lens: <name>` lines, in file order (empty without `lenses: true`). */
-  lensHeaders: string[];
+  lensHeaders: Array<string>;
   /** The names of the `_End of lens: <name>_` lines, in file order (empty without `lenses: true`). */
-  lensFooters: string[];
+  lensFooters: Array<string>;
 };
 
 /** The prefix of a lens header line. */
@@ -74,9 +74,9 @@ const cut = (s: string): string => Array.from(s.slice(0, 2 * MAX_LENS_NAME_CHARS
  * @param text - The file text (LF or CRLF lines).
  * @returns The header names and the footer names (exactly one final `_` dropped), in file order, each cut to {@link MAX_LENS_NAME_CHARS} code points and each list to {@link MAX_LENSES} entries.
  */
-export function lensLines(text: string): { lensHeaders: string[]; lensFooters: string[] } {
-  const lensHeaders: string[] = [];
-  const lensFooters: string[] = [];
+export function lensLines(text: string): { lensHeaders: Array<string>; lensFooters: Array<string> } {
+  const lensHeaders: Array<string> = [];
+  const lensFooters: Array<string> = [];
 
   for (const raw of text.split("\n")) {
     const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;

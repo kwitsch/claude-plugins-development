@@ -112,7 +112,7 @@ test("walkToRoot: walks up inclusive, stops at the first accepted directory, and
 
   writeFileSync(path.join(tmp, "w", "marker"), "");
 
-  const seen: string[] = [];
+  const seen: Array<string> = [];
 
   const hit = walkToRoot(deep, (d) => {
     seen.push(d);
@@ -124,7 +124,7 @@ test("walkToRoot: walks up inclusive, stops at the first accepted directory, and
 
   assert.deepEqual(seen, [deep, path.join(tmp, "w")]);
 
-  const all: string[] = [];
+  const all: Array<string> = [];
 
   assert.equal(walkToRoot(deep, (d) => (all.push(d), false)), false);
 

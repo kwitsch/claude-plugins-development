@@ -228,7 +228,7 @@ ${original}
  * @param errors - The validation errors to fix.
  * @returns The prompt text.
  */
-function buildFixPrompt(original: string, compressed: string, errors: string[]): string {
+function buildFixPrompt(original: string, compressed: string, errors: Array<string>): string {
   const errorsStr = errors.map((e) => `- ${e}`).join("\n");
 
   return `You are fixing a caveman-compressed markdown file. Specific validation errors were found.
@@ -288,9 +288,9 @@ type Validation = {
   /** `true` when `errors` is empty. */
   isValid: boolean;
   /** Blocking problems. */
-  errors: string[];
+  errors: Array<string>;
   /** Non-blocking problems. */
-  warnings: string[];
+  warnings: Array<string>;
 };
 
 /**
@@ -299,7 +299,7 @@ type Validation = {
  * @param text - Markdown text.
  * @returns Each heading's hashes and trimmed text.
  */
-function extractHeadings(text: string): Heading[] {
+function extractHeadings(text: string): Array<Heading> {
   return [...text.matchAll(HEADING_REGEX)].map((m): Heading => [m[1], m[2].trim()]);
 }
 
@@ -311,8 +311,8 @@ function extractHeadings(text: string): Heading[] {
  * @param text - Markdown text.
  * @returns Each closed fenced block, fences included.
  */
-function extractCodeBlocks(text: string): string[] {
-  const blocks: string[] = [];
+function extractCodeBlocks(text: string): Array<string> {
+  const blocks: Array<string> = [];
   const lines = text.split("\n");
   let i = 0;
 
@@ -398,7 +398,7 @@ function countBullets(text: string): number {
  * @param codeBlocks - The fenced blocks of the text.
  * @returns The inline code spans outside fenced blocks.
  */
-function extractInlineCodes(text: string, codeBlocks: string[]): string[] {
+function extractInlineCodes(text: string, codeBlocks: Array<string>): Array<string> {
   let stripped = text;
 
   for (const block of codeBlocks) {
@@ -415,7 +415,7 @@ function extractInlineCodes(text: string, codeBlocks: string[]): string[] {
  * @param b - Second list.
  * @returns `true` when equal.
  */
-function headingsEqual(a: Heading[], b: Heading[]): boolean {
+function headingsEqual(a: Array<Heading>, b: Array<Heading>): boolean {
   return a.length === b.length && a.every((h, i) => h[0] === b[i][0] && h[1] === b[i][1]);
 }
 
@@ -426,7 +426,7 @@ function headingsEqual(a: Heading[], b: Heading[]): boolean {
  * @param b - Second list.
  * @returns `true` when equal.
  */
-function arraysEqual(a: string[], b: string[]): boolean {
+function arraysEqual(a: Array<string>, b: Array<string>): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
@@ -439,8 +439,8 @@ function arraysEqual(a: string[], b: string[]): boolean {
  * @returns The errors and warnings.
  */
 function validate(origText: string, compText: string): Validation {
-  const errors: string[] = [];
-  const warnings: string[] = [];
+  const errors: Array<string> = [];
+  const warnings: Array<string> = [];
 
   const h1 = extractHeadings(origText);
   const h2 = extractHeadings(compText);
@@ -504,7 +504,7 @@ function validate(origText: string, compText: string): Validation {
   const sameCounts = count1.size === count2.size && [...count1.entries()].every(([code, n]) => count2.get(code) === n);
 
   if (!sameCounts) {
-    const lost: string[] = [];
+    const lost: Array<string> = [];
 
     for (const [code, count] of count1.entries()) {
       const other = count2.get(code);

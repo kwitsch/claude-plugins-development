@@ -26,7 +26,7 @@ export type Asked = { id: string; type: string; instructions: string; state: str
 /** The fake Jev, called once per request question: the answer object, a raw result string (the whole request result), a number (an HTTP error status: the request denies), `undefined` (a neutral answer), or a Promise that never settles (no answer). */
 export type Jev = (q: Asked) => Record<string, unknown> | string | number | undefined | Promise<never>;
 
-export type Msg = { role: "user" | "assistant"; text: string; toolUses: Record<string, unknown>[]; toolResults?: Record<string, unknown>[] };
+export type Msg = { role: "user" | "assistant"; text: string; toolUses: Array<Record<string, unknown>>; toolResults?: Array<Record<string, unknown>> };
 
 export type Chunk = { kind: string; [k: string]: unknown };
 
@@ -34,7 +34,7 @@ export type Chunk = { kind: string; [k: string]: unknown };
 export type Runner = TestApi;
 
 /** The options of `setup`: the messages, Jev's answers and what the environment holds; `wrapMocks` lets `over` reach the clock and store stubs (see {@link overridable}). */
-export type SetupOpts = { messages: Msg[]; jev: Jev; cwd?: () => string; files?: string[]; links?: string[]; packageJson?: object | string; makefile?: string; env?: Record<string, string>; store?: Record<string, unknown>; existsDenied?: boolean; statHangs?: boolean; locks?: string[]; sizes?: Record<string, number>; tools?: { name: string; description: string; mcp: boolean }[] | null; wrapMocks?: boolean };
+export type SetupOpts = { messages: Array<Msg>; jev: Jev; cwd?: () => string; files?: Array<string>; links?: Array<string>; packageJson?: object | string; makefile?: string; env?: Record<string, string>; store?: Record<string, unknown>; existsDenied?: boolean; statHangs?: boolean; locks?: Array<string>; sizes?: Record<string, number>; tools?: Array<{ name: string; description: string; mcp: boolean }> | null; wrapMocks?: boolean };
 
 /** A hook function, taken from the kit's own types. */
 type Hook = Parameters<On>[2];
@@ -73,7 +73,7 @@ export const beneathCheck = (answer: Record<string, unknown>): Hook => (_$, e) =
 export function overridable(testOn: On, wrapMocks = false) {
   const overrides = new Map<string, Hook>();
 
-  const on = ((event: string, ...rest: unknown[]) => {
+  const on = ((event: string, ...rest: Array<unknown>) => {
     const fn = rest.at(-1) as Hook;
 
     // A streaming hook (turn.step, process.spawn) must stay an async generator: it takes no override.
@@ -112,10 +112,10 @@ export function overridable(testOn: On, wrapMocks = false) {
  * @returns What the stubs saw, the clock, and `over` of {@link overridable}.
  */
 export function setup(testOn: On, opts: SetupOpts) {
-  const sent: Asked[] = [];
+  const sent: Array<Asked> = [];
   let requestCalls = 0;
   let reads = 0;
-  const statted: string[] = [];
+  const statted: Array<string> = [];
   const { on, mockOn, over } = overridable(testOn, opts.wrapMocks);
   // Not `mock.env`: the engine's kit copies its variables, and the tests change `env` between calls.
   const env = opts.env ?? {};
@@ -177,7 +177,7 @@ export function setup(testOn: On, opts: SetupOpts) {
       throw new Error(`unknown tool ${REQUEST_TOOL}`);
     }
 
-    const asked = (e.questions as { type: string; instructions: string; criteria?: unknown }[]).map((b): Asked => ({ ...b, id: questionId(b.instructions) ?? b.instructions, state: String(e.state), timeout: e.timeout, call }));
+    const asked = (e.questions as Array<{ type: string; instructions: string; criteria?: unknown }>).map((b): Asked => ({ ...b, id: questionId(b.instructions) ?? b.instructions, state: String(e.state), timeout: e.timeout, call }));
 
     sent.push(...asked);
 
@@ -206,7 +206,7 @@ export function setup(testOn: On, opts: SetupOpts) {
 
 // Stubs beneath the mod: the turn's end, and the prompts submitted through it (their texts).
 export function followUps(on: On) {
-  const submitted: string[] = [];
+  const submitted: Array<string> = [];
 
   on("turn.complete", () => ({ text: "" }));
 
@@ -244,7 +244,7 @@ export const byId = (answers: Record<string, Record<string, unknown>>): Jev => (
  * @param sent - The questions the fake saw.
  * @returns Their ids.
  */
-export const ids = (sent: Asked[]) => sent.map((q) => q.id);
+export const ids = (sent: Array<Asked>) => sent.map((q) => q.id);
 /**
  * The parsed `state` of the i-th question asked.
  *
@@ -252,7 +252,7 @@ export const ids = (sent: Asked[]) => sent.map((q) => q.id);
  * @param i - The question's index in `sent`.
  * @returns The state object.
  */
-export const stateOf = (sent: Asked[], i: number) => JSON.parse(sent[i].state) as { request: string; previous_reply?: string; effort?: string; delta?: Record<string, unknown>[] };
+export const stateOf = (sent: Array<Asked>, i: number) => JSON.parse(sent[i].state) as { request: string; previous_reply?: string; effort?: string; delta?: Array<Record<string, unknown>> };
 
 /**
  * A fake Jev answering by question id, one answer set per request call (one `askJev`) in call order.
@@ -261,14 +261,14 @@ export const stateOf = (sent: Asked[], i: number) => JSON.parse(sent[i].state) a
  * that whole call.
  * @returns The fake.
  */
-export const inOrder = (...rounds: (Record<string, Record<string, unknown>> | number)[]): Jev => (q) => {
+export const inOrder = (...rounds: Array<Record<string, Record<string, unknown>> | number>): Jev => (q) => {
   const round = rounds[Math.min(q.call, rounds.length - 1)];
 
   return typeof round === "number" ? round : round[q.id];
 };
 
 export async function drain(stream: AsyncGenerator<unknown, unknown>) {
-  const chunks: Chunk[] = [];
+  const chunks: Array<Chunk> = [];
 
   for (;;) {
     const n = await stream.next();
@@ -281,7 +281,7 @@ export async function drain(stream: AsyncGenerator<unknown, unknown>) {
   }
 }
 
-export function claudeBeneath(on: On, seen: unknown[]) {
+export function claudeBeneath(on: On, seen: Array<unknown>) {
   on("turn.step", async function*(_$, e) {
     seen.push(e);
 
@@ -303,7 +303,7 @@ export function claudeBeneath(on: On, seen: unknown[]) {
  * the next `session.start`.
  */
 export function effortOf(on: On) {
-  const logged: string[] = [];
+  const logged: Array<string> = [];
 
   on("ui.log", (_$, e) => (logged.push(String(e.text)), { value: undefined }));
 
@@ -327,7 +327,7 @@ export function effortOf(on: On) {
   };
 }
 
-export const toolId = (chunks: Chunk[]) => (chunks.find((c) => c.kind === "tool")?.id as string | undefined) ?? "";
+export const toolId = (chunks: Array<Chunk>) => (chunks.find((c) => c.kind === "tool")?.id as string | undefined) ?? "";
 
 export const decision = async ($: Runner, input: Record<string, unknown>) => ((await $.tool.check(input)) as { decision?: string }).decision;
 

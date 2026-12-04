@@ -76,7 +76,7 @@ export class DprintLsp {
   /** Unconsumed stdout bytes (an incomplete frame). */
   private buf: Buffer = Buffer.alloc(0);
   /** Chunks read while the frame at the head of {@link buf} is still incomplete; joined once per frame. */
-  private chunks: Buffer[] = [];
+  private chunks: Array<Buffer> = [];
   /** Bytes in {@link chunks}. */
   private pendingLen = 0;
   /** Bytes still missing for the frame at the head of {@link buf}; `0` while its size is unknown. */
@@ -225,7 +225,7 @@ export class DprintLsp {
     });
 
     try {
-      const edits = await this.request<TextEdit[] | null>(
+      const edits = await this.request<Array<TextEdit> | null>(
         "textDocument/formatting",
         { textDocument: { uri }, options: FORMAT_OPTIONS },
       );
@@ -544,7 +544,7 @@ export class DprintLsp {
  * @param edits - Non-overlapping edits against `text`, in any order.
  * @returns The edited document.
  */
-export function applyTextEdits(text: string, edits: TextEdit[]): string {
+export function applyTextEdits(text: string, edits: Array<TextEdit>): string {
   const starts = [0];
 
   for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) {
@@ -574,7 +574,7 @@ export function applyTextEdits(text: string, edits: TextEdit[]): string {
     }))
     .sort((x, y) => x.s - y.s || x.i - y.i); // same start: array order, so inserts land as listed
 
-  const parts: string[] = [];
+  const parts: Array<string> = [];
   let pos = 0;
 
   for (const { s, e, t } of spans) {

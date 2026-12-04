@@ -33,7 +33,7 @@ type ServerBlock = {
   /** The server's executable. */
   command?: string;
   /** Its arguments. */
-  args?: string[];
+  args?: Array<string>;
   /** Milliseconds the client waits for the server to start. */
   startupTimeout?: number;
   /** File extension (with the dot) to LSP language id. */
@@ -109,7 +109,7 @@ function scanExtensions(root: string): Map<string, number> {
    * @param parentName - Basename of its parent.
    */
   const walk = (dir: string, parentName: string): void => {
-    let entries: Dirent[];
+    let entries: Array<Dirent>;
 
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -279,9 +279,9 @@ function loadCatalog(): Map<string, CatalogHit> {
  * @param catalog - The catalog by extension.
  * @returns The proposals and unknown extensions, most files first.
  */
-function buildPlan(counts: Map<string, number>, covered: Set<string>, config: LspConfig, catalog: Map<string, CatalogHit>): { proposals: Proposal[]; unknown: Unknown[] } {
-  const proposals: Proposal[] = [];
-  const unknown: Unknown[] = [];
+function buildPlan(counts: Map<string, number>, covered: Set<string>, config: LspConfig, catalog: Map<string, CatalogHit>): { proposals: Array<Proposal>; unknown: Array<Unknown> } {
+  const proposals: Array<Proposal> = [];
+  const unknown: Array<Unknown> = [];
 
   for (const [ext, fileCount] of counts) {
     if (covered.has(ext)) {
@@ -333,15 +333,15 @@ function buildPlan(counts: Map<string, number>, covered: Set<string>, config: Ls
 function applyProposals(
   config: LspConfig,
   claimedBy: Map<string, string>,
-  proposals: Proposal[],
+  proposals: Array<Proposal>,
   targetSet: Set<string>,
   catalog: Map<string, CatalogHit>,
-): { result: LspConfig; applied: string[]; createdServers: string[]; mergedIntoServers: string[]; conflictsSkipped: string[] } {
+): { result: LspConfig; applied: Array<string>; createdServers: Array<string>; mergedIntoServers: Array<string>; conflictsSkipped: Array<string> } {
   const result = JSON.parse(JSON.stringify(config)) as LspConfig;
-  const applied: string[] = [];
-  const createdServers: string[] = [];
-  const mergedIntoServers: string[] = [];
-  const conflictsSkipped: string[] = [];
+  const applied: Array<string> = [];
+  const createdServers: Array<string> = [];
+  const mergedIntoServers: Array<string> = [];
+  const conflictsSkipped: Array<string> = [];
 
   for (const p of proposals) {
     if (!targetSet.has(p.ext)) {
@@ -429,7 +429,7 @@ function main(): void {
   const argv = process.argv.slice(2);
   let rootArg = ".";
   let mode = "audit";
-  let applyExts: string[] = [];
+  let applyExts: Array<string> = [];
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];

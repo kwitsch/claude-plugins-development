@@ -22,9 +22,9 @@ interface RefPlugin {
   /** npm package name, when the plugin is published there. */
   npm?: string;
   /** Lower-cased file extensions without the leading dot. */
-  extensions: string[];
+  extensions: Array<string>;
   /** Exact file names the plugin formats (for example `Dockerfile`). */
-  fileNames?: string[];
+  fileNames?: Array<string>;
 }
 
 /** Outcome of {@link scan}: the exit code plus the header fields and one line per uncovered file type. */
@@ -36,7 +36,7 @@ interface ScanResult {
   /** Config file name that was read, or `-`. */
   config: string;
   /** `type=… files=… candidates=…` lines, most frequent type first. */
-  lines: string[];
+  lines: Array<string>;
 }
 
 /**
@@ -60,7 +60,7 @@ function stripJsonc(text: string): string {
  * @param entries - String entries of the config's `plugins` array.
  * @returns `true` when an entry is p's registry URL, npm specifier or `node_modules` path.
  */
-function inConfig(p: RefPlugin, entries: string[]): boolean {
+function inConfig(p: RefPlugin, entries: Array<string>): boolean {
   const prefix = `https://plugins.dprint.dev/${p.id}-`;
   const npm = p.npm;
 
@@ -101,7 +101,7 @@ function fileType(path: string, names: Set<string>): string | null {
  * @param args - Command-line arguments after the script path; any argument is a usage error.
  * @returns The exit code, header fields and per-type lines to print.
  */
-function scan(args: string[]): ScanResult {
+function scan(args: Array<string>): ScanResult {
   if (args.length > 0) {
     process.stderr.write("usage: node scan-plugins.mjs (takes no arguments)\n");
 
@@ -123,7 +123,7 @@ function scan(args: string[]): ScanResult {
     process.stderr.write(`scan-plugins: config found above the cwd: ${configPath}\n`);
   }
 
-  let entries: string[];
+  let entries: Array<string>;
 
   try {
     const raw = readFileSync(configPath, "utf8");
@@ -145,7 +145,7 @@ function scan(args: string[]): ScanResult {
       throw new Error("\"plugins\" is not an array");
     }
 
-    entries = ((plugins ?? []) as unknown[]).filter(
+    entries = ((plugins ?? []) as Array<unknown>).filter(
       (e): e is string => typeof e === "string",
     );
 
@@ -162,7 +162,7 @@ function scan(args: string[]): ScanResult {
     return { code: 2, status: "error", config, lines: [] };
   }
 
-  let files: string[];
+  let files: Array<string>;
 
   try {
     const out = execFileSync(
@@ -186,14 +186,14 @@ function scan(args: string[]): ScanResult {
     return { code: 2, status: "error", config, lines: [] };
   }
 
-  let ref: RefPlugin[];
+  let ref: Array<RefPlugin>;
 
   try {
     // bundled, hand-maintained reference data (shape checked by its tests), not user input
     ref = (
       JSON.parse(
         readFileSync(new URL("./dprint-plugins.json", import.meta.url), "utf8"),
-      ) as { plugins: RefPlugin[] }
+      ) as { plugins: Array<RefPlugin> }
     ).plugins;
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
@@ -205,7 +205,7 @@ function scan(args: string[]): ScanResult {
     return { code: 2, status: "error", config, lines: [] };
   }
 
-  const candidates = new Map<string, RefPlugin[]>();
+  const candidates = new Map<string, Array<RefPlugin>>();
   const names = new Set<string>();
 
   const add = (key: string, p: RefPlugin) => {
@@ -240,7 +240,7 @@ function scan(args: string[]): ScanResult {
     }
   }
 
-  const found: { type: string; n: number; ids: string[] }[] = [];
+  const found: Array<{ type: string; n: number; ids: Array<string> }> = [];
 
   for (const [type, n] of counts) {
     const c = candidates.get(type);

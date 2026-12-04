@@ -14,7 +14,7 @@ import { CONFIG_NAMES } from "../src/skills/dprint/config-names.ts";
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
 
 plainTest("registers exactly session.start and tool.call for Bash, EnterWorktree and ExitWorktree", () => {
-  const out: { event: string; matcher: unknown; hook: unknown }[] = [];
+  const out: Array<{ event: string; matcher: unknown; hook: unknown }> = [];
 
   register((event: string, a: unknown, b?: unknown) => {
     out.push(b === undefined ? { event, matcher: undefined, hook: a } : { event, matcher: a, hook: b });

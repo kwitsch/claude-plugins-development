@@ -7,7 +7,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { DeadlineError, ensureMergeable, run, setDeadline, SPAWN_TIMEOUT_MS } from "../src/bin/mergeable.ts";
 
 /** Throwaway directories, removed after each test. */
-const made: string[] = [];
+const made: Array<string> = [];
 
 /** Environment variables a test set, restored after each test. */
 const envBackup: Record<string, string | undefined> = {};
@@ -134,7 +134,7 @@ describe("a deadline during the conflict merge", () => {
    * @param mergeHead - Whether the stub reports a MERGE_HEAD.
    * @returns The thrown error and the stub's call log.
    */
-  function conflictRun(trigger: string, hangOn: string, mergeHead: boolean): { err: unknown; calls: string[][] } {
+  function conflictRun(trigger: string, hangOn: string, mergeHead: boolean): { err: unknown; calls: Array<Array<string>> } {
     const dir = mkdtempSync(join(tmpdir(), "tf-mergeable-"));
 
     made.push(dir);
@@ -161,11 +161,11 @@ describe("a deadline during the conflict merge", () => {
 
     setEnv("SHIP_MERGE_POLL_INTERVAL", "0");
 
-    const calls = (): string[][] =>
+    const calls = (): Array<Array<string>> =>
       readFileSync(log, "utf8")
         .split("\n")
         .filter(Boolean)
-        .map((l) => JSON.parse(l) as string[]);
+        .map((l) => JSON.parse(l) as Array<string>);
 
     setDeadline(1_000_000, () => (calls().some((c) => c[0] === trigger) ? 1_000_000 - 100 : 0));
 
@@ -225,7 +225,7 @@ describe("ship-pr.ts with an already-passed deadline", () => {
 
     process.argv = ["node", "ship-pr", "feature", "main", "--title-file", title, "--body-file", body];
 
-    const written: string[] = [];
+    const written: Array<string> = [];
 
     vi.spyOn(process.stdout, "write").mockImplementation((c: string | Uint8Array) => {
       written.push(String(c));

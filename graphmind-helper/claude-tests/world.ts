@@ -25,7 +25,7 @@ export function envValue(name: string, w: { home?: string; path?: string; config
  * @param w - Overrides: `priority` (memory list), `search` (memory search).
  * @returns The output text.
  */
-export function processOut(argv: readonly string[], w: { priority?: string; search?: string } = {}): string {
+export function processOut(argv: ReadonlyArray<string>, w: { priority?: string; search?: string } = {}): string {
   if (argv[1] === "memory" && argv[2] === "list") {
     return w.priority ?? ">> p\n★ aaaaaaaa [decision] always use X\n";
   }

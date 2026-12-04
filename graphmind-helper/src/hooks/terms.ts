@@ -132,7 +132,7 @@ export function entryId(line: string): string | undefined {
  * @param out - Command or tool output.
  * @returns The lines.
  */
-export function listing(out: string): string[] {
+export function listing(out: string): Array<string> {
   return out.split("\n").filter((l) => l.trim() !== "" && !l.startsWith(">>"));
 }
 
@@ -141,7 +141,7 @@ export type Block = {
   /** The heading line, `""` for none. */
   title: string;
   /** The lines under it. */
-  lines: string[];
+  lines: Array<string>;
 };
 
 /** A message built within the budget. */
@@ -162,7 +162,7 @@ export type Fitted = {
  * @param max - The character budget.
  * @returns The text and the lines that went in whole.
  */
-export function fit(head: string, blocks: Block[], max: number = MAX_CHARS): Fitted {
+export function fit(head: string, blocks: Array<Block>, max: number = MAX_CHARS): Fitted {
   let text = head;
   const whole = new Set<string>();
 
@@ -225,7 +225,7 @@ export type GmTools = {
  * @param tools - The engine's tool list.
  * @returns The tool names, `undefined` when `gm_status` or another needed tool is missing.
  */
-export function resolveTools(tools: readonly { name: string }[]): GmTools | undefined {
+export function resolveTools(tools: ReadonlyArray<{ name: string }>): GmTools | undefined {
   const find = (suffix: string): string | undefined => {
     const hits = tools.map((t) => t.name).filter((n) => /^mcp__.*graphmind.*__gm_/.test(n) && n.endsWith(`__gm_${suffix}`));
 
@@ -247,6 +247,6 @@ export function resolveTools(tools: readonly { name: string }[]): GmTools | unde
  * @param home - The home directory, `undefined` when unknown.
  * @returns `<dir>/graphmind` for each directory of `binaryDirs`.
  */
-export function binaryPaths(pathVar: string | undefined, home: string | undefined): string[] {
+export function binaryPaths(pathVar: string | undefined, home: string | undefined): Array<string> {
   return binaryDirs(pathVar, home).map((d) => `${d}/graphmind`);
 }

@@ -51,7 +51,7 @@ type State = {
  * @returns The clock, the recorded texts and the counters.
  */
 function world(on: On, state: State) {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const counts = { invalidate: 0, usage: 0 };
   const clock = mock.clock(on);
 

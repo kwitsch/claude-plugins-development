@@ -22,7 +22,7 @@ export const TIMEOUT_MS = 4000;
 export type Question =
   | { type: "noul"; instructions: string; criteria?: { true?: string; false?: string } }
   | { type: "choice"; instructions: string; criteria: Record<string, string> }
-  | { type: "score"; instructions: string; criteria: string[] };
+  | { type: "score"; instructions: string; criteria: Array<string> };
 
 /** A yes/no answer: the probability of `true`. */
 export type NoulAnswer = { type: "noul"; noul: number };
@@ -67,7 +67,7 @@ export const JEV_TOOLS = [JEV_REQUEST];
  * @param names - Full names of the listed tools.
  * @returns The missing full names, empty when all are there.
  */
-export function missingJevTools(names: readonly string[]): string[] {
+export function missingJevTools(names: ReadonlyArray<string>): Array<string> {
   return JEV_TOOLS.filter((t) => !names.includes(t));
 }
 

@@ -28,7 +28,7 @@ const BASE: LineInput = { cwd: "/work/proj", isGit: true, branch: "main" };
 const HEAD = `${DIR} proj | ${BR} main`;
 
 /** Context rows: label, value, expected segment. */
-const contextRows: [string, number | undefined, string][] = [
+const contextRows: Array<[string, number | undefined, string]> = [
   ["undefined", undefined, `${CTX} 0%`],
   ["0", 0, `${G}${CTX} 0%${X}`],
   ["-0", -0, `${G}${CTX} 0%${X}`],
@@ -49,7 +49,7 @@ for (const [label, context, seg] of contextRows) {
 }
 
 /** 5-hour rows: label, value, expected segment. */
-const fiveRows: [string, number | undefined, string][] = [
+const fiveRows: Array<[string, number | undefined, string]> = [
   ["undefined", undefined, `${H5} 0%`],
   ["79", 79, `${G}${H5} 79%${X}`],
   ["79.5", 79.5, `${Y}${H5} 80%${X}`],
@@ -66,7 +66,7 @@ for (const [label, fiveHour, seg] of fiveRows) {
 }
 
 /** 7-day rows: label, value, expected segment ("" = omitted). */
-const sevenRows: [string, number | undefined, string][] = [
+const sevenRows: Array<[string, number | undefined, string]> = [
   ["undefined", undefined, ""],
   ["79", 79, ""],
   ["79.4", 79.4, ""],
@@ -82,7 +82,7 @@ for (const [label, sevenDay, seg] of sevenRows) {
 }
 
 /** Folder rows: label, input, expected line. */
-const folderRows: [string, LineInput, string][] = [
+const folderRows: Array<[string, LineInput, string]> = [
   ["git repo with branch", BASE, `${HEAD} | ${CTX} 0% | ${H5} 0%`],
   ["not a git repo: red folder, no branch", { ...BASE, isGit: false }, `${R}${DIR} proj${X} | ${CTX} 0% | ${H5} 0%`],
   ["git with empty branch: no branch segment", { ...BASE, branch: "" }, `${DIR} proj | ${CTX} 0% | ${H5} 0%`],
@@ -130,7 +130,7 @@ function memFs(files: Map<string, string>, failRead?: string): GitFs {
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 
 /** Git rows: label, cwd, files, failing read, expected result. */
-const gitRows: [string, string, [string, string][], string | undefined, { isGit: boolean; branch: string }][] = [
+const gitRows: Array<[string, string, Array<[string, string]>, string | undefined, { isGit: boolean; branch: string }]> = [
   ["repo root", "/r", [["/r/.git/HEAD", "ref: refs/heads/main\n"]], undefined, { isGit: true, branch: "main" }],
   ["subdirectory", "/r/a/b", [["/r/.git/HEAD", "ref: refs/heads/main\n"]], undefined, { isGit: true, branch: "main" }],
   ["trailing separator on cwd", "/r/a/", [["/r/.git/HEAD", "ref: refs/heads/main\n"]], undefined, { isGit: true, branch: "main" }],

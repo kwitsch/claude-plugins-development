@@ -12,7 +12,7 @@ const COMPACT_MAX_TOKENS = 16_000;
 const usage1h = { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 900, cache_creation: { ephemeral_1h_input_tokens: 900 } };
 
 /** The band's countdown text (` cache 59m`), or `undefined` when it shows none. */
-const label = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ children: unknown[] } | undefined> }) => (await ui.find({ type: "Text", text: /cache/ }))?.children[0];
+const label = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ children: Array<unknown> } | undefined> }) => (await ui.find({ type: "Text", text: /cache/ }))?.children[0];
 
 /** A 5-minute cache write: the usage names the 5-minute lifetime. */
 const usage5m = { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 900, cache_creation: { ephemeral_5m_input_tokens: 900 } };
@@ -310,7 +310,7 @@ function haikuSetup(on: Parameters<typeof mock.clock>[0], text: string | undefin
 
   on("tool.list", () => ({ value: [] }));
 
-  const asked: string[] = [];
+  const asked: Array<string> = [];
 
   on("model.complete", (_$, e) => {
     asked.push(`${String(e.model)}|${String(e.prompt)}`);
@@ -330,7 +330,7 @@ const MESSAGES = [{ role: "user", text: "fix the date bug", toolUses: [] }, { ro
 test("session.compact is written by Haiku, with the user's note, without jev-api", async ($, on) => {
   const asked = haikuSetup(on, "S".repeat(300));
 
-  const r = (await $.session.compact({ trigger: "manual", messages: MESSAGES, instructions: "keep the paths" })) as { messages: { text: string }[] };
+  const r = (await $.session.compact({ trigger: "manual", messages: MESSAGES, instructions: "keep the paths" })) as { messages: Array<{ text: string }> };
 
   expect(asked.length).toBe(1);
   expect(asked[0]).toContain("claude-haiku-5-5|");
@@ -833,7 +833,7 @@ test("a Haiku-written compaction clears the countdown, and the old cold period d
 
   expect(await label(ui)).toMatch(/^ cache \d+m$/);
 
-  const r = (await $.session.compact({ trigger: "manual", messages: MESSAGES })) as { messages?: unknown[] };
+  const r = (await $.session.compact({ trigger: "manual", messages: MESSAGES })) as { messages?: Array<unknown> };
 
   expect(r.messages?.length).toBe(1);
 

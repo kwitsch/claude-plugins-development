@@ -10,7 +10,7 @@ const FIXTURE = readFileSync(new URL("./fixtures/coderabbit-usage.json", import.
 describe("listedTools", () => {
   const none = { jevApi: false, graphmind: false };
 
-  const rows: [string, string[], { jevApi: boolean; graphmind: boolean }][] = [
+  const rows: Array<[string, Array<string>, { jevApi: boolean; graphmind: boolean }]> = [
     ["nothing listed", [], none],
     ["jev-api only", ["mcp__jev-api__request"], { ...none, jevApi: true }],
     ["graphmind only", ["mcp__graphmind__gm_search"], { ...none, graphmind: true }],
@@ -29,7 +29,7 @@ describe("listedTools", () => {
 });
 
 describe("advisorConfigured", () => {
-  const rows: [string, (string | undefined)[], boolean][] = [
+  const rows: Array<[string, Array<string | undefined>, boolean]> = [
     ["a non-empty advisorModel", ["{\"advisorModel\":\"fable\"}"], true],
     ["an empty advisorModel", ["{\"advisorModel\":\"\"}"], false],
     ["a non-string advisorModel", ["{\"advisorModel\":true}"], false],
@@ -46,7 +46,7 @@ describe("pluginEnabled", () => {
   /** One settings text with the given `enabledPlugins` entries. */
   const s = (entries: Record<string, unknown>) => JSON.stringify({ enabledPlugins: entries });
 
-  const rows: [string, (string | undefined)[], boolean][] = [
+  const rows: Array<[string, Array<string | undefined>, boolean]> = [
     ["enabled in the only scope", [s({ "ponytail@m": true })], true],
     ["the most specific scope with an entry decides: local false beats project true", [s({ "ponytail@m": false }), s({ "ponytail@m": true })], false],
     ["a scope without an entry is skipped", [s({ "other@m": true }), s({ "ponytail@m": true })], true],
@@ -66,7 +66,7 @@ describe("pluginEnabled", () => {
   }
 
   /** chisle uses the same rule (its user settings hold `"chisle@chisle": true`). */
-  const chisleRows: [string, (string | undefined)[], boolean][] = [
+  const chisleRows: Array<[string, Array<string | undefined>, boolean]> = [
     ["chisle enabled", [s({ "chisle@chisle": true })], true],
     ["chisle disabled locally although the project enables it", [s({ "chisle@chisle": false }), s({ "chisle@chisle": true })], false],
     ["a name that only starts with chisle does not count", [s({ "chisle-extra@m": true })], false],
@@ -78,7 +78,7 @@ describe("pluginEnabled", () => {
 });
 
 describe("binaryCandidates", () => {
-  const rows: [string, string | undefined, string | undefined, string[]][] = [
+  const rows: Array<[string, string | undefined, string | undefined, Array<string>]> = [
     ["PATH dirs in order, then ~/.local/bin", "/usr/bin:/bin", "/home/u", ["/usr/bin/coderabbit", "/bin/coderabbit", "/home/u/.local/bin/coderabbit"]],
     ["empty dirs are skipped", "/usr/bin::/bin:", undefined, ["/usr/bin/coderabbit", "/bin/coderabbit"]],
     ["duplicates are dropped", "/home/u/.local/bin:/usr/bin", "/home/u", ["/home/u/.local/bin/coderabbit", "/usr/bin/coderabbit"]],
@@ -93,7 +93,7 @@ describe("binaryCandidates", () => {
 });
 
 describe("coderabbitAuthenticated", () => {
-  const rows: [string, string, boolean][] = [
+  const rows: Array<[string, string, boolean]> = [
     ["authenticated true", JSON.stringify({ authenticated: true }), true],
     ["authenticated false", JSON.stringify({ authenticated: false }), false],
     ["a string true does not count", JSON.stringify({ authenticated: "true" }), false],
@@ -183,7 +183,7 @@ describe("coderabbitAllowanceLeft", () => {
     expect(coderabbitAllowanceLeft(exhaustText(FIXTURE))).toBe(false);
   });
 
-  const rows: [string, string, boolean][] = [
+  const rows: Array<[string, string, boolean]> = [
     ["remaining 0 under reviews", JSON.stringify({ reviews: { remaining: 0 } }), false],
     ["remaining 1 under reviews", JSON.stringify({ reviews: { remaining: 1 } }), true],
     ["a negative remaining count on a review key", JSON.stringify({ reviewsRemaining: -1 }), false],
@@ -215,7 +215,7 @@ describe("compactionMark", () => {
     expect(COMPACTION_PREFIX).toBe("This session is being continued from a previous conversation that ran out of context.");
   });
 
-  const rows: [string, SessionMessage[], string][] = [
+  const rows: Array<[string, Array<SessionMessage>, string]> = [
     ["no rows", [], "0:"],
     ["no summary", [user("hi"), assistant("hello")], "0:"],
     ["one summary", [user(one), user("go on"), assistant("ok")], `1:${one}`],

@@ -9,7 +9,7 @@ const BASE = { instructions: "Is this text about animals?", state: "A cat sat on
 
 type Args = Record<string, unknown>;
 
-type McpResult = { isError: boolean; content: { type: string; text: string }[]; structuredContent?: unknown };
+type McpResult = { isError: boolean; content: Array<{ type: string; text: string }>; structuredContent?: unknown };
 
 type Call = { server: string; tool: string; args: Args };
 
@@ -27,17 +27,17 @@ type Rig = Awaited<ReturnType<typeof rig>>;
 async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) => unknown; noMcp?: boolean; complete?: (r: Args) => unknown; store?: () => Promise<unknown>; register?: () => Promise<unknown>; options?: Record<string, unknown>; env?: Record<string, string> } = {}) {
   const { register } = await import("../src/hooks/register.ts");
 
-  const hooks = new Map<string, (...a: unknown[]) => Promise<unknown>>();
+  const hooks = new Map<string, (...a: Array<unknown>) => Promise<unknown>>();
 
-  register(((event: string, hook: (...a: unknown[]) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0], opts.options);
+  register(((event: string, hook: (...a: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0], opts.options);
 
-  const mcpCalls: Call[] = [];
-  const fetched: { url: string; init: Args }[] = [];
-  const logs: string[] = [];
-  const timers: { ms: number; fn: () => void; cancelled: boolean }[] = [];
+  const mcpCalls: Array<Call> = [];
+  const fetched: Array<{ url: string; init: Args }> = [];
+  const logs: Array<string> = [];
+  const timers: Array<{ ms: number; fn: () => void; cancelled: boolean }> = [];
   const clock = { now: 1_000_000 };
   const connects = { n: 0 };
-  const completed: Args[] = [];
+  const completed: Array<Args> = [];
   const env = opts.env ?? { TYPESAFE_API_KEY: "k" };
 
   const $ = {
@@ -124,7 +124,7 @@ describe("the request goes through the server", () => {
   });
 
   it("the request gets only the time the connect left, and none left is a timeout", async () => {
-    for (const [used, expected] of [[2900, 1100], [4000, undefined]] as [number, number | undefined][]) {
+    for (const [used, expected] of [[2900, 1100], [4000, undefined]] as Array<[number, number | undefined]>) {
       const t = await rig({ connect: async () => (t.clock.now += used, { isConnected: true, server: SERVER }) });
 
       const r = await t.run("noul", { timeout: 4 });
@@ -191,7 +191,7 @@ describe("the request goes through the server", () => {
       ["the call over the option", { timeout: 3 }, 7, 3000],
       ["30 s at most", { timeout: 99 }, undefined, 30_000],
       ["20 s when nothing valid is given", { timeout: -1 }, undefined, 20_000],
-    ] as [string, Args, number | undefined, number][]
+    ] as Array<[string, Args, number | undefined, number]>
   ) {
     it(`timeoutMs is ${what}`, async () => {
       const t = await rig({ options: option === undefined ? undefined : { timeout: option } });

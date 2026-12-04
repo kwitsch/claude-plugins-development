@@ -46,7 +46,7 @@ function isFailed(answer: ToolResult | TooBig | Failed): answer is Failed {
  * @returns The answers as a JSON array in question order, an error answer prefixed with the tool name, the server's
  * refusal of a prompt over its context window ({@link TooBig}), or an HTTP error status ({@link Failed}).
  */
-export async function ask($: Engine, state: string, questions: Question[], env: Env, timeoutMs: number, signal: AbortSignal, questionsChars: number, onSample: (chars: number, tokens: unknown) => void, link: Link): Promise<ToolResult | TooBig | Failed> {
+export async function ask($: Engine, state: string, questions: Array<Question>, env: Env, timeoutMs: number, signal: AbortSignal, questionsChars: number, onSample: (chars: number, tokens: unknown) => void, link: Link): Promise<ToolResult | TooBig | Failed> {
   // The id of each question in the request and of its answer in the response.
   const ids = questions.map((_, i) => questionId(i));
   const questionsObject = questionsBody(questions);
@@ -83,7 +83,7 @@ export async function ask($: Engine, state: string, questions: Question[], env: 
   }
 
   const answers = isRecord(body) ? body["answers"] : undefined;
-  const list: Record<string, unknown>[] = [];
+  const list: Array<Record<string, unknown>> = [];
 
   for (const [i, q] of questions.entries()) {
     const answer = isRecord(answers) ? answers[ids[i]] : undefined;
@@ -112,7 +112,7 @@ export async function ask($: Engine, state: string, questions: Question[], env: 
  * @param link - The transport state, passed on to every request.
  * @returns The tool result.
  */
-export async function answerJev($: Engine, input: { state: string; questions: Question[] }, mode: Overflow, env: Env, timeoutMs: number, signal: AbortSignal, know: Knowledge, link: Link): Promise<ToolResult> {
+export async function answerJev($: Engine, input: { state: string; questions: Array<Question> }, mode: Overflow, env: Env, timeoutMs: number, signal: AbortSignal, know: Knowledge, link: Link): Promise<ToolResult> {
   const questionsChars = JSON.stringify(questionsBody(input.questions)).length;
 
   const started = await now($);

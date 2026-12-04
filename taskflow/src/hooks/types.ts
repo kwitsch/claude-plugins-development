@@ -29,11 +29,11 @@ export type Engine = {
   /** Tools. */
   tool: {
     /** Registers a tool; resolves the full name the engine gave it. */
-    register(spec: { name: string; description: string; inputSchema: { type: "object"; properties: Record<string, unknown>; required: string[] }; isDeferred?: boolean }): Promise<{ tool?: string } | undefined>;
+    register(spec: { name: string; description: string; inputSchema: { type: "object"; properties: Record<string, unknown>; required: Array<string> }; isDeferred?: boolean }): Promise<{ tool?: string } | undefined>;
     /** Calls a tool of any plugin (through every hook but this plugin's own tool.call). */
     call(input: { tool: string } & Record<string, unknown>): Promise<ToolResult>;
     /** Lists the session's tools by full name. */
-    list(): Promise<{ name: string }[]>;
+    list(): Promise<Array<{ name: string }>>;
   };
   /** Model requests. */
   model: {
@@ -76,12 +76,12 @@ export type Engine = {
     /** The session id; a new one after /clear and an in-process /resume. */
     id(): Promise<string>;
     /** The transcript rows; `{}` = the main conversation. */
-    messages(opts: { agentId?: string }): Promise<SessionMessage[]>;
+    messages(opts: { agentId?: string }): Promise<Array<SessionMessage>>;
   };
   /** Child processes. */
   process: {
     /** Runs a program (no shell); `init.timeoutMs` bounds it. */
-    run(argv: string[], init?: { cwd?: string; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>;
+    run(argv: Array<string>, init?: { cwd?: string; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>;
   };
 };
 

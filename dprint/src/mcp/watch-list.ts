@@ -29,7 +29,7 @@ export const WATCH_LIMIT = 5000;
  * @returns Absolute paths, sorted (a stable list for diffing); `[]` without a cwd, a dprint config, a way to run dprint
  * (binary or npx), or above {@link WATCH_LIMIT}. Rejects when dprint fails.
  */
-export async function dprintFilePaths(cwd: string): Promise<string[]> {
+export async function dprintFilePaths(cwd: string): Promise<Array<string>> {
   if (!cwd || findConfig(cwd) === null) {
     return [];
   }
@@ -63,7 +63,7 @@ export async function dprintFilePaths(cwd: string): Promise<string[]> {
   }
 
   // a file name may hold a newline: a line that is not absolute continues the previous path
-  const lines: string[] = [];
+  const lines: Array<string> = [];
 
   for (const l of out.split("\n")) {
     if (!l) {
@@ -101,10 +101,10 @@ export async function dprintFilePaths(cwd: string): Promise<string[]> {
  * @param files - Absolute file paths.
  * @returns The sorted directories of the files, minus every directory below another one in the result.
  */
-export function watchDirectories(files: string[]): string[] {
+export function watchDirectories(files: Array<string>): Array<string> {
   // sorted with a trailing separator, so a directory is followed by its descendants and not by '/r/src-gen' or '/r/a.b'
   const dirs = [...new Set(files.map((f) => path.dirname(f)))].sort((a, b) => (a + path.sep < b + path.sep ? -1 : 1));
-  const out: string[] = [];
+  const out: Array<string> = [];
 
   for (const d of dirs) {
     if (!out.some((o) => d === o || d.startsWith(o.endsWith(path.sep) ? o : o + path.sep))) {

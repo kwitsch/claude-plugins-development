@@ -48,7 +48,7 @@ export function isUnit(v: unknown): v is number {
  * @param keys - The keys it must have.
  * @returns True when each key is present with a probability.
  */
-export function hasProbabilities(v: unknown, keys: string[]): v is Record<string, number> {
+export function hasProbabilities(v: unknown, keys: Array<string>): v is Record<string, number> {
   return isRecord(v) && keys.every((k) => isUnit(v[k]));
 }
 
@@ -194,7 +194,7 @@ function nameTokens(key: string): number {
  * @param questions - The questions of the call.
  * @returns The `maxTokens` to ask for.
  */
-export function haikuTokens(questions: Question[]): number {
+export function haikuTokens(questions: Array<Question>): number {
   let n = 256;
 
   for (const q of questions) {
@@ -232,7 +232,7 @@ export function haikuTokens(questions: Question[]): number {
  * @param signal - Aborts when the call is abandoned.
  * @returns The answers as {@link ask} returns them, or an error answer.
  */
-export async function askHaiku($: Engine, state: string, questions: Question[], timeoutMs: number, signal: AbortSignal): Promise<ToolResult> {
+export async function askHaiku($: Engine, state: string, questions: Array<Question>, timeoutMs: number, signal: AbortSignal): Promise<ToolResult> {
   const ids = questions.map((_, i) => questionId(i));
   const prompt = `Text:\n${state}\n\nQuestions (JSON):\n${JSON.stringify(questionsBody(questions))}`;
   let onAbort: (() => void) | undefined;
@@ -269,7 +269,7 @@ export async function askHaiku($: Engine, state: string, questions: Question[], 
 
     const body = json(r.text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, ""));
     const answers = isRecord(body) ? body["answers"] : undefined;
-    const list: Record<string, unknown>[] = [];
+    const list: Array<Record<string, unknown>> = [];
 
     for (const [i, q] of questions.entries()) {
       const answer = checkAnswer(q, isRecord(answers) ? answers[ids[i]] : undefined);

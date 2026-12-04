@@ -33,7 +33,7 @@ export const TOOL_NAMES = { jevApi: "mcp__jev-api__request", graphmind: "mcp__gr
  * @param names - The full names of every listed tool.
  * @returns `jevApi` and `graphmind`, each true when its exact tool name is listed.
  */
-export function listedTools(names: string[]): Pick<Environment, "jevApi" | "graphmind"> {
+export function listedTools(names: Array<string>): Pick<Environment, "jevApi" | "graphmind"> {
   const listed = new Set(names);
 
   return { jevApi: listed.has(TOOL_NAMES.jevApi), graphmind: listed.has(TOOL_NAMES.graphmind) };
@@ -48,7 +48,7 @@ export function listedTools(names: string[]): Pick<Environment, "jevApi" | "grap
  * @param plugin - The plugin name.
  * @returns True when enabled.
  */
-export function pluginEnabled(settingsTexts: (string | undefined)[], plugin: string): boolean {
+export function pluginEnabled(settingsTexts: Array<string | undefined>, plugin: string): boolean {
   for (const text of settingsTexts) {
     if (text === undefined) {
       continue;
@@ -84,7 +84,7 @@ export function pluginEnabled(settingsTexts: (string | undefined)[], plugin: str
  * @param settingsTexts - The settings files' texts, most specific first; `undefined` for a missing file.
  * @returns True when an advisor model is set.
  */
-export function advisorConfigured(settingsTexts: (string | undefined)[]): boolean {
+export function advisorConfigured(settingsTexts: Array<string | undefined>): boolean {
   for (const text of settingsTexts) {
     if (text === undefined) {
       continue;
@@ -112,7 +112,7 @@ export function advisorConfigured(settingsTexts: (string | undefined)[]): boolea
  * @param home - The home directory, `undefined` when unknown.
  * @returns `<dir>/<name>` per directory, empty directories skipped, duplicates dropped.
  */
-export function binaryCandidates(name: string, pathVar: string | undefined, home: string | undefined): string[] {
+export function binaryCandidates(name: string, pathVar: string | undefined, home: string | undefined): Array<string> {
   const dirs = (pathVar ?? "").split(":").filter((d) => d !== "");
 
   if (home) {
@@ -134,7 +134,7 @@ export const COMPACTION_PREFIX = "This session is being continued from a previou
  * @returns `<count>:<text of the last summary>`; `"0:"` when there is none. Only user rows whose text starts with
  * {@link COMPACTION_PREFIX} count.
  */
-export function compactionMark(rows: readonly SessionMessage[]): string {
+export function compactionMark(rows: ReadonlyArray<SessionMessage>): string {
   let count = 0;
   let last = "";
 
@@ -170,11 +170,11 @@ function isRecord(v: unknown): v is Record<string, unknown> {
  * @param stdout - The output.
  * @returns The parsed values; empty when nothing parses.
  */
-function jsonValues(stdout: string): unknown[] {
+function jsonValues(stdout: string): Array<unknown> {
   try {
     return [JSON.parse(stdout.trim())];
   } catch {
-    const out: unknown[] = [];
+    const out: Array<unknown> = [];
 
     for (const line of stdout.split("\n")) {
       const t = line.trim();

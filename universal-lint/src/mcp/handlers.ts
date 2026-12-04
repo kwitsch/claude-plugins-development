@@ -189,7 +189,7 @@ export function createHandlers() {
    * @returns The reports joined by a blank line; `""` when there is none.
    */
   function drain(owner: string): string {
-    const texts: string[] = [];
+    const texts: Array<string> = [];
     let length = 0;
 
     for (const [n, o] of outbox) {

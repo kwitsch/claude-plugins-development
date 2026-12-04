@@ -102,7 +102,7 @@ const countLines = (rel: string, s: string): number => read(rel).split("\n").fil
  * @param suffix - File name suffix.
  * @returns The names.
  */
-const ls = (rel: string, suffix: string): string[] => readdirSync(abs(rel)).filter((f) => f.endsWith(suffix)).sort();
+const ls = (rel: string, suffix: string): Array<string> => readdirSync(abs(rel)).filter((f) => f.endsWith(suffix)).sort();
 
 /**
  * Every file below the given paths (files are returned as is).
@@ -110,7 +110,7 @@ const ls = (rel: string, suffix: string): string[] => readdirSync(abs(rel)).filt
  * @param rels - Files or directories relative to the repository root.
  * @returns Repository-relative file paths.
  */
-function files(rels: string[]): string[] {
+function files(rels: Array<string>): Array<string> {
   return rels.flatMap((rel) => (statSync(abs(rel)).isDirectory() ? files(readdirSync(abs(rel)).map((n) => `${rel}/${n}`)) : [rel]));
 }
 
@@ -121,7 +121,7 @@ function files(rels: string[]): string[] {
  * @param re - The pattern, matched per line.
  * @returns The matching files.
  */
-const sweep = (rels: string[], re: RegExp): string[] => files(rels).filter((f) => read(f).split("\n").some((l) => re.test(l)));
+const sweep = (rels: Array<string>, re: RegExp): Array<string> => files(rels).filter((f) => read(f).split("\n").some((l) => re.test(l)));
 
 /**
  * Escapes a literal for use in a RegExp.
@@ -184,7 +184,7 @@ function section(rel: string, heading: string): string {
  * @param rel - Path relative to the repository root.
  * @param literals - The literals.
  */
-function expectHas(rel: string, literals: string[]): void {
+function expectHas(rel: string, literals: Array<string>): void {
   for (const s of literals) {
     expect(has(rel, s), `${rel} should contain ${s}`).toBe(true);
   }
@@ -196,7 +196,7 @@ function expectHas(rel: string, literals: string[]): void {
  * @param rel - Path relative to the repository root.
  * @param literals - The literals.
  */
-function expectLacks(rel: string, literals: string[]): void {
+function expectLacks(rel: string, literals: Array<string>): void {
   for (const s of literals) {
     expect(has(rel, s), `${rel} should not contain ${s}`).toBe(false);
   }
@@ -453,7 +453,7 @@ describe("build-task scripts", () => {
 
 describe("agents", () => {
   /** Every shipped agent name, from agents/*.md. */
-  const allAgents = (): string[] => ls(AGENTS, ".md").map((f) => f.replace(/\.md$/, ""));
+  const allAgents = (): Array<string> => ls(AGENTS, ".md").map((f) => f.replace(/\.md$/, ""));
 
   test("every agent file has a matching name frontmatter", () => {
     for (const a of allAgents()) {
@@ -1485,8 +1485,8 @@ describe("review-task stage script", () => {
 
     expect(body).not.toContain("schema");
 
-    const load = (answers: unknown[]) => {
-      const calls: unknown[] = [];
+    const load = (answers: Array<unknown>) => {
+      const calls: Array<unknown> = [];
 
       const agent = async (_p: string, o: unknown) => {
         calls.push(o);
@@ -1495,8 +1495,8 @@ describe("review-task stage script", () => {
       };
 
       const fns = runInNewContext(`${body}; ({ parseReview, codeReview })`, { agent, MODELS: { codeReviewer: "opus" } }) as {
-        parseReview: (t: unknown) => { status: string; reason: string; findings: unknown[] } | null;
-        codeReview: (p: string) => Promise<{ status: string; reason: string; findings: unknown[] }>;
+        parseReview: (t: unknown) => { status: string; reason: string; findings: Array<unknown> } | null;
+        codeReview: (p: string) => Promise<{ status: string; reason: string; findings: Array<unknown> }>;
       };
 
       return { ...fns, calls };
@@ -1722,7 +1722,7 @@ describe("review-task stage script", () => {
   });
 
   test("package.json lists both new files under pluginBuild.assets", () => {
-    const assets = JSON.parse(read("taskflow/package.json")).pluginBuild.assets as string[];
+    const assets = JSON.parse(read("taskflow/package.json")).pluginBuild.assets as Array<string>;
 
     expect(assets).toContain("workflows/review-task-stages.workflow.js");
     expect(assets).toContain("skills/review-task/workflows/review.md");
@@ -1865,7 +1865,7 @@ const LSP_AGENTS_DIR = "taskflow/assets/agents";
 const LSP_GRAPHMIND = "\"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"";
 
 /** The four code-reading agents that get LSP, each with its exact `tools` frontmatter line. */
-const LSP_AGENT_ROWS: [string, string][] = [
+const LSP_AGENT_ROWS: Array<[string, string]> = [
   ["designer", `tools: ["Read", "Write", "Grep", "Glob", "ToolSearch", "LSP", ${LSP_GRAPHMIND}]`],
   ["design-reviewer", `tools: ["Read", "Grep", "Glob", "Bash", "ToolSearch", "LSP", ${LSP_GRAPHMIND}]`],
   ["planner", `tools: ["Read", "Write", "Grep", "Glob", "ToolSearch", "LSP", ${LSP_GRAPHMIND}, "mcp__jev-api__request"]`],

@@ -23,7 +23,7 @@ import { dprintFilePaths, watchDirectories } from "../mcp/watch-list.js";
  * @param scratchpadDir - Session scratchpad (excluded), if any.
  * @returns Absolute paths as dprint printed them, see {@link dprintFilePaths}, minus out-of-scope ones.
  */
-async function watchList(cwd: string, scratchpadDir: string | undefined): Promise<string[]> {
+async function watchList(cwd: string, scratchpadDir: string | undefined): Promise<Array<string>> {
   const lines = await dprintFilePaths(cwd);
 
   const sc = scopeOf({ cwd, scratchpad_dir: scratchpadDir });

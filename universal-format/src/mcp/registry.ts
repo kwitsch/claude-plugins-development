@@ -17,15 +17,15 @@ export type FormatTool = {
   /** `mapped`: `.editorconfig` becomes flags unless a tool-native config governs; `native`/`fixed`: always run with `base`. */
   strategy: "native" | "fixed" | "mapped";
   /** The argv before the mapped `.editorconfig` flags (never the target file). */
-  base: string[];
+  base: Array<string>;
   /** The tool's own config files: a name, or a file plus the TOML section it must hold. */
-  nativeConfig?: (string | { file: string; section: string })[];
+  nativeConfig?: Array<string | { file: string; section: string }>;
   /** The argv tail that makes the tool read stdin, print to stdout and resolve its project config as if the input lay at `file`. */
-  stdinArgs: (file: string) => string[];
+  stdinArgs: (file: string) => Array<string>;
   /** Flags derived from the project, put between the mapped flags and the stdin tail; `base` bounds the upward search. */
-  extraArgs?: (file: string, base: string) => string[];
+  extraArgs?: (file: string, base: string) => Array<string>;
   /** Exit codes whose stdout is the fully formatted content; `[0]` when omitted. */
-  okExit?: number[];
+  okExit?: Array<number>;
   /** Working directory of the spawn: the project base (default), or the file's directory for a tool that finds its config from the cwd. */
   spawnCwd?: "base" | "fileDir";
 };
@@ -33,7 +33,7 @@ export type FormatTool = {
 /** A language's formatter chain: the first tool on PATH wins. */
 export type LangEntry = {
   /** The tools in order of preference. */
-  chain: FormatTool[];
+  chain: Array<FormatTool>;
 };
 
 /** Lower-case file extension (with the dot) to language key. */
@@ -219,7 +219,7 @@ export function resolveInvocation(tool: FormatTool, file: string, cwd: string): 
  * @param cwd - The project base.
  * @returns The tool and its complete argv (project flags and stdin tail included), or null.
  */
-export function selectFormatter(chain: FormatTool[], file: string, cwd: string): { tool: FormatTool; argv: string[] } | null {
+export function selectFormatter(chain: Array<FormatTool>, file: string, cwd: string): { tool: FormatTool; argv: Array<string> } | null {
   for (const tool of chain) {
     if (!onPath(tool.name)) {
       continue;

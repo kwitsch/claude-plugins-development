@@ -48,7 +48,7 @@ const mod = (name: string) => new URL(`./mods/${name}.ts`, import.meta.url);
 
   test("the countdown ends with a toast", async ($, on) => {
     const clock = mock.clock(on);
-    const toasts: unknown[] = [];
+    const toasts: Array<unknown> = [];
 
     on("ui.toast", ($, e) => {
       toasts.push(e.text);
@@ -73,7 +73,7 @@ const mod = (name: string) => new URL(`./mods/${name}.ts`, import.meta.url);
 
   test("a timer fires exactly on its period boundary, and set moves the clock to a time", async ($, on) => {
     const clock = mock.clock(on, { now: 5000 });
-    const toasts: number[] = [];
+    const toasts: Array<number> = [];
 
     on("ui.toast", () => (toasts.push(clock.now()), { value: undefined }));
 
@@ -90,7 +90,7 @@ const mod = (name: string) => new URL(`./mods/${name}.ts`, import.meta.url);
 
   test("a timer cancelled in its own callback leaves another pending timer running", async ($, on) => {
     const clock = mock.clock(on);
-    const toasts: number[] = [];
+    const toasts: Array<number> = [];
 
     on("ui.toast", () => (toasts.push(clock.now()), { value: undefined }));
 

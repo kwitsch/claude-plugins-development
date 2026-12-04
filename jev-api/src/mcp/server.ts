@@ -79,7 +79,7 @@ const SERVER_INFO: Implementation = { name: SERVER_NAME, version: readVersion() 
 const SERVER_INFO_META = { "io.modelcontextprotocol/serverInfo": SERVER_INFO };
 
 /** The tools of the server. No `_meta.ui.visibility`: `$.mcp.call` cannot reach a hidden tool. */
-const TOOLS: Tool[] = [
+const TOOLS: Array<Tool> = [
   {
     name: "request",
     description: `${INTERNAL} Sends one System One request to the endpoint of the server's environment (JEV_URL, TYPESAFE_BASE_URL, TYPESAFE_API_KEY) and answers its outcome. The timeout ends the HTTP request and closes the connection.`,
@@ -160,7 +160,7 @@ async function readBody(res: Response): Promise<string> {
     return "";
   }
 
-  const chunks: Uint8Array[] = [];
+  const chunks: Array<Uint8Array> = [];
   let total = 0;
 
   for (;;) {

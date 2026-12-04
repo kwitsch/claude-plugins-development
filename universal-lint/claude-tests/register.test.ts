@@ -72,8 +72,8 @@ function gateServer(epoch = ""): (c: McpCall) => unknown {
 
 /** Stubs every engine call of the mod; `answer(call, n)` gives the JSON a tool call answers (an Error denies it, a promise holds it). */
 function world(on: On, o: Options = {}) {
-  const calls: McpCall[] = [];
-  const submitted: string[] = [];
+  const calls: Array<McpCall> = [];
+  const submitted: Array<string> = [];
   const state = { cwd: "/proj", session: "S1" };
   const clock = mock.clock(on);
 
@@ -114,7 +114,7 @@ function world(on: On, o: Options = {}) {
 }
 
 /** The wake polls among `calls`: keyed `next_report` calls without `wait_ms`. */
-const polls = (calls: McpCall[]): McpCall[] => calls.filter((c) => c.tool === "next_report" && c.args.wait_ms === undefined);
+const polls = (calls: Array<McpCall>): Array<McpCall> => calls.filter((c) => c.tool === "next_report" && c.args.wait_ms === undefined);
 
 test("session.start fetches the key with two next_report calls", async ($, on) => {
   const w = world(on);
@@ -334,7 +334,7 @@ test("another tool makes no MCP call", async ($, on) => {
   expect(w.calls.length).toBe(0);
 });
 
-const arming: { name: string; o: Options; agentId?: string; armed: boolean }[] = [
+const arming: Array<{ name: string; o: Options; agentId?: string; armed: boolean }> = [
   { name: "a subagent's turn.complete", o: {}, agentId: "A1", armed: false },
   { name: "entrypoint sdk-cli", o: { entrypoint: "sdk-cli" }, armed: false },
   { name: "headless unknown", o: { entrypoint: new Error("x"), answer: () => new Error("down") }, armed: false },
@@ -361,7 +361,7 @@ for (const row of arming) {
 }
 
 /** A server whose keyed polls answer the given states in order (then `busy`). */
-const pollingServer = (states: string[]) => (c: McpCall): unknown => {
+const pollingServer = (states: Array<string>) => (c: McpCall): unknown => {
   if (c.args.key === undefined) {
     return { key: "K1", headless: false };
   }

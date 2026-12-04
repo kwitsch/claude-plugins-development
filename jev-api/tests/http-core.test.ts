@@ -12,7 +12,7 @@ type Reply = { status: number; text: string };
 
 /** A fake doFetch that records its calls and answers (or throws) what it is told. */
 const fake = (answer: Reply | Error) => {
-  const calls: { url: string; init: Init }[] = [];
+  const calls: Array<{ url: string; init: Init }> = [];
 
   const doFetch = async (url: string, init: Init): Promise<Reply> => {
     calls.push({ url, init });
@@ -220,7 +220,7 @@ describe("sendRequest", () => {
   it("hides the whole longer secret when the key is only a part of it", async () => {
     const echo = async (u: string) => ({ status: 500, text: JSON.stringify({ detail: `no route ${new URL(u).pathname}${new URL(u).search}` }) });
 
-    const cases: [Record<string, string>, RegExp][] = [
+    const cases: Array<[Record<string, string>, RegExp]> = [
       [{ jevUrl: "https://h.example/proxy/KEY123456-tenant42/run", key: "KEY123456" }, /tenant42/],
       [{ jevUrl: "https://h.example/run?token=SECRETKEY123privatepart", key: "SECRETKEY123" }, /privatepart/],
       [{ base: "https://h.example/gw/abcdef99zz77/", key: "abcdef99" }, /zz77/],

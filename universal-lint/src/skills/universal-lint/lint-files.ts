@@ -70,7 +70,7 @@ function abs(p: string): string {
 }
 
 /** One findings block per tool run; empty on any throw or rejection (fail open, matching the hook). */
-let blocks: string[];
+let blocks: Array<string>;
 
 try {
   blocks = await lintFilesHandler(cwd, paths.map(abs));

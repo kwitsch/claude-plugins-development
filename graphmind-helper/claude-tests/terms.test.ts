@@ -98,7 +98,7 @@ for (const c of codeRows) {
   });
 }
 
-const nudgeRows: { name: string; call: Record<string, unknown>; nudge: boolean }[] = [
+const nudgeRows: Array<{ name: string; call: Record<string, unknown>; nudge: boolean }> = [
   { name: "Grep", call: { tool: "Grep" }, nudge: true },
   { name: "rg after cd &&", call: { tool: "Bash", command: "cd src && rg foo" }, nudge: true },
   { name: "rg on a later line", call: { tool: "Bash", command: "cd src\nrg foo" }, nudge: true },

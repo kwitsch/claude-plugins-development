@@ -5,7 +5,7 @@ import { MAX_LEVELS, MAX_OPTIONS, MIN_LEVELS, SPEC } from "../src/hooks/tools.ts
 import { OVERFLOWS, TOOL, TYPES } from "../src/hooks/types.ts";
 import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S } from "../src/hooks/util.ts";
 
-type Schema = { enum?: string[]; description?: string; items?: { properties: Record<string, Schema>; required: string[] } };
+type Schema = { enum?: Array<string>; description?: string; items?: { properties: Record<string, Schema>; required: Array<string> } };
 
 const props = SPEC.inputSchema.properties as Record<string, Schema>;
 const question = props["questions"]?.items;

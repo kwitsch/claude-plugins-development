@@ -91,7 +91,7 @@ test("the score's cut points map to the rounded levels, clamped to 0..4", { opti
 
   const run = effortOf(on);
 
-  const levels: [number, string][] = [
+  const levels: Array<[number, string]> = [
     [-1, "low"],
     [0, "low"],
     [1.05, "medium"],

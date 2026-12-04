@@ -5,14 +5,14 @@ import { CWD, JEV_TOOLS, REQUEST_TOOL } from "./kit.js";
 
 type On = Parameters<typeof mock.clock>[0];
 
-type Msg = { role: "user" | "assistant"; text: string; toolUses: Record<string, unknown>[] };
+type Msg = { role: "user" | "assistant"; text: string; toolUses: Array<Record<string, unknown>> };
 
 /** One question of a request call as the fake saw it; `state` is the call's JSON text. */
 type Asked = { type: string; instructions: string; state: string; criteria?: unknown };
 
 /** Lists the request tool, answers each request question with `jev`'s answer and stubs the session reads the hooks make; returns the questions. */
-function base(on: On, jev: (q: Asked) => Record<string, unknown>, messages: Msg[] = []) {
-  const sent: Asked[] = [];
+function base(on: On, jev: (q: Asked) => Record<string, unknown>, messages: Array<Msg> = []) {
+  const sent: Array<Asked> = [];
   let beneath: (e: Record<string, unknown>) => unknown = () => ({ result: undefined });
 
   mock.store(on, {});
@@ -32,7 +32,7 @@ function base(on: On, jev: (q: Asked) => Record<string, unknown>, messages: Msg[
       return beneath(e);
     }
 
-    const asked = (e.questions as { type: string; instructions: string; criteria?: unknown }[]).map((b): Asked => ({ ...b, state: String(e.state) }));
+    const asked = (e.questions as Array<{ type: string; instructions: string; criteria?: unknown }>).map((b): Asked => ({ ...b, state: String(e.state) }));
 
     sent.push(...asked);
 
@@ -51,7 +51,7 @@ test("A general-purpose subagent is switched only when Jev is confident; an expl
 
   on("agent.offer", () => ({ isOffered: true }));
 
-  const spawned: unknown[] = [];
+  const spawned: Array<unknown> = [];
 
   other((e) => {
     spawned.push(e.subagent_type);
@@ -87,7 +87,7 @@ test("An Agent call with a specific type makes no Jev request", async ($, on) =>
 
   on("agent.offer", () => ({ isOffered: true }));
 
-  const spawned: unknown[] = [];
+  const spawned: Array<unknown> = [];
 
   other((e) => {
     spawned.push(e.subagent_type);
@@ -110,7 +110,7 @@ test("agentTypes: false never asks Jev about an Agent call and keeps its type", 
 
   on("agent.offer", () => ({ isOffered: true }));
 
-  const spawned: unknown[] = [];
+  const spawned: Array<unknown> = [];
 
   other((e) => {
     spawned.push(e.subagent_type);
@@ -149,7 +149,7 @@ test("An agent type no longer offered in a later turn is not a switch target", a
 
   on("agent.offer", () => ({ isOffered: true }));
 
-  const spawned: unknown[] = [];
+  const spawned: Array<unknown> = [];
 
   other((e) => {
     spawned.push(e.subagent_type);
@@ -179,7 +179,7 @@ test("An agent type no longer offered in a later turn is not a switch target", a
 });
 
 test("Compaction instructions keep relevant results and mark stale ones", async ($, on) => {
-  const messages: Msg[] = [
+  const messages: Array<Msg> = [
     { role: "user", text: "fix the failing date test", toolUses: [] },
     {
       role: "assistant",
@@ -218,7 +218,7 @@ test("Compaction instructions keep relevant results and mark stale ones", async 
 test("the ranking covers the newest 30 results, cut at 500 characters, and their command labels at 80", async ($, on) => {
   const uses = Array.from({ length: 35 }, (_, i) => ({ tool_use_id: `t${i + 1}`, tool: "Bash", input: { command: "x".repeat(200) }, text: "r".repeat(2000) }));
 
-  const messages: Msg[] = [
+  const messages: Array<Msg> = [
     { role: "user", text: "fix the failing date test", toolUses: [] },
     { role: "assistant", text: "", toolUses: uses },
   ];
@@ -239,7 +239,7 @@ test("the ranking covers the newest 30 results, cut at 500 characters, and their
 
 test("the ranking scores the last 30 of 35 results, in order", async ($, on) => {
   const uses = Array.from({ length: 35 }, (_, i) => ({ tool_use_id: `t${i + 1}`, tool: "Bash", input: { command: `cmd${i + 1}` }, text: "r" }));
-  const messages: Msg[] = [{ role: "assistant", text: "", toolUses: uses }];
+  const messages: Array<Msg> = [{ role: "assistant", text: "", toolUses: uses }];
   const { sent } = base(on, () => ({ type: "score", score: 0.3, probabilities: {}, confidence: 0.8 }), messages);
 
   on("session.compact", () => ({ skip: "test" }));
@@ -251,7 +251,7 @@ test("the ranking scores the last 30 of 35 results, in order", async ($, on) => 
 });
 
 test("session.compact passes the ranking to the summarizer", async ($, on) => {
-  const messages: Msg[] = [
+  const messages: Array<Msg> = [
     { role: "user", text: "fix the failing date test", toolUses: [] },
     {
       role: "assistant",
@@ -277,7 +277,7 @@ test("session.compact passes the ranking to the summarizer", async ($, on) => {
 });
 
 test("compaction: false sends no ranking call and no ranking instructions", { options: { compaction: false } }, async ($, on) => {
-  const messages: Msg[] = [
+  const messages: Array<Msg> = [
     { role: "user", text: "fix the failing date test", toolUses: [] },
     // Three results: the fewest withJevRanking ranks.
     { role: "assistant", text: "", toolUses: ["a", "b", "c"].map((x, i) => ({ tool_use_id: `t${i}`, tool: "Bash", input: { command: `step ${x}` }, text: x })) },
@@ -299,7 +299,7 @@ test("compaction: false sends no ranking call and no ranking instructions", { op
 });
 
 test("session.compact waits longer for Jev than an interactive call, and tells jev-api so", async ($, on) => {
-  const messages: Msg[] = [
+  const messages: Array<Msg> = [
     { role: "user", text: "fix the failing date test", toolUses: [] },
     {
       role: "assistant",
@@ -333,7 +333,7 @@ test("session.compact waits longer for Jev than an interactive call, and tells j
 
     await clock.sleep(4500); // longer than the interactive 4 s budget
 
-    const asked = e.questions as { instructions: string }[];
+    const asked = e.questions as Array<{ instructions: string }>;
 
     return { result: JSON.stringify(asked.map((q) => ({ type: "score", score: q.instructions.includes("Call: Bash step a.") ? 2.8 : 0.3, probabilities: {}, confidence: 0.8 }))) };
   });
@@ -363,7 +363,7 @@ test("session.compact waits longer for Jev than an interactive call, and tells j
 // JJ: the compaction ranking's budget and jev-api timeout, with Jev configured and while Haiku answers.
 for (const [label, env, ms, s] of [["Jev", { TYPESAFE_API_KEY: "k" }, 9000, 9], ["Haiku", {}, 15_000, 14]] as const) {
   test(`JJ session.compact gives a ${label} ranking ${ms} ms and jev-api ${s} s`, async ($, on) => {
-    const messages: Msg[] = [
+    const messages: Array<Msg> = [
       { role: "user", text: "fix the failing date test", toolUses: [] },
       { role: "assistant", text: "", toolUses: ["a", "b", "c"].map((x, i) => ({ tool_use_id: `t${i}`, tool: "Bash", input: { command: `step ${x}` }, text: x })) },
     ];

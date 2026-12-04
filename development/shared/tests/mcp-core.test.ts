@@ -12,12 +12,12 @@ type Msg = { id?: number; result?: Record<string, unknown>; error?: { code: numb
 type ListedTool = { name: string; _meta: unknown; inputSchema: unknown };
 
 /** The tools of a `tools/list` result. */
-const toolsOf = (r: Msg["result"]): ListedTool[] => (r?.["tools"] ?? []) as ListedTool[];
+const toolsOf = (r: Msg["result"]): Array<ListedTool> => (r?.["tools"] ?? []) as Array<ListedTool>;
 
 /** A running fixture server: send JSON-RPC lines, wait for the answer of an id, end stdin. */
 function start() {
   const child = spawn(process.execPath, [FIXTURE], { stdio: ["pipe", "pipe", "pipe"], env: process.env });
-  const answers: Msg[] = [];
+  const answers: Array<Msg> = [];
   let stderr = "";
   let buf = "";
 

@@ -22,7 +22,7 @@ import { dprintArgv, findDprint } from "./find-dprint.js";
  * @param args - Command-line arguments after the script path: `check` or `fmt`, then an optional non-empty scope.
  * @returns The exit code: 2 usage error or spawn failure, 3 not set up, otherwise dprint's own exit code.
  */
-async function run(args: string[]): Promise<number> {
+async function run(args: Array<string>): Promise<number> {
   const sub = args[0];
 
   if (

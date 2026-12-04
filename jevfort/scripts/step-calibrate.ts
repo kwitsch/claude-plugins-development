@@ -8,9 +8,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { sendRequest } from "../../jev-api/src/shared/http.ts";
 import { EFFORT_CUTS, effortLevel, stepEffortQuestion } from "../src/hooks/policy.ts";
 
-type Delta = { id: number; label: number; request: string; delta: unknown[] };
+type Delta = { id: number; label: number; request: string; delta: Array<unknown> };
 
-type Row = { id: number; label: number; scores: number[] };
+type Row = { id: number; label: number; scores: Array<number> };
 
 const argv = process.argv.slice(2);
 const flag = (name: string, fallback: string): string => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined) ?? fallback;
@@ -21,7 +21,7 @@ const CONCURRENCY = 4;
 
 const trim = (name: string): string | undefined => process.env[name]?.trim() || undefined;
 const env = { key: trim("TYPESAFE_API_KEY"), base: trim("TYPESAFE_BASE_URL"), jevUrl: trim("JEV_URL"), model: trim("TYPESAFE_DEFAULT_MODEL") };
-const deltas = JSON.parse(readFileSync(new URL("../tests/fixtures/step-deltas.json", import.meta.url), "utf8")) as Delta[];
+const deltas = JSON.parse(readFileSync(new URL("../tests/fixtures/step-deltas.json", import.meta.url), "utf8")) as Array<Delta>;
 
 /**
  * One score of the step-effort question for one delta.
@@ -67,9 +67,9 @@ const result = [...rows.values()];
 
 writeFileSync(OUT, JSON.stringify({ runs: RUNS, question: stepEffortQuestion.instructions, rows: result }, null, 1) + "\n");
 
-const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
-const sd = (xs: number[]): number => Math.sqrt(mean(xs.map((x) => (x - mean(xs)) ** 2)));
-const byLabel = (l: number): number[] => result.filter((r) => r.label === l).flatMap((r) => r.scores);
+const mean = (xs: Array<number>): number => xs.reduce((a, b) => a + b, 0) / xs.length;
+const sd = (xs: Array<number>): number => Math.sqrt(mean(xs.map((x) => (x - mean(xs)) ** 2)));
+const byLabel = (l: number): Array<number> => result.filter((r) => r.label === l).flatMap((r) => r.scores);
 const labels = [...new Set(deltas.map((d) => d.label))].sort((a, b) => a - b);
 
 console.log("label  n   mean  sd    min   max");
@@ -101,7 +101,7 @@ const cutBetween = (lo: number, hi: number): { cut: number; accuracy: number } =
 
 console.log("\nbest cut between neighbouring labels:");
 
-const best: number[] = [];
+const best: Array<number> = [];
 
 for (let i = 0; i + 1 < labels.length; i++) {
   const c = cutBetween(labels[i], labels[i + 1]);
@@ -111,7 +111,7 @@ for (let i = 0; i + 1 < labels.length; i++) {
   console.log(`  ${labels[i]}|${labels[i + 1]}: ${c.cut} (accuracy ${(c.accuracy * 100).toFixed(0)}%)`);
 }
 
-const levelAccuracy = (cuts: readonly number[]): number => {
+const levelAccuracy = (cuts: ReadonlyArray<number>): number => {
   const level = (s: number): number => cuts.filter((c) => s >= c).length;
   const all = result.flatMap((r) => r.scores.map((s) => (level(s) === r.label ? 1 : 0)));
 

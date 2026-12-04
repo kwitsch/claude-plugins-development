@@ -36,9 +36,9 @@ export type SessionMessage = {
   /** Its text. */
   text: string;
   /** The assistant's tool calls (empty for a user row). */
-  toolUses: ToolUse[];
+  toolUses: Array<ToolUse>;
   /** A user row's tool results. */
-  toolResults?: ToolResultRow[];
+  toolResults?: Array<ToolResultRow>;
 };
 
 /** The request a turn answers and the steps taken so far. */
@@ -46,7 +46,7 @@ export type TurnContext = {
   /** The user's request this turn answers. */
   request: string;
   /** Messages after the request: the turn's steps so far. */
-  steps: SessionMessage[];
+  steps: Array<SessionMessage>;
   /** True when a slash command started the turn: `request` is the command as typed, its skill text is not in the transcript. */
   command?: true;
 };
@@ -156,7 +156,7 @@ function typedCommand(text: string): string | undefined {
  * @param messages - The transcript.
  * @returns The request and the steps after it, or `undefined` without a request.
  */
-export function splitTurn(messages: readonly SessionMessage[]): TurnContext | undefined {
+export function splitTurn(messages: ReadonlyArray<SessionMessage>): TurnContext | undefined {
   let summary: number | undefined;
 
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -201,7 +201,7 @@ export function splitTurn(messages: readonly SessionMessage[]): TurnContext | un
  * @param steps - The turn's steps.
  * @returns Every tool call of every assistant row.
  */
-export function toolCalls(steps: readonly SessionMessage[]): ToolUse[] {
+export function toolCalls(steps: ReadonlyArray<SessionMessage>): Array<ToolUse> {
   return steps.flatMap((m) => (m.role === "assistant" ? m.toolUses : []));
 }
 
@@ -212,8 +212,8 @@ export function toolCalls(steps: readonly SessionMessage[]): ToolUse[] {
  * @param limit - How many summaries to keep (the last ones).
  * @returns The summaries.
  */
-export function summarize(steps: readonly SessionMessage[], limit = 8): StepSummary[] {
-  const out: StepSummary[] = [];
+export function summarize(steps: ReadonlyArray<SessionMessage>, limit = 8): Array<StepSummary> {
+  const out: Array<StepSummary> = [];
 
   // From the end, so a long turn costs `limit` entries, not its whole length.
   for (let i = steps.length - 1; i >= 0 && out.length < limit; i--) {
@@ -223,7 +223,7 @@ export function summarize(steps: readonly SessionMessage[], limit = 8): StepSumm
       continue;
     }
 
-    const row: StepSummary[] = [];
+    const row: Array<StepSummary> = [];
 
     if (m.text.trim()) {
       row.push({ assistant: clip(m.text, 400) });

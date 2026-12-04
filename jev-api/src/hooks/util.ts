@@ -23,7 +23,7 @@ export const MAX_TIMEOUT_S = 30;
  * @returns True for `error`, `truncate` or `haiku`.
  */
 export function isOverflow(v: unknown): v is Overflow {
-  return (OVERFLOWS as readonly unknown[]).includes(v);
+  return (OVERFLOWS as ReadonlyArray<unknown>).includes(v);
 }
 
 /**
@@ -88,7 +88,7 @@ export function seconds(v: unknown): number | undefined {
  * @returns True for `noul`, `choice` or `score`.
  */
 export function isType(v: unknown): v is QuestionType {
-  return (TYPES as readonly unknown[]).includes(v);
+  return (TYPES as ReadonlyArray<unknown>).includes(v);
 }
 
 /**
@@ -125,7 +125,7 @@ export function isText(v: unknown): v is string {
  * @param questions - The questions, in input order.
  * @returns The `questions` object of the request body (the answers come back under the same keys).
  */
-export function questionsBody(questions: Question[]): Record<string, Question> {
+export function questionsBody(questions: Array<Question>): Record<string, Question> {
   return Object.fromEntries(questions.map((q, i) => [questionId(i), q]));
 }
 

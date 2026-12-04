@@ -61,13 +61,13 @@ interface SetupOptions {
   /** fs.exists' stub result for a path. */
   exists?: (p: string) => unknown;
   /** process.run's stub result for an argv. */
-  run?: (argv: string[]) => unknown;
+  run?: (argv: Array<string>) => unknown;
   /** HOME: `null` = unset, `{ deny }` rejects env.get. */
   home?: unknown;
   /** The env PATH (`null` = unset). */
   path?: string | null;
   /** The fake executables fs.exists reports. */
-  bins?: string[];
+  bins?: Array<string>;
   /** A tool's output as the engine hands it back in the chain's `{ result }`; default: the plain next result. */
   toolResult?: (e: Record<string, unknown>) => unknown;
   /** DPRINT_INSTALL (default unset). */
@@ -83,9 +83,9 @@ interface SetupOptions {
  */
 function setup($: TestApi, on: On, { cwd = "", exists, run = () => OK, home = HOME, path: pathVar = PATH_DIRS, bins = [PATH_DPRINT], toolResult = () => NEXT, install }: SetupOptions = {}) {
   const exist = exists ?? ((p) => ({ value: p === HOME || bins.includes(p) || files.has(p) }));
-  const toasts: { text: string; timeoutMs?: number }[] = [];
-  const runs: { argv: string[]; init: Record<string, unknown> }[] = [];
-  const envGets: string[] = [];
+  const toasts: Array<{ text: string; timeoutMs?: number }> = [];
+  const runs: Array<{ argv: Array<string>; init: Record<string, unknown> }> = [];
+  const envGets: Array<string> = [];
   let current: unknown = cwd;
   let cwdCount = 0;
   let existsCount = 0;
@@ -115,7 +115,7 @@ function setup($: TestApi, on: On, { cwd = "", exists, run = () => OK, home = HO
   });
 
   on("process.run", (_$, e) => {
-    const argv = e.argv as string[];
+    const argv = e.argv as Array<string>;
 
     runs.push({ argv: [...argv], init: { ...(e.init as Record<string, unknown>) } });
 
@@ -224,7 +224,7 @@ test("no PATH or ~/.dprint/bin dprint, a cached npx dprint runs (--no: never dow
   expect(toasts.length).toBe(0);
 });
 
-const REASONS: [string, unknown, string][] = [
+const REASONS: Array<[string, unknown, string]> = [
   ["cannot start or times out", DENY, COULD_NOT_START],
   ["exits non-zero", EXIT_1, `${PATH_DPRINT} --version exited 1`],
   ["prints no dprint version", NOT_DPRINT, `${PATH_DPRINT} --version printed no dprint version`],
@@ -256,7 +256,7 @@ for (const out of ["dprint 0.50.0", "dprint 1.0.0", "\n dprint 0.50.0\n"]) {
   });
 }
 
-const NPX_CASES: [string, unknown, string][] = [
+const NPX_CASES: Array<[string, unknown, string]> = [
   ["a failing npx", EXIT_1, NOT_INSTALLED_TEXT],
   ["a non-starting or timed-out npx", DENY, "npx could not start or took over 10 s to answer --version"],
   ["a cached dprint printing no version", NOT_DPRINT, "npx --version printed no dprint version"],
@@ -290,7 +290,7 @@ test("a broken PATH dprint is judged alone: no fall-through to a working ~/.dpri
   expect(toasts).toEqual([{ text: toastText(dir, `${PATH_DPRINT} --version exited 1`), timeoutMs: 15_000 }]);
 });
 
-const PICK_CASES: [string, string[], string, string][] = [
+const PICK_CASES: Array<[string, Array<string>, string, string]> = [
   ["/p0:/p1", [PATH_DPRINT], "/p1/dprint", "the first existing entry"],
   ["/p0:/p1", ["/p0/dprint", PATH_DPRINT], "/p0/dprint", "the earlier entry wins"],
   ["relative:/p1", ["relative/dprint", PATH_DPRINT], "/p1/dprint", "a relative entry is skipped"],
@@ -438,7 +438,7 @@ test("after a successful probe a Bash call makes no engine call", async ($, on) 
 test("DPRINT_INSTALL/bin/dprint is the fallback when set (and ~/.dprint/bin is then not looked at)", async ($, on) => {
   const dir = withConfig(repo());
   const install = "/opt/dprint-install/";
-  const probed: string[] = [];
+  const probed: Array<string> = [];
 
   const { fire, runs, toasts } = setup($, on, {
     cwd: dir,

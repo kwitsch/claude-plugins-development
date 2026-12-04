@@ -3,7 +3,7 @@
 export type Row = { id: number; lang: "en" | "de"; label: number; score: number; confidence: number; mechanical: number };
 
 /** The records, two per prompt id (one per language). */
-export const ROWS: Row[] = [
+export const ROWS: Array<Row> = [
   { id: 1, lang: "en", label: 0, score: 1.0031, confidence: 0.9554, mechanical: 0.9818 },
   { id: 1, lang: "de", label: 0, score: 0.995, confidence: 0.9461, mechanical: 0.9731 },
   { id: 2, lang: "en", label: 0, score: 1.0294, confidence: 0.9646, mechanical: 0.9899 },

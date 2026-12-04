@@ -95,7 +95,7 @@ export function applyEdit(
  * @returns Ordered, non-overlapping hunks separated by at least one common line. Throws when the changed
  * middle exceeds 25M line pairs (the caller fails open instead of producing a near whole-file edit).
  */
-export function lineDiff(a: string[], b: string[]): Hunk[] {
+export function lineDiff(a: Array<string>, b: Array<string>): Array<Hunk> {
   // the table only needs the changed middle: strip the common prefix and suffix first
   let pre = 0;
 
@@ -142,7 +142,7 @@ export function lineDiff(a: string[], b: string[]): Hunk[] {
     }
   }
 
-  const hunks: Hunk[] = [];
+  const hunks: Array<Hunk> = [];
   let cur: Hunk | null = null;
   let i = 0;
   let j = 0;
@@ -201,9 +201,9 @@ export function trimToEdit(
   const split = (t: string) => t.match(/[^\n]*\n|[^\n]+/g) ?? [];
   const a = split(original);
   const b = split(formatted);
-  const render = (lines: string[], x: number, y: number) => lines.slice(x, y).join("");
+  const render = (lines: Array<string>, x: number, y: number) => lines.slice(x, y).join("");
   const hunks = lineDiff(a, b);
-  const kept: number[] = [];
+  const kept: Array<number> = [];
 
   hunks.forEach((h, k) => {
     if (editLines.some(([s, e]) => h.aStart <= e + 1 && h.aEnd >= s)) {
@@ -913,7 +913,7 @@ async function formatOnDisk(sc: Scope, s: { fp: string; real: string }, signal?:
  * @param files - Absolute paths.
  * @returns A PostToolUse/PreToolUse/UserPromptSubmit output with plain facts (no instructions to the system).
  */
-function notice(args: { cwd?: string; agent_id?: string; session_id?: string }, event: string, files: string[]): HookResult {
+function notice(args: { cwd?: string; agent_id?: string; session_id?: string }, event: string, files: Array<string>): HookResult {
   const sc = scopeOf(args);
 
   // relative to the real root: dprint prints physical paths, so under a symlinked cwd the lexical root would give "../.."
@@ -1468,7 +1468,7 @@ export async function formatPre(
       }
 
       // occurrences of old_string in O, non-overlapping left to right (as applyEdit/split replace them)
-      const occ: number[] = [];
+      const occ: Array<number> = [];
 
       for (
         let i = O.indexOf(oldStr);

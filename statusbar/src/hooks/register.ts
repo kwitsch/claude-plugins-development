@@ -34,7 +34,7 @@ type Usage = {
     percent?: number;
   };
   /** The account's rate-limit windows; absent when Claude Code has none. */
-  rateLimits?: readonly RateLimit[];
+  rateLimits?: ReadonlyArray<RateLimit>;
 };
 
 /** The part of the engine interface `$` this module uses. */

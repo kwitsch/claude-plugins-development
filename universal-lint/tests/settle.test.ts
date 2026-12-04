@@ -240,13 +240,13 @@ function world() {
 
   const file = path.join(proj, "a.sh");
   /** The records this world's `journalEdit` calls stored, oldest first. */
-  const recs: PendingRecord[] = [];
+  const recs: Array<PendingRecord> = [];
 
   return { proj, file, session, recs, real: realpathSync(proj) + "/a.sh", main: ownerOf({ cwd: "", session_id: session }), agent: ownerOf({ cwd: "", session_id: session, agent_id: "a1" }) };
 }
 
 /** A shellcheck-style finding with one diagnostic per given 1-based line. */
-const found = (proj: string, lines: number[]) => ({ tool: "shellcheck", target: "a.sh", base: proj, text: lines.map((n) => `a.sh:${n}:6: note: m${n}-marker [SC2086]`).join("\n\n") });
+const found = (proj: string, lines: Array<number>) => ({ tool: "shellcheck", target: "a.sh", base: proj, text: lines.map((n) => `a.sh:${n}:6: note: m${n}-marker [SC2086]`).join("\n\n") });
 
 /**
  * Journal one Edit of the world's file as the hook does: write the new content, record hunks, lines and digests.

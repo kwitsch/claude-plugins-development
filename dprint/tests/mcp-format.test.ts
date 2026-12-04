@@ -326,7 +326,7 @@ const realDprint = spawnSync("dprint", ["--version"], { encoding: "utf8" }).stat
 
 test.skipIf(!realDprint)("format_pre: more concurrent roots than the client cap all format (a busy client is not evicted)", async () => {
   const tmp = mkdtempSync(path.join(tmpdir(), "dprint-evict-"));
-  const roots: string[] = [];
+  const roots: Array<string> = [];
 
   for (let i = 0; i < 9; i++) {
     const r = path.join(tmp, `r${i}`);
@@ -555,7 +555,7 @@ test("file_changed: a file that grows over the cap while it waits for a slot is 
   });
 
   try {
-    const calls: Promise<unknown>[] = [];
+    const calls: Array<Promise<unknown>> = [];
 
     for (let i = 1; i <= 9; i++) {
       calls.push(fileChanged(args(i)));

@@ -11,7 +11,7 @@ const SCORE_MSG = `criteria must be an array of ${MIN_LEVELS} to ${MAX_LEVELS} s
 /** `n` choice options named o0, o1, ... */
 const options = (n: number): Record<string, string> => Object.fromEntries(Array.from({ length: n }, (_, i) => [`o${i}`, "d"]));
 /** `n` score levels. */
-const levels = (n: number): string[] => Array.from({ length: n }, (_, i) => `level ${i}`);
+const levels = (n: number): Array<string> => Array.from({ length: n }, (_, i) => `level ${i}`);
 
 describe("parseQuestion", () => {
   it("refuses blank or missing instructions for every type", () => {

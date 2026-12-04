@@ -67,7 +67,7 @@ const QUOTED = /`([^`\n]{1,60})`|"([^"\n]{1,60})"/g;
  * @param seen - Paths found by earlier calls of the turn, extended here (a fresh set by default).
  * @returns The paths as written, the earlier ones first.
  */
-export function mentionedPaths(texts: readonly string[], seen: Set<string> = new Set()): string[] {
+export function mentionedPaths(texts: ReadonlyArray<string>, seen: Set<string> = new Set()): Array<string> {
   for (const text of texts) {
     const spans = [...text.matchAll(QUOTED)].map((q) => [q.index, q.index + q[0].length] as const);
     let si = 0;
@@ -107,7 +107,7 @@ export function mentionedPaths(texts: readonly string[], seen: Set<string> = new
  * @param text - The request.
  * @returns The terms.
  */
-export function quotedTerms(text: string): string[] {
+export function quotedTerms(text: string): Array<string> {
   const seen = new Set<string>();
 
   for (const m of text.matchAll(QUOTED)) {
@@ -252,7 +252,7 @@ export function words(text: string): Set<string> {
  * @param items - The skills or tools.
  * @returns The related items, at most {@link MAX_RELATED}.
  */
-export function relevant<T extends { name: string; description: string }>(prompt: string, items: readonly T[]): T[] {
+export function relevant<T extends { name: string; description: string }>(prompt: string, items: ReadonlyArray<T>): Array<T> {
   const want = words(prompt);
 
   if (!want.size) {
@@ -297,7 +297,7 @@ export function relevant<T extends { name: string; description: string }>(prompt
  * @param skills - The listed skills.
  * @returns The skills without duplicates.
  */
-export function dedupeSkills<T extends { name: string }>(skills: readonly T[]): T[] {
+export function dedupeSkills<T extends { name: string }>(skills: ReadonlyArray<T>): Array<T> {
   const bare = new Set(skills.filter((s) => !s.name.includes(":")).map((s) => s.name));
 
   const base = (n: string) => {

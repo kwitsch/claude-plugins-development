@@ -136,7 +136,7 @@ function probeNpx(npx: string): Promise<boolean> {
  * @param args - dprint arguments (subcommand and options).
  * @returns The file to spawn and its argv (the command's own prefix, then `args`).
  */
-export function dprintArgv(cmd: string[], args: string[]): [string, string[]] {
+export function dprintArgv(cmd: Array<string>, args: Array<string>): [string, Array<string>] {
   const [file, ...pre] = cmd;
 
   return [file, [...pre, ...args]];
@@ -154,7 +154,7 @@ export function dprintArgv(cmd: string[], args: string[]): [string, string[]] {
  * @returns The argv prefix to spawn without a shell (`[dprint]` or `[npx, "--yes", "dprint"]`, absolute first
  * element; build the spawn arguments with {@link dprintArgv}), or `null` when none works.
  */
-export async function findDprint(): Promise<string[] | null> {
+export async function findDprint(): Promise<Array<string> | null> {
   const bin = onPath("dprint");
 
   if (bin) {

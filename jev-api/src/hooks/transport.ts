@@ -286,7 +286,7 @@ function readOutcome(r: McpResult | null | undefined): Outcome | undefined {
     return undefined;
   }
 
-  const t = Array.isArray(r.content) ? (r.content as unknown[]).find((c) => isRecord(c) && c["type"] === "text" && typeof c["text"] === "string") : undefined;
+  const t = Array.isArray(r.content) ? (r.content as Array<unknown>).find((c) => isRecord(c) && c["type"] === "text" && typeof c["text"] === "string") : undefined;
   const text = isRecord(t) ? (t["text"] as string) : undefined;
   const sc = isRecord(r.structuredContent) ? r.structuredContent : text === undefined ? undefined : json(text);
 

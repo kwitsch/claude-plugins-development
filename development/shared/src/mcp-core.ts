@@ -269,7 +269,7 @@ export function serveMcp(opts: ServeOptions): void {
   // Lines end at "\n" only (stdio framing): readline also breaks at U+2028/U+2029, which JSON carries raw inside strings.
   // Each chunk is searched alone and the unfinished line is kept as parts, joined once per line: searching or appending
   // to one growing string copies all of it on every chunk (quadratic: about 3 s for a 20 MB message).
-  let parts: string[] = [];
+  let parts: Array<string> = [];
 
   process.stdin.setEncoding("utf8");
 

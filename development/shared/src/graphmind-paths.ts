@@ -13,7 +13,7 @@
  * @param delimiter - The PATH delimiter.
  * @returns The directories without a trailing slash.
  */
-export function binaryDirs(pathVar: string | undefined, home: string | undefined, delimiter = ":"): string[] {
+export function binaryDirs(pathVar: string | undefined, home: string | undefined, delimiter = ":"): Array<string> {
   const dirs = (pathVar ?? "").split(delimiter).filter((d) => d.startsWith("/"));
 
   if (home) {

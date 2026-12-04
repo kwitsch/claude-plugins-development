@@ -92,7 +92,7 @@ export function parentOf(dir: string): string {
  * @param name - How the toast names this dprint (its path, or `npx`).
  * @returns Why it is not usable (`kind` for callers, `text` for the toast), `null` when it is.
  */
-export async function judge($: Engine, argv: string[], cwd: string, name: string): Promise<Problem | null> {
+export async function judge($: Engine, argv: Array<string>, cwd: string, name: string): Promise<Problem | null> {
   let r: Awaited<ReturnType<Engine["process"]["run"]>>;
 
   try {

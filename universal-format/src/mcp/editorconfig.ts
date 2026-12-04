@@ -24,11 +24,11 @@ type ParsedEditorconfig = {
   /** Whether the file declares `root = true`. */
   root: boolean;
   /** The sections in file order. */
-  sections: { glob: string; props: Record<string, string> }[];
+  sections: Array<{ glob: string; props: Record<string, string> }>;
 };
 
 /** What a tool is run with: its argv, or `skip` for a style it cannot honor. */
-export type Invocation = { argv: string[] } | { skip: true };
+export type Invocation = { argv: Array<string> } | { skip: true };
 
 /**
  * Builds the argv of a tool from its strategy, a governing tool-native config and the resolved `.editorconfig`.
@@ -48,7 +48,7 @@ export function buildInvocation(tool: FormatTool, opts: { hasNativeConfig?: bool
 }
 
 /** `.editorconfig` to CLI flags, per mapped tool. */
-const MAPPERS: Record<string, (base: string[], ec: EditorConfigProps) => Invocation> = {
+const MAPPERS: Record<string, (base: Array<string>, ec: EditorConfigProps) => Invocation> = {
   ruff(base, ec) {
     const argv = base.slice();
 
@@ -109,7 +109,7 @@ const MAPPERS: Record<string, (base: string[], ec: EditorConfigProps) => Invocat
  * @param entries - A file name (must exist), or a file plus a TOML section it must hold (`[section]` or `[section.*]`).
  * @returns True on the first match.
  */
-export function findNativeConfig(fileDir: string, cwd: string, entries: (string | { file: string; section: string })[]): boolean {
+export function findNativeConfig(fileDir: string, cwd: string, entries: Array<string | { file: string; section: string }>): boolean {
   let dir = fileDir;
 
   for (;;) {
@@ -170,7 +170,7 @@ export function resolveEditorconfig(file: string, cwd: string, opts: { unbounded
   const { unbounded = false } = opts;
   const basename = path.basename(file);
   /** The files found, nearest first. */
-  const parsed: ParsedEditorconfig[] = [];
+  const parsed: Array<ParsedEditorconfig> = [];
   let dir = path.dirname(file);
 
   for (;;) {

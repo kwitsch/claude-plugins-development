@@ -13,7 +13,7 @@ export const REQUEST_TOOL = TOOL_PREFIX + "request";
  * @returns The id, or undefined for a question this kit does not know.
  */
 export function questionId(instructions: string): string | undefined {
-  const starts: [string, string][] = [
+  const starts: Array<[string, string]> = [
     ["An AI coding model works on the user request in `request` and ran its last step", "step_effort"],
     ["An AI coding assistant is working on the user request in `request`", "next_action"],
     ["Can the user request in `request` be fully answered", "single_action"],

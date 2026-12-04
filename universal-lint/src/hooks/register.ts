@@ -15,7 +15,7 @@
 export const WAKE_TEXT = "universal-lint: files that changed while the session was idle have lint findings. They are attached to this message as hook context. Fix them, or say why not.";
 
 /** The part of a `$.mcp.call` answer the mod reads: the JSON text of the first content item. */
-type McpResult = { content?: { text?: unknown }[]; isError?: unknown } | undefined;
+type McpResult = { content?: Array<{ text?: unknown }>; isError?: unknown } | undefined;
 
 /** The engine members the mod uses, typed structurally. */
 type Engine = {
@@ -67,7 +67,7 @@ type ToolOutcome = {
   /** The tool's own result: for Write and Edit the jsdiff `structuredPatch` array and the `originalFile` text before the change, for Write also the `content` that landed (after any PreToolUse `updatedInput` rewrite or permission-dialog edit; live 2.1.332). */
   result?: { structuredPatch?: unknown; originalFile?: unknown; content?: unknown };
   /** Extra text for the model that rides on the tool result; this mod appends the findings here. */
-  context?: string[];
+  context?: Array<string>;
   /** Set when a hook above refused the call. */
   deny?: unknown;
   /** Set when the tool itself failed. */
@@ -92,7 +92,7 @@ type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
 
 /** The registration function the engine passes to {@link register}. */
 type On = {
-  (event: "tool.call", matcher: { tool: string[] }, hook: Hook<ToolEvent, ToolOutcome>): void;
+  (event: "tool.call", matcher: { tool: Array<string> }, hook: Hook<ToolEvent, ToolOutcome>): void;
   (event: "session.start" | "session.end" | "turn.complete" | "prompt.submit", hook: Hook<{ agentId?: string }, unknown>): void;
 };
 

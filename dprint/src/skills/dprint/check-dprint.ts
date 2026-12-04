@@ -55,7 +55,7 @@ function compareToMin(version: string): number {
  * @param args - Command-line arguments after the script path; any argument is a usage error.
  * @returns The status line fields and the exit code.
  */
-async function check(args: string[]): Promise<CheckResult> {
+async function check(args: Array<string>): Promise<CheckResult> {
   if (args.length > 0) {
     process.stderr.write("usage: node check-dprint.mjs (takes no arguments)\n");
 

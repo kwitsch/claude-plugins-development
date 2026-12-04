@@ -32,7 +32,7 @@ describe.skipIf(!process.env.JEV_URL)("live JEV System One (JEV_URL)", () => {
 
     expect(res.deny).toBeUndefined();
 
-    const [noul, choice, score] = JSON.parse(String(res.result)) as Record<string, unknown>[];
+    const [noul, choice, score] = JSON.parse(String(res.result)) as Array<Record<string, unknown>>;
 
     expect([noul.type, choice.type, score.type]).toEqual(["noul", "choice", "score"]);
     expect(typeof noul.noul).toBe("number");

@@ -28,7 +28,7 @@ const answerReply = (type: string): Reply => httpReply(200, JSON.stringify({ mod
  * @param answers - The answers, in question order.
  * @returns The `{ result }` the hook answers with.
  */
-const result = (...answers: unknown[]) => ({ result: JSON.stringify(answers) });
+const result = (...answers: Array<unknown>) => ({ result: JSON.stringify(answers) });
 
 /** What `setup` stubs. */
 type Setup = {
@@ -47,8 +47,8 @@ type Setup = {
 // Stubs every `$` op the module uses. `env` is explicit (unlisted names are unset); `reply` answers http.fetch. The engine
 // takes one hook per event for a test, so a test that needs its own `env.get`, `clock.*` or `tool.register` says so here.
 function setup(on: On, opts: Setup) {
-  const specs: Record<string, unknown>[] = [];
-  const fetched: Fetched[] = [];
+  const specs: Array<Record<string, unknown>> = [];
+  const fetched: Array<Fetched> = [];
 
   if (opts.envGet) {
     on("env.get", opts.envGet);
@@ -91,7 +91,7 @@ const SERVER = "plugin:jev-api:http";
  */
 function transport(on: On) {
   const outcome = { kind: "ok", status: 200, text: JSON.stringify({ answers: { q0: ANSWERS.noul }, usage: {} }) };
-  const called: string[] = [];
+  const called: Array<string> = [];
 
   on("mcp.connect", () => ({ value: { isConnected: true, server: SERVER } }));
 
@@ -144,7 +144,7 @@ const said = (text: string): Completion => ({ value: { isAnswered: true, text, u
 
 /** Stubs model.complete with `reply`, recording each request. */
 function haiku(on: On, reply: () => Completion) {
-  const asked: Record<string, unknown>[] = [];
+  const asked: Array<Record<string, unknown>> = [];
 
   on("model.complete", (_$, e) => {
     asked.push(e);
@@ -296,7 +296,7 @@ test("Haiku's noul is stretched away from 0.5 and its score is the mean of its n
   const ask = async (type: string, answer: unknown) => {
     reply = answer;
 
-    return (JSON.parse((await call($, type)).result ?? "[]") as Record<string, unknown>[])[0];
+    return (JSON.parse((await call($, type)).result ?? "[]") as Array<Record<string, unknown>>)[0];
   };
 
   expect((await ask("noul", { type: "noul", noul: 0.5 }))["noul"]).toBe(0.5);
@@ -434,7 +434,7 @@ test("a call to another tool reaches the next hook unchanged", async ($, on) => 
 });
 
 // Case 4: any one of the three variables opens the gate.
-for (const env of [{ TYPESAFE_API_KEY: "k" }, { TYPESAFE_BASE_URL: "https://proxy.example" }, { JEV_URL: "https://jev.example/x" }] as Record<string, string>[]) {
+for (const env of [{ TYPESAFE_API_KEY: "k" }, { TYPESAFE_BASE_URL: "https://proxy.example" }, { JEV_URL: "https://jev.example/x" }] as Array<Record<string, string>>) {
   test(`noul sends one request with only ${Object.keys(env)[0]} set`, async ($, on) => {
     const { fetched } = setup(on, { env });
 
@@ -507,7 +507,7 @@ for (
 
 // A failed registration is logged.
 test("a failing tool.register is logged", async ($, on) => {
-  const logs: string[] = [];
+  const logs: Array<string> = [];
 
   on("tool.register", async () => {
     throw new Error("boom");
@@ -533,7 +533,7 @@ for (const type of ["choice", "score"]) {
 
     expect(fetched[0]?.body.questions.q0).toEqual(QUESTION[type]);
     expect(res).toEqual(result(ANSWERS[type]));
-    expect((JSON.parse(String(res.result)) as Record<string, unknown>[])[0].probabilities).toBeDefined();
+    expect((JSON.parse(String(res.result)) as Array<Record<string, unknown>>)[0].probabilities).toBeDefined();
   });
 }
 
@@ -688,7 +688,7 @@ test("a timeout option above 30 s counts as 30 s", { options: { timeout: 9_999_9
 });
 
 test("a settled request cancels its timeout timer", async ($, on) => {
-  const signals: AbortSignal[] = [];
+  const signals: Array<AbortSignal> = [];
 
   // The test's own clock: a wait only ends when its dispatch is cancelled; its signal is what `cancel()` aborts.
   on("clock.after", (_$, _e, next) => {
@@ -809,7 +809,7 @@ test("Haiku choice probabilities are normalized", async ($, on) => {
 
   const r = await call($, "choice");
 
-  const answer = (JSON.parse(r.result ?? "[]") as { probabilities: Record<string, number> }[])[0];
+  const answer = (JSON.parse(r.result ?? "[]") as Array<{ probabilities: Record<string, number> }>)[0];
 
   expect(Math.abs(answer.probabilities["greeting"] - 0.8325) < 0.0005).toBe(true);
   expect(Math.abs(answer.probabilities["greeting"] + answer.probabilities["question"] - 1) < 0.0005).toBe(true);

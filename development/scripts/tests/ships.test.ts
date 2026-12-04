@@ -22,7 +22,7 @@ const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).fi
 env.GIT_CONFIG_NOSYSTEM = "1";
 env.GIT_CONFIG_GLOBAL = "/dev/null";
 
-function git(...args: string[]): string {
+function git(...args: Array<string>): string {
   const r = spawnSync("git", args, { cwd: tmp, env, encoding: "utf8" });
 
   assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
@@ -222,7 +222,7 @@ test("a version-only bump with no input change since the previous release stays 
 });
 
 /** Runs a helper script of .github/scripts in the throwaway repo. */
-function helper(script: string, ...args: string[]): SpawnSyncReturns<string> {
+function helper(script: string, ...args: Array<string>): SpawnSyncReturns<string> {
   return spawnSync("bash", [fileURLToPath(new URL(`../../../.github/scripts/${script}`, import.meta.url)), ...args], { cwd: tmp, env, encoding: "utf8" });
 }
 

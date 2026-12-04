@@ -66,7 +66,7 @@ export type Engine = {
   /** Child processes. */
   process: {
     /** Run `argv` without a shell; resolves with the exit code, rejects when the program cannot start or times out. */
-    run(argv: string[], init?: { cwd?: string; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>;
+    run(argv: Array<string>, init?: { cwd?: string; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>;
   };
 };
 

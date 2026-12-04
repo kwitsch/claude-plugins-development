@@ -53,7 +53,7 @@ type Engine = {
   store: { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<unknown> };
   /** The session's transcript, directory and id. */
   session: {
-    messages(opts: { agentId?: string }): Promise<SessionMessage[]>;
+    messages(opts: { agentId?: string }): Promise<Array<SessionMessage>>;
     cwd(): Promise<string>;
     id(): Promise<string>;
     /** The context fill (`percent`, 0–100) and token counts. */
@@ -67,13 +67,13 @@ type Engine = {
   };
   /** Slash commands. */
   command: {
-    list(): Promise<CommandInfo[]>;
+    list(): Promise<Array<CommandInfo>>;
     /** Runs a slash command as if typed: queued until the session is idle, resolves once it ran, rejects when refused. */
     run(spec: { command: string; args: string }): Promise<unknown>;
   };
   /** Tools: the listed ones, and calling one (the jev-api tools). */
   tool: {
-    list(): Promise<ToolInfo[]>;
+    list(): Promise<Array<ToolInfo>>;
     /** Runs a tool through every hook but the calling one; resolves its result or `{ deny }` (it rejects only for an unknown tool or an abort). */
     call(input: { tool: string } & Record<string, unknown>): Promise<ToolResult>;
   };
@@ -114,7 +114,7 @@ type Chunk =
   | { kind: "stop"; stopReason: string; usage: Usage };
 
 /** What a `turn.step` run returns when it ends. */
-type StepResult = { turnId: string; index: number; answer: string; toolUses: readonly { name: string; input?: unknown }[]; stopReason: string; usage: Usage };
+type StepResult = { turnId: string; index: number; answer: string; toolUses: ReadonlyArray<{ name: string; input?: unknown }>; stopReason: string; usage: Usage };
 
 /** A `turn.step` run: the step's stream, ending in its result. */
 type StepRun = AsyncGenerator<Chunk, StepResult, unknown>;
@@ -141,7 +141,7 @@ type Verdict = { decision: string; reason?: string; rule?: string } & Record<str
 type OfferEvent = { agent: string; description: string } & Record<string, unknown>;
 
 /** A `session.compact` event. */
-type CompactEvent = { agentId?: string; trigger: string; messages: readonly SessionMessage[]; instructions?: string } & Record<string, unknown>;
+type CompactEvent = { agentId?: string; trigger: string; messages: ReadonlyArray<SessionMessage>; instructions?: string } & Record<string, unknown>;
 
 /** A `ui.render` event of the band above the prompt. */
 type BandEvent = { props: { hasSurvey: boolean } } & Record<string, unknown>;
@@ -176,7 +176,7 @@ type TurnCache = {
   /** The cwd of the last build. */
   cwd?: string;
   /** The project's commands for `cwd`. */
-  project?: Candidate[];
+  project?: Array<Candidate>;
 };
 
 /** An empty turn cache. */
@@ -391,11 +391,11 @@ function deadline($: Engine, ms: number): { elapsed: Promise<undefined>; cancel(
 }
 
 /** This turn's jev-api listing, shared by concurrent hooks; dropped at every main-loop `turn.complete` and at `session.start`. */
-let jevTools: Promise<string[]> | undefined;
+let jevTools: Promise<Array<string>> | undefined;
 /** The whole `$.tool.list()` answer behind `jevTools`: step 0 offers its deferred tools without a second listing. */
-let toolListing: Promise<ToolInfo[]> | undefined;
+let toolListing: Promise<Array<ToolInfo>> | undefined;
 /** This turn's offerable skills (listed, not built in, not blocklisted, deduped), offered at step 0; dropped with `jevTools` and by a new block. */
-let skillList: Promise<CommandInfo[]> | undefined;
+let skillList: Promise<Array<CommandInfo>> | undefined;
 /** This turn's "none of jev-api's three env values is set, Haiku answers" decision; dropped with `jevTools`. */
 let haikuPath: Promise<boolean> | undefined;
 /** `jevTools` or `haikuPath` was read while no main-loop turn ran (a background subagent, a compaction check), not by `session.start`'s baseline: the next main-loop step drops it. */
@@ -624,7 +624,7 @@ async function withJevRanking($: Engine, e: CompactEvent): Promise<CompactEvent>
  * @param $ - Engine interface.
  * @returns The missing full tool names, empty when jevfort can ask Jev.
  */
-function jevMissing($: Engine): Promise<string[]> {
+function jevMissing($: Engine): Promise<Array<string>> {
   if (!jevTools && !turnRunning) {
     readBetweenTurns = true;
   }
@@ -652,7 +652,7 @@ function jevMissing($: Engine): Promise<string[]> {
  * @param $ - Engine interface.
  * @param missing - The missing full tool names of the listing.
  */
-function jevApply($: Engine, missing: string[]): void {
+function jevApply($: Engine, missing: Array<string>): void {
   const key = missing.join(", ");
 
   if (key === jevState && !bandStale) {
@@ -683,7 +683,7 @@ async function readTurn($: Engine, agentId?: string): Promise<TurnContext | unde
  * @param messages - What `$.session.messages` answered.
  * @returns The request and the steps so far, or `undefined` without a request.
  */
-function turnOf(messages: SessionMessage[] | undefined): TurnContext | undefined {
+function turnOf(messages: Array<SessionMessage> | undefined): TurnContext | undefined {
   if (!Array.isArray(messages)) {
     return undefined;
   }
@@ -697,7 +697,7 @@ function turnOf(messages: SessionMessage[] | undefined): TurnContext | undefined
  * @param messages - The main loop's transcript as `$.session.messages` answered it (the caller's one read per hook).
  * @returns The last 800 characters of the reply (a low surrogate left by the cut dropped), or `undefined`.
  */
-function previousReply(messages: SessionMessage[] | undefined): string | undefined {
+function previousReply(messages: Array<SessionMessage> | undefined): string | undefined {
   if (!Array.isArray(messages)) {
     return undefined;
   }
@@ -735,8 +735,8 @@ async function packageRunner($: Engine, cwd: string): Promise<string> {
  * @param cwd - The project directory.
  * @returns The candidates, in the order git, scripts, make, cargo, go, pytest.
  */
-async function projectCommands($: Engine, cwd: string): Promise<Candidate[]> {
-  const out: Candidate[] = [];
+async function projectCommands($: Engine, cwd: string): Promise<Array<Candidate>> {
+  const out: Array<Candidate> = [];
   const has = (file: string) => $.fs.exists(`${cwd}/${file}`).catch(() => false);
   const read = (file: string) => $.fs.read(`${cwd}/${file}`).catch(() => undefined);
 
@@ -818,7 +818,7 @@ async function projectCommands($: Engine, cwd: string): Promise<Candidate[]> {
  * (read again every call) and the project's commands (dropped when the cwd changed).
  * @returns At most `MAX_CHOICE_OPTIONS - 1` candidates (one of jev-api's choice options is `claude`).
  */
-async function buildCandidates($: Engine, request: string, steps: readonly SessionMessage[], calls: readonly ToolUse[], stepIndex: number, cache: TurnCache = newCache()): Promise<Candidate[]> {
+async function buildCandidates($: Engine, request: string, steps: ReadonlyArray<SessionMessage>, calls: ReadonlyArray<ToolUse>, stepIndex: number, cache: TurnCache = newCache()): Promise<Array<Candidate>> {
   const { statted } = cache;
 
   // Read every step: a carried-over `cd` or EnterWorktree moves the cwd mid-turn, and the project commands with it.
@@ -829,7 +829,7 @@ async function buildCandidates($: Engine, request: string, steps: readonly Sessi
     cache.project = undefined;
   }
 
-  const out: Candidate[] = [];
+  const out: Array<Candidate> = [];
 
   // Files named in the request or the turn's text/tool output, not yet read this turn.
   // Rows are final once seen, except a call's result, which may arrive a step later: calls count once they have text.
@@ -967,11 +967,11 @@ async function summarizeResult($: Engine, request: string, action: string, outpu
  * @param $ - Engine interface.
  * @returns The skills.
  */
-function offerableSkills($: Engine): Promise<CommandInfo[]> {
+function offerableSkills($: Engine): Promise<Array<CommandInfo>> {
   return (skillList ??= (async () => {
     const commands = await $.command.list().catch(() => []);
 
-    const blocked = new Set(((await $.store.get(SKILL_BLOCKLIST_KEY).catch(() => undefined)) as string[] | undefined) ?? []);
+    const blocked = new Set(((await $.store.get(SKILL_BLOCKLIST_KEY).catch(() => undefined)) as Array<string> | undefined) ?? []);
 
     return dedupeSkills(commands.filter((c) => (c.source === "plugin" || c.source === "user") && !BUILTIN_COMMANDS.has(c.name) && !blocked.has(c.name)));
   })());
@@ -1002,7 +1002,7 @@ function debugEffort($: Engine, e: Step, source: string, chosen: string | undefi
  */
 async function blockSkill($: Engine, name: string): Promise<void> {
   try {
-    const list = ((await $.store.get(SKILL_BLOCKLIST_KEY)) as string[] | undefined) ?? [];
+    const list = ((await $.store.get(SKILL_BLOCKLIST_KEY)) as Array<string> | undefined) ?? [];
 
     if (!list.includes(name)) {
       await $.store.set(SKILL_BLOCKLIST_KEY, [...list, name]);
@@ -1358,7 +1358,7 @@ export const register = (on: On, options: Options): void => {
   const ownCalls = new Set<string>();
   // The scratchpad lookups, resolved once per conversation: /clear and an in-process /resume give the session a new id
   // and with it a new scratchpad directory.
-  let scratchpad: { roots: string[]; sid: string } | undefined;
+  let scratchpad: { roots: Array<string>; sid: string } | undefined;
 
   /** Forgets what belongs to one conversation: its first-turn estimates, the band, the Auto switch, and the scratchpad lookups. */
   const forgetConversation = (): void => {
@@ -1636,7 +1636,7 @@ export const register = (on: On, options: Options): void => {
     }
 
     const questions: Record<string, Question> = {};
-    let candidates: Candidate[] = [];
+    let candidates: Array<Candidate> = [];
 
     // Not on a slash-command turn: its skill text is not in the transcript, so Jev (and the Haiku summary) would answer the bare command and the skill never runs.
     if (takeSteps && !autoOff && !ctx.command && turn.taken < MAX_TAKES_PER_TURN && (!takeOnlyForBypass || (bypass && e.index === 0 && !e.agentId))) {

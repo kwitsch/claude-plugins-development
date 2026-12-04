@@ -438,7 +438,7 @@ test("slotDeadlineMs: the FileChanged slot wait stops at 85 s minus the file's l
 
 // The stale-slot cases (dead pid, mtime 90 s old or ahead) are gone with slotStale: the slots live in the server's memory.
 test("acquireSlot: FILE_CHANGED_SLOTS slots, a waiter gives up at its deadline, releases serve waiters in arrival order", async () => {
-  const held: (() => void)[] = [];
+  const held: Array<() => void> = [];
 
   for (let i = 0; i < FILE_CHANGED_SLOTS; i++) {
     const r = await acquireSlot(0);
@@ -450,7 +450,7 @@ test("acquireSlot: FILE_CHANGED_SLOTS slots, a waiter gives up at its deadline, 
 
   assert.equal(await acquireSlot(0), null, "deadline already past: one try, no wait");
 
-  const order: number[] = [];
+  const order: Array<number> = [];
   const w1 = acquireSlot(1e12).then((r) => (order.push(1), r));
   const w2 = acquireSlot(1e12).then((r) => (order.push(2), r));
 
@@ -535,13 +535,13 @@ test("onPath: a miss is trusted for PROBE_MISS_TTL_MS, a miss dated in the futur
 });
 
 test("admitGit: GIT_GATE_MAX concurrent spawns, further callers wait in arrival order, a double release frees one spawn only", async () => {
-  const held: (() => void)[] = [];
+  const held: Array<() => void> = [];
 
   for (let i = 0; i < GIT_GATE_MAX; i++) {
     held.push(await admitGit());
   }
 
-  const order: number[] = [];
+  const order: Array<number> = [];
   const w1 = admitGit().then((r) => (order.push(1), r));
   const w2 = admitGit().then((r) => (order.push(2), r));
 
@@ -573,7 +573,7 @@ test("admitGit: GIT_GATE_MAX concurrent spawns, further callers wait in arrival 
     r();
   }
 
-  const again: (() => void)[] = [];
+  const again: Array<() => void> = [];
 
   for (let i = 0; i < GIT_GATE_MAX; i++) {
     again.push(await admitGit());
@@ -585,7 +585,7 @@ test("admitGit: GIT_GATE_MAX concurrent spawns, further callers wait in arrival 
 });
 
 test("acquireSlot: a waiter whose deadline passes gets null and is no longer served", async () => {
-  const held: (() => void)[] = [];
+  const held: Array<() => void> = [];
 
   for (let i = 0; i < FILE_CHANGED_SLOTS; i++) {
     const r = await acquireSlot(0);
@@ -602,7 +602,7 @@ test("acquireSlot: a waiter whose deadline passes gets null and is no longer ser
     r();
   }
 
-  const all: (() => void)[] = [];
+  const all: Array<() => void> = [];
 
   for (let i = 0; i < FILE_CHANGED_SLOTS; i++) {
     const r = await acquireSlot(0);
@@ -1623,7 +1623,7 @@ test("gateFinding: repeated lines of one path classify identically (suffix-fallb
   writeFileSync(path.join(dir, "x", "b.ts"), "");
 
   const resolved = path.join(dir, "sub", "x", "b.ts");
-  const lines: string[] = [];
+  const lines: Array<string> = [];
 
   for (let i = 1; i <= 20; i++) {
     lines.push(`b.ts(${i},1): error TS2322: own-${i};`);
@@ -1760,7 +1760,7 @@ test("scopedTarget: roots.dirs gives the same result as the plain call", () => {
   symlinkSync(path.join(root, "out"), path.join(dir, "d"));
 
   const dirs = new Map<string, string>();
-  const cases: [string, string | undefined][] = [["a.sh", undefined], ["link.sh", undefined], ["dl.sh", undefined], ["s/e.sh", path.join(dir, "s")], ["nope.sh", undefined], ["d/a.sh", undefined]];
+  const cases: Array<[string, string | undefined]> = [["a.sh", undefined], ["link.sh", undefined], ["dl.sh", undefined], ["s/e.sh", path.join(dir, "s")], ["nope.sh", undefined], ["d/a.sh", undefined]];
 
   for (const [f, s] of cases) {
     assert.deepEqual(scopedTarget(dir, f, s, { cwd: realpathSync(dir), scratchpad: s && realpathSync(s), dirs }), scopedTarget(dir, f, s));
@@ -1829,7 +1829,7 @@ test("fileChangedHandler: a call that was aborted while it waited for a git perm
 
   Object.assign(process.env, { PATH: e.bin, RECORD: e.record, UNIVERSAL_LINT_SETTLE_MS: "0", CLAUDE_PLUGIN_DATA: e.data });
 
-  const held: (() => void)[] = [];
+  const held: Array<() => void> = [];
 
   try {
     for (let i = 0; i < GIT_GATE_MAX; i++) {

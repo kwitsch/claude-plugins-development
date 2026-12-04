@@ -70,7 +70,7 @@ test("importing the bundle arms the unhandledRejection guard", () => {
 // evaluates them. Markdown needs all three (the CASES row above pins the fenced-block formatting a
 // lazy loader could otherwise silently drop).
 const TRIO = ["java", "php", "shell"];
-const EXPECTED_PLUGINS: Record<string, string[]> = { java: ["java"], php: ["php"], shell: ["shell"], markdown: TRIO };
+const EXPECTED_PLUGINS: Record<string, Array<string>> = { java: ["java"], php: ["php"], shell: ["shell"], markdown: TRIO };
 
 test("bundledPluginsFor: own plugin for java/php/shell, all three for Markdown, none otherwise (a plain host file included)", () => {
   for (const lang of [...PRETTIER_LANGS, "kotlin", "nope"]) {

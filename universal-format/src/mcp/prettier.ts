@@ -53,8 +53,8 @@ const MARKDOWN_TOKEN = /\b(?:md|markdown)\b/i;
  * @param src - The source text; only read for a Markdown host.
  * @returns The plugin names.
  */
-export function bundledPluginsFor(lang: string, src = ""): BundledPluginName[] {
-  const all = Object.keys(BUNDLED_PLUGIN_LOADERS) as BundledPluginName[];
+export function bundledPluginsFor(lang: string, src = ""): Array<BundledPluginName> {
+  const all = Object.keys(BUNDLED_PLUGIN_LOADERS) as Array<BundledPluginName>;
 
   if (lang === "markdown" || (MARKDOWN_HOSTS.has(lang) && MARKDOWN_TOKEN.test(src))) {
     return all;
@@ -170,15 +170,15 @@ export function shouldOverridePrintWidth(file: string, cwd: string): boolean {
  * @param cwd - The project base.
  * @returns The rewritten entries, or null when the value is no array or an entry cannot be resolved (the caller then leaves the file alone).
  */
-export function resolveConfigPlugins(plugins: unknown, cwd: string): unknown[] | null {
+export function resolveConfigPlugins(plugins: unknown, cwd: string): Array<unknown> | null {
   if (!Array.isArray(plugins)) {
     return null;
   }
 
   const req = createRequire(path.join(cwd, "package.json"));
-  const out: unknown[] = [];
+  const out: Array<unknown> = [];
 
-  for (const entry of plugins as unknown[]) {
+  for (const entry of plugins as Array<unknown>) {
     if (typeof entry !== "string" || path.isAbsolute(entry)) {
       out.push(entry);
 

@@ -37,7 +37,7 @@ export type Question =
     /** What to rate. */
     instructions: string;
     /** The levels, lowest first. */
-    criteria: string[];
+    criteria: Array<string>;
   };
 
 /** A `$.http.fetch` response. */
@@ -63,7 +63,7 @@ export type ToolSpec = {
     /** The input fields, by name. */
     properties: Record<string, unknown>;
     /** The input fields that must be given. */
-    required: string[];
+    required: Array<string>;
   };
 };
 
@@ -72,7 +72,7 @@ export type McpResult = {
   /** Whether the tool reported a failure. */
   isError?: boolean;
   /** The result's content blocks; the text of the first text block carries the JSON. */
-  content?: { type: string; text?: string }[];
+  content?: Array<{ type: string; text?: string }>;
   /** The same result as an object, where the server gives one. */
   structuredContent?: unknown;
 };

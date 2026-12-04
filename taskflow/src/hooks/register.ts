@@ -299,7 +299,7 @@ function bounded<T>($: Engine, p: Promise<T>, fallback: T): Promise<T> {
  * @param knownCwd - The cwd the cache key was read with; read again only when absent.
  * @returns One text per file, `undefined` for a missing or unreadable one.
  */
-async function settingsTexts($: Engine, knownCwd?: string): Promise<(string | undefined)[]> {
+async function settingsTexts($: Engine, knownCwd?: string): Promise<Array<string | undefined>> {
   const [cwd, home, configDir] = await Promise.all([knownCwd ?? $.session.cwd(), $.env.get("HOME"), $.env.get("CLAUDE_CONFIG_DIR")]);
 
   const userDir = configDir || (home ? `${home}/.claude` : "");

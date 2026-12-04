@@ -75,7 +75,7 @@ export function parseQuestion(type: QuestionType, instructions: unknown, criteri
  * @returns The state, the questions and the overflow mode the call named (undefined: the option decides), or the error
  * message (no request is sent); a question's error names it, `questions[<i>]: ...`.
  */
-export function parseInput(e: ToolCall): { state: string; questions: Question[]; overflow?: Overflow } | string {
+export function parseInput(e: ToolCall): { state: string; questions: Array<Question>; overflow?: Overflow } | string {
   const { state } = e;
 
   if (!isText(state)) {
@@ -88,7 +88,7 @@ export function parseInput(e: ToolCall): { state: string; questions: Question[];
     return "questions must be a non-empty array";
   }
 
-  const questions: Question[] = [];
+  const questions: Array<Question> = [];
 
   for (const [i, q] of list.entries()) {
     if (!isRecord(q) || !isType(q["type"])) {

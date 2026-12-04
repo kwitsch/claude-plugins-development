@@ -176,7 +176,7 @@ interface LintTool {
   /** Binary name: probed on PATH, and spawned unless `spawnAs` is set. */
   name: string;
   /** Static arguments placed before the target. */
-  args: string[];
+  args: Array<string>;
   /** Lint the edited file's directory (package) instead of the file. */
   targetsDir?: boolean;
   /** Take no positional target: emit `--manifest-path <nearest Cargo.toml>` instead. */
@@ -196,13 +196,13 @@ interface LintTool {
    */
   npmSpec?: string;
   /** Binary and leading arguments actually spawned, when they differ from the probed `name`. */
-  spawnAs?: { name: string; args: string[] };
+  spawnAs?: { name: string; args: Array<string> };
 }
 
 /** A language's lint chain. */
 interface LangEntry {
   /** Tools in preference order; the first one on PATH wins. */
-  chain: LintTool[];
+  chain: Array<LintTool>;
 }
 
 /** One tool's issues, ready to be rendered into the hook's additionalContext. */
@@ -504,7 +504,7 @@ export function isToolAvailable(tool: LintTool, toolOnPath: boolean, npxOnPath: 
 }
 
 /** Signals on which the hook or driver kills its live linter groups before exiting (`installSignalHandler`). */
-const GROUP_KILL_SIGNALS: NodeJS.Signals[] = ["SIGTERM", "SIGINT", "SIGHUP"];
+const GROUP_KILL_SIGNALS: Array<NodeJS.Signals> = ["SIGTERM", "SIGINT", "SIGHUP"];
 
 /** Process-group ids (the leader's pid) of every `spawnGroup` child still running: added after spawn, removed on resolution. */
 const liveGroups = new Set<number>();
@@ -600,7 +600,7 @@ function installSignalHandler(): void {
  * @returns The spawnSync-shaped result: `pid`, `output: [null, stdout, stderr]`, `stdout`, `stderr`, `status`,
  *   `signal`, `error` (undefined when none).
  */
-export function spawnGroup(cmd: string, argv: readonly string[], opts: SpawnSyncOptionsWithStringEncoding): Promise<SpawnSyncReturns<string>> {
+export function spawnGroup(cmd: string, argv: ReadonlyArray<string>, opts: SpawnSyncOptionsWithStringEncoding): Promise<SpawnSyncReturns<string>> {
   installSignalHandler();
 
   const maxBuffer = opts.maxBuffer ?? MAX_BUFFER_BYTES;
@@ -610,7 +610,7 @@ export function spawnGroup(cmd: string, argv: readonly string[], opts: SpawnSync
     const sig = callCtx.getStore()?.signal;
 
     if (sig?.aborted) {
-      resolve({ pid: 0, output: [null, "", ""] as unknown as string[], stdout: "", stderr: "", status: null, signal: null, error: Object.assign(new Error(`spawnGroup ${cmd}: ECANCELED`), { code: "ECANCELED" }) });
+      resolve({ pid: 0, output: [null, "", ""] as unknown as Array<string>, stdout: "", stderr: "", status: null, signal: null, error: Object.assign(new Error(`spawnGroup ${cmd}: ECANCELED`), { code: "ECANCELED" }) });
 
       return;
     }
@@ -625,7 +625,7 @@ export function spawnGroup(cmd: string, argv: readonly string[], opts: SpawnSync
     } catch (error_) {
       error = error_ instanceof Error ? error_ : new Error(String(error_));
 
-      resolve({ pid: 0, output: [null, "", ""] as unknown as string[], stdout: "", stderr: "", status: null, signal: null, error });
+      resolve({ pid: 0, output: [null, "", ""] as unknown as Array<string>, stdout: "", stderr: "", status: null, signal: null, error });
 
       return;
     }
@@ -668,11 +668,11 @@ export function spawnGroup(cmd: string, argv: readonly string[], opts: SpawnSync
     sig?.addEventListener("abort", onAbort, { once: true });
 
     const timer = setTimeout(() => fail("ETIMEDOUT"), timeout);
-    const out: Buffer[] = [];
-    const err: Buffer[] = [];
+    const out: Array<Buffer> = [];
+    const err: Array<Buffer> = [];
 
     /** Collect one stream's chunks up to `maxBuffer`; past it, ENOBUFS once and discard the rest. */
-    const collect = (chunks: Buffer[]): (chunk: Buffer) => void => {
+    const collect = (chunks: Array<Buffer>): (chunk: Buffer) => void => {
       let total = 0;
 
       return (chunk) => {
@@ -713,7 +713,7 @@ export function spawnGroup(cmd: string, argv: readonly string[], opts: SpawnSync
         liveGroups.delete(pid);
       }
 
-      resolve({ pid: pid ?? 0, output: [null, stdout, stderr] as unknown as string[], stdout, stderr, status, signal, error });
+      resolve({ pid: pid ?? 0, output: [null, stdout, stderr] as unknown as Array<string>, stdout, stderr, status, signal, error });
     };
 
     child.on("error", (e) => {
@@ -737,7 +737,7 @@ export function spawnGroup(cmd: string, argv: readonly string[], opts: SpawnSync
  * @returns The spawn result, or null when the bin could not spawn (error code ENOENT/EACCES: missing, dangling or
  *   not executable), so the caller falls through to its next route; any other outcome, a timeout too, is returned.
  */
-async function spawnBin(bin: string, argv: string[], spawnOpts: SpawnSyncOptionsWithStringEncoding): Promise<SpawnSyncReturns<string> | null> {
+async function spawnBin(bin: string, argv: Array<string>, spawnOpts: SpawnSyncOptionsWithStringEncoding): Promise<SpawnSyncReturns<string> | null> {
   // Bin dir first on PATH, as npx does: oxlint finds tsgolint only on PATH or in the spawn cwd's node_modules/.bin.
   const PATH = process.env.PATH ? path.dirname(bin) + path.delimiter + process.env.PATH : path.dirname(bin);
 
@@ -778,7 +778,7 @@ async function spawnBin(bin: string, argv: string[], spawnOpts: SpawnSyncOptions
  * @param failed - Project-local bin that could not spawn (ENOENT/EACCES), left out of check (1), or null.
  * @returns The spawn result of the cached bin or of npx.
  */
-async function runNpx(name: string, npmSpec: string, argv: string[], spawnOpts: SpawnSyncOptionsWithStringEncoding, failed: string | null): Promise<SpawnSyncReturns<string>> {
+async function runNpx(name: string, npmSpec: string, argv: Array<string>, spawnOpts: SpawnSyncOptionsWithStringEncoding, failed: string | null): Promise<SpawnSyncReturns<string>> {
   /**
    * Run `npx --yes <npmSpec> ...argv` with `spawnOpts`, the longer `NPX_SPAWN_TIMEOUT_MS` budget and npm's
    * update-notifier, fund and audit messages switched off through `npm_config_*` env vars (F24).
@@ -856,7 +856,7 @@ async function runNpx(name: string, npmSpec: string, argv: string[], spawnOpts: 
  * @param local - Project-local bin from selectLintTool, or null.
  * @returns The spawn result of whichever route ran.
  */
-async function runLintTool(tool: LintTool, argv: string[], spawnOpts: SpawnSyncOptionsWithStringEncoding, local: string | null): Promise<SpawnSyncReturns<string>> {
+async function runLintTool(tool: LintTool, argv: Array<string>, spawnOpts: SpawnSyncOptionsWithStringEncoding, local: string | null): Promise<SpawnSyncReturns<string>> {
   const viaLocal = local ? await spawnBin(local, argv, spawnOpts) : null;
 
   if (viaLocal) {
@@ -971,7 +971,7 @@ export function configExists(dir: string, name: string, prefilter: boolean = dir
  * @param names - Candidate config file names.
  * @returns True when at least one name exists.
  */
-function anyConfigExists(dir: string, names: readonly string[]): boolean {
+function anyConfigExists(dir: string, names: ReadonlyArray<string>): boolean {
   return names.some((n) => configExists(dir, n));
 }
 
@@ -1654,7 +1654,7 @@ function markdownlintNoLineLengthConfigPath(): string {
  * @param spawnCwd - The cwd the tool is spawned in (classic markdownlint reads its configs from there); defaults to `cwd`.
  * @returns The tool's argv, target last (none for manifestPath tools).
  */
-export function buildArgv(tool: LintTool, resolvedFile: string, cwd: string, manifest?: string | null, spawnCwd: string = cwd): string[] {
+export function buildArgv(tool: LintTool, resolvedFile: string, cwd: string, manifest?: string | null, spawnCwd: string = cwd): Array<string> {
   const dir = path.dirname(resolvedFile);
   const argv = tool.args.slice();
 
@@ -1908,7 +1908,7 @@ export function truncate(text: string, max = MAX_CONTEXT_CHARS): string {
  * @returns The tool to run plus its project-local bin (null for the PATH and
  *   npx routes), or null when none is available.
  */
-function selectLintTool(chain: LintTool[], fileDir: string, cwd: string): { tool: LintTool; local: string | null } | null {
+function selectLintTool(chain: Array<LintTool>, fileDir: string, cwd: string): { tool: LintTool; local: string | null } | null {
   for (const tool of chain) {
     if (onPath(tool.name)) {
       return { tool, local: null };
@@ -1961,7 +1961,7 @@ interface ChainPlan {
   /** The tool's project-local `node_modules/.bin` path, or null for the PATH and npx routes. */
   local: string | null;
   /** `buildArgv` result for the file: file target last for file-scoped tools, package dir for `targetsDir`, none for `manifestPath`. */
-  argv: string[];
+  argv: Array<string>;
   /** Spawn cwd: the local bin's package root (the dir holding node_modules), else the project cwd. */
   spawnCwd: string;
   /** Spawn timeout: `CARGO_SPAWN_TIMEOUT_MS` for `manifestPath` tools, else `SPAWN_TIMEOUT_MS`. */
@@ -2036,7 +2036,7 @@ const CLIPPY_MISSING_RE = /'cargo-clippy' is not installed for/;
  * @param cwd - Project root.
  * @returns The tool that actually ran and its spawn result.
  */
-async function runPlan(plan: ChainPlan, argv: string[], resolved: string, cwd: string): Promise<{ tool: LintTool; result: SpawnSyncReturns<string> }> {
+async function runPlan(plan: ChainPlan, argv: Array<string>, resolved: string, cwd: string): Promise<{ tool: LintTool; result: SpawnSyncReturns<string> }> {
   const spawnOpts = buildSpawnOpts(plan.spawnCwd, plan.timeout);
 
   const result = await runLintTool(plan.tool, argv, spawnOpts, plan.local);
@@ -2417,7 +2417,7 @@ export function editRanges(args: PostToolUseHookInput): Array<[number, number]> 
       deleted = false;
     };
 
-    for (const l of h.lines as unknown[]) {
+    for (const l of h.lines as Array<unknown>) {
       const c = typeof l === "string" ? l[0] : " ";
 
       if (c === "+") {
@@ -2487,7 +2487,7 @@ export interface EditHunk {
   /** New-side lines walked (context and added). */
   newLines: number;
   /** One entry per old-side line: its new 0-based line, or -1 when the edit removed it. */
-  map: number[];
+  map: Array<number>;
 }
 
 /**
@@ -2496,24 +2496,24 @@ export interface EditHunk {
  * @param args - The PostToolUse hook payload.
  * @returns The hunks, or null when the whole file counts as edited (Write, other tool, missing or malformed patch).
  */
-export function editHunks(args: PostToolUseHookInput): EditHunk[] | null {
+export function editHunks(args: PostToolUseHookInput): Array<EditHunk> | null {
   const patch = args?.tool_response?.structuredPatch;
 
   if (args?.tool_name !== "Edit" || !Array.isArray(patch)) {
     return null;
   }
 
-  const hunks: EditHunk[] = [];
+  const hunks: Array<EditHunk> = [];
 
   for (const h of patch as Array<{ oldStart?: unknown; newStart?: unknown; lines?: unknown }>) {
     if (typeof h?.oldStart !== "number" || typeof h.newStart !== "number" || !Array.isArray(h.lines)) {
       return null;
     }
 
-    const map: number[] = [];
+    const map: Array<number> = [];
     let next = h.newStart - 1;
 
-    for (const l of h.lines as unknown[]) {
+    for (const l of h.lines as Array<unknown>) {
       const c = typeof l === "string" ? l[0] : " ";
 
       if (c === "\\") {
@@ -2542,7 +2542,7 @@ export function editHunks(args: PostToolUseHookInput): EditHunk[] | null {
  * @param hunks - The edit's hunks in file order.
  * @returns The 0-based line after the edit, or null when the edit removed or replaced it.
  */
-export function carryLine(line: number, hunks: readonly EditHunk[]): number | null {
+export function carryLine(line: number, hunks: ReadonlyArray<EditHunk>): number | null {
   let shift = 0;
 
   for (const h of hunks) {
@@ -2658,7 +2658,7 @@ export function gateFinding(finding: Finding, ranges: Array<[number, number]> | 
 
   let located = false;
   let reportable = false;
-  const kept: string[] = [];
+  const kept: Array<string> = [];
 
   for (const para of finding.text.split(/\n\s*\n/)) {
     const lines = para.split("\n");
@@ -2857,7 +2857,7 @@ export interface EditRecord {
 /** One journal record as stored in the server's memory: an edit of a file that no report has covered yet. */
 export interface PendingRecord {
   /** The edit's hunks, null when the whole file counts as edited (Write, FileChanged, malformed patch). */
-  hunks: EditHunk[] | null;
+  hunks: Array<EditHunk> | null;
   /** The lines the edit changed (`editRanges`), null when the whole file counts as edited. */
   ranges: Array<[number, number]> | null;
   /** Digest of the content after the edit, null when unknown. */
@@ -2932,7 +2932,7 @@ function lastActivity(owner: string): number {
 export function recordEdit(
   fp: string,
   real: string,
-  hunks: EditHunk[] | null,
+  hunks: Array<EditHunk> | null,
   before?: string | null,
   written?: string | null,
   owner: string = ownerOf(undefined),
@@ -2988,7 +2988,7 @@ function journalTail(rec: EditRecord | null): string | null {
  * @param owner - The `ownerOf` value.
  * @returns The record names.
  */
-function recordNames(key: string, owner: string): string[] {
+function recordNames(key: string, owner: string): Array<string> {
   return [...journal.keys()].filter((n) => n.startsWith(`${key}-`) && n.endsWith(`-${owner}.json`)).sort();
 }
 
@@ -2998,7 +2998,7 @@ function recordNames(key: string, owner: string): string[] {
  * @param names - Record names.
  * @returns The records in the same order; throws when one is gone (claimed or pruned meanwhile).
  */
-function readRecords(names: readonly string[]): PendingRecord[] {
+function readRecords(names: ReadonlyArray<string>): Array<PendingRecord> {
   return names.map((n) => {
     const r = journal.get(n);
 
@@ -3015,7 +3015,7 @@ function readRecords(names: readonly string[]): PendingRecord[] {
  *
  * @param names - Record names.
  */
-function clearRecords(names: readonly string[]): void {
+function clearRecords(names: ReadonlyArray<string>): void {
   for (const n of names) {
     journal.delete(n);
   }
@@ -3036,7 +3036,7 @@ function clearRecords(names: readonly string[]): void {
  * @param d0 - Digest of the content the linter reads.
  * @returns Inclusive 0-based line ranges, or null when the whole file counts as edited.
  */
-export function pendingRanges(recs: readonly PendingRecord[], d0: string | null): Array<[number, number]> | null {
+export function pendingRanges(recs: ReadonlyArray<PendingRecord>, d0: string | null): Array<[number, number]> | null {
   if (recs.length === 1) {
     return Array.isArray(recs[0].ranges) ? recs[0].ranges : null;
   }
@@ -3128,7 +3128,7 @@ function settleClean(rec: EditRecord | null, owner: string, unchanged: boolean):
  * @param owner - The `ownerOf` value of the payload.
  * @returns The findings to report now: all of them or none.
  */
-export async function settleFindings(findings: Finding[], resolved: string, rec: EditRecord | null, d0: string | null, d1: string | null, owner: string = ownerOf(undefined)): Promise<Finding[]> {
+export async function settleFindings(findings: Array<Finding>, resolved: string, rec: EditRecord | null, d0: string | null, d1: string | null, owner: string = ownerOf(undefined)): Promise<Array<Finding>> {
   if (findings.length === 0 || !rec || d0 === null) {
     return findings;
   }
@@ -3137,7 +3137,7 @@ export async function settleFindings(findings: Finding[], resolved: string, rec:
     return [];
   }
 
-  let names: string[];
+  let names: Array<string>;
 
   for (;;) {
     names = recordNames(rec.key, owner);
@@ -3235,7 +3235,7 @@ function tscNeeded(typeCheckEligible: boolean, oxlintConfig: string | null, chai
  * @param session - FileChanged: the payload's session id, which keys `coalesceProjectCheck`'s coverage stamp.
  * @returns The gated findings (empty when clean, skipped or all outside the edit).
  */
-async function lintResolved(resolved: string, cwd: string, ranges: Array<[number, number]> | null, hookEventName: string, session = ""): Promise<Finding[]> {
+async function lintResolved(resolved: string, cwd: string, ranges: Array<[number, number]> | null, hookEventName: string, session = ""): Promise<Array<Finding>> {
   const rel = path.relative(cwd, resolved);
   const coalesce = hookEventName === "FileChanged";
   const ext = path.extname(resolved).toLowerCase();
@@ -3258,7 +3258,7 @@ async function lintResolved(resolved: string, cwd: string, ranges: Array<[number
     }
   }
 
-  const findings: Finding[] = [];
+  const findings: Array<Finding> = [];
 
   if (chain.finding) {
     findings.push(chain.finding);
@@ -3284,7 +3284,7 @@ async function lintResolved(resolved: string, cwd: string, ranges: Array<[number
  * @param label - Prefix of the findings text (`<label>: <findings>`).
  * @returns The hook result: findings as additionalContext, or an empty object.
  */
-function formatFindings(kept: Finding[], hookEventName: string, label: string): HookResult {
+function formatFindings(kept: Array<Finding>, hookEventName: string, label: string): HookResult {
   if (kept.length === 0) {
     return {};
   }
@@ -3400,7 +3400,7 @@ export async function sweepHandler(args: PostToolUseHookInput): Promise<HookResu
 
     pruneActivity();
 
-    const groups = new Map<string, string[]>();
+    const groups = new Map<string, Array<string>>();
 
     for (const n of [...journal.keys()].sort()) {
       if (!n.endsWith(`-${owner}.json`)) {
@@ -3413,9 +3413,9 @@ export async function sweepHandler(args: PostToolUseHookInput): Promise<HookResu
     }
 
     const files = [...groups.values()];
-    const found: Finding[][] = files.map(() => []);
+    const found: Array<Array<Finding>> = files.map(() => []);
     /** Every file's records this sweep claimed: restored when the call is cancelled, also for files that finished before the cancel. */
-    const claims: Array<{ names: readonly string[]; recs: readonly PendingRecord[] }> = [];
+    const claims: Array<{ names: ReadonlyArray<string>; recs: ReadonlyArray<PendingRecord> }> = [];
     let next = 0;
 
     /** One lane of the pool: takes the next file until none is left. */
@@ -3474,8 +3474,8 @@ function pruneActivity(): void {
  * @param claims - Collects the records this file's sweep claimed (the caller restores them when the call is cancelled).
  * @returns The gated findings; empty when the file is left pending, was claimed by a held lint, is out of scope or clean.
  */
-async function sweepFile(names: readonly string[], args: PostToolUseHookInput, claims: Array<{ names: readonly string[]; recs: readonly PendingRecord[] }>): Promise<Finding[]> {
-  let recs: PendingRecord[] | null = null;
+async function sweepFile(names: ReadonlyArray<string>, args: PostToolUseHookInput, claims: Array<{ names: ReadonlyArray<string>; recs: ReadonlyArray<PendingRecord> }>): Promise<Array<Finding>> {
+  let recs: Array<PendingRecord> | null = null;
 
   try {
     recs = readRecords(names);
@@ -3528,7 +3528,7 @@ async function sweepFile(names: readonly string[], args: PostToolUseHookInput, c
  *
  * @param claims - The records a sweep claimed, per file, as `sweepFile` collected them.
  */
-function restoreClaims(claims: ReadonlyArray<{ names: readonly string[]; recs: readonly PendingRecord[] }>): void {
+function restoreClaims(claims: ReadonlyArray<{ names: ReadonlyArray<string>; recs: ReadonlyArray<PendingRecord> }>): void {
   for (const c of claims) {
     for (let i = 0; i < c.names.length; i++) {
       journal.set(c.names[i], c.recs[i]);
@@ -3567,7 +3567,7 @@ function restoreClaims(claims: ReadonlyArray<{ names: readonly string[]; recs: r
  * @returns The findings blocks, chain runs in first-appearance group order followed by tsc runs in tsconfig order;
  *   `[]` when nothing was found or `cwd` cannot be resolved.
  */
-export async function lintFilesHandler(cwd: string, files: readonly string[]): Promise<string[]> {
+export async function lintFilesHandler(cwd: string, files: ReadonlyArray<string>): Promise<Array<string>> {
   let roots: { cwd: string };
 
   try {
@@ -3616,11 +3616,11 @@ export async function lintFilesHandler(cwd: string, files: readonly string[]): P
   }
 
   const ran = new Set<string>();
-  const chainBlocks: string[] = [];
+  const chainBlocks: Array<string> = [];
 
   type Outcome = (NonNullable<ReturnType<typeof chainOutcome>> & { tool: LintTool }) | null;
 
-  const spawnPlan = async (plan: ChainPlan, argv: string[], fp: string): Promise<Outcome> => {
+  const spawnPlan = async (plan: ChainPlan, argv: Array<string>, fp: string): Promise<Outcome> => {
     const { tool, result } = await runPlan(plan, argv, fp, cwd);
 
     const out = chainOutcome(tool, result);
@@ -3699,7 +3699,7 @@ export async function lintFilesHandler(cwd: string, files: readonly string[]): P
     }
   }
 
-  const tscBlocks: string[] = [];
+  const tscBlocks: Array<string> = [];
 
   for (const fp of tsFirst.values()) {
     try {
@@ -4093,7 +4093,7 @@ export async function fileChangedHandler(args: PostToolUseHookInput): Promise<Ho
       return {};
     }
 
-    let kept: Finding[] = [];
+    let kept: Array<Finding> = [];
     let d0: string | null = null;
     let d1: string | null = null;
 
@@ -4139,7 +4139,7 @@ export async function fileChangedHandler(args: PostToolUseHookInput): Promise<Ho
  * @param scratchpad - The session's `scratchpad_dir`, when the payload has one.
  * @returns Lexical absolute paths; [] on git failure or when more than WATCH_LIMIT remain (stderr note).
  */
-export function watchList(cwd: string, scratchpad?: string): string[] {
+export function watchList(cwd: string, scratchpad?: string): Array<string> {
   let out: string;
 
   try {
@@ -4193,7 +4193,7 @@ export function watchList(cwd: string, scratchpad?: string): string[] {
  * @param args - The SessionStart/CwdChanged hook payload.
  * @returns The watch-paths output, or {} when the list is empty or for any other event.
  */
-export function watchPathsHandler(args: PostToolUseHookInput): { hookSpecificOutput?: { hookEventName: string; watchPaths: string[] } } {
+export function watchPathsHandler(args: PostToolUseHookInput): { hookSpecificOutput?: { hookEventName: string; watchPaths: Array<string> } } {
   try {
     const ev = typeof args?.hook_event_name === "string" ? args.hook_event_name : "";
 

@@ -29,11 +29,11 @@ export interface LintEnv {
   /** Write a project file (parent directories are created); returns its absolute path. */
   file(rel: string, content?: string): string;
   /** Drop an executable bash stub into `bin`. */
-  stub(name: string, ...lines: string[]): void;
+  stub(name: string, ...lines: Array<string>): void;
   /** Recording stub: appends `<name> <argv>` to `$RECORD`, prints `$OUT`, exits with `exitCode`. */
   recStub(name: string, exitCode: number): void;
   /** The recorded lines. */
-  lines(): string[];
+  lines(): Array<string>;
 }
 
 /**

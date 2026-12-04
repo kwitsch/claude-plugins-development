@@ -53,7 +53,7 @@ export function frontmatter(text: string): { data: Record<string, string>; raw: 
 }
 
 /** Throwaway directories created by {@link tmpDir}, removed after each test. */
-const made: string[] = [];
+const made: Array<string> = [];
 
 afterEach(() => {
   for (const d of made.splice(0)) {
@@ -99,6 +99,6 @@ export function put(path: string, content: string, mode?: number): void {
  * @param name - Command name.
  * @param lines - Script body lines.
  */
-export function makeStub(binDir: string, name: string, lines: string[]): void {
+export function makeStub(binDir: string, name: string, lines: Array<string>): void {
   put(join(binDir, name), `#!/usr/bin/env bash\n${lines.join("\n")}\n`, 0o755);
 }

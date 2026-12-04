@@ -12,7 +12,7 @@ const fresh = (): Knowledge => ({ density: 3, persisted: 3, samples: 0, nctx: 32
 
 /** A fake `$` that records every store write; `broken` makes the write throw synchronously. */
 function fakeStore(broken = false) {
-  const sets: [string, unknown][] = [];
+  const sets: Array<[string, unknown]> = [];
 
   const $ = {
     store: {

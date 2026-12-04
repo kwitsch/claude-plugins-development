@@ -16,7 +16,7 @@ export const CLAUDE = "claude";
  * @param candidates - The actions Jev may take.
  * @returns The question.
  */
-export function nextActionQuestion(candidates: readonly Candidate[]): Question {
+export function nextActionQuestion(candidates: ReadonlyArray<Candidate>): Question {
   const criteria: Record<string, string> = {
     [CLAUDE]: "Something not listed: writing or editing code, composing a different command, answering or explaining to the user, planning, or any step that needs judgment.",
   };
@@ -64,7 +64,7 @@ export const taskEndQuestion: Question = {
  * @param threshold - The minimum probability of the pick.
  * @returns The candidate to take, or `undefined`.
  */
-export function pickCandidate(answer: ChoiceAnswer | undefined, candidates: readonly Candidate[], threshold: number): Candidate | undefined {
+export function pickCandidate(answer: ChoiceAnswer | undefined, candidates: ReadonlyArray<Candidate>, threshold: number): Candidate | undefined {
   if (!answer || answer.choice === CLAUDE) {
     return undefined;
   }
@@ -80,7 +80,7 @@ export function pickCandidate(answer: ChoiceAnswer | undefined, candidates: read
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
 /** The effort levels, lowest first. */
-export const EFFORT_ORDER: Effort[] = ["low", "medium", "high", "xhigh", "max"];
+export const EFFORT_ORDER: Array<Effort> = ["low", "medium", "high", "xhigh", "max"];
 
 /**
  * Whether a value is one of the effort levels.
@@ -89,19 +89,19 @@ export const EFFORT_ORDER: Effort[] = ["low", "medium", "high", "xhigh", "max"];
  * @returns Whether it is an {@link Effort}.
  */
 export function isEffort(v: unknown): v is Effort {
-  return (EFFORT_ORDER as readonly unknown[]).includes(v);
+  return (EFFORT_ORDER as ReadonlyArray<unknown>).includes(v);
 }
 
 /** The model families the estimate knows, cheapest first. */
 export type EstimateModel = "haiku" | "sonnet" | "opus" | "fable";
 
 /** The model families, cheapest first. */
-export const ESTIMATE_MODELS: readonly EstimateModel[] = ["haiku", "sonnet", "opus", "fable"];
+export const ESTIMATE_MODELS: ReadonlyArray<EstimateModel> = ["haiku", "sonnet", "opus", "fable"];
 /**
  * Session models whose effort is estimated on every turn. On the others the effort is estimated on the loop's first
  * turn only and then held, so a later change of effort does not rewrite the prompt cache.
  */
-export const EVERY_TURN_MODELS: readonly EstimateModel[] = ["sonnet", "opus"];
+export const EVERY_TURN_MODELS: ReadonlyArray<EstimateModel> = ["sonnet", "opus"];
 /** From this probability on, a prompt counts as purely mechanical (measured 2026-11-13: 0.8 sent 16 of 24 medium prompts to minEffort). */
 export const MECHANICAL_FROM = 0.95;
 /** Score cut points between low|medium|high|xhigh|max, measured on 120 labelled prompts (2026-11-13, d1-3b). The last one is provisional. */
@@ -122,7 +122,7 @@ export const STEP_EFFORT_CUTS = [0.45, 1.2, 1.95, 3.1] as const;
  * @param cuts - The score cut points of the question that gave the score; the request question's by default.
  * @returns The position on the level scale, 0..4.
  */
-export function effortLevel(score: number, cuts: readonly number[] = EFFORT_CUTS): number {
+export function effortLevel(score: number, cuts: ReadonlyArray<number> = EFFORT_CUTS): number {
   const x = [0, ...cuts, 4];
   // The level-scale ends of the segments: 0, then each cut on the middle of a level (0.5, 1.5, ...), then 4.
   const y = [0, ...cuts.map((_, i) => i + 0.5), 4];
@@ -204,7 +204,7 @@ export function bounds(min: unknown, max: unknown): { minEffort: Effort; maxEffo
  * @param cuts - The score cut points of the question that gave the score; the request question's by default.
  * @returns The effort and its source.
  */
-export function estimateEffort(effort: ScoreAnswer | undefined, mechanical: number | undefined, b: EstimateBounds, cuts: readonly number[] = EFFORT_CUTS): Estimate {
+export function estimateEffort(effort: ScoreAnswer | undefined, mechanical: number | undefined, b: EstimateBounds, cuts: ReadonlyArray<number> = EFFORT_CUTS): Estimate {
   if (mechanical !== undefined && mechanical >= MECHANICAL_FROM) {
     return { effort: b.minEffort, source: "mechanical" };
   }
@@ -265,7 +265,7 @@ export const mechanicalQuestion: Question = {
  * @param roots - The candidate temp roots (`CLAUDE_CODE_TMPDIR`, `TMPDIR`, `/tmp`).
  * @returns Whether the path is a file below the session's scratchpad; any `..` segment rejects it.
  */
-export function inScratchpad(file: string, sessionId: string, roots: readonly string[]): boolean {
+export function inScratchpad(file: string, sessionId: string, roots: ReadonlyArray<string>): boolean {
   // A backslash is a separator and a leading `//` a network path to Win32: both could leave the scratchpad after the lexical check.
   if (!file.startsWith("/") || file.startsWith("//") || file.includes("\\") || !sessionId) {
     return false;

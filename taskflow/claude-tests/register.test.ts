@@ -36,7 +36,7 @@ test("a confident jev-api answer is the size, with its probability, and the mode
   expect(asked.length).toBe(0);
   expect(jevCalls[0]).toMatchObject({ state: "Port a plugin\na - b" });
 
-  const q = (jevCalls[0] as { questions: Record<string, unknown>[] }).questions;
+  const q = (jevCalls[0] as { questions: Array<Record<string, unknown>> }).questions;
 
   expect(q.length).toBe(1);
   expect(q[0]).toMatchObject({ type: "choice" });
@@ -168,7 +168,7 @@ test("get-environment reports jevApi when mcp__jev-api__request is listed", asyn
 });
 
 /** graphmind = gm_search listed AND `graphmind which` exits 0. */
-const GRAPHMIND_ROWS: [string, World, boolean][] = [
+const GRAPHMIND_ROWS: Array<[string, World, boolean]> = [
   ["listed and which exits 0", { tools: [GM_SEARCH, "mcp__other__x"], bins: [GM_BIN], which: WHICH_OK }, true],
   ["listed and which exits 1", { tools: [GM_SEARCH], bins: [GM_BIN], which: { exitCode: 1, stdout: "" } }, false],
   ["not listed and which exits 0", { bins: [GM_BIN], which: WHICH_OK }, false],
@@ -251,7 +251,7 @@ test("graphmind not listed: which is never run, and the second call is served fr
 const chisleEntry = (v: boolean) => JSON.stringify({ enabledPlugins: { "chisle@chisle": v } });
 
 /** Settings scopes and whether chisle counts as enabled in them. */
-const CHISLE_ROWS: [string, Record<string, string>, boolean][] = [
+const CHISLE_ROWS: Array<[string, Record<string, string>, boolean]> = [
   ["enabled in the project settings", { "/proj/.claude/settings.json": chisleEntry(true) }, true],
   ["enabled in the user settings", { "/home/u/.claude/settings.json": chisleEntry(true) }, true],
   ["disabled locally although the project enables it", { "/proj/.claude/settings.local.json": chisleEntry(false), "/proj/.claude/settings.json": chisleEntry(true) }, false],
@@ -269,7 +269,7 @@ for (const [name, files, want] of CHISLE_ROWS) {
 }
 
 /** Settings scopes and whether an advisor model counts as configured in them. */
-const ADVISOR_ROWS: [string, Record<string, string>, boolean][] = [
+const ADVISOR_ROWS: Array<[string, Record<string, string>, boolean]> = [
   ["set in the user settings", { "/home/u/.claude/settings.json": JSON.stringify({ advisorModel: "fable" }) }, true],
   ["set in the project settings", { "/proj/.claude/settings.json": JSON.stringify({ advisorModel: "opus" }) }, true],
   ["empty string", { "/proj/.claude/settings.json": JSON.stringify({ advisorModel: "" }) }, false],
@@ -289,7 +289,7 @@ for (const [name, files, want] of ADVISOR_ROWS) {
 /** A settings text with ponytail's entry. */
 const ponytailEntry = (v: boolean) => JSON.stringify({ enabledPlugins: { "ponytail@kwitsch-plugins": v } });
 
-const PONYTAIL_ROWS: [string, Record<string, string>, Record<string, string>, boolean][] = [
+const PONYTAIL_ROWS: Array<[string, Record<string, string>, Record<string, string>, boolean]> = [
   ["enabled in the project settings", { "/proj/.claude/settings.json": ponytailEntry(true) }, {}, true],
   ["enabled in the user settings", { "/home/u/.claude/settings.json": ponytailEntry(true) }, {}, true],
   ["disabled locally although the project enables it", { "/proj/.claude/settings.local.json": ponytailEntry(false), "/proj/.claude/settings.json": ponytailEntry(true) }, {}, false],
@@ -307,7 +307,7 @@ for (const [name, files, env, want] of PONYTAIL_ROWS) {
   });
 }
 
-const CODERABBIT_ROWS: [string, World, boolean][] = [
+const CODERABBIT_ROWS: Array<[string, World, boolean]> = [
   ["installed and authenticated", { bins: [BIN], auth: AUTH_OK }, true],
   ["found in ~/.local/bin", { bins: ["/home/u/.local/bin/coderabbit"], auth: AUTH_OK }, true],
   ["not authenticated", { bins: [BIN], auth: { exitCode: 0, stdout: JSON.stringify({ authenticated: false }) } }, false],
@@ -414,7 +414,7 @@ test("get-environment: a second call with the same key answers from the cache an
 });
 
 /** Each drop point: the world before the first call, and the change that must force a re-probe (ponytail turns on). */
-const DROP_ROWS: [string, World, (w: World, files: Record<string, string>) => void][] = [
+const DROP_ROWS: Array<[string, World, (w: World, files: Record<string, string>) => void]> = [
   ["a new session id (/clear, /resume)", {}, (w, files) => {
     w.sessionId = "s2";
 
@@ -473,7 +473,7 @@ test("get-environment: a refused session id means no caching, both calls probe",
 });
 
 /** Calls get-environment while the key read settles after `ms` ms, then calls it again with the read instant; returns the second call's `fs` calls. */
-async function keyReadAfter($: Runner, on: On, ms: number): Promise<string[]> {
+async function keyReadAfter($: Runner, on: On, ms: number): Promise<Array<string>> {
   let open!: () => void;
   const world: World = { messagesGate: new Promise<void>((r) => (open = r)) };
   const { clock, fsCalls } = setup(on, { world });
@@ -559,7 +559,7 @@ test("check-file on a missing file answers exists false, bytes 0, empty lists", 
 });
 
 /** Invalid check-file inputs with the denial text each one gets. */
-const BAD_CHECK_INPUTS: [Record<string, unknown>, string][] = [
+const BAD_CHECK_INPUTS: Array<[Record<string, unknown>, string]> = [
   [{ path: "a/b" }, "check-file: path must be an absolute path"],
   [{ path: "" }, "check-file: path must be an absolute path"],
   [{ path: 5 }, "check-file: path must be an absolute path"],

@@ -101,7 +101,7 @@ export function setDeadline(atMs: number, now: () => number = Date.now, spawnTim
  * @throws {@link DeadlineError} when the deadline passed before the spawn, or when a spawn whose timeout was capped to
  * the time left timed out. Neither applies with `cleanup`.
  */
-export function run(cmd: string, args: string[], cleanup = false): RunResult {
+export function run(cmd: string, args: Array<string>, cleanup = false): RunResult {
   const left = cleanup ? Infinity : deadline - clock();
 
   if (left <= 0) {

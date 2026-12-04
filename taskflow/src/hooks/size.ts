@@ -49,7 +49,7 @@ export const QUESTION = { type: "choice", instructions: INSTRUCTIONS, criteria: 
  * @param subsystems - The subsystem lines.
  * @returns The trimmed lines, newline separated.
  */
-export function buildState(task: string, subsystems: readonly string[]): string {
+export function buildState(task: string, subsystems: ReadonlyArray<string>): string {
   return [task.trim(), ...subsystems.map((s) => s.trim())].join("\n");
 }
 
@@ -77,7 +77,7 @@ export function parseInput(input: Record<string, unknown>): string | { error: st
   }
 
   // A generated focus text may run long: cut it by code point (never inside a surrogate pair), do not refuse the call (a refusal drops the skill to its uncalibrated own reasoning).
-  return buildState(task, ((subs as string[] | undefined) ?? []).map((s) => Array.from(s).slice(0, MAX_SUBSYSTEM_CHARS).join("")));
+  return buildState(task, ((subs as Array<string> | undefined) ?? []).map((s) => Array.from(s).slice(0, MAX_SUBSYSTEM_CHARS).join("")));
 }
 
 /** A System One choice answer read for the size. */
@@ -128,7 +128,7 @@ export function readAnswer(text: string): Pick | undefined {
  * @returns True for `S`, `M`, `L` or `XL`.
  */
 export function isSize(s: string): s is Size {
-  return (SIZES as readonly string[]).includes(s);
+  return (SIZES as ReadonlyArray<string>).includes(s);
 }
 
 /** What the plain model call is told. */
@@ -182,7 +182,7 @@ export function textOf(r: ToolResult): string | undefined {
     return undefined;
   }
 
-  const parts = (r.result as unknown[]).map((p) => (typeof p === "object" && p !== null && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).filter((t) => t !== "");
+  const parts = (r.result as Array<unknown>).map((p) => (typeof p === "object" && p !== null && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).filter((t) => t !== "");
 
   return parts.length ? parts.join("\n") : undefined;
 }

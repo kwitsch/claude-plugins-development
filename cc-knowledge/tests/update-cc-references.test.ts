@@ -13,8 +13,8 @@ const SCRIPT = join(ROOT, ".claude/skills/update-cc-references/refresh.ts");
 /** The source map next to it. */
 const SOURCES = JSON.parse(readFileSync(join(ROOT, ".claude/skills/update-cc-references/sources.json"), "utf8")) as {
   refsDir: string;
-  targets: Record<string, string[]>;
-  files: Record<string, { docs: string[] }>;
+  targets: Record<string, Array<string>>;
+  files: Record<string, { docs: Array<string> }>;
 };
 
 /** The reference file of the fixture target `memory`. */
@@ -43,7 +43,7 @@ const PKG_TEXT = `{
 `;
 
 /** Runs a git command in a directory. */
-function git(cwd: string, ...args: string[]): { status: number | null; stdout: string } {
+function git(cwd: string, ...args: Array<string>): { status: number | null; stdout: string } {
   const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" });
 
   return { status: r.status, stdout: r.stdout };
@@ -103,7 +103,7 @@ function world(opts: { curlBody?: string; curlFail?: boolean; pnpmFail?: boolean
   };
 
   /** Runs refresh.ts in the fixture repository; stdout is one JSON object. */
-  const refresh = (...args: string[]) => {
+  const refresh = (...args: Array<string>) => {
     const r = spawnSync(join(bin, "node"), [SCRIPT, ...args], { cwd: repo, env, encoding: "utf8" });
     let json: ReturnType<typeof JSON.parse> = null;
 
@@ -123,7 +123,7 @@ function world(opts: { curlBody?: string; curlFail?: boolean; pnpmFail?: boolean
   const planDate = () => (JSON.parse(readFileSync(join(scratch, "plan.json"), "utf8")) as { date: string }).date;
   const sameAsHead = () => git(repo, "diff", "--quiet", "HEAD", "--", ref).status === 0;
 
-  return { dir, repo, ref, pkg, scratch, pnpmLog, refresh, edit, append, planDate, sameAsHead, git: (...a: string[]) => git(repo, ...a) };
+  return { dir, repo, ref, pkg, scratch, pnpmLog, refresh, edit, append, planDate, sameAsHead, git: (...a: Array<string>) => git(repo, ...a) };
 }
 
 test("sources.json maps every target file to docs and lists only existing reference files", () => {
@@ -167,7 +167,7 @@ test("plan memory fetches docs and writes plan.json plus a filled workflow.js", 
   expect(wf).toContain("cc-knowledge/assets/skills/cc-reference/SKILL.md");
 
   // The Workflow script body must parse as an async function body (top-level await/return).
-  const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new(...a: string[]) => unknown;
+  const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new(...a: Array<string>) => unknown;
 
   expect(() => new AsyncFunction("agent", "pipeline", "phase", wf.replace(/^export /m, ""))).not.toThrow();
 });

@@ -28,15 +28,15 @@ const okReply = (tokens?: number): Reply => httpReply(200, JSON.stringify({ mode
 const tooBig = (tokens: number, nctx = 32_768): Reply => httpReply(400, JSON.stringify({ error: { code: 400, message: `request (${tokens} tokens) exceeds the available context size (${nctx} tokens), try increasing it`, type: "exceed_context_size_error", n_prompt_tokens: tokens, n_ctx: nctx } }));
 
 /** The `$.store` of a test: records every set and can be primed or made to fail. */
-type Store = { data: Map<string, unknown>; sets: [string, unknown][]; gets: string[]; failGet: boolean; failSet: boolean; late?: Promise<unknown> };
+type Store = { data: Map<string, unknown>; sets: Array<[string, unknown]>; gets: Array<string>; failGet: boolean; failSet: boolean; late?: Promise<unknown> };
 
 /**
  * Stubs every `$` op the module uses: env (explicit), the clock, tool registration, `http.fetch` (answers come from
  * `replies`, in order, the last one repeating), `store.*` and `session.start`.
  */
-function setup(on: On, opts: { env?: Record<string, string>; replies?: Reply[]; store?: Record<string, unknown> } = {}) {
-  const fetched: Fetched[] = [];
-  const specs: Record<string, unknown>[] = [];
+function setup(on: On, opts: { env?: Record<string, string>; replies?: Array<Reply>; store?: Record<string, unknown> } = {}) {
+  const fetched: Array<Fetched> = [];
+  const specs: Array<Record<string, unknown>> = [];
   const store: Store = { data: new Map(Object.entries(opts.store ?? {})), sets: [], gets: [], failGet: false, failSet: false };
   // The env is read at call time (a test switches a variable between calls); `mock.env` takes a copy under `claude plugin test`.
   const env = opts.env ?? JEV;
@@ -101,7 +101,7 @@ test("the request input schema offers the overflow modes and does not require th
 
   expect(specs.length).toBe(1);
 
-  const schema = specs[0]["inputSchema"] as { properties: Record<string, { enum?: string[] }>; required: string[] };
+  const schema = specs[0]["inputSchema"] as { properties: Record<string, { enum?: Array<string> }>; required: Array<string> };
 
   expect(schema.properties["overflow"]?.enum).toEqual(["error", "truncate", "haiku"]);
   expect(schema.required.includes("overflow")).toBe(false);
@@ -577,7 +577,7 @@ const HUGE = "a".repeat(100_000);
 test("without an option or an input the overflow mode is haiku", async ($, on) => {
   const answers = { answers: { q0: { type: "noul", noul: 0.5 } } };
   const t = setup(on);
-  const asked: Record<string, unknown>[] = [];
+  const asked: Array<Record<string, unknown>> = [];
 
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify(answers), usage: {} } }));
 
@@ -604,7 +604,7 @@ test("the overflow option is used when the call names none, and the call's own v
 for (const bad of ["fail"]) {
   test(`an invalid overflow option ${JSON.stringify(bad)} counts as haiku`, { options: { overflow: bad } }, async ($, on) => {
     const t = setup(on);
-    const asked: unknown[] = [];
+    const asked: Array<unknown> = [];
 
     on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.5 } } }), usage: {} } }));
 
@@ -617,7 +617,7 @@ for (const bad of ["fail"]) {
 
 test("haiku mode answers an oversized call through the model with the whole state and sends no request", async ($, on) => {
   const { fetched } = setup(on);
-  const asked: Record<string, unknown>[] = [];
+  const asked: Array<Record<string, unknown>> = [];
 
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } } }), usage: {} } }));
 
@@ -632,7 +632,7 @@ test("haiku mode answers an oversized call through the model with the whole stat
 test("haiku mode cuts a state over 150000 characters, a state of exactly 150000 is passed whole", async ($, on) => {
   setup(on);
 
-  const asked: Record<string, unknown>[] = [];
+  const asked: Array<Record<string, unknown>> = [];
 
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } } }), usage: {} } }));
 
@@ -829,7 +829,7 @@ test("a cut sent after the preflight said no, then refused, is cut once more at 
 test("a state over 150000 characters is cut for the Haiku stand-in when no Jev access is configured", async ($, on) => {
   setup(on, { env: {} });
 
-  const asked: Record<string, unknown>[] = [];
+  const asked: Array<Record<string, unknown>> = [];
 
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } } }), usage: {} } }));
 

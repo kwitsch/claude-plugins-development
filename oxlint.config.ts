@@ -6,7 +6,6 @@ import type { OxlintConfig } from "oxlint";
 const debt = {
   "landmines/no-comments": "off", // 3866
   "landmines/no-explicit-return-types": "off", // 950
-  "typescript/array-type": "off", // 883
   "landmines/no-cold-start-in-test": "off", // 578
   "typescript/no-unsafe-type-assertion": "off", // 366
   "quality/no-unsafe-dictionary-type": "off", // 229

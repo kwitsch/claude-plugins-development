@@ -82,7 +82,7 @@ interface Server {
  * @param cwd - Repository directory.
  * @param args - git arguments.
  */
-function git(cwd: string, ...args: string[]): void {
+function git(cwd: string, ...args: Array<string>): void {
   execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, stdio: "ignore" });
 }
 
@@ -113,7 +113,7 @@ function toolOf(payload: object | null): Case["tool"] {
  * @param dir - Empty fixture directory.
  * @returns The 16 cases in run order (a `.css` row is dropped by `main` when a stylelint config is visible).
  */
-function makeFixtures(dir: string): Case[] {
+function makeFixtures(dir: string): Array<Case> {
   const sh = "#!/bin/sh\necho ok\n";
   const fns = Array.from({ length: 28 }, (_, k) => `export function f${k + 1}(a: number): number { return a + ${k + 1}; }`);
 
@@ -153,7 +153,7 @@ function makeFixtures(dir: string): Case[] {
   /** Edit hunk replacing line 1 of a.ts (EDIT_L1 shape from tests/tsc.test.ts). */
   const edit = { structuredPatch: [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, lines: ["-export const x = 1;", "+export const x: number = 1;", " export const y: string = \"2\";"] }] };
 
-  const rows: Omit<Case, "tool">[] = [
+  const rows: Array<Omit<Case, "tool">> = [
     { name: "floor node -e 0", cwd: dir, payload: null, expect: 0 },
     { name: "empty payload", cwd: dir, payload: {}, expect: 0 },
     { name: "out-of-scope .json Write", cwd: dir, payload: post("Write", "a.json"), expect: 0 },
@@ -471,7 +471,7 @@ async function skipped(s: Server, dir: string): Promise<boolean> {
  * @param xs - Samples (at least one).
  * @returns The rounded statistics; the median of an even count is the mean of the middle two.
  */
-function stats(xs: number[]): { med: number; min: number; max: number } {
+function stats(xs: Array<number>): { med: number; min: number; max: number } {
   const s = [...xs].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
   const med = s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
@@ -502,7 +502,7 @@ async function main(): Promise<void> {
   // without /mnt/ entries both variants are the same PATH: run only the real one
   const paths = mnt > 0 ? [realPath, dirs.filter((d) => !d.startsWith("/mnt/")).join(":")] : [realPath];
   const dir = mkdtempSync(join(tmpdir(), "ul-perf-"));
-  const servers: Server[] = [];
+  const servers: Array<Server> = [];
 
   try {
     const seen = stylelintConfigVisible(dir);
@@ -528,7 +528,7 @@ async function main(): Promise<void> {
       servers.push(await startServer(env, dir));
     }
 
-    const times = cases.map(() => envs.map((): number[] => []));
+    const times = cases.map(() => envs.map((): Array<number> => []));
     const fails = cases.map(() => new Map<string, number>());
     const firstErr = cases.map((): string | null => null);
     const load0 = loadavg()[0].toFixed(2);
@@ -544,7 +544,7 @@ async function main(): Promise<void> {
             times[i][v].push(r.ms);
           }
 
-          const labels: string[] = [];
+          const labels: Array<string> = [];
 
           if (r.status === null) {
             labels.push("killed");
@@ -580,7 +580,7 @@ async function main(): Promise<void> {
     const toolField = paths.map((p, v) => `${names[v]} ${TOOLS.filter((t) => onPath(t, p)).join("+") || "none"}`).join("; ");
 
     /** One table cell: `med (min-max)`, or `-` for a variant that did not run. */
-    const cell = (xs: number[] | undefined): string => {
+    const cell = (xs: Array<number> | undefined): string => {
       if (!xs) {
         return "-";
       }

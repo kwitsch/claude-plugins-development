@@ -37,11 +37,11 @@ export type Runner = TestApi;
 /** What the fake world looks like. */
 export type World = {
   /** Tools `$.tool.list()` reports. */
-  tools?: { name: string; description: string; mcp: boolean }[];
+  tools?: Array<{ name: string; description: string; mcp: boolean }>;
   /** Paths `fs.exists` reports (`fs.stat`: as files). */
-  files?: string[];
+  files?: Array<string>;
   /** Paths `fs.stat` reports as directories. */
-  dirs?: string[];
+  dirs?: Array<string>;
   /** Contents of settings.json when it exists. */
   settings?: string;
   /** Path of that settings.json (default: `~/.claude/settings.json`). */
@@ -77,10 +77,10 @@ export type World = {
  * @returns What the module did: prompts it passed on, toasts, MCP calls, CLI runs, and the fake clock.
  */
 function setupWith(mock: MockKit, on: On, w: World = {}) {
-  const prompts: { context?: readonly string[] }[] = [];
-  const toasts: string[] = [];
-  const calls: { tool: string; [k: string]: unknown }[] = [];
-  const runs: string[][] = [];
+  const prompts: Array<{ context?: ReadonlyArray<string> }> = [];
+  const toasts: Array<string> = [];
+  const calls: Array<{ tool: string; [k: string]: unknown }> = [];
+  const runs: Array<Array<string>> = [];
   const clock = mock.clock(on);
   const files = w.files ?? [BIN];
   const settings = w.settingsPath ?? SETTINGS;
@@ -98,7 +98,7 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
   on("tool.list", () => ({ value: w.tools ?? OWN }));
 
   on("process.run", (_$, e) => {
-    const argv = [...(e.argv as string[])];
+    const argv = [...(e.argv as Array<string>)];
 
     runs.push(argv);
 
@@ -118,7 +118,7 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
   on("session.compact", async () => (w.compactSkip ? { skip: "not now" } : { messages: [{ role: "user", text: "summary", toolUses: [] }] }));
 
   on("prompt.submit", (_$, e) => {
-    prompts.push({ context: e.context as readonly string[] | undefined });
+    prompts.push({ context: e.context as ReadonlyArray<string> | undefined });
 
     return { text: String(e.text) };
   });
@@ -157,7 +157,7 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
  * @returns The result with the context the module added.
  */
 export async function toolCall($: Runner, input: Record<string, unknown>) {
-  return (await $.tool.call(input)) as { context?: string[] };
+  return (await $.tool.call(input)) as { context?: Array<string> };
 }
 
 /**

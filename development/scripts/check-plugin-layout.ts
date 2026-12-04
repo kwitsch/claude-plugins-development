@@ -26,7 +26,7 @@ if (existsSync(manifest)) {
     process.exit(1);
   }
 
-  for (const a of listed as string[]) {
+  for (const a of listed as Array<string>) {
     assets.add(a);
   }
 }
@@ -44,7 +44,7 @@ if (existsSync(root) && lstatSync(root).isSymbolicLink()) {
  * @param dir - Directory to list.
  * @returns The file and symlink paths.
  */
-const list = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => d.isDirectory() ? list(path.join(dir, d.name)) : [path.join(dir, d.name)]);
+const list = (dir: string): Array<string> => readdirSync(dir, { withFileTypes: true }).flatMap((d) => d.isDirectory() ? list(path.join(dir, d.name)) : [path.join(dir, d.name)]);
 
 // a symlink is stray whatever its name: the build must not touch what it points at
 const stray = (existsSync(root) ? list(root) : [])

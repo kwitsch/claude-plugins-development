@@ -44,19 +44,19 @@ type Catalog = {
   /** Command name to tool id. */
   commandIndex: Map<string, string>;
   /** `[root-relative path, tool id]` pairs from the optional per-entry `rootFiles` arrays, checked at the project root only. */
-  rootFiles: [string, string][];
+  rootFiles: Array<[string, string]>;
   /** The catalog ids in key order. */
-  ids: string[];
+  ids: Array<string>;
 };
 
 /** A detected tool with the files or commands that showed it. */
-type ToolHit = { id: string; evidence: string[] };
+type ToolHit = { id: string; evidence: Array<string> };
 
 /** A command found in a config that the catalog does not know. */
-type ManualHit = { command: string; evidence: string[] };
+type ManualHit = { command: string; evidence: Array<string> };
 
 /** What detection found. */
-type Detection = { tools: ToolHit[]; manual: ManualHit[]; ids: string[] };
+type Detection = { tools: Array<ToolHit>; manual: Array<ManualHit>; ids: Array<string> };
 
 /**
  * Loads the bundled catalog and indexes it. Both indexes are Maps, so a repo-supplied name like "constructor" can
@@ -76,7 +76,7 @@ function loadCatalog(): Catalog {
     const entries = catalog as Record<string, { files?: unknown; commands?: unknown; rootFiles?: unknown } | null>;
     const fileIndex = new Map<string, string>();
     const commandIndex = new Map<string, string>();
-    const rootFiles: [string, string][] = [];
+    const rootFiles: Array<[string, string]> = [];
     const ids = Object.keys(entries);
 
     for (const id of ids) {
@@ -93,11 +93,11 @@ function loadCatalog(): Catalog {
         throw new Error(`"${id}" "rootFiles" must be an array of strings`);
       }
 
-      for (const f of entry.files as string[]) {
+      for (const f of entry.files as Array<string>) {
         fileIndex.set(f, id);
       }
 
-      for (const c of entry.commands as string[]) {
+      for (const c of entry.commands as Array<string>) {
         commandIndex.set(c, id);
       }
 
@@ -121,8 +121,8 @@ function loadCatalog(): Catalog {
  * @param fileIndex - Basename to tool id.
  * @returns Signal file paths per tool id.
  */
-function findSignalFiles(root: string, fileIndex: Map<string, string>): Map<string, string[]> {
-  const hits = new Map<string, string[]>();
+function findSignalFiles(root: string, fileIndex: Map<string, string>): Map<string, Array<string>> {
+  const hits = new Map<string, Array<string>>();
 
   /**
    * Walks one directory.
@@ -131,7 +131,7 @@ function findSignalFiles(root: string, fileIndex: Map<string, string>): Map<stri
    * @param parentName - Basename of its parent.
    */
   const walk = (dir: string, parentName: string): void => {
-    let entries: Dirent[];
+    let entries: Array<Dirent>;
 
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -212,8 +212,8 @@ function readJsonObject(path: string): JsonObject | null {
  * @param root - Absolute project root.
  * @returns Each command with the file it came from.
  */
-function configCommands(root: string): { command: string; source: string }[] {
-  const out: { command: string; source: string }[] = [];
+function configCommands(root: string): Array<{ command: string; source: string }> {
+  const out: Array<{ command: string; source: string }> = [];
 
   /**
    * Takes the command of one server block.
@@ -259,8 +259,8 @@ function configCommands(root: string): { command: string; source: string }[] {
  */
 function detect(root: string): Detection {
   const { fileIndex, commandIndex, rootFiles, ids } = loadCatalog();
-  const toolEvidence = new Map<string, string[]>();
-  const manualEvidence = new Map<string, string[]>();
+  const toolEvidence = new Map<string, Array<string>>();
+  const manualEvidence = new Map<string, Array<string>>();
 
   /**
    * Adds one evidence item to a key, unique and capped.
@@ -269,7 +269,7 @@ function detect(root: string): Detection {
    * @param key - Tool id or command.
    * @param item - The evidence.
    */
-  const add = (map: Map<string, string[]>, key: string, item: string): void => {
+  const add = (map: Map<string, Array<string>>, key: string, item: string): void => {
     const list = map.get(key) ?? [];
 
     if (!list.includes(item) && list.length < EVIDENCE_CAP) {
@@ -320,7 +320,7 @@ function detect(root: string): Detection {
  * @param manual - Unknown commands for `@@MANUAL@@`.
  * @returns The rendered text.
  */
-function render(template: string, ids: string[], manual: { command: string }[]): string {
+function render(template: string, ids: Array<string>, manual: Array<{ command: string }>): string {
   return template.replaceAll("@@TOOLS@@", () => ids.join(" ")).replaceAll("@@MANUAL@@", () => (manual.length ? manual.map((m) => m.command).join(", ") : "none"));
 }
 
@@ -332,7 +332,7 @@ function render(template: string, ids: string[], manual: { command: string }[]):
  * @param catalogIds - The catalog ids.
  * @returns The listed ids, or `null` when `SKILL.md` cannot be read, has no such line, or lists any token that is not a catalog id.
  */
-function skillToolIds(skillDir: string, catalogIds: string[]): string[] | null {
+function skillToolIds(skillDir: string, catalogIds: Array<string>): Array<string> | null {
   let text: string;
 
   try {
@@ -368,7 +368,7 @@ function skillToolIds(skillDir: string, catalogIds: string[]): string[] | null {
  * @param replace - `true` (`--add`) swaps files into the existing skill directory; `false` (`--write`) renames a fresh directory into place, which fails if one appeared meanwhile.
  * @returns `true` when this call created `<root>/.claude/skills`.
  */
-function writeSkill(root: string, ids: string[], manual: { command: string }[], replace: boolean): boolean {
+function writeSkill(root: string, ids: Array<string>, manual: Array<{ command: string }>, replace: boolean): boolean {
   const skillTemplate = readFileSync(new URL("./templates/init-dev-environment/SKILL.md.tmpl", import.meta.url), "utf8");
   const installer = readFileSync(new URL("./templates/init-dev-environment/install.sh", import.meta.url));
   const skillsDir = join(root, ".claude", "skills");
@@ -454,7 +454,7 @@ function main(): void {
   const argv = process.argv.slice(2);
   let rootArg: string | null = null;
   let write = false;
-  let addIds: string[] | null = null;
+  let addIds: Array<string> | null = null;
 
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];

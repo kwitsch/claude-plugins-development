@@ -36,7 +36,7 @@ export function isExcludedPath(rel: string): boolean {
  * @param segments - The path's segments.
  * @returns True when the path leads into such a subtree.
  */
-export function hasClaudeInternal(segments: string[]): boolean {
+export function hasClaudeInternal(segments: Array<string>): boolean {
   return segments.some((s, i) => s === ".claude" && (segments[i + 1] === "worktrees" || segments[i + 1] === "agent-memory"));
 }
 

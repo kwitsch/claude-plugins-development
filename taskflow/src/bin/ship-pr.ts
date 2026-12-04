@@ -71,8 +71,8 @@ let exitCode = 1;
  * @throws {@link UsageError} with the usage line for a wrong positional count, a missing, empty or repeated flag value,
  * an unknown flag, a branch or base that is empty or starts with `-`, or a branch equal to the base.
  */
-function parseArgs(argv: string[]): Args {
-  const positionals: string[] = [];
+function parseArgs(argv: Array<string>): Args {
+  const positionals: Array<string> = [];
   const seen = new Set<string>();
   let titleFile = "";
   let bodyFile = "";
@@ -280,7 +280,7 @@ function originHost(url: string): string {
 /**
  * The platform CLIs probed for auth: program, platform, name for the install hint, login command for a named host.
  */
-const CLIS: readonly { cli: string; platform: Platform; name: string; login: string }[] = [
+const CLIS: ReadonlyArray<{ cli: string; platform: Platform; name: string; login: string }> = [
   { cli: "gh", platform: "github", name: "GitHub CLI", login: "gh auth login" },
   { cli: "glab", platform: "gitlab", name: "GitLab CLI", login: "glab auth login --hostname gitlab.com" },
 ];
@@ -472,7 +472,7 @@ function gitlabCreateOrUpdate(a: Args, title: string, body: string): "created" |
   const description = body.replace(/\n+$/, "");
 
   // a fork's MR with the same source branch name is not ours; an MR lacking either id counts as same-project
-  const own = (list as unknown[]).filter((m) => {
+  const own = (list as Array<unknown>).filter((m) => {
     const o = typeof m === "object" && m !== null ? (m as Record<string, unknown>) : {};
 
     return o.source_project_id === undefined || o.target_project_id === undefined || o.source_project_id === o.target_project_id;
@@ -527,7 +527,7 @@ function gitlabCreateOrUpdate(a: Args, title: string, body: string): "created" |
  * @param argv - The arguments after the script path.
  * @returns Created or updated.
  */
-function main(argv: string[]): "created" | "updated" {
+function main(argv: Array<string>): "created" | "updated" {
   const a = parseArgs(argv);
   const title = readTitle(a.titleFile);
   const body = readBody(a.bodyFile);

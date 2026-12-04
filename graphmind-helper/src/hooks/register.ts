@@ -47,12 +47,12 @@ type Engine = {
   fs: { exists(path: string): Promise<boolean>; read(path: string): Promise<string>; stat(path: string): Promise<{ kind: "file" | "dir" | "other" }> };
   /** Tools: the listed ones and calling one (the graphmind MCP tools). */
   tool: {
-    list(): Promise<ToolInfo[]>;
+    list(): Promise<Array<ToolInfo>>;
     /** Runs a tool through every hook but the calling one; resolves its result or `{ deny }`. */
     call(input: { tool: string } & Record<string, unknown>): Promise<ToolResult>;
   };
   /** Child processes. */
-  process: { run(argv: string[], init?: { cwd?: string; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }> };
+  process: { run(argv: Array<string>, init?: { cwd?: string; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }> };
   /** User interface. */
   ui: { toast(text: string, options?: { timeoutMs?: number }): void };
 };
@@ -75,7 +75,7 @@ type PromptEvent = {
   /** The prompt text. */
   text: string;
   /** Context entries already attached. */
-  context?: readonly string[];
+  context?: ReadonlyArray<string>;
   /** Who submitted the prompt. */
   origin?: { kind?: string };
 } & Record<string, unknown>;
@@ -177,7 +177,7 @@ function textOf(r: ToolResult): string | undefined {
     return undefined;
   }
 
-  const parts = (r.result as unknown[]).map((p) => (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).filter((t) => t !== "");
+  const parts = (r.result as Array<unknown>).map((p) => (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).filter((t) => t !== "");
 
   // A result without any text part is no answer (an empty status must not make a project look registered).
   return parts.length ? parts.join("\n") : undefined;
@@ -235,7 +235,7 @@ async function graphmindBin($: Engine, now: number): Promise<string | undefined>
  * @param cwd - Directory to run in.
  * @returns Its standard output, `""` on failure.
  */
-async function cli($: Engine, bin: string, args: string[], cwd: string): Promise<string> {
+async function cli($: Engine, bin: string, args: Array<string>, cwd: string): Promise<string> {
   try {
     const r = await $.process.run([bin, ...args], { cwd, timeoutMs: RUN_MS });
 
@@ -363,7 +363,7 @@ async function usable($: Engine): Promise<Usable | undefined> {
  * @param signal - The dispatch's `next.signal`; once it aborted, nothing is returned and no state is committed.
  * @returns The context entries to add, none when graphmind is not usable here.
  */
-async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promise<string[]> {
+async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promise<Array<string>> {
   if (!isRecallable(prompt)) {
     return [];
   }
@@ -415,7 +415,7 @@ async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promi
   const pids = new Set(priority.flatMap((l) => entryId(l) ?? []));
   const skip = new Set([...state.shown, ...pids]);
 
-  const found: Block[] = search
+  const found: Array<Block> = search
     ? [
       { title: "[graphmind memory] Relevant:", lines: listing(memoryRaw).filter((l) => !l.startsWith("!") && !skip.has(entryId(l) ?? "")).slice(0, 5) },
       { title: "[graphmind code] Relevant symbols:", lines: (code ?? "").split("\n").slice(0, 30) },
@@ -423,7 +423,7 @@ async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promi
     : [];
 
   let head = checkpoint;
-  let blocks: Block[];
+  let blocks: Array<Block>;
 
   if (briefing) {
     head = `[graphmind] Project indexed and ready. Use MCP tools (gm_search, gm_fn, gm_deps, gm_map, gm_outline, gm_query) for code exploration.\n\n${checkpoint}`;
@@ -568,7 +568,7 @@ async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResul
 
     state.nudged = true;
 
-    return { ...r, context: [...(Array.isArray(r.context) ? r.context as unknown[] : []), NUDGE] };
+    return { ...r, context: [...(Array.isArray(r.context) ? r.context as Array<unknown> : []), NUDGE] };
   } catch {
     return r;
   }

@@ -17,15 +17,15 @@ const ANSWERS: Record<string, unknown> = {
  * @param answers - The answers, in question order.
  * @returns The `{ result }` the hook answers with.
  */
-const result = (...answers: unknown[]) => ({ result: JSON.stringify(answers) });
+const result = (...answers: Array<unknown>) => ({ result: JSON.stringify(answers) });
 
 // The kit cannot abandon a dispatch, so this drives the hook directly: an abort answers at once although the request hangs.
 it("an abandoned call answers at once instead of waiting for the request", async () => {
   const { register } = await import("../src/hooks/register.ts");
 
-  const hooks = new Map<string, (...args: unknown[]) => Promise<unknown>>();
+  const hooks = new Map<string, (...args: Array<unknown>) => Promise<unknown>>();
 
-  register(((event: string, hook: (...args: unknown[]) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
+  register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
 
   let sent = false;
 
@@ -51,15 +51,15 @@ it("an abandoned call answers at once instead of waiting for the request", async
 async function direct(overrides: Record<string, unknown>, options?: Record<string, unknown>) {
   const { register } = await import("../src/hooks/register.ts");
 
-  const hooks = new Map<string, (...args: unknown[]) => Promise<unknown>>();
+  const hooks = new Map<string, (...args: Array<unknown>) => Promise<unknown>>();
 
-  register(((event: string, hook: (...args: unknown[]) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0], options);
+  register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0], options);
 
-  const fetched: unknown[] = [];
+  const fetched: Array<unknown> = [];
 
   const $ = {
     env: { get: async (name: string) => (name === "TYPESAFE_API_KEY" ? "k" : undefined) },
-    http: { fetch: (...a: unknown[]) => (fetched.push(a), Promise.resolve({ status: 200, ok: true, headers: {}, text: JSON.stringify({ answers: { q0: ANSWERS["noul"] } }) })) },
+    http: { fetch: (...a: Array<unknown>) => (fetched.push(a), Promise.resolve({ status: 200, ok: true, headers: {}, text: JSON.stringify({ answers: { q0: ANSWERS["noul"] } }) })) },
     clock: { after: () => ({ cancel() {} }) },
     store: { get: async () => undefined, set: async () => undefined },
     ...overrides,
@@ -98,7 +98,7 @@ for (const [label, state, timeout] of [["a refused full state", "word ".repeat(2
 
 // F02: a registration that failed is registered again by the next hook; one that succeeded is not registered twice.
 it("a failed registration is retried by the next call, a successful one is not registered twice", async () => {
-  const tries: string[] = [];
+  const tries: Array<string> = [];
   let failRequest = true;
 
   const { run } = await direct({
@@ -134,7 +134,7 @@ it("a failed registration is retried by the next call, a successful one is not r
 // Refusals before the session is bound must not back off the retry in session.start.
 it("session.start retries tools refused before the session was bound", async () => {
   let bound = false;
-  const tries: boolean[] = [];
+  const tries: Array<boolean> = [];
 
   const { run, hooks, $ } = await direct({
     tool: {
@@ -165,7 +165,7 @@ it("session.start retries tools refused before the session was bound", async () 
 // A pre-bind refusal must not use up the once-only log: a real failure after the bind is logged.
 it("session.start logs a real failure after a pre-bind refusal", async () => {
   let bound = false;
-  const logs: string[] = [];
+  const logs: Array<string> = [];
 
   const { run, hooks, $ } = await direct({
     tool: {
@@ -192,7 +192,7 @@ it("session.start logs a real failure after a pre-bind refusal", async () => {
 // A registration begun before the bind and still in flight at session.start fails after it: session.start retries it.
 it("session.start retries tools whose pre-bind attempt fails during its wait", async () => {
   let bound = false;
-  const tries: boolean[] = [];
+  const tries: Array<boolean> = [];
 
   const { run, hooks, $ } = await direct({
     tool: {
@@ -230,7 +230,7 @@ it("session.start retries tools whose pre-bind attempt fails during its wait", a
 it("session.start retries a pre-bind attempt that was the tool's second refusal", async () => {
   let bound = false;
   let slow = false;
-  const tries: boolean[] = [];
+  const tries: Array<boolean> = [];
 
   const { run, hooks, $ } = await direct({
     tool: {
@@ -331,7 +331,7 @@ it("a registration that never answers does not hold the call", async () => {
 
 // F16: a registration that hangs is waited for once; later calls do not wait for it again.
 it("a hanging registration is waited for once, not by every call", async () => {
-  const waits: number[] = [];
+  const waits: Array<number> = [];
 
   const { run } = await direct({
     tool: { register: () => new Promise(() => {}) },
@@ -356,8 +356,8 @@ it("a hanging registration is waited for once, not by every call", async () => {
 
 // F17: a tool the engine keeps refusing is retried once at once, then with a growing delay, and logged once.
 it("a permanently failing registration is retried with back-off and logged once", async () => {
-  const tries: string[] = [];
-  const logs: string[] = [];
+  const tries: Array<string> = [];
+  const logs: Array<string> = [];
 
   const { run } = await direct({
     tool: {
@@ -399,11 +399,11 @@ it("a permanently failing registration is retried with back-off and logged once"
 
 // F18: the Haiku call carries the abort signal as an option of $.model.complete (the second argument; the request has no signal field).
 it("the Haiku call gets the abort signal as an option", async () => {
-  const calls: unknown[][] = [];
+  const calls: Array<Array<unknown>> = [];
 
   const { run } = await direct({
     env: { get: async () => undefined },
-    model: { complete: (...a: unknown[]) => (calls.push(a), Promise.resolve({ isAnswered: true, text: "{}", usage: {} })) },
+    model: { complete: (...a: Array<unknown>) => (calls.push(a), Promise.resolve({ isAnswered: true, text: "{}", usage: {} })) },
     tool: { register: async (s: { name: string }) => ({ tool: TOOL(s.name) }) },
   });
 
@@ -590,7 +590,7 @@ it("an invalid call reads no env variable", async () => {
 
 // Gaps found by mutation testing (round 6a): each test kills at least one mutant of the shipped code.
 it("a hanging registration is not started again by later calls", async () => {
-  const tries: string[] = [];
+  const tries: Array<string> = [];
 
   const { run } = await direct({
     tool: { register: (spec: { name: string }) => (tries.push(spec.name), new Promise(() => {})) },
@@ -665,7 +665,7 @@ it("a Haiku call that rejects after it was abandoned raises no unhandled rejecti
 
   expect((await pending).deny).toBe("request: the call was abandoned");
 
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const h = (e: unknown) => void seen.push(e);
 
   process.prependListener("unhandledRejection", h);
@@ -680,7 +680,7 @@ it("a Haiku call that rejects after it was abandoned raises no unhandled rejecti
 });
 
 it("the registration back-off stops growing at 5 minutes", async () => {
-  const tries: string[] = [];
+  const tries: Array<string> = [];
 
   const { run } = await direct({
     tool: {
@@ -718,7 +718,7 @@ it("the registration back-off stops growing at 5 minutes", async () => {
 
 // The edge of the clock-step guard: a retry time exactly the longest back-off ahead is a back-off, not a clock that stepped back.
 it("a refusal at the longest back-off is not taken for a clock that stepped back", async () => {
-  const tries: string[] = [];
+  const tries: Array<string> = [];
 
   const { run } = await direct({
     tool: {
@@ -753,7 +753,7 @@ it("a refusal at the longest back-off is not taken for a clock that stepped back
 });
 
 it("the first delayed retry waits 5 s, not less", async () => {
-  const tries: string[] = [];
+  const tries: Array<string> = [];
 
   const { run } = await direct({
     tool: {
@@ -785,7 +785,7 @@ it("the first delayed retry waits 5 s, not less", async () => {
 
 // The retry time is wall-clock time: a clock that steps back must not pin a refused registration (no back-off is longer than 5 minutes).
 it("a wall clock that steps back does not pin a refused registration past its retry time", async () => {
-  const tries: string[] = [];
+  const tries: Array<string> = [];
 
   const { run } = await direct({
     tool: {
@@ -816,7 +816,7 @@ it("a wall clock that steps back does not pin a refused registration past its re
 });
 
 it("session.start waits up to 5 s for a registration", async () => {
-  const waits: number[] = [];
+  const waits: Array<number> = [];
 
   const { hooks, $ } = await direct({
     tool: { register: () => new Promise(() => {}) },
@@ -894,7 +894,7 @@ it("a Haiku reply `aborted` with the signal aborted reads as abandoned", async (
 
 // A log call that never settles must not keep a refused tool from being retried.
 it("a hanging ui.log does not keep a failed registration pending", async () => {
-  const tries: string[] = [];
+  const tries: Array<string> = [];
   let fail = true;
 
   const { run } = await direct({
@@ -913,7 +913,7 @@ it("a hanging ui.log does not keep a failed registration pending", async () => {
 
 // A tool that hangs, is marked stuck and later fails is waited for again when it is retried (once per retry, not per call).
 it("a tool that hung once is waited for again at its next retry", async () => {
-  const waits: number[] = [];
+  const waits: Array<number> = [];
   let rejectFirst: (() => void) | undefined;
   let tries = 0;
 
@@ -951,7 +951,7 @@ it("a tool that hung once is waited for again at its next retry", async () => {
 
 // A registration refused in the turn in which its wait ends has settled (its pending entry is cleared) before the wait reads "late": it did not hang, so it is not marked stuck and its retry is waited for again.
 it("a registration that fails as its wait ends is not marked stuck", async () => {
-  const waits: number[] = [];
+  const waits: Array<number> = [];
   let refuse: () => void = () => undefined;
   let tries = 0;
 
@@ -979,7 +979,7 @@ it("a registration that fails as its wait ends is not marked stuck", async () =>
 
 // A wait that ends after session.start belongs to the old attempt: it must not mark the fresh attempt stuck.
 it("a late wait of a stale attempt does not mark the fresh registration stuck", async () => {
-  const timers: { ms: number; fn: () => void }[] = [];
+  const timers: Array<{ ms: number; fn: () => void }> = [];
 
   const { hooks, $ } = await direct({
     tool: { register: () => new Promise(() => {}) }, // never answers
@@ -1137,7 +1137,7 @@ it("a call is answered when the env read rejects with a value that cannot be str
 
 // A registration answer without a string tool name is a registration, not a failure.
 it("a registration answering a non-string tool is not retried", async () => {
-  const tries: string[] = [];
+  const tries: Array<string> = [];
 
   const { run } = await direct({ tool: { register: async (s: { name: string }) => (tries.push(s.name), { tool: 42 }) } });
 
@@ -1191,7 +1191,7 @@ it("a key of exactly 6 characters is redacted", async () => {
 });
 
 it("a JEV_URL without a host is an error, not a request", async () => {
-  const fetched: string[] = [];
+  const fetched: Array<string> = [];
 
   const { run } = await direct({
     env: { get: async (n: string) => (n === "JEV_URL" ? "https:///v1/systemone" : n === "TYPESAFE_API_KEY" ? "sk-SECRET-1234567890" : undefined) },
@@ -1209,8 +1209,8 @@ it("session.start registers after the bind although a pre-bind attempt fails aft
   let bound = false;
   let release: () => void = () => undefined;
   const stale = new Promise<void>((r) => (release = r));
-  const tries: string[] = [];
-  const logs: string[] = [];
+  const tries: Array<string> = [];
+  const logs: Array<string> = [];
 
   const { run, hooks, $ } = await direct({
     tool: {
@@ -1261,7 +1261,7 @@ it("a stale attempt settling does not start a duplicate registration of a hangin
   let bound = false;
   let release: () => void = () => undefined;
   const stale = new Promise<void>((r) => (release = r));
-  const post: string[] = [];
+  const post: Array<string> = [];
 
   const { run, hooks, $ } = await direct({
     tool: {
@@ -1309,7 +1309,7 @@ const HAIKU_TEXT = JSON.stringify({ answers: { q0: { type: "noul", noul: 0.5 } }
 
 for (const bad of [5, null]) {
   it(`an invalid overflow option ${JSON.stringify(bad)} counts as haiku`, async () => {
-    const asked: unknown[] = [];
+    const asked: Array<unknown> = [];
 
     const { run, fetched } = await direct({
       env: { get: async (n: string) => (n === "JEV_URL" ? "https://jev.example/v1/systemone" : n === "TYPESAFE_API_KEY" ? "sk-test-key-123456" : undefined) },
@@ -1325,7 +1325,7 @@ for (const bad of [5, null]) {
 }
 
 it("an invalid timeout option \"10\" falls back to 20 s", async () => {
-  const waits: number[] = [];
+  const waits: Array<number> = [];
 
   const { run } = await direct({
     env: { get: async (n: string) => (n === "TYPESAFE_API_KEY" ? "k" : undefined) },

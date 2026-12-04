@@ -7,7 +7,7 @@ import { answered, autoLabel, BAND, below, BENEATH, beneathCheck, byId, claudeBe
 import type { Asked, Msg, On, Runner } from "./kit.js";
 
 test("Jev takes a confident Read step without asking Claude", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   setup(on, {
     messages: [user("what does src/app.ts export?")],
@@ -27,7 +27,7 @@ test("Jev takes a confident Read step without asking Claude", { options: { takeO
 });
 
 test("An unsure Jev hands the step to Claude, with effort lowered for an easy turn", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   setup(on, {
     messages: [user("what does src/app.ts export?")],
@@ -47,7 +47,7 @@ test("An unsure Jev hands the step to Claude, with effort lowered for an easy tu
 });
 
 test("takeSteps: false never offers Jev a next action, so a confident Read goes to Claude", { options: { takeOnlyForBypass: false, takeSteps: false } }, async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   const { sent } = setup(on, {
     messages: [user("what does src/app.ts export?")],
@@ -65,7 +65,7 @@ test("takeSteps: false never offers Jev a next action, so a confident Read goes 
 });
 
 test("subagents: false leaves a subagent step to Claude without asking Jev", { options: { subagents: false } }, async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const { calls } = setup(on, { messages: [user("what does this project do?")], jev: byId({ effort: easy }) });
 
   claudeBeneath(on, seen);
@@ -77,7 +77,7 @@ test("subagents: false leaves a subagent step to Claude without asking Jev", { o
 });
 
 test("When Jev is unreachable the step goes to Claude unchanged", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   setup(on, { messages: [user("what does src/app.ts export?")], files: [`${CWD}/src/app.ts`], jev: () => 401 });
 
@@ -114,11 +114,11 @@ test("A turn-start decision sends its questions in one jev-api request call", as
 
   expect(sent[0].instructions.startsWith("An AI coding assistant is working on the user request in `request`")).toBe(true);
   expect(Object.keys(sent[0].criteria as object)).toEqual(["claude", "read src/app.ts"]);
-  expect((sent[1].criteria as string[]).map((c) => c.split(":")[0])).toEqual(["Low", "Medium", "High", "Extra high", "Max"]);
+  expect((sent[1].criteria as Array<string>).map((c) => c.split(":")[0])).toEqual(["Low", "Medium", "High", "Extra high", "Max"]);
 });
 
 test("A jev-api deny leaves the step to Claude and is logged with its text", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   setup(on, { messages: [user("what does this project do?")], jev: () => 503 });
 
@@ -130,7 +130,7 @@ test("A jev-api deny leaves the step to Claude and is logged with its text", asy
 });
 
 test("jevfort writes no status line: a failed decision, an estimate and a take say nothing in `$.ui.status`", async ($, on) => {
-  const said: unknown[] = [];
+  const said: Array<unknown> = [];
   const { over } = setup(on, { messages: [user("what does this project do?")], jev: () => 503 });
 
   // Ahead of setup's stub, so it sees every call.
@@ -144,7 +144,7 @@ test("jevfort writes no status line: a failed decision, an estimate and a take s
 });
 
 test("One wrong answer discards the other answers of the same decision", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   // The easy effort score alone would lower the turn to low; the score answered for `mechanical` voids it.
   setup(on, { messages: [user("what does this project do?")], jev: (q) => (q.id === "mechanical" ? easy : scored(0.2)) });
@@ -170,7 +170,7 @@ for (
   ] as const
 ) {
   test(`An answer with ${name} fails the decision instead of crashing a hook`, async ($, on) => {
-    const seen: unknown[] = [];
+    const seen: Array<unknown> = [];
 
     // Each would throw inside the hooks (pickCandidate) or read "1" as >= 0.95.
     // A readable file makes step 0 ask next_action (questions[0]) ahead of effort and mechanical.
@@ -185,7 +185,7 @@ for (
 }
 
 test("Core's error result for the request call fails the decision with a request: prefix", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   // Ahead of setup's fake: what core answers when jev-api's hook was skipped and no hook answered its tool.
   const error = "Error: jev-api registered the tool request but no tool.call hook answered this call";
   const { over } = setup(on, { messages: [user("what does this project do?")], jev: () => undefined });
@@ -201,7 +201,7 @@ test("Core's error result for the request call fails the decision with a request
 
 for (const [name, answer, _error] of [["of another type", mech(0.5), "request: no valid score answer for questions[0]"], ["that is not JSON", "<html>", "request: result is not JSON"], ["with too few answers", "[]", "request: expected 2 answers"]] as const) {
   test(`A jev-api result ${name} fails the decision`, async ($, on) => {
-    const seen: unknown[] = [];
+    const seen: Array<unknown> = [];
 
     setup(on, { messages: [user("what does this project do?")], jev: (q) => (q.id === "effort" ? answer : undefined) });
 
@@ -237,7 +237,7 @@ test("An answered Jev call leaves no budget timer pending", async ($, on) => {
 });
 
 test("Jev calls that do not answer within 4000 ms time out and Claude takes the step", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const { sent, clock } = setup(on, { messages: [user("what does this project do?")], jev: () => new Promise<never>(() => {}), env: { JEV_URL: "https://jev.example/x" } });
 
   claudeBeneath(on, seen);
@@ -262,7 +262,7 @@ test("Jev calls that do not answer within 4000 ms time out and Claude takes the 
 });
 
 test("After a timeout Jev is not asked again for 30 s, then once more", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const { clock, calls } = setup(on, { messages: [user("what does this project do?")], jev: () => new Promise<never>(() => {}), env: { JEV_URL: "https://jev.example/x" } });
 
   claudeBeneath(on, seen);
@@ -481,7 +481,7 @@ test("A clock that reads earlier than the last timeout ends the pause (a new ses
 
 for (const [name, deny, env] of [["a jev-api timeout answered before jevfort's own", "request: timeout after 4000ms", { JEV_URL: "https://jev.example/x" }], ["a Haiku timeout (14 s, before the 15 s budget)", "request: fallback: timeout after 14000ms", {}]] as const) {
   test(`${name} pauses Jev like the local timeout`, async ($, on) => {
-    const seen: unknown[] = [];
+    const seen: Array<unknown> = [];
     const { calls } = setup(on, { messages: [user("what does this project do?")], jev: () => ({ __deny: deny }), env });
 
     claudeBeneath(on, seen);
@@ -498,7 +498,7 @@ for (const [name, deny, env] of [["a jev-api timeout answered before jevfort's o
 }
 
 test("a fast failure that is no timeout pauses nothing", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const { calls } = setup(on, { messages: [user("what does this project do?")], jev: () => ({ __deny: "request: HTTP 503" }), env: { JEV_URL: "https://jev.example/x" } });
 
   claudeBeneath(on, seen);
@@ -511,7 +511,7 @@ test("a fast failure that is no timeout pauses nothing", async ($, on) => {
 });
 
 test("without any Jev variable (Haiku answers in jev-api) the budget is 15000 ms", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const { sent, clock } = setup(on, { messages: [user("what does this project do?")], jev: () => new Promise<never>(() => {}) });
 
   claudeBeneath(on, seen);
@@ -537,7 +537,7 @@ const userSubmit = ($: Runner, text: string) => $.prompt.submit({ text, wait: fa
 
 test("A submitted prompt is not classified: no Jev request, the prompt goes on unchanged", async ($, on) => {
   const { sent, calls } = setup(on, { messages: [], jev: () => undefined });
-  const seen: string[] = [];
+  const seen: Array<string> = [];
 
   on("prompt.submit", (_$, e) => (seen.push(String(e.text)), { text: String(e.text) }));
 
@@ -660,7 +660,7 @@ test("A settings ask rule beats the allow for a call Jev made itself", { options
 
 // A slash command's skill text is not in the transcript: Jev must not take a step or bypass the turn on the bare command.
 test("A turn started by a slash command is left to Claude (no take, no bypass)", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const command = "<command-message>read-file</command-message>\n<command-name>/read-file</command-name>\n<command-args>src/app.ts</command-args>";
 
   setup(on, {
@@ -701,7 +701,7 @@ test("Jev can pick a skill on the first step of a turn", { options: { takeOnlyFo
 });
 
 test("An MCP server that connects after session.start is offered at the first step 0", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const offered: string[] = [];
+  const offered: Array<string> = [];
 
   const opts = {
     messages: [user("what is the weather like today")],
@@ -734,7 +734,7 @@ test("An MCP server that connects after session.start is offered at the first st
 });
 
 test("The jev-api tools are never offered to Jev as tools to load", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const offered: string[] = [];
+  const offered: Array<string> = [];
 
   setup(on, {
     messages: [user("ask jev a noul question about the score of this choice")],
@@ -773,7 +773,7 @@ test("Bash commands and edits are not gated", async ($, on) => {
 // Writes into this session's scratchpad are allowed in every permission mode; a settings deny still wins.
 const SP = "/tmp/claude-1000/-proj/sid-1/scratchpad";
 
-const scratch: { name: string; tool: string; key: string; path: string; beneath: string; expected: string; env?: Record<string, string> }[] = [
+const scratch: Array<{ name: string; tool: string; key: string; path: string; beneath: string; expected: string; env?: Record<string, string> }> = [
   { name: "Write into the scratchpad", tool: "Write", key: "file_path", path: `${SP}/notes.md`, beneath: "ask", expected: "allow" },
   { name: "Edit over a settings deny", tool: "Edit", key: "file_path", path: `${SP}/notes.md`, beneath: "deny", expected: "deny" },
   { name: "NotebookEdit into the scratchpad", tool: "NotebookEdit", key: "notebook_path", path: `${SP}/a.ipynb`, beneath: "ask", expected: "allow" },
@@ -808,7 +808,7 @@ for (const c of scratch) {
 }
 
 // The path field is chosen by tool: a decoy in the other field must not decide the verdict.
-const decoys: { name: string; tool: string; input: Record<string, string>; expected: string }[] = [
+const decoys: Array<{ name: string; tool: string; input: Record<string, string>; expected: string }> = [
   { name: "NotebookEdit with a scratchpad decoy file_path", tool: "NotebookEdit", input: { notebook_path: "/home/u/real.ipynb", file_path: `${SP}/x` }, expected: "ask" },
   { name: "Write with a notebook_path decoy in the scratchpad", tool: "Write", input: { file_path: "/home/u/real.md", notebook_path: `${SP}/x` }, expected: "ask" },
   { name: "Edit with a notebook_path decoy in the scratchpad", tool: "Edit", input: { file_path: "/home/u/real.md", notebook_path: `${SP}/x` }, expected: "ask" },
@@ -856,8 +856,8 @@ test("After /clear (session.end and a new session id) the new scratchpad is allo
 // Phase 3: a simple request is answered by Jev's action plus a small-model summary.
 for (const [single, expectBypass] of [[0.95, true], [0.3, false]] as const) {
   test(`Whole-turn bypass ${expectBypass ? "answers" : "does not answer"} when single_action=${single}`, async ($, on) => {
-    const messages: Msg[] = [user("run the tests")];
-    const seen: unknown[] = [];
+    const messages: Array<Msg> = [user("run the tests")];
+    const seen: Array<unknown> = [];
 
     setup(on, {
       messages,
@@ -868,7 +868,7 @@ for (const [single, expectBypass] of [[0.95, true], [0.3, false]] as const) {
       }),
     });
 
-    const asked: string[] = [];
+    const asked: Array<string> = [];
 
     on("model.complete", (_$, e) => {
       asked.push(String(e.prompt));
@@ -912,7 +912,7 @@ for (const [single, expectBypass] of [[0.95, true], [0.3, false]] as const) {
 }
 
 test("Jevfort off (the band button) takes no step and asks no take question", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   const { sent, clock } = setup(on, {
     messages: [user("run the tests")],
@@ -945,7 +945,7 @@ test("Jevfort off (the band button) takes no step and asks no take question", as
 });
 
 test("bypass: false asks no single_action question and leaves a one-action request to Claude", { options: { bypass: false } }, async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   const { sent } = setup(on, {
     messages: [user("run the tests")],
@@ -973,8 +973,8 @@ for (
   ]
 ) {
   test(`Whole-turn bypass leaves a refused take to Claude: ${refusal.slice(0, 40)}`, async ($, on) => {
-    const messages: Msg[] = [user("run the tests")];
-    const seen: unknown[] = [];
+    const messages: Array<Msg> = [user("run the tests")];
+    const seen: Array<unknown> = [];
 
     setup(on, {
       messages,
@@ -985,7 +985,7 @@ for (
       }),
     });
 
-    const asked: string[] = [];
+    const asked: Array<string> = [];
 
     on("model.complete", (_$, e) => {
       asked.push(String(e.prompt));
@@ -1011,7 +1011,7 @@ for (
 }
 
 test("Built-in commands are never offered as skills, and a skill that fails is blocklisted", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const offered: string[][] = [];
+  const offered: Array<Array<string>> = [];
 
   const { over } = setup(on, {
     messages: [user("summarize the recent changes")],
@@ -1053,7 +1053,7 @@ test("Built-in commands are never offered as skills, and a skill that fails is b
 });
 
 test("A skill listed only after turn 1 is offered at turn 2's step 0 (the skill list is dropped at turn end)", async ($, on) => {
-  const offered: string[][] = [];
+  const offered: Array<Array<string>> = [];
 
   setup(on, {
     messages: [user("summarize the recent changes")],
@@ -1066,7 +1066,7 @@ test("A skill listed only after turn 1 is offered at turn 2's step 0 (the skill 
     },
   });
 
-  let skills: { name: string; description: string; source: string }[] = [];
+  let skills: Array<{ name: string; description: string; source: string }> = [];
 
   on("command.list", () => ({ value: skills }));
 
@@ -1091,7 +1091,7 @@ test("A skill listed only after turn 1 is offered at turn 2's step 0 (the skill 
 
 // F13: a prompt that says "skill" offered every listed skill at step 0 (255 options with 300 skills, a timeout).
 test("A prompt that says \"skill\" offers at most 8 related skills at step 0", async ($, on) => {
-  const offered: string[][] = [];
+  const offered: Array<Array<string>> = [];
 
   setup(on, {
     messages: [user("update the release notes skill")],
@@ -1123,7 +1123,7 @@ for (
   ] as const
 ) {
   test(`A skill Jev ran itself that ${name} is ${blocked ? "" : "not "}blocklisted`, { options: { takeOnlyForBypass: false } }, async ($, on) => {
-    const offered: string[][] = [];
+    const offered: Array<Array<string>> = [];
 
     const { over } = setup(on, {
       messages: [user("summarize the recent changes")],
@@ -1161,7 +1161,7 @@ for (
 }
 
 test("By default Jev takes no steps inside a longer turn", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   const { sent } = setup(on, {
     messages: [user("add a priority field, then run the tests")],
@@ -1183,7 +1183,7 @@ test("By default Jev takes no steps inside a longer turn", async ($, on) => {
 });
 
 test("Effort lowered at step 0 holds for the later steps of the turn", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
 
   setup(on, { messages: [user("what does this project do?")], jev: byId({ effort: easy }) });
 
@@ -1229,7 +1229,7 @@ test("A long previous reply cut at an emoji stays well-formed", async ($, on) =>
 });
 
 test("A big job asked at medium effort runs at xhigh, on an older Opus id too", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
   const hard = { type: "score", score: 2.9, probabilities: {}, confidence: 0.95 };
 
   setup(on, { messages: [user("migrate the whole app to TypeScript")], jev: byId({ effort: hard }) });
@@ -1244,7 +1244,7 @@ test("A big job asked at medium effort runs at xhigh, on an older Opus id too", 
 });
 
 test("There is no mode: a stored legacy mode is ignored", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const { sent } = setup(on, { messages: [user("what does this project do?")], jev: byId({}), store: { mode: "off" } });
 
   claudeBeneath(on, seen);
@@ -1260,7 +1260,7 @@ test("There is no mode: a stored legacy mode is ignored", async ($, on) => {
 test("session.start registers no tool", async ($, on) => {
   setup(on, { messages: [], jev: () => undefined });
 
-  const registered: unknown[] = [];
+  const registered: Array<unknown> = [];
 
   on("tool.register", async (_$, e) => (registered.push(e), { value: { tool: `mcp__jevfort__${String(e.name)}` } }));
 
@@ -1284,8 +1284,8 @@ test("Effort routing does not ask Jev the difficulty question", async ($, on) =>
 
 // The debug log (`$.ui.log`) names the effort chosen for a turn: the only line jevfort logs.
 test("The chosen effort is written to the debug log, with its source and score", async ($, on) => {
-  const logged: string[] = [];
-  const to: unknown[] = [];
+  const logged: Array<string> = [];
+  const to: Array<unknown> = [];
 
   on("ui.log", (_$, e) => (logged.push(String(e.text)), to.push(e.to), { value: undefined }));
 
@@ -1302,7 +1302,7 @@ test("The chosen effort is written to the debug log, with its source and score",
 
 // $.ui.log returns undefined in the real engine (and the kit): a `.catch` on it threw and skipped the whole step hook.
 test("Writing the debug line does not cost the step its routed effort", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
 
   setup(on, { messages: [user("migrate the whole app to TypeScript")], jev: byId({ effort: scored(2.9), mechanical: mech(0.1) }) });
 
@@ -1314,7 +1314,7 @@ test("Writing the debug line does not cost the step its routed effort", async ($
 });
 
 test("The debug log says when Jev gave no effort", async ($, on) => {
-  const logged: string[] = [];
+  const logged: Array<string> = [];
 
   on("ui.log", (_$, e) => (logged.push(String(e.text)), { value: undefined }));
 
@@ -1328,7 +1328,7 @@ test("The debug log says when Jev gave no effort", async ($, on) => {
 });
 
 test("The debug log names a held Haiku effort and a subagent's step", async ($, on) => {
-  const logged: string[] = [];
+  const logged: Array<string> = [];
 
   on("ui.log", (_$, e) => (logged.push(String(e.text)), { value: undefined }));
 
@@ -1350,7 +1350,7 @@ test("The debug log names a held Haiku effort and a subagent's step", async ($, 
 });
 
 test("routing: false writes no effort line to the debug log", { options: { routing: false } }, async ($, on) => {
-  const logged: string[] = [];
+  const logged: Array<string> = [];
 
   on("ui.log", (_$, e) => (logged.push(String(e.text)), { value: undefined }));
 
@@ -1365,7 +1365,7 @@ test("routing: false writes no effort line to the debug log", { options: { routi
 
 // The failed-ask branch: a take ask (next_action) still goes out with routing off, and its failure logs nothing.
 test("routing: false writes no 'jev unavailable' line when a take ask fails", { options: { routing: false } }, async ($, on) => {
-  const logged: string[] = [];
+  const logged: Array<string> = [];
 
   on("ui.log", (_$, e) => (logged.push(String(e.text)), { value: undefined }));
 
@@ -1380,7 +1380,7 @@ test("routing: false writes no 'jev unavailable' line when a take ask fails", { 
 });
 
 test("A refused fs.exists probe does not stop the turn's routing", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   setup(on, { messages: [user("run the tests please")], packageJson: { scripts: { test: "node --test" } }, existsDenied: true, jev: byId({ effort: easy }) });
 
@@ -1392,7 +1392,7 @@ test("A refused fs.exists probe does not stop the turn's routing", async ($, on)
 });
 
 test("A null script in the project's package.json does not stop the turn's routing", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   setup(on, { messages: [user("run the tests please")], packageJson: { scripts: { test: null } }, jev: byId({ effort: easy }) });
 
@@ -1435,7 +1435,7 @@ test("A failing store does not fail a turn step", {
     },
   }],
 }, async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   setup(on, { messages: [user("what does this project do?")], jev: byId({ effort: scored(1.6), mechanical: mech(0.1) }) });
 
@@ -1447,7 +1447,7 @@ test("A failing store does not fail a turn step", {
 });
 
 test("With takeOnlyForBypass a confident skill pick is not taken by Jev (the skill would never run)", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   setup(on, {
     messages: [user("write the release notes for this version")],
@@ -1475,7 +1475,7 @@ test("A refused clock read does not fail a turn step", {
     },
   }],
 }, async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
 
   setup(on, { messages: [user("what does this project do?")], jev: byId({ effort: scored(1.6), mechanical: mech(0.1) }) });
 
@@ -1524,7 +1524,7 @@ test("turn.complete drops the turn's state: a path statted in the turn is statte
 
 test("A file statted by an earlier step is still offered after 16 new paths used up the stat budget", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   const missing = Array.from({ length: 20 }, (_, i) => `src/gone${i}.ts`);
-  const messages: Msg[] = [user("fix src/a.ts")];
+  const messages: Array<Msg> = [user("fix src/a.ts")];
   const { sent } = setup(on, { messages, files: [`${CWD}/src/a.ts`], jev: () => undefined });
 
   claudeBeneath(on, []);
@@ -1544,12 +1544,12 @@ test("A file statted by an earlier step is still offered after 16 new paths used
 });
 
 test("After a mid-turn compaction the path scan starts over and offers a newly named file", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const bash = (id: string, out: string): Msg[] => [
+  const bash = (id: string, out: string): Array<Msg> => [
     { role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "true" }, text: out }] },
     { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: out, isError: false }] },
   ];
 
-  const messages: Msg[] = [user("fix the build"), ...bash("c1", "nothing"), ...bash("c2", "nothing"), ...bash("c3", "nothing")];
+  const messages: Array<Msg> = [user("fix the build"), ...bash("c1", "nothing"), ...bash("c2", "nothing"), ...bash("c3", "nothing")];
   const { sent } = setup(on, { messages, files: [`${CWD}/src/new.ts`], jev: () => undefined });
 
   claudeBeneath(on, []);
@@ -1568,7 +1568,7 @@ test("After a mid-turn compaction the path scan starts over and offers a newly n
 
 test("The path scan starts over when the transcript has fewer steps under the same request row", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   const said = (text: string): Msg => ({ role: "assistant", text, toolUses: [] });
-  const messages: Msg[] = [user("tidy up the helpers"), said("one"), said("two"), said("three")];
+  const messages: Array<Msg> = [user("tidy up the helpers"), said("one"), said("two"), said("three")];
   const { sent } = setup(on, { messages, files: [`${CWD}/src/new.ts`], jev: () => undefined });
 
   claudeBeneath(on, []);
@@ -1586,7 +1586,7 @@ test("The path scan starts over when the transcript has fewer steps under the sa
 });
 
 test("The path scan starts over on a message delivered mid-turn without fewer steps", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const messages: Msg[] = [user("hello there")];
+  const messages: Array<Msg> = [user("hello there")];
   const { sent } = setup(on, { messages, files: [`${CWD}/src/late.ts`], jev: () => undefined });
 
   claudeBeneath(on, []);
@@ -1605,7 +1605,7 @@ test("The path scan starts over on a message delivered mid-turn without fewer st
 
 test("A mid-turn cd moves a later step's Read candidate to the new cwd", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   let cwd = CWD;
-  const messages: Msg[] = [user("check the sub project")];
+  const messages: Array<Msg> = [user("check the sub project")];
   const k = "read src/b.ts";
 
   setup(on, { messages, cwd: () => cwd, files: [`${CWD}/sub/src/b.ts`, `${CWD}/src/b.ts`], jev: byId({ next_action: { type: "choice", choice: k, probabilities: { [k]: 0.95, claude: 0.05 }, confidence: 0.9 } }) });
@@ -1652,7 +1652,7 @@ test("A mid-turn cd away from the package.json drops its scripts", { options: { 
 
 test("A call's result that arrives a step later is still scanned for file paths", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   const call: { tool_use_id: string; tool: string; input: Record<string, unknown>; text?: string } = { tool_use_id: "c1", tool: "Bash", input: { command: "tsc" } };
-  const messages: Msg[] = [user("fix the build"), { role: "assistant", text: "", toolUses: [call] }];
+  const messages: Array<Msg> = [user("fix the build"), { role: "assistant", text: "", toolUses: [call] }];
   const { sent } = setup(on, { messages, files: [`${CWD}/src/x.ts`], jev: () => undefined });
 
   claudeBeneath(on, []);
@@ -1672,7 +1672,7 @@ test("A call's result that arrives a step later is still scanned for file paths"
 test("One file under several spellings is one Read candidate", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   const out = "./src/app.ts:3:export const useAuth = 1\n/proj/src/app.ts:4: x";
 
-  const messages: Msg[] = [
+  const messages: Array<Msg> = [
     user("where is useAuth used? start with src/app.ts"),
     { role: "assistant", text: "", toolUses: [{ tool_use_id: "c1", tool: "Bash", input: { command: "grep -rn useAuth ." }, text: out }] },
     { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: "c1", text: out, isError: false }] },
@@ -1690,7 +1690,7 @@ test("One file under several spellings is one Read candidate", { options: { take
 });
 
 test("A file the turn already read is not offered again under another spelling", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const messages: Msg[] = [
+  const messages: Array<Msg> = [
     user("check src/./app.ts"),
     { role: "assistant", text: "", toolUses: [{ tool_use_id: "r1", tool: "Read", input: { file_path: "src/app.ts" }, text: "1\texport const a = 1" }] },
     { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: "r1", text: "1\texport const a = 1", isError: false }] },
@@ -1712,7 +1712,7 @@ test("A file the turn already read is not offered again under another spelling",
 
 // Turn-start effort estimate: Jev's effort score within minEffort..maxEffort.
 test("A mechanical turn runs at minEffort even on a hard score", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
 
   setup(on, { messages: [user("rename foo to bar in src/a.ts")], jev: byId({ effort: scored(2.9), mechanical: mech(0.97) }) });
 
@@ -1724,7 +1724,7 @@ test("A mechanical turn runs at minEffort even on a hard score", async ($, on) =
 });
 
 test("maxEffort caps a confident hard estimate", { options: { maxEffort: "medium" } }, async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
 
   setup(on, { messages: [user("migrate the whole app to TypeScript")], jev: byId({ effort: scored(2.9) }) });
 
@@ -1736,7 +1736,7 @@ test("maxEffort caps a confident hard estimate", { options: { maxEffort: "medium
 });
 
 test("minEffort raises a confident easy estimate", { options: { minEffort: "medium" } }, async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
 
   setup(on, { messages: [user("what does this project do?")], jev: byId({ effort: scored(0.2) }) });
 
@@ -1748,7 +1748,7 @@ test("minEffort raises a confident easy estimate", { options: { minEffort: "medi
 });
 
 test("An inverted minEffort/maxEffort config falls back to low..xhigh", { options: { minEffort: "max", maxEffort: "low" } }, async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
 
   setup(on, { messages: [user("migrate the whole app to TypeScript")], jev: byId({ effort: scored(2.9) }) });
 
@@ -1764,7 +1764,7 @@ const turnStep = (turnId: string, model: string, effort: string) => ({ turnId, i
 
 for (const model of ["claude-opus-5-5", "claude-sonnet-5-5"]) {
   test(`On ${model} every turn is estimated`, async ($, on) => {
-    const seen: { effort?: string }[] = [];
+    const seen: Array<{ effort?: string }> = [];
     const { sent } = setup(on, { messages: [user("what does this project do?")], jev: inOrder({ effort: scored(0.2) }, { effort: scored(2.9) }) });
 
     claudeBeneath(on, seen);
@@ -1782,7 +1782,7 @@ for (const model of ["claude-haiku-5-5", "claude-fable-5"]) {
   const estimated = "medium";
 
   test(`On ${model} only the first turn is estimated and later turns hold it`, async ($, on) => {
-    const seen: { effort?: string }[] = [];
+    const seen: Array<{ effort?: string }> = [];
     const { sent } = setup(on, { messages: [user("what does this project do?")], jev: inOrder({ effort: scored(1.6) }, { effort: scored(2.9) }) });
 
     claudeBeneath(on, seen);
@@ -1799,7 +1799,7 @@ for (const model of ["claude-haiku-5-5", "claude-fable-5"]) {
 
 for (const row of ["", "[Request interrupted by user]"]) {
   test(`A held Haiku effort also applies to a turn without a request (${JSON.stringify(row)})`, async ($, on) => {
-    const seen: { effort?: string }[] = [];
+    const seen: Array<{ effort?: string }> = [];
     const messages = [user("what does this project do?")];
     const { sent } = setup(on, { messages, jev: inOrder({ effort: scored(1.6) }, { effort: scored(2.9) }) });
 
@@ -1819,7 +1819,7 @@ for (const row of ["", "[Request interrupted by user]"]) {
 }
 
 test("A held Haiku effort still applies when Jev fails on a later turn", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
   // A named file gives the held t2 a step-0 question, so its 401 reaches the failure branch.
   const { sent } = setup(on, { messages: [user("explain src/app.ts")], files: [`${CWD}/src/app.ts`], jev: inOrder({ effort: scored(1.6) }, 401) });
 
@@ -1834,7 +1834,7 @@ test("A held Haiku effort still applies when Jev fails on a later turn", async (
 });
 
 test("A changed session effort ends the Haiku hold", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
   const { sent } = setup(on, { messages: [user("what does this project do?")], jev: inOrder({ effort: scored(2.5) }, { effort: scored(0.2) }) });
 
   claudeBeneath(on, seen);
@@ -1848,7 +1848,7 @@ test("A changed session effort ends the Haiku hold", async ($, on) => {
 });
 
 test("A failed first Haiku turn is not re-asked and later turns keep the session effort", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
   const { sent } = setup(on, { messages: [user("what does this project do?")], jev: inOrder(401, { effort: scored(0.2) }) });
 
   claudeBeneath(on, seen);
@@ -1862,7 +1862,7 @@ test("A failed first Haiku turn is not re-asked and later turns keep the session
 });
 
 test("A switch from Opus to Haiku starts a new first turn with its own estimate", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
   const { sent } = setup(on, { messages: [user("what does this project do?")], jev: inOrder({ effort: scored(0.2) }, { effort: scored(1.6) }) });
 
   claudeBeneath(on, seen);
@@ -1878,7 +1878,7 @@ test("A switch from Opus to Haiku starts a new first turn with its own estimate"
 });
 
 test("A /clear (session.end) starts a new Haiku first turn with its own estimate", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
   const { sent } = setup(on, { messages: [user("what does this project do?")], jev: inOrder({ effort: scored(1.6) }, { effort: scored(2.9) }) });
 
   on("session.end", () => ({ sessionId: SID }));
@@ -1915,8 +1915,8 @@ const assistantSays = (text: string): Msg => ({ role: "assistant", text, toolUse
 const stepAt = (index: number, model = "claude-opus-5-5", effort = "high") => ({ ...turnStep("t1", model, effort), index });
 
 test("Without stepEffort later steps ask Jev nothing about effort", async ($, on) => {
-  const seen: { effort?: string }[] = [];
-  const messages: Msg[] = [user("what does this project do?")];
+  const seen: Array<{ effort?: string }> = [];
+  const messages: Array<Msg> = [user("what does this project do?")];
   const { sent } = setup(on, { messages, jev: inOrder({ effort: scored(2.9) }, { step_effort: scored(0.2) }) });
 
   claudeBeneath(on, seen);
@@ -1937,8 +1937,8 @@ test("Without stepEffort later steps ask Jev nothing about effort", async ($, on
 
 for (const model of ["claude-opus-5-5", "claude-sonnet-5-5"]) {
   test(`stepEffort on ${model}: a later step asks step_effort alone on the new steps and runs at its answer`, { options: { stepEffort: true } }, async ($, on) => {
-    const seen: { effort?: string }[] = [];
-    const messages: Msg[] = [user("what does this project do?")];
+    const seen: Array<{ effort?: string }> = [];
+    const messages: Array<Msg> = [user("what does this project do?")];
     const { sent } = setup(on, { messages, jev: inOrder({ effort: scored(2.9) }, { step_effort: scored(0.2) }) });
 
     claudeBeneath(on, seen);
@@ -1963,14 +1963,14 @@ for (const model of ["claude-opus-5-5", "claude-sonnet-5-5"]) {
 }
 
 test("stepEffort: each delta starts after Jev's last effort answer", { options: { stepEffort: true } }, async ($, on) => {
-  const messages: Msg[] = [user("what does this project do?")];
+  const messages: Array<Msg> = [user("what does this project do?")];
   const { sent } = setup(on, { messages, jev: inOrder({ effort: scored(2.2) }, { step_effort: scored(0.2) }, { step_effort: scored(0.2) }, { step_effort: scored(0.2) }) });
 
   claudeBeneath(on, []);
 
   await drain($.turn.step(stepAt(0)));
 
-  const deltas: unknown[] = [];
+  const deltas: Array<unknown> = [];
 
   for (const [k, text] of [[1, "one"], [2, "two"], [3, "three"]] as const) {
     messages.push(assistantSays(text));
@@ -1988,13 +1988,13 @@ test("stepEffort: each delta starts after Jev's last effort answer", { options: 
 });
 
 test("stepEffort: a failed Jev request turns the scoring off for the rest of the turn, the steps run at the session effort", { options: { stepEffort: true } }, async ($, on) => {
-  const seen: { effort?: string }[] = [];
-  const messages: Msg[] = [user("what does this project do?")];
+  const seen: Array<{ effort?: string }> = [];
+  const messages: Array<Msg> = [user("what does this project do?")];
   const { sent } = setup(on, { messages, jev: inOrder({ effort: scored(2.2) }, { step_effort: scored(0.2) }, 503) });
 
   claudeBeneath(on, seen);
 
-  const asked: string[][] = [];
+  const asked: Array<Array<string>> = [];
 
   for (const k of [0, 1, 2, 3, 4]) {
     if (k) {
@@ -2014,8 +2014,8 @@ test("stepEffort: a failed Jev request turns the scoring off for the rest of the
 });
 
 test("stepEffort rides the take request at a step Jev takes (answer unused), and the next model step's delta holds the taken call", { options: { stepEffort: true, takeOnlyForBypass: false } }, async ($, on) => {
-  const seen: { effort?: string }[] = [];
-  const messages: Msg[] = [user("compare src/app.ts and src/lib.ts")];
+  const seen: Array<{ effort?: string }> = [];
+  const messages: Array<Msg> = [user("compare src/app.ts and src/lib.ts")];
   const take = { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": 0.95, claude: 0.05 }, confidence: 0.9 };
 
   const { sent } = setup(on, {
@@ -2065,8 +2065,8 @@ test("stepEffort rides the take request at a step Jev takes (answer unused), and
 });
 
 test("stepEffort asks nothing at a step the whole-turn bypass answers", { options: { stepEffort: true } }, async ($, on) => {
-  const messages: Msg[] = [user("run the tests")];
-  const seen: unknown[] = [];
+  const messages: Array<Msg> = [user("run the tests")];
+  const seen: Array<unknown> = [];
 
   const { sent } = setup(on, {
     messages,
@@ -2102,8 +2102,8 @@ test("stepEffort asks nothing at a step the whole-turn bypass answers", { option
 });
 
 test("stepEffort: a step score that is no number fails the request like an outage: the session effort runs", { options: { stepEffort: true } }, async ($, on) => {
-  const seen: { effort?: string }[] = [];
-  const messages: Msg[] = [user("what does this project do?")];
+  const seen: Array<{ effort?: string }> = [];
+  const messages: Array<Msg> = [user("what does this project do?")];
   const badScore = { type: "score", score: "x", probabilities: {}, confidence: 0.9 };
 
   setup(on, { messages, jev: inOrder({ effort: scored(2.2) }, { step_effort: scored(2.9) }, { step_effort: badScore }) });
@@ -2126,8 +2126,8 @@ test("stepEffort: a step score that is no number fails the request like an outag
 // score of 0.5 is medium, 1.3 high, 2.0 xhigh, and 0.4 stays low; the edges are 0.45, 1.2 and 1.95.
 for (const [score, effort] of [[0.4, "low"], [0.5, "medium"], [1.1, "medium"], [1.3, "high"], [1.9, "high"], [2.0, "xhigh"], [2.9, "xhigh"]] as const) {
   test(`stepEffort: a step score of ${score} runs at ${effort}`, { options: { stepEffort: true } }, async ($, on) => {
-    const seen: { effort?: string }[] = [];
-    const messages: Msg[] = [user("what does this project do?")];
+    const seen: Array<{ effort?: string }> = [];
+    const messages: Array<Msg> = [user("what does this project do?")];
 
     setup(on, { messages, jev: inOrder({ effort: scored(0.1) }, { step_effort: scored(score) }) });
 
@@ -2144,8 +2144,8 @@ for (const [score, effort] of [[0.4, "low"], [0.5, "medium"], [1.1, "medium"], [
 }
 
 test("stepEffort without a step-0 estimate falls back to the session effort", { options: { stepEffort: true } }, async ($, on) => {
-  const seen: { effort?: string }[] = [];
-  const messages: Msg[] = [user("what does this project do?")];
+  const seen: Array<{ effort?: string }> = [];
+  const messages: Array<Msg> = [user("what does this project do?")];
   const { sent, clock } = setup(on, { messages, jev: inOrder({ step_effort: scored(2.9) }, 503) });
 
   claudeBeneath(on, seen);
@@ -2187,8 +2187,8 @@ test("stepEffort without a step-0 estimate falls back to the session effort", { 
 
 for (const model of ["claude-haiku-5-5", "claude-fable-5"]) {
   test(`stepEffort leaves ${model} at one effort per turn`, { options: { stepEffort: true } }, async ($, on) => {
-    const seen: { effort?: string }[] = [];
-    const messages: Msg[] = [user("what does this project do?")];
+    const seen: Array<{ effort?: string }> = [];
+    const messages: Array<Msg> = [user("what does this project do?")];
     const { sent } = setup(on, { messages, jev: inOrder({ effort: scored(1.6) }, { step_effort: scored(2.9) }) });
 
     claudeBeneath(on, seen);
@@ -2205,8 +2205,8 @@ for (const model of ["claude-haiku-5-5", "claude-fable-5"]) {
 }
 
 test("routing: false with stepEffort asks no effort question at any step", { options: { routing: false, stepEffort: true } }, async ($, on) => {
-  const seen: { effort?: string }[] = [];
-  const messages: Msg[] = [user("what does this project do?")];
+  const seen: Array<{ effort?: string }> = [];
+  const messages: Array<Msg> = [user("what does this project do?")];
   const { sent } = setup(on, { messages, jev: byId({ effort: scored(2.9), step_effort: scored(0.2) }) });
 
   claudeBeneath(on, seen);
@@ -2222,8 +2222,8 @@ test("routing: false with stepEffort asks no effort question at any step", { opt
 });
 
 test("Jev auto off with stepEffort asks no step_effort", { options: { stepEffort: true } }, async ($, on) => {
-  const seen: { effort?: string }[] = [];
-  const messages: Msg[] = [user("what does this project do?")];
+  const seen: Array<{ effort?: string }> = [];
+  const messages: Array<Msg> = [user("what does this project do?")];
   const { sent, clock } = setup(on, { messages, jev: byId({ effort: scored(2.9), step_effort: scored(0.2) }) });
 
   claudeBeneath(on, seen);
@@ -2251,11 +2251,11 @@ test("Jev auto off with stepEffort asks no step_effort", { options: { stepEffort
 });
 
 test("stepEffort writes a step line to the debug log", { options: { stepEffort: true } }, async ($, on) => {
-  const logged: string[] = [];
+  const logged: Array<string> = [];
 
   on("ui.log", (_$, e) => (logged.push(String(e.text)), { value: undefined }));
 
-  const messages: Msg[] = [user("what does this project do?")];
+  const messages: Array<Msg> = [user("what does this project do?")];
 
   setup(on, { messages, jev: inOrder({ effort: scored(2.9) }, { step_effort: scored(0.2) }, 503) });
 
@@ -2279,7 +2279,7 @@ test("stepEffort writes a step line to the debug log", { options: { stepEffort: 
 });
 
 test("stepEffort draws a main-loop step's effort blue and leaves the band alone at a subagent step", { options: { stepEffort: true } }, async ($, on) => {
-  const messages: Msg[] = [user("what does this project do?")];
+  const messages: Array<Msg> = [user("what does this project do?")];
   const { clock } = setup(on, { messages, jev: inOrder({ effort: scored(2.9) }, { step_effort: scored(0.2) }, { effort: scored(2.2) }, { step_effort: scored(1.6) }) });
 
   claudeBeneath(on, []);
@@ -2328,7 +2328,7 @@ test("stepEffort draws a main-loop step's effort blue and leaves the band alone 
 
 // Self-disable: without jev-api's request tool in the listing (here jev-api 0.1's three tools), every hook but /jev passes through untouched.
 test("Without a jev-api tool jevfort is inactive: every hook passes through", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
 
   const { sent, over } = setup(on, {
     messages: [user("what does src/app.ts export?")],
@@ -2382,7 +2382,7 @@ test("Without a jev-api tool jevfort is inactive: every hook passes through", as
 });
 
 test("A tool listing that fails counts as all jev-api tools missing", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const { calls } = setup(on, { messages: [user("what does this project do?")], tools: null, jev: () => undefined });
 
   claudeBeneath(on, seen);
@@ -2437,7 +2437,7 @@ test("jev-api registering request inside session.start's next(e) makes jevfort a
 });
 
 test("The jev-api lookup is repeated after each turn", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
   const tools: typeof JEV_TOOLS = [];
   const { sent } = setup(on, { messages: [user("what does this project do?")], tools, jev: byId({ effort: easy }) });
 
@@ -2778,7 +2778,7 @@ test("The band shows only the configured range plus a session effort outside it"
 });
 
 test("The Auto button turns the effort choice off until pressed again", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
   const { sent, clock } = setup(on, { messages: [user("what does this project do?")], jev: byId({ effort: easy }) });
 
   claudeBeneath(on, seen);
@@ -2835,7 +2835,7 @@ test("The Auto button turns the effort choice off until pressed again", async ($
 });
 
 test("Auto pressed off while step 0 waits for Jev keeps the session effort", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
   let release!: () => void;
   const gate = new Promise<void>((r) => (release = r));
 
@@ -2845,7 +2845,7 @@ test("Auto pressed off while step 0 waits for Jev keeps the session effort", asy
 
   sessionStubs(on);
 
-  const logged: string[] = [];
+  const logged: Array<string> = [];
 
   on("ui.log", (_$, e) => (logged.push(String(e.text)), { value: undefined }));
 
@@ -2880,7 +2880,7 @@ test("Auto pressed off while step 0 waits for Jev keeps the session effort", asy
 });
 
 test("Auto pressed off while a held Haiku turn waits for Jev drops the held effort", async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
   let waiting = false;
   let release!: () => void;
   const gate = new Promise<void>((r) => (release = r));
@@ -2997,7 +2997,7 @@ test("With routing off the band passes", { options: { routing: false } }, async 
 });
 
 test("With routing off step 0 asks no effort questions and keeps Claude's effort", { options: { routing: false } }, async ($, on) => {
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
   const { sent } = setup(on, { messages: [user("migrate the whole app to TypeScript")], jev: byId({ effort: scored(2.9), mechanical: mech(0.1) }) });
 
   claudeBeneath(on, seen);
@@ -3027,7 +3027,7 @@ test("There is no done check: an unfinished-looking answer asks Jev nothing and 
 });
 
 test("a blank Jev variable counts as unset, as in jev-api: Haiku budget and timeout 14", async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const { sent } = setup(on, { messages: [user("what does this project do?")], jev: () => undefined, env: { TYPESAFE_API_KEY: "  ", JEV_URL: " " } });
 
   claudeBeneath(on, seen);
@@ -3357,7 +3357,7 @@ test("A turn reads the project, env and lists once, the cwd once at step 0 and t
 
   claudeBeneath(on, []);
 
-  const perHook: Record<string, number>[] = [];
+  const perHook: Array<Record<string, number>> = [];
   let before = { ...ops };
 
   for (const index of [0, 1, 2]) {

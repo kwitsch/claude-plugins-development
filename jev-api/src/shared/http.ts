@@ -171,7 +171,7 @@ function escapeRe(text: string): string {
  * @param url - The URL.
  * @returns The distinct forms.
  */
-function pathForms(url: string): string[] {
+function pathForms(url: string): Array<string> {
   const forms = [url.replace(/^[a-z][a-z\d+.-]*:\/\/[^/?#]*/i, "")];
 
   try {

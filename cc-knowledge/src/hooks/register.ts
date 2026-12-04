@@ -20,7 +20,7 @@ type AgentCall = { tool: string; subagent_type?: unknown } & Record<string, unkn
 type Next = (e: AgentCall) => Promise<unknown>;
 
 /** The `on` registrar of the module: the one hooked event with its tool matcher. */
-type On = (event: "tool.call", matcher: { tool: string[] }, hook: (_$: unknown, e: AgentCall, next: Next) => Promise<unknown>) => void;
+type On = (event: "tool.call", matcher: { tool: Array<string> }, hook: (_$: unknown, e: AgentCall, next: Next) => Promise<unknown>) => void;
 
 /**
  * Normalizes a `subagent_type`: lowercase, runs of non-alphanumerics collapsed to `-`, trimmed.

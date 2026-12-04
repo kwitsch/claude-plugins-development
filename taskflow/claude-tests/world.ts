@@ -25,13 +25,13 @@ export type SessionMessage = { role: string; text: string };
 /** The fake machine the environment probes and the file check look at. */
 export type World = {
   /** Full tool names `$.tool.list()` reports. */
-  tools?: string[];
+  tools?: Array<string>;
   /** Files `fs.exists`/`fs.read`/`fs.stat` know, path → text. */
   files?: Record<string, string>;
   /** Paths `fs.stat` reports as files (CLI candidates). */
-  bins?: string[];
+  bins?: Array<string>;
   /** Paths `fs.exists` reports and `fs.stat` answers as directories. */
-  dirs?: string[];
+  dirs?: Array<string>;
   /** Stat sizes that override a file's UTF-8 byte length, path → size. */
   sizes?: Record<string, number>;
   /** `fs.read` never answers. */
@@ -51,7 +51,7 @@ export type World = {
   /** The session cwd (default `/proj`). */
   cwd?: string;
   /** The main transcript rows `$.session.messages({})` answers (default none). */
-  messages?: SessionMessage[];
+  messages?: Array<SessionMessage>;
   /** `$.session.messages({})` answers only after this promise settles. */
   messagesGate?: Promise<void>;
   /** `fs.stat` of a path in `bins` answers only after this promise settles. */
@@ -128,14 +128,14 @@ export function jevAnswer(choice: string, probability: number): string {
  * @returns What the module did: the registered specs, jev-api and model calls, CLI runs, `fs` calls and the fake clock.
  */
 export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } = {}) {
-  const specs: Record<string, unknown>[] = [];
-  const jevCalls: Record<string, unknown>[] = [];
-  const asked: Record<string, unknown>[] = [];
-  const runs: string[][] = [];
+  const specs: Array<Record<string, unknown>> = [];
+  const jevCalls: Array<Record<string, unknown>> = [];
+  const asked: Array<Record<string, unknown>> = [];
+  const runs: Array<Array<string>> = [];
   /** The `init` of every `process.run`, in call order (same index as `runs`). */
-  const inits: unknown[] = [];
+  const inits: Array<unknown> = [];
   /** Every `fs.*` call as `<op> <path>`, in call order. */
-  const fsCalls: string[] = [];
+  const fsCalls: Array<string> = [];
   const w = opts.world ?? {};
   const env: Record<string, string> = { PATH: "/usr/bin", HOME: "/home/u", ...w.env };
   const files = w.files ?? {};
@@ -233,7 +233,7 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
   });
 
   on("process.run", (_$, e) => {
-    const argv = [...(e.argv as string[])];
+    const argv = [...(e.argv as Array<string>)];
 
     runs.push(argv);
 
@@ -297,7 +297,7 @@ export const check = async ($: Runner, input: Record<string, unknown>) => (await
  * @param o - The answer's fields.
  * @returns The expected result text.
  */
-export const fileAnswer = (o: { exists: boolean; bytes: number; lensHeaders?: string[]; lensFooters?: string[] }) => JSON.stringify({ exists: o.exists, bytes: o.bytes, lensHeaders: o.lensHeaders ?? [], lensFooters: o.lensFooters ?? [] });
+export const fileAnswer = (o: { exists: boolean; bytes: number; lensHeaders?: Array<string>; lensFooters?: Array<string> }) => JSON.stringify({ exists: o.exists, bytes: o.bytes, lensHeaders: o.lensHeaders ?? [], lensFooters: o.lensFooters ?? [] });
 
 /**
  * The fake stat's default size for a text.

@@ -54,7 +54,7 @@ export interface On {
 }
 
 /** A mods API call or a fired event: resolves to its result. */
-type Call = (...args: unknown[]) => Promise<unknown>;
+type Call = (...args: Array<unknown>) => Promise<unknown>;
 
 /** The `$` a hook gets; each namespace with own members also takes every other name as a `Call`. */
 type HookApi = {
@@ -63,7 +63,7 @@ type HookApi = {
     /** The element factories of a render site. */
     resolve: (e?: unknown) => Record<string, (props?: Data) => UiElement>;
     /** Queues a redraw of the sites of an event. */
-    invalidate: (...args: unknown[]) => void;
+    invalidate: (...args: Array<unknown>) => void;
   } & Record<string, Call>;
   /** Timers. */
   clock: {
@@ -113,7 +113,7 @@ interface Mounted {
   /** The first drawn element matching `q`. */
   find(q: Query): Promise<UiElement | undefined>;
   /** Every drawn element matching `q`. */
-  findAll(q?: Query): Promise<UiElement[]>;
+  findAll(q?: Query): Promise<Array<UiElement>>;
   /** Presses the drawn Button `key`. */
   press(t: { key: string }): Promise<unknown>;
   /** Types `text` into the drawn Input `key` (`kind: "change"` for onInput, else onSubmit). */
@@ -129,7 +129,7 @@ interface TestOptions {
   /** Merged over the kit's `options`. */
   options?: Data;
   /** Inline plugins loaded with the module. */
-  plugins?: Plugin[];
+  plugins?: Array<Plugin>;
   /** The test's timeout (5000 when not given). */
   timeoutMs?: number;
 }
@@ -178,7 +178,7 @@ interface UiElement {
   /** Its props. */
   props: Record<string, unknown>;
   /** Its children. */
-  children: unknown[];
+  children: Array<unknown>;
 }
 
 /** One registered hook (a plugin's or a test stub). */
@@ -224,7 +224,7 @@ interface EngineConfig {
   /** The `options` its `register(on, options)` gets. */
   options?: Data;
   /** Inline plugins loaded with it. */
-  plugins?: Plugin[];
+  plugins?: Array<Plugin>;
   /** What stands for vitest's `test` (the kit's own tests). */
   runner?: (name: string, opts: { timeout: number }, fn: () => Promise<void>) => void;
 }
@@ -234,7 +234,7 @@ const TIERS = ["prepend", "user", "append", "builtin"];
 const STREAMING = new Set(["turn.step", "process.spawn"]);
 
 // Positional arguments of each mods API call, as its event's input fields ("..." spreads an options object).
-const POSITIONAL: Record<string, string[] | undefined> = {
+const POSITIONAL: Record<string, Array<string> | undefined> = {
   "mcp.connect": ["server"],
   "mcp.call": ["server", "tool", "args"],
   "model.classify": ["text", "labels", "options"],
@@ -266,7 +266,7 @@ const OPS = new Set([...Object.keys(POSITIONAL), "ui.open", "ui.close", "ui.reso
 const isData = (v: unknown): v is Data => typeof v === "object" && v !== null;
 
 /** Whether `v` is callable (a handler prop such as `onPress`, a module's `register`). */
-const isCallable = (v: unknown): v is (...args: unknown[]) => unknown => typeof v === "function";
+const isCallable = (v: unknown): v is (...args: Array<unknown>) => unknown => typeof v === "function";
 
 /** Deep-freezes `o` in place. */
 const freeze = (o: unknown): void => {
@@ -335,7 +335,7 @@ const message = (err: unknown): string => (err instanceof Error ? err.message : 
 
 /** The concatenated text of an element's string children, nested elements included. */
 const textOf = (n: unknown): string => {
-  const children: unknown[] = isData(n) && Array.isArray(n.children) ? n.children : [];
+  const children: Array<unknown> = isData(n) && Array.isArray(n.children) ? n.children : [];
 
   return children.map((c) => (typeof c === "string" || typeof c === "number" ? String(c) : isData(c) ? textOf(c) : "")).join("");
 };
@@ -344,7 +344,7 @@ const textOf = (n: unknown): string => {
 const isElement = (n: unknown): n is UiElement => isData(n) && typeof n.type === "string";
 
 /** Every element of a tree, depth first. */
-const nodes = (n: unknown, out: UiElement[] = []): UiElement[] => {
+const nodes = (n: unknown, out: Array<UiElement> = []): Array<UiElement> => {
   if (Array.isArray(n)) {
     for (const c of n) {
       nodes(c, out);
@@ -364,7 +364,7 @@ const matches = (n: UiElement, q: Query): boolean =>
   && (q.text === undefined || (q.text instanceof RegExp ? q.text.test(textOf(n)) : textOf(n).includes(q.text)));
 
 /** Runs element `n`'s handler prop `name` with `args`; nothing when it has none. */
-const handle = (n: UiElement, name: string, ...args: unknown[]): unknown => {
+const handle = (n: UiElement, name: string, ...args: Array<unknown>): unknown => {
   const f = n.props[name];
 
   return isCallable(f) ? f(...args) : undefined;
@@ -390,17 +390,17 @@ class Engine {
   /** module (URL), plugin (name), tier, options, plugins (inline). */
   cfg: EngineConfig;
   /** The plugins' hooks, in load order. */
-  hooks: Hook[] = [];
+  hooks: Array<Hook> = [];
   /** The test's stubs. */
-  stubs: Hook[] = [];
+  stubs: Array<Hook> = [];
   /** Whether the test called $ (no more stubs then). */
   started = false;
   /** Loads the plugins, once. */
   loading: Promise<void> | undefined = undefined;
   /** The engine report: each skipped hook and why. */
-  reported: string[] = [];
+  reported: Array<string> = [];
   /** Failures that fail the test even when the body passes. */
-  fatal: unknown[] = [];
+  fatal: Array<unknown> = [];
   /** The mounted render sites. */
   mounts = new Set<Site>();
   /** Bumped on every dispatch step: settle waits until it stops moving. */
@@ -446,7 +446,7 @@ class Engine {
         throw new Error(`${href}: exports no register function`);
       }
 
-      const list: { name: string; tier: string; register: Plugin["register"]; options: unknown }[] = [
+      const list: Array<{ name: string; tier: string; register: Plugin["register"]; options: unknown }> = [
         { name: this.cfg.plugin, tier: this.cfg.tier ?? "user", register, options: this.cfg.options },
         ...(this.cfg.plugins ?? []).map((p) => ({ ...p, tier: p.tier ?? "user", options: {} })),
       ];
@@ -503,7 +503,7 @@ class Engine {
    * @param e - The event's input.
    * @param caller - The calling hook, for a mods API call.
    */
-  chain(event: string, e: Data, caller?: Caller): Hook[] {
+  chain(event: string, e: Data, caller?: Caller): Array<Hook> {
     const plugins = this.hooks.filter((h) => {
       if (!selects(h.event, event) || !fits(h.matcher, e)) {
         return false;
@@ -732,7 +732,7 @@ class Engine {
       throw err;
     };
 
-    const input = (event: string, args: unknown[]): Data => {
+    const input = (event: string, args: Array<unknown>): Data => {
       const names = POSITIONAL[event];
 
       if (!names) {
@@ -788,10 +788,10 @@ class Engine {
 
             // Like the real engine, these return undefined: a `.catch` on them throws.
             if (event === "ui.invalidate" || event === "ui.log") {
-              return (...args: unknown[]) => void call(event, input(event, args)).catch((error) => this.report(hook, error));
+              return (...args: Array<unknown>) => void call(event, input(event, args)).catch((error) => this.report(hook, error));
             }
 
-            return (...args: unknown[]) => {
+            return (...args: Array<unknown>) => {
               const p = call(event, input(event, args));
 
               // A call the mod never awaits (a void $.ui.log) rejects into the engine report, not as an unhandled rejection.
@@ -980,7 +980,7 @@ export function createKit(cfg: EngineConfig) {
     clock(on: On, options: { now?: number } = {}) {
       const engine = engineOf(on);
       let now = options.now ?? 0;
-      const waits: { due: number; seq: number; resolve: (v?: unknown) => void }[] = [];
+      const waits: Array<{ due: number; seq: number; resolve: (v?: unknown) => void }> = [];
 
       const wait = (ms: number, signal?: AbortSignal) =>
         new Promise((resolve) => {
@@ -1072,7 +1072,7 @@ export function createKit(cfg: EngineConfig) {
      * @returns The rows, oldest first.
      */
     session(on: On) {
-      const rows: unknown[] = [];
+      const rows: Array<unknown> = [];
 
       on("session.append", (_$, e, next) => {
         if (next.origin.plugin !== "engine") {

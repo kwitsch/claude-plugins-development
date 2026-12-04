@@ -37,9 +37,9 @@ function fakeEngine(fs: Engine["fs"]): Engine {
  * @returns The hook, called with the fake engine, the input and a `next` carrying the abort signal.
  */
 function toolCallHook() {
-  const hooks = new Map<string, (...args: unknown[]) => Promise<unknown>>();
+  const hooks = new Map<string, (...args: Array<unknown>) => Promise<unknown>>();
 
-  register(((event: string, hook: (...args: unknown[]) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
+  register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
 
   return (...args: [Engine, Record<string, unknown>, AbortSignal]) => hooks.get("tool.call")?.(args[0], args[1], Object.assign(async () => ({}), { signal: args[2] }));
 }
@@ -83,7 +83,7 @@ it("an abandoned check-file call answers a refusal", async () => {
 it("without a numeric stat size nothing is read and the call is refused", async () => {
   const live = new AbortController().signal;
   // The engine may omit size (or answer a non-number) at runtime; the typed fake reaches that only through unknown.
-  const stats = [async () => ({ kind: "file" }), async () => ({ kind: "file", size: "9" })] as unknown as Engine["fs"]["stat"][];
+  const stats = [async () => ({ kind: "file" }), async () => ({ kind: "file", size: "9" })] as unknown as Array<Engine["fs"]["stat"]>;
 
   for (const stat of stats) {
     const read = vi.fn(async () => "x");

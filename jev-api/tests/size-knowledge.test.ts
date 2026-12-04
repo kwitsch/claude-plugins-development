@@ -9,7 +9,7 @@ const fresh = (): Knowledge => ({ density: 3, persisted: Number.NaN, samples: 0,
 
 /** A fake `$` whose first store.get fails as `mode` says (a sync throw or an async rejection), later reads answer `stored`. */
 function fakeEngine(mode: "throw" | "reject", stored: unknown) {
-  const gets: string[] = [];
+  const gets: Array<string> = [];
   let first = true;
 
   const $ = {

@@ -21,8 +21,8 @@ const fresh = (): RegState => ({ names: new Set<string>(), registered: false, pe
 
 /** A fake `$`: `register` answers each `$.tool.register`, log lines and `$.clock.after` timers are recorded. */
 function fake(register: () => Promise<unknown>) {
-  const logs: string[] = [];
-  const timers: { ms: number; fn: () => unknown; cancelled: boolean }[] = [];
+  const logs: Array<string> = [];
+  const timers: Array<{ ms: number; fn: () => unknown; cancelled: boolean }> = [];
   let registrations = 0;
 
   const $ = {

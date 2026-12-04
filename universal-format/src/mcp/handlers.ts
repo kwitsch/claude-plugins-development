@@ -97,7 +97,7 @@ function findGitRoot(fileDir: string, home: string): string {
 }
 
 /** The config file names of dprint, a copy of `CONFIG_NAMES` in `dprint/src/skills/dprint/config-names.ts` (`tests/dprint-gate.test.ts` compares them). */
-export const DPRINT_CONFIG_NAMES: readonly string[] = ["dprint.json", "dprint.jsonc", ".dprint.json", ".dprint.jsonc", ".config/dprint.json", ".config/dprint.jsonc"];
+export const DPRINT_CONFIG_NAMES: ReadonlyArray<string> = ["dprint.json", "dprint.jsonc", ".dprint.json", ".dprint.jsonc", ".config/dprint.json", ".config/dprint.jsonc"];
 
 /**
  * Whether dprint's own config search from `cwd` finds a config: upward, ending after a directory that holds a `.git`
@@ -426,7 +426,7 @@ function refreshLandedConfigWrites(): void {
  * @param signal - Aborts the run when the client cancelled the call.
  * @returns The tool's stdout when its exit code is one of `okExit` and stdout is not empty; else null (spawn error, timeout, crash, abort).
  */
-function runStdinFormatter(tool: FormatTool, argv: string[], cwd: string, src: string, signal?: AbortSignal): Promise<string | null> {
+function runStdinFormatter(tool: FormatTool, argv: Array<string>, cwd: string, src: string, signal?: AbortSignal): Promise<string | null> {
   return new Promise((resolve) => {
     if (signal?.aborted) {
       return resolve(null);

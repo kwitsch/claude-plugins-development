@@ -36,8 +36,8 @@ export type Item = {
  * @param messages - The transcript being compacted.
  * @returns The items.
  */
-export function compactItems(messages: readonly SessionMessage[]): Item[] {
-  const items: Item[] = [];
+export function compactItems(messages: ReadonlyArray<SessionMessage>): Array<Item> {
+  const items: Array<Item> = [];
 
   for (const m of messages) {
     if (m.role !== "assistant") {
@@ -61,7 +61,7 @@ export function compactItems(messages: readonly SessionMessage[]): Item[] {
  * @param scores - Jev's score per item (`undefined` when unanswered).
  * @returns The instructions, or `undefined` when nothing stands out.
  */
-export function compactInstructions(items: readonly Item[], scores: readonly (number | undefined)[]): string | undefined {
+export function compactInstructions(items: ReadonlyArray<Item>, scores: ReadonlyArray<number | undefined>): string | undefined {
   const keep = items.filter((_, i) => (scores[i] ?? 0) >= 2.2).map((i) => i.label);
   const drop = items.filter((_, i) => scores[i] !== undefined && scores[i] < 0.8).map((i) => i.label);
 
@@ -123,7 +123,7 @@ Reply with the summary only.`;
  * @param tailChars - Characters kept of a tool input or result in the last {@link COMPACT_TAIL} messages.
  * @returns The text.
  */
-export function compactTranscript(messages: readonly SessionMessage[], toolChars = 2000, tailChars = 20_000): string {
+export function compactTranscript(messages: ReadonlyArray<SessionMessage>, toolChars = 2000, tailChars = 20_000): string {
   const tailFrom = messages.length - COMPACT_TAIL;
   const carried = new Set(messages.flatMap((m) => (m.toolResults ?? []).map((r) => r.tool_use_id)));
 
@@ -158,7 +158,7 @@ export function compactTranscript(messages: readonly SessionMessage[], toolChars
  * @param messages - The transcript.
  * @returns The text, or `undefined` when even the short form is too long.
  */
-export function haikuTranscript(messages: readonly SessionMessage[]): string | undefined {
+export function haikuTranscript(messages: ReadonlyArray<SessionMessage>): string | undefined {
   let t = compactTranscript(messages);
 
   if (t.length > COMPACT_MAX_CHARS) {

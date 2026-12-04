@@ -8,7 +8,7 @@ import type { Msg, On, Runner, SetupOpts } from "./kit.js";
 const OPTIONS = { takeOnlyForBypass: false };
 
 /** One turn step: the messages, what Jev was asked, and the next-action question's criteria keys when it was asked. */
-async function ask($: Runner, on: On, messages: Msg[], extra: Partial<SetupOpts> = {}) {
+async function ask($: Runner, on: On, messages: Array<Msg>, extra: Partial<SetupOpts> = {}) {
   const { sent } = setup(on, { messages, jev: () => undefined, ...extra });
 
   claudeBeneath(on, []);
@@ -21,13 +21,13 @@ async function ask($: Runner, on: On, messages: Msg[], extra: Partial<SetupOpts>
 }
 
 /** The request the questions carried (every question's state holds it). */
-const requestOf = (sent: { state: string }[]) => (sent.length ? (JSON.parse(sent[0].state) as { request: string }).request : undefined);
+const requestOf = (sent: Array<{ state: string }>) => (sent.length ? (JSON.parse(sent[0].state) as { request: string }).request : undefined);
 /** The criteria of a question as a map from option to description (empty when it has none). */
 const criteriaOf = (q: { criteria?: unknown } | undefined): Record<string, string> => (q?.criteria ?? {}) as Record<string, string>;
 /** The read candidates among the keys. */
-const reads = (keys: string[]) => keys.filter((k) => k.startsWith("read "));
+const reads = (keys: Array<string>) => keys.filter((k) => k.startsWith("read "));
 /** The search candidates among the keys. */
-const searches = (keys: string[]) => keys.filter((k) => k.startsWith("run grep"));
+const searches = (keys: Array<string>) => keys.filter((k) => k.startsWith("run grep"));
 const user1 = (text: string) => [user(text)];
 
 test("quoted terms become searches, file names do not", { options: OPTIONS }, async ($, on) => {
@@ -206,7 +206,7 @@ const SKILLS = [
 ];
 
 /** The skill candidates among the keys. */
-const skills = (keys: string[]) => keys.filter((k) => k.startsWith("skill "));
+const skills = (keys: Array<string>) => keys.filter((k) => k.startsWith("skill "));
 
 test("a skill listed under two names is offered once, unprefixed", { options: OPTIONS }, async ($, on) => {
   on("command.list", () => ({ value: SKILLS }));
@@ -316,11 +316,11 @@ test("a path named in an earlier step stays offered until it is read, and a new 
 // older rows stay unserialized.
 test("a summary of the recent steps keeps only the last 8 entries", { options: OPTIONS }, async ($, on) => {
   const row = (n: number, input: Record<string, unknown> = { n }): Msg => ({ role: "assistant", text: `t${n}`, toolUses: [{ tool_use_id: `c${n}`, tool: "Read", input, text: `r${n}` }] });
-  const messages: Msg[] = [user("fix the bug"), row(0), row(1), ...Array.from({ length: 5 }, (_, i) => row(i + 2))];
+  const messages: Array<Msg> = [user("fix the bug"), row(0), row(1), ...Array.from({ length: 5 }, (_, i) => row(i + 2))];
 
   const { sent } = await ask($, on, messages);
 
-  const recent = (JSON.parse(sent[0].state) as { recent: unknown[] }).recent;
+  const recent = (JSON.parse(sent[0].state) as { recent: Array<unknown> }).recent;
 
   expect(recent.length).toBe(8);
   expect(recent[0]).toEqual({ assistant: "t3" });
@@ -345,13 +345,13 @@ test("the summary keeps the caps: inputs 300 and results 400 characters, errors 
   // 4 + 2 + 4 entries from the end: the loop overshoots 8, only the slice trims it.
   const { sent } = await ask($, on, [user("fix the bug"), wide(0), small, wide(1)]);
 
-  const recent = (JSON.parse(sent[0].state) as { recent: { tool?: string; input?: string; result?: string; isError?: true }[] }).recent;
+  const recent = (JSON.parse(sent[0].state) as { recent: Array<{ tool?: string; input?: string; result?: string; isError?: true }> }).recent;
 
   expect(recent.length).toBe(8);
   expect(recent[0]).toMatchObject({ tool: "Bash" });
 
   const note = (s: string) => /… \[\d+ more chars\]$/.exec(s)?.[0].length ?? 0;
-  const tools = recent.filter((e) => "tool" in e) as { input: string; result?: string; isError?: true }[];
+  const tools = recent.filter((e) => "tool" in e) as Array<{ input: string; result?: string; isError?: true }>;
 
   for (const e of tools.filter((t) => t.input.length > 2)) {
     expect(note(e.input) > 0).toBe(true);
@@ -364,7 +364,7 @@ test("the summary keeps the caps: inputs 300 and results 400 characters, errors 
 });
 
 /** The project script candidates among the keys (`run npm …`). */
-const scripts = (keys: string[]) => keys.filter((k) => k.startsWith("run npm")).sort();
+const scripts = (keys: Array<string>) => keys.filter((k) => k.startsWith("run npm")).sort();
 
 test("only safe project scripts are offered: no fixers, watchers or dev servers", { options: OPTIONS }, async ($, on) => {
   const names = ["lint:fix", "lint:write", "lint:prettier:fix", "test:update", "test:u", "test:update-snapshots", "test:watch", "test:dev", "test:watchAll", "lint:autofix", "lint:fixAll", "lint:eslint_fix", "test:e2e:ui", "test:UI", "test:open", "test:debug", "test:updateSnapshot", "lint:CSSFix", "test:E2EWatch"];
@@ -400,7 +400,7 @@ test("a script's description cuts its command at 79 characters and never leaves 
 
 test("a Bash call just made is not offered again, even with a trailing space in it", { options: OPTIONS }, async ($, on) => {
   const packageJson = { scripts: { test: "node --test", build: "tsc" } };
-  const messages: Msg[] = [user("run the project checks"), { role: "assistant", text: "", toolUses: [{ tool_use_id: "b1", tool: "Bash", input: { command: "npm test " }, text: "ok" }] }];
+  const messages: Array<Msg> = [user("run the project checks"), { role: "assistant", text: "", toolUses: [{ tool_use_id: "b1", tool: "Bash", input: { command: "npm test " }, text: "ok" }] }];
 
   const { keys } = await ask($, on, messages, { packageJson });
 
@@ -409,7 +409,7 @@ test("a Bash call just made is not offered again, even with a trailing space in 
 
 test("a call that differs in its argument is still offered", { options: OPTIONS }, async ($, on) => {
   const packageJson = { scripts: { test: "node --test" } };
-  const messages: Msg[] = [user("run the project checks"), { role: "assistant", text: "", toolUses: [{ tool_use_id: "b2", tool: "Bash", input: { command: "npm run build" }, text: "ok" }] }];
+  const messages: Array<Msg> = [user("run the project checks"), { role: "assistant", text: "", toolUses: [{ tool_use_id: "b2", tool: "Bash", input: { command: "npm run build" }, text: "ok" }] }];
 
   const { keys } = await ask($, on, messages, { packageJson });
 
@@ -419,7 +419,7 @@ test("a call that differs in its argument is still offered", { options: OPTIONS 
 test("a related skill the last call did not invoke is still offered", { options: OPTIONS }, async ($, on) => {
   on("command.list", () => ({ value: [{ name: "pdf", description: "Use this skill whenever the user wants to do anything with PDF files", source: "user" }] }));
 
-  const messages: Msg[] = [user("merge these two pdfs"), { role: "assistant", text: "", toolUses: [{ tool_use_id: "s2", tool: "Skill", input: { skill: "docx" }, text: "ok" }] }];
+  const messages: Array<Msg> = [user("merge these two pdfs"), { role: "assistant", text: "", toolUses: [{ tool_use_id: "s2", tool: "Skill", input: { skill: "docx" }, text: "ok" }] }];
 
   const { keys } = await ask($, on, messages);
 
@@ -429,7 +429,7 @@ test("a related skill the last call did not invoke is still offered", { options:
 test("the same skill as the last call is not offered again", { options: OPTIONS }, async ($, on) => {
   on("command.list", () => ({ value: [{ name: "pdf", description: "Use this skill whenever the user wants to do anything with PDF files", source: "user" }] }));
 
-  const messages: Msg[] = [user("merge these two pdfs"), { role: "assistant", text: "", toolUses: [{ tool_use_id: "s3", tool: "Skill", input: { skill: "pdf" }, text: "ok" }] }];
+  const messages: Array<Msg> = [user("merge these two pdfs"), { role: "assistant", text: "", toolUses: [{ tool_use_id: "s3", tool: "Skill", input: { skill: "pdf" }, text: "ok" }] }];
 
   const { keys } = await ask($, on, messages);
 
@@ -609,7 +609,7 @@ test("a tool search for another tool does not hide the related one", { options: 
 });
 
 test("a never-settling fs.stat does not hold the step: it goes to Claude after 4000 ms", { options: OPTIONS }, async ($, on) => {
-  const seen: unknown[] = [];
+  const seen: Array<unknown> = [];
   const { clock, statted } = setup(on, { messages: user1("look at src/app.ts"), jev: () => undefined, statHangs: true });
 
   claudeBeneath(on, seen);
