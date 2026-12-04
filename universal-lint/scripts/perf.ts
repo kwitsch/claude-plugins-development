@@ -70,7 +70,7 @@ interface Server {
    * @param tool - Tool name.
    * @param args - Tool arguments.
    */
-  call(tool: string, args: object): Promise<Answer>;
+  call(tool: string, args: Record<string, unknown>): Promise<Answer>;
   /** Close stdin and wait for the process to exit (killed after `RUN_TIMEOUT_MS`). */
   close(): Promise<void>;
 }
@@ -93,7 +93,7 @@ function git(cwd: string, ...args: Array<string>): void {
  * @param payload - The row's payload, or null for the floor.
  * @returns The tool name, or null when the row spawns a process.
  */
-function toolOf(payload: object | null): Case["tool"] {
+function toolOf(payload: Record<string, unknown> | null): Case["tool"] {
   if (payload === null) {
     return null;
   }
@@ -366,7 +366,7 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
    * @param args - The tool arguments.
    * @returns The answer.
    */
-  const call = (tool: string, args: object): Promise<Answer> => {
+  const call = (tool: string, args: Record<string, unknown>): Promise<Answer> => {
     if (gone) {
       return Promise.reject(gone);
     }

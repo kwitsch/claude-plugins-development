@@ -30,7 +30,6 @@ const debt = {
   "landmines/no-conditional-expect": "off", // 17
   "landmines/no-silent-catch": "off", // 15
   "vitest/no-conditional-expect": "off", // 12
-  "quality/no-object-parameters": "off", // 11
   "landmines/no-cold-import-in-test": "off", // 11
   "vitest/valid-title": "off", // 10
   "landmines/package-scripts": "off", // 9

@@ -47,7 +47,7 @@ function start() {
   };
 
   return {
-    send: (msg: object) => child.stdin.write(JSON.stringify(msg) + "\n"),
+    send: (msg: Record<string, unknown>) => child.stdin.write(JSON.stringify(msg) + "\n"),
     raw: (text: string) => child.stdin.write(text + "\n"),
     answer: async (id: number): Promise<Msg> => {
       await until(() => answers.some((a) => a.id === id), `answer ${id}`);
