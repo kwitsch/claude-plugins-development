@@ -94,8 +94,8 @@ type Engine = {
   };
 };
 
-/** Continues the hook chain with an event. */
-type Next<E, R> = (e: E) => Promise<R>;
+/** Continues the hook chain with an event; `origin` names the plugin whose call raised the event (typed structurally, as the engine passes it). */
+type Next<E, R> = ((e: E) => Promise<R>) & { readonly origin?: { readonly plugin: string } };
 
 /** A function hook taking event `E` and resolving `R`. */
 type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
@@ -236,6 +236,37 @@ function pauseAfterTimeout(startedAt: number, budgetMs: number, error: string) {
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 const clipped = (r: JevResult): JevResult => (r.ok ? r : { ok: false, error: clip(r.error, MAX_ERROR) });
 
+type ReadResult = { ok: true; text: string } | { ok: false; error: string };
+
+function resultParts(r: ToolResult) {
+  if (typeof r.text === "string" && r.text !== "") {
+    return r.text;
+  }
+
+  if (typeof r.result === "string") {
+    return r.result;
+  }
+
+  const parts: ReadonlyArray<unknown> = Array.isArray(r.result) ? r.result : [];
+
+  return parts.map((p) => (isRecord(p) && p["type"] === "text" && typeof p["text"] === "string" ? p["text"] : "")).join("");
+}
+
+// oxlint-disable-next-line landmines/no-explicit-return-types -- the declared union is what lets askJev narrow read.text after read.ok
+function resultText(r: ToolResult): ReadResult {
+  if (r.deny !== undefined) {
+    return { ok: false, error: asText(r.deny) };
+  }
+
+  const text = resultParts(r);
+
+  if (r.isError === true) {
+    return { ok: false, error: text === "" ? "request: no result" : text };
+  }
+
+  return text === "" ? { ok: false, error: "request: no result" } : { ok: true, text };
+}
+
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 async function askJev($: Engine, state: unknown, questions: Record<string, Question>, slow = false): Promise<JevResult> {
   const startedAt = await $.clock.now().catch(() => Date.now());
@@ -260,20 +291,16 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
 
   // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   const call = (async (): Promise<Record<string, Answer>> => {
-    const r = await $.tool.call({ tool: JEV_REQUEST, state: JSON.stringify(state), questions: entries.map(([, q]) => q), timeout: apiTimeoutS });
+    const read = resultText(await $.tool.call({ tool: JEV_REQUEST, state: JSON.stringify(state), questions: entries.map(([, q]) => q), timeout: apiTimeoutS }));
 
-    if (r.deny !== undefined) {
-      throw new Error(asText(r.deny));
-    }
-
-    if (r.isError === true || typeof r.result !== "string") {
-      throw new Error(`request: ${r.result === undefined ? "no result" : typeof r.result === "string" ? r.result : JSON.stringify(r.result)}`);
+    if (!read.ok) {
+      throw new Error(read.error);
     }
 
     let list: unknown;
 
     try {
-      list = JSON.parse(r.result);
+      list = JSON.parse(read.text);
     } catch {
       throw new Error("request: result is not JSON");
     }
@@ -339,6 +366,8 @@ let jevTools: Promise<Array<string>> | undefined;
 let toolListing: Promise<Array<ToolInfo>> | undefined;
 let skillList: Promise<Array<CommandInfo>> | undefined;
 let haikuPath: Promise<boolean> | undefined;
+let jevMissingAt: number | undefined;
+const JEV_MISSING_TTL_MS = 5000;
 let readBetweenTurns = false;
 
 function dropTurnReads() {
@@ -351,6 +380,8 @@ function dropTurnReads() {
   skillList = undefined;
 
   haikuPath = undefined;
+
+  jevMissingAt = undefined;
 }
 
 let jevState: string | undefined;
@@ -489,21 +520,51 @@ async function withJevRanking($: Engine, e: CompactEvent) {
   return added ? { ...e, instructions: e.instructions ? `${e.instructions}\n\n${added}` : added } : e;
 }
 
-function jevMissing($: Engine) {
+async function jevMissing($: Engine) {
+  const cached = jevTools;
+
+  if (cached !== undefined && jevMissingAt !== undefined) {
+    const now = await $.clock.now().catch(() => Date.now());
+
+    if (jevTools === cached && jevMissingAt !== undefined && now - jevMissingAt >= JEV_MISSING_TTL_MS) {
+      jevTools = undefined;
+
+      toolListing = undefined;
+
+      jevMissingAt = undefined;
+    }
+  }
+
   if (!jevTools && !turnRunning) {
     readBetweenTurns = true;
   }
 
-  return (jevTools ??= (toolListing = $.tool.list())
+  if (jevTools) {
+    return jevTools;
+  }
+
+  const listedAt = $.clock.now().catch(() => Date.now());
+
+  const listing: Promise<Array<string>> = (toolListing = $.tool.list())
     .then((t) => missingJevTools(t.map((x) => x.name)))
     .catch(() => [...JEV_TOOLS])
-    .then((missing) => {
+    .then(async (missing) => {
+      const at = missing.length ? await listedAt : undefined;
+
+      if (jevTools === listing) {
+        jevMissingAt = at;
+      }
+
       if (jevState !== undefined) {
         jevApply($, missing);
       }
 
       return missing;
-    }));
+    });
+
+  jevTools = listing;
+
+  return listing;
 }
 
 function jevApply($: Engine, missing: Array<string>) {
@@ -1451,6 +1512,10 @@ export const register = (on: On, options: Options) => {
     }
 
     const base = await next(e);
+
+    if (e.tool === JEV_REQUEST && next.origin?.plugin === "jevfort" && !settled(base)) {
+      return { ...base, decision: "allow", reason: "jevfort: its own jev-api request" };
+    }
 
     if (e.tool_use_id && ownCalls.has(e.tool_use_id)) {
       if (settled(base) || e.tool === "Read") {

@@ -3,8 +3,8 @@ export interface Dict {
   [key: string]: unknown;
 }
 
-/** The prefix of every jev-api tool name (equals `JEV_TOOL_PREFIX` of src/hooks/jev/tools.ts; test/pure.test.ts fails on drift of the source). */
-export const TOOL_PREFIX = "mcp__jev-api__";
+/** The prefix of every jev-api tool name: the bundled MCP server's (equals `JEV_TOOL_PREFIX` of src/hooks/jev/tools.ts; src/hooks/pure.test.ts fails on drift of the source). */
+export const TOOL_PREFIX = "mcp__plugin_jev-api_jev__";
 
 /** jev-api's request tool, the name jevfort asks Jev through (equals `JEV_REQUEST` of src/hooks/jev/tools.ts; test/pure.test.ts fails on drift of the source). */
 export const REQUEST_TOOL = TOOL_PREFIX + "request";

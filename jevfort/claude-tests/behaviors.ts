@@ -1,7 +1,7 @@
-import { REQUEST_TOOL } from "./world.js";
-import type { Dict } from "./world.js";
 import { drain, step } from "./turns.js";
 import type { On, Runner } from "./types.js";
+import { REQUEST_TOOL } from "./world.js";
+import type { Dict } from "./world.js";
 
 /** A hook function, taken from the kit's own types. */
 type Hook = Parameters<On>[2];
