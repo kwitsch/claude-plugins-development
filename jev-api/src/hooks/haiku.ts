@@ -240,6 +240,7 @@ export async function askHaiku($: Engine, state: string, questions: Array<Questi
   try {
     const reply = $.model.complete({ model: HAIKU_MODEL, system: HAIKU_SYSTEM, prompt, maxTokens: haikuTokens(questions), timeoutMs }, { signal });
 
+    // oxlint-disable-next-line landmines/no-silent-catch -- late rejection of an already answered call: only keep it from going unhandled
     reply.catch(() => undefined); // a late rejection after an abort must not go unhandled
 
     const aborted = new Promise<"aborted">((resolve) => {

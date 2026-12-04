@@ -205,6 +205,7 @@ export function learn($: Engine, k: Knowledge, chars: number, tokens: unknown): 
 
   try {
     // not awaited: a statistic must not hold an answer; a failing store only loses it
+    // oxlint-disable-next-line landmines/no-silent-catch -- best-effort persistence: a failing store never fails a call
     void Promise.resolve($.store.set(DENSITY_KEY, { v: k.density, n: k.samples })).catch(() => undefined);
   } catch {
     // best effort

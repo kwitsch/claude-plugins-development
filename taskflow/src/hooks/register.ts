@@ -209,6 +209,7 @@ async function ensureTool($: Engine, st: RegState, spec: ToolSpec, ms: number): 
 
           st.logged = true;
 
+          // oxlint-disable-next-line landmines/no-silent-catch -- a failed log line must not fail the hook
           void Promise.resolve($.ui.log(`registering ${spec.name} failed: ${error instanceof Error ? error.message : String(error)}`)).catch(() => undefined);
         })
         .finally(() => {

@@ -341,6 +341,7 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
   })();
 
   // A call abandoned at the timeout must not raise an unhandled rejection.
+  // oxlint-disable-next-line landmines/no-silent-catch -- late rejection of an already answered call: only keep it from going unhandled
   call.catch(() => undefined);
 
   const timer = deadline($, budgetMs);
@@ -1375,6 +1376,7 @@ export const register = (on: On, options: Options): void => {
     // The cache tick's timer lives here: one started inside a request ends with it.
     cacheTimer?.cancel();
 
+    // oxlint-disable-next-line landmines/no-silent-catch -- fail open: this background step is best effort
     cacheTimer = $.clock.every(CACHE_TICK_MS, () => void cacheTick($, autoCompactPercent).catch(() => undefined));
 
     // After `next(e)`: jev-api registers its tools in its own session.start, which may run beneath this hook.
@@ -1632,6 +1634,7 @@ export const register = (on: On, options: Options): void => {
       // A hung engine read (a stalled file system) must not hold the step: past TIMEOUT_MS it goes on without candidates.
       const build = buildCandidates($, ctx.request, ctx.steps, calls, e.index, turn.cache);
 
+      // oxlint-disable-next-line landmines/no-silent-catch -- late rejection of an already answered call: only keep it from going unhandled
       build.catch(() => undefined);
 
       const timer = deadline($, TIMEOUT_MS);

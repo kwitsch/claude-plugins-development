@@ -132,6 +132,7 @@ function fetchViaEngine($: Engine, timeoutMs: number, signal: AbortSignal): DoFe
     try {
       const request = $.http.fetch(url, init);
 
+      // oxlint-disable-next-line landmines/no-silent-catch -- late rejection of an already answered call: only keep it from going unhandled
       request.catch(() => undefined); // a late rejection after the timeout or an abort won must not go unhandled
 
       // The engine does not stop a hook's request when its dispatch is abandoned: answer at once instead of lingering.
@@ -184,6 +185,7 @@ function logOutage($: Engine, link: Link, reason: string): void {
 
   try {
     // not awaited: a log call that never settles must not hold a request
+    // oxlint-disable-next-line landmines/no-silent-catch -- a failed log line must not fail the hook
     void Promise.resolve($.ui.log(`jev-api: HTTP server not available, using $.http.fetch: ${reason}`)).catch(() => undefined);
   } catch {
     // best effort
@@ -232,6 +234,7 @@ async function ensureServer($: Engine, link: Link): Promise<string | undefined> 
 
       started = true;
 
+      // oxlint-disable-next-line landmines/no-silent-catch -- late rejection of an already answered call: only keep it from going unhandled
       connect.catch(() => undefined); // a late rejection after the wait must not go unhandled
 
       const late = new Promise<undefined>((resolve) => {
@@ -327,6 +330,7 @@ async function callServer($: Engine, server: string, callId: string, state: stri
   /** Tells the server to abort this request; called at most once, by whichever of the guard and the abandonment wins the race. The answer is not awaited and its failure does not matter. */
   const cancel = (): void => {
     try {
+      // oxlint-disable-next-line landmines/no-silent-catch -- fire-and-forget cancel: nothing to do when it fails
       void Promise.resolve($.mcp.call(server, "cancel", { callId })).catch(() => undefined);
     } catch {
       // best effort

@@ -70,6 +70,7 @@ export async function registerOne($: Engine, st: RegState): Promise<void> {
     if (n === 1) {
       try {
         // not awaited: a log call that never settles must not keep the tool pending (and so never retried)
+        // oxlint-disable-next-line landmines/no-silent-catch -- a failed log line must not fail the hook
         void Promise.resolve($.ui.log(`registering ${TOOL} failed: ${message(error)}`)).catch(() => undefined);
       } catch {
         // best effort: this function never rejects

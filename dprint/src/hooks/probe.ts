@@ -314,6 +314,7 @@ export async function afterSessionCwd($: Engine, st: NoticeState, e: unknown, ne
   const r = await next(e);
 
   // resultingCwd is async, so even a synchronous engine throw inside it lands in .catch
+  // oxlint-disable-next-line landmines/no-silent-catch -- fail open: this background step is best effort
   void resultingCwd($, e, r).then((dir) => warnIfNoDprint($, st, dir)).catch(() => {});
 
   return r;
@@ -334,6 +335,7 @@ export async function afterBash($: Engine, st: NoticeState, e: unknown, next: Ne
 
   // after a successful probe no check can toast: skip even the session.cwd call on every Bash call
   if (!st.dprintRuns) {
+    // oxlint-disable-next-line landmines/no-silent-catch -- fail open: this background step is best effort
     void resultingCwd($, e, r).then((dir) => (dir === st.lastDir ? undefined : warnIfNoDprint($, st, dir))).catch(() => {});
   }
 

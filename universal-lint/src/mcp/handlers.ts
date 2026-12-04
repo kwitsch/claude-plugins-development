@@ -250,6 +250,7 @@ export function createHandlers() {
     if (inline()) {
       deliver(owner, await run(fn, signal));
     } else {
+      // oxlint-disable-next-line landmines/no-silent-catch -- fail open: this background step is best effort
       void run(fn).then((t) => deliver(owner, t), () => {});
     }
   }
