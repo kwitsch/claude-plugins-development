@@ -47,7 +47,7 @@ function toolCallHook() {
 it("an abandoned get-environment call answers a refusal and caches nothing: the next call probes again", async () => {
   const call = toolCallHook();
   const exists = vi.fn(async () => false);
-  const $ = fakeEngine({ exists, read: async () => "", stat: async () => Promise.reject(new Error("ENOENT")) });
+  const $ = fakeEngine({ exists, read: async () => "", stat: async () => { throw new Error("ENOENT"); } });
   const ctl = new AbortController();
 
   ctl.abort();
