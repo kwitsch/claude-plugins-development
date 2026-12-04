@@ -367,7 +367,7 @@ function applyProposals(
         fail(`Malformed .lsp.json: existing "${p.server}" entry is not a server config object`);
       }
 
-      if (block.extensionToLanguage != null && typeof block.extensionToLanguage !== "object") {
+      if (block.extensionToLanguage !== undefined && typeof block.extensionToLanguage !== "object") {
         fail(`Malformed .lsp.json: existing "${p.server}.extensionToLanguage" is not an object`);
       }
 

@@ -204,7 +204,7 @@ function stylelintConfigVisible(dir: string): string | null {
     }
 
     try {
-      if ((JSON.parse(readFileSync(join(d, "package.json"), "utf8")) as { stylelint?: unknown } | null)?.stylelint != null) {
+      if (((JSON.parse(readFileSync(join(d, "package.json"), "utf8")) as { stylelint?: unknown } | null)?.stylelint ?? null) !== null) {
         return join(d, "package.json");
       }
     } catch { /* no package.json or invalid: no key */ }

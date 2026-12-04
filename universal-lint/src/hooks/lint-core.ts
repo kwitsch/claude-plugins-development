@@ -1577,7 +1577,7 @@ function hasStylelintConfig(fileDir: string, cwd: string): boolean {
     const pkg = path.join(dir, "package.json");
 
     try {
-      return (JSON.parse(readFileSync(pkg, "utf8")) as { stylelint?: unknown } | null)?.stylelint != null;
+      return ((JSON.parse(readFileSync(pkg, "utf8")) as { stylelint?: unknown } | null)?.stylelint ?? null) !== null;
     } catch {
       return true; // unreadable or invalid: run stylelint and let classifyExit decide
     }

@@ -40,7 +40,6 @@ const debt = {
   "quality/no-array-filter-map": "off", // 8
   "typescript/no-non-null-assertion": "off", // 7
   "landmines/max-file-lines": "off", // 6
-  "eqeqeq": "off", // 4
   "typescript/use-unknown-in-catch-callback-variable": "off", // 4
   "react-hooks/rules-of-hooks": "off", // 3
   "no-useless-assignment": "off", // 3
