@@ -1,6 +1,3 @@
-// What the fake world of graphmind-helper answers, shared by tests/support/kit.ts (vitest plugin) and
-// register.test.ts (`claude plugin test`). No imports: `claude plugin test` runs it from a temp copy without node_modules.
-
 /** The graphmind binary of the default world (`~/.local/bin` of `/home/u`). */
 export const BIN = "/home/u/.local/bin/graphmind";
 

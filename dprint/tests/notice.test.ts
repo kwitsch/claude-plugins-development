@@ -1,6 +1,3 @@
-// Unit tests of the notice module (src/hooks/register.ts, probe.ts) that need no engine: the registration list, the drift
-// checks of the constants copied from the skill scripts and the built-file check. The behaviour tests are
-// claude-tests/notice.test.ts.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";

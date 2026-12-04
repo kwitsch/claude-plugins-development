@@ -1,12 +1,8 @@
-// Live smoke test (opt-in, vitest only: it needs the shell's environment and the network): runs the mod on src/ against the
-// System One server named by JEV_URL; skipped without it. Nothing is hardcoded: the URL, key and model come only from the
-// environment.
 import { describe, expect, mock, test } from "claude-code/testing";
 import { call, QUESTION, START, TOOL } from "../claude-tests/kit.js";
 import type { On } from "../claude-tests/kit.js";
 
 describe.skipIf(!process.env.JEV_URL)("live JEV System One (JEV_URL)", () => {
-  /** Forwards the module's http.fetch to the real global fetch; the mock clock is never advanced (no timeout race). */
   function live(on: On) {
     mock.env(on, { JEV_URL: process.env.JEV_URL ?? "", TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY ?? "", TYPESAFE_DEFAULT_MODEL: process.env.TYPESAFE_DEFAULT_MODEL ?? "" });
 
@@ -38,7 +34,6 @@ describe.skipIf(!process.env.JEV_URL)("live JEV System One (JEV_URL)", () => {
     expect(typeof noul.noul).toBe("number");
     expect((noul.noul as number) >= 0 && (noul.noul as number) <= 1).toBe(true);
     expect(["greeting", "question"]).toContain(choice.choice);
-    // An expected level: a fraction between the level indexes, so check the range.
     expect(typeof score.score).toBe("number");
     expect((score.score as number) >= 0 && (score.score as number) <= 2).toBe(true);
   });

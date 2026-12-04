@@ -1,4 +1,3 @@
-// Unit tests of jev-api's tool registration data (src/hooks/tools.ts): the schema names what the validator enforces.
 import { describe, expect, it } from "vitest";
 import { parseInput } from "../src/hooks/input.ts";
 import { MAX_LEVELS, MAX_OPTIONS, MIN_LEVELS, SPEC } from "../src/hooks/tools.ts";

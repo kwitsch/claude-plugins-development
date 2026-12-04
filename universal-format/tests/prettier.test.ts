@@ -7,13 +7,6 @@ import { formatInProcess, resolveConfigPlugins } from "../src/mcp/prettier.ts";
 import { formatPre, tmp } from "./support/plugin.ts";
 import type { HookOut } from "./support/plugin.ts";
 
-// No `maybe`/tier gating any more: prettier is bundled into the artifact, so every test here is
-// unconditional. There is exactly one prettier instance in this process.
-
-// A minimal, deliberately NO-OP prettier plugin package inside the project's own node_modules:
-// enough for require.resolve to find it and for prettier to import it, contributing no
-// languages/parsers/printers. The point of the fixture is resolution (what resolveConfigPlugins
-// fixes), not a visible formatting change.
 function installNoopPrettierPlugin(cwd: string): string {
   const dir = path.join(cwd, "node_modules", "uf-test-plugin");
 
@@ -59,14 +52,6 @@ test("json printWidth override: .prettierrc printWidth honored", async () => {
   assert.ok(out.split("\n").length > 2, "a project printWidth must be honored (array wraps)");
 });
 
-// Config invalidation is event-driven: formatInProcess does not clear prettier's config cache per
-// call (that cost ~9.9 of ~10.6 ms per format). The hook fires BEFORE a Write lands, so a Write of a
-// config file leaves a pending refresh behind, and the first later format that finds the file
-// changed on disk clears the cache -- never earlier, or the pre-write content would be re-cached.
-// Both cases probe `semi` on a .mjs file deliberately: it is a value only prettier's own (cached)
-// config can produce. A json/yaml printWidth probe would be confounded by shouldOverridePrintWidth,
-// which re-reads the filesystem on every call and would react to a new .prettierrc even with the
-// cache untouched.
 test("config cache: a .prettierrc written through the hook takes effect once the write has landed, not before", async () => {
   const cwd = tmp("uf-cache-a-");
   const fp = path.join(cwd, "a.mjs");
@@ -86,15 +71,13 @@ test("config cache: a .prettierrc written through the hook takes effect once the
 
   assert.ok(preContent(notLanded).includes(";"), "while the Write has not landed, the cached (absent) config stays in force");
 
-  writeFileSync(rc, rcContent); // the Write tool lands it
+  writeFileSync(rc, rcContent);
 
   const after = await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: fp, content: "const a = 1;\n" } });
 
   assert.ok(!preContent(after).includes(";"), "the first format after the write landed must see the new .prettierrc");
 });
 
-// An Edit of an existing config file lands too: the pending refresh keys on the file's on-disk stamp
-// (inode, size, mtime), so the edited content is picked up exactly like a fresh Write's.
 test("config cache: an Edit of an existing .prettierrc is picked up once it has landed", async () => {
   const cwd = tmp("uf-cache-edit-");
   const fp = path.join(cwd, "a.mjs");
@@ -111,25 +94,22 @@ test("config cache: an Edit of an existing .prettierrc is picked up once it has 
   // oxlint-disable-next-line landmines/no-fixed-sleep -- the file system stamps whole milliseconds, so real time must pass between the two writes
   await new Promise((r) => {
     setTimeout(r, 5);
-  }); // keep the mtime distinguishable on coarse filesystems
+  });
 
-  writeFileSync(rc, JSON.stringify({ semi: true })); // the Edit tool lands it
+  writeFileSync(rc, JSON.stringify({ semi: true }));
 
   const after = await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: fp, content: "const a = 1\n" } });
 
   assert.ok(preContent(after).includes(";"), "the edited .prettierrc must take effect once it landed");
 });
 
-// The documented trade-off of dropping the per-format clear: a config that appears without ever
-// passing through Write/Edit (a Bash `sed`, an external editor) is NOT picked up. Prettier caches
-// the negative lookup too, so this holds for a newly created config, not only for an edited one.
 test("config cache: a .prettierrc appearing out of band is NOT picked up (documented trade-off)", async () => {
   const cwd = tmp("uf-cache-b-");
   const fp = path.join(cwd, "a.mjs");
 
-  await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: fp, content: "const a = 1\n" } }); // primes the cache
+  await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: fp, content: "const a = 1\n" } });
 
-  writeFileSync(path.join(cwd, ".prettierrc"), JSON.stringify({ semi: false })); // no hook fires
+  writeFileSync(path.join(cwd, ".prettierrc"), JSON.stringify({ semi: false }));
 
   const after = await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: fp, content: "const a = 1\n" } });
 
@@ -143,23 +123,17 @@ test("applyEdit: replace_all, single swap, null on absent and non-unique", () =>
 
   assert.equal(applyEdit("no match", "Q", "Z", false), null);
 
-  assert.equal(applyEdit("a a", "a", "b", false), null); // non-unique
+  assert.equal(applyEdit("a a", "a", "b", false), null);
 
-  assert.equal(applyEdit("nope", "Q", "Z", true), null); // replace_all, absent
+  assert.equal(applyEdit("nope", "Q", "Z", true), null);
 });
 
-// An empty old_string "matches" under both includes() and indexOf(), so without an explicit guard
-// the replace_all branch would splice new_string between every character of the file and hand
-// that whole-file swap back as updatedInput.
 test("applyEdit: empty old_string is rejected on both branches", () => {
   assert.equal(applyEdit("abc", "", "X", false), null);
 
   assert.equal(applyEdit("abc", "", "X", true), null);
 });
 
-// Every swap must satisfy the Edit tool's contract (old_string present exactly once, non-empty,
-// different from new_string) and reproduce the formatted file when applied -- checked through
-// applyEdit, the in-process mirror of that contract.
 function swapOf(current: string, formatted: string): { old_string: string; new_string: string } {
   const swap = shrinkSwap(current, formatted);
 
@@ -199,7 +173,6 @@ test("shrinkSwap: a non-unique run widens line by line until unique, up to the w
 
   assert.deepEqual(swapOf("\na\n", "X\na\n"), { old_string: "\na\n", new_string: "X\na\n" });
 
-  // every line differs -> the swap IS the whole file, exactly what the old whole-file swap sent
   assert.deepEqual(swapOf("a\nb\n", "A\nB\n"), { old_string: "a\nb\n", new_string: "A\nB\n" });
 });
 
@@ -229,11 +202,6 @@ test("format_pre Write: updatedInput.content formatted, no permissionDecision", 
   assert.ok(typeof res.hookSpecificOutput.additionalContext === "string");
 });
 
-// `.prettierignore` is the ONLY ignore source. Deliberate divergence from `prettier --write`,
-// whose CLI filters even an explicitly named file through --ignore-path (default
-// [.gitignore, .prettierignore]): here a .gitignore'd file IS formatted unless .prettierignore
-// lists it too. Do not "restore parity" by re-adding .gitignore -- both directions are pinned
-// below. getFileInfo does not auto-discover ignore files, so the one path is passed explicitly.
 test("format_pre: a .prettierignore'd file is left alone", async () => {
   const cwd = tmp("uf-ign-a-");
 
@@ -258,8 +226,6 @@ test("format_pre: a .gitignore'd file is still formatted (.prettierignore is the
   assert.equal(preContent(res), "{ \"a\": 1 }\n", "a .gitignore must not suppress formatting any more");
 });
 
-// The whole MERGED file is formatted (a fragment cannot be), but the swap handed to the Edit tool
-// covers only the lines that actually change -- applied, it still yields the fully formatted file.
 test("format_pre Edit: swaps only the changed lines of the formatted file, replace_all false", async () => {
   const cwd = tmp("uf-pre-e-");
   const fp = path.join(cwd, "a.json");
@@ -295,10 +261,6 @@ test("format_pre Edit: a one-line file still swaps whole (the run IS the file)",
   assert.equal(res.hookSpecificOutput.updatedInput.new_string, "{ \"a\": 2 }\n");
 });
 
-// The Edit tool matches old_string against LF-normalized content and writes CRLF back to a CRLF
-// file itself, so the swap must never carry a CR (it could not match) and a multi-line old_string
-// typed as the model saw the file (LF) must still reach the formatter. A project that configures
-// `endOfLine: "crlf"` must not turn an already-formatted edit into a whole-file swap either.
 test("format_pre Edit: a CRLF file is swapped in LF space, never with a CR", async () => {
   const cwd = tmp("uf-pre-crlf-");
   const fp = path.join(cwd, "a.json");
@@ -334,9 +296,6 @@ test("format_pre Edit: a CRLF file is swapped in LF space, never with a CR", asy
   assert.deepEqual(await formatPre({ cwd: crlfCwd, tool_name: "Edit", tool_input: { ...clean, file_path: crlfFp } }), {}, "endOfLine crlf: an already-formatted edit stays a plain Edit");
 });
 
-// An edit prettier formats straight back to the pre-edit file has no effect once formatted, so the
-// handler turns it into a no-op Edit (old_string == new_string) with a notice: the file stays
-// formatted instead of the raw, format-only edit landing and waiting for the next write.
 test("format_pre Edit: an edit prettier formats straight back becomes a no-op swap with a notice", async () => {
   const cwd = tmp("uf-pre-e3-");
   const fp = path.join(cwd, "a.json");
@@ -365,8 +324,6 @@ test("format_pre Edit: absent old_string -> {}", async () => {
 
 test("format_pre: CLI language with no formatter on PATH, and an excluded path -> {}", async () => {
   const cwd = tmp("uf-guard-");
-  // An empty PATH: whatever onPath() may already have cached for a Go formatter, the spawn itself
-  // cannot find one, and a spawn error fails open like a missing tool does.
   const originalPath = process.env.PATH;
 
   process.env.PATH = "";
@@ -386,9 +343,6 @@ test("format_pre: CLI language with no formatter on PATH, and an excluded path -
   assert.deepEqual(nm, {});
 });
 
-// A bundled prettier resolves a config's `plugins:` specifiers against the SERVER process's cwd,
-// not the session's: from a foreign cwd format() throws `Cannot find package '<pp>' imported from
-// <procCwd>/noop.js`, which the handler's catch would turn into a silent "no formatting at all".
 test("resolveConfigPlugins: bare specifiers resolve against cwd; absolute paths and non-strings pass through", () => {
   const cwd = tmp("uf-pp-");
   const entry = installNoopPrettierPlugin(cwd);
@@ -425,10 +379,6 @@ test("format_pre: a .prettierrc naming an unresolvable plugin yields {} rather t
   assert.deepEqual(res, {});
 });
 
-// `contains` (inside resolveBase) is path.relative-based on purpose. The older
-// `resolved.startsWith(cwd + path.sep)` form rejected EVERY file when cwd carried a trailing
-// separator (or was "/"), i.e. it silently disabled the whole plugin for that session. There is
-// no outside-cwd GATE any more: a sibling directory is anchored at its own project instead.
 test("format_pre anchoring: trailing-separator cwd still formats; a file outside cwd is formatted against its own directory", async () => {
   const cwd = tmp("uf-guard-cwd-");
 
@@ -445,11 +395,6 @@ test("format_pre anchoring: trailing-separator cwd still formats; a file outside
   assert.equal(preContent(outside), "{ \"a\": 1 }\n", "a sibling directory is anchored at itself, not skipped");
 });
 
-// hasRules is derived from file CONTENT, not mere existence: a base with no .prettierignore at
-// all, and one whose .prettierignore holds only blank/# lines, both provably cannot ignore
-// anything, so the ignore round-trip is skipped entirely. Regression anchor for that fast path --
-// the fixture is a .prettierignore on purpose, since a .gitignore is no longer read at all and
-// would make this test pass for the wrong reason.
 test("ignore fast path: no ignore file, and a comments-only .prettierignore, both still format", async () => {
   const empty = tmp("uf-ign-none-");
 
@@ -466,9 +411,6 @@ test("ignore fast path: no ignore file, and a comments-only .prettierignore, bot
   assert.equal(preContent(res), "{ \"a\": 1 }\n");
 });
 
-// The verdict memo must not change any answer: gitignore matching is purely path-based, so a
-// second call for the same path in the same cwd is the cached boolean, and an unseen sibling
-// still goes through prettier.
 test("ignore verdict memo: a repeated ignored path stays ignored, an unseen sibling still formats", async () => {
   const cwd = tmp("uf-ign-memo-");
 
@@ -485,26 +427,19 @@ test("ignore verdict memo: a repeated ignored path stays ignored, an unseen sibl
   assert.equal(preContent(sibling), "{ \"a\": 1 }\n");
 });
 
-// The documented trade-off of caching the ignore state, mirroring the .prettierrc one above: an
-// ignore file that appears without ever passing through Write/Edit (a Bash `sed`, an external
-// editor) is NOT picked up until a hook refreshes it or the server restarts. Fail direction is
-// mild — a newly ignored file gets formatted once more.
 test("ignore cache: a .prettierignore appearing out of band is NOT picked up (documented trade-off)", async () => {
   const cwd = tmp("uf-ign-oob-");
   const fp = path.join(cwd, "late.json");
 
-  await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: fp, content: "{\"a\":1}" } }); // primes the cache
+  await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: fp, content: "{\"a\":1}" } });
 
-  writeFileSync(path.join(cwd, ".prettierignore"), "late.json\n"); // no hook fires
+  writeFileSync(path.join(cwd, ".prettierignore"), "late.json\n");
 
   const after = await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: fp, content: "{\"a\":1}" } });
 
   assert.equal(preContent(after), "{ \"a\": 1 }\n", "still formatted with the pre-write ignore state");
 });
 
-// The update path, mirroring the .prettierrc one above: an ignore file written THROUGH the hook
-// re-reads that base's ignore state (and discards its memoized verdicts) once the write has landed
-// -- the only correct moment, since at PreToolUse the write has not happened yet.
 test("ignore cache: a .prettierignore written through the hook takes effect once the write has landed", async () => {
   const cwd = tmp("uf-ign-post-");
   const fp = path.join(cwd, "late.json");
@@ -521,15 +456,13 @@ test("ignore cache: a .prettierignore written through the hook takes effect once
 
   assert.equal(preContent(notLanded), "{ \"a\": 1 }\n", "still formatted while the ignore file is not on disk");
 
-  writeFileSync(ign, "late.json\n"); // the Write tool lands it
+  writeFileSync(ign, "late.json\n");
 
   const after = await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: fp, content: "{\"a\":1}" } });
 
   assert.deepEqual(after, {}, "the landed .prettierignore must be re-read before the next format");
 });
 
-// An ignore file governs its own directory, whatever the base of the write that created it: a session
-// rooted above writes `pkg/.prettierignore`, a session rooted in `pkg` must see it.
 test("ignore cache: a .prettierignore written from a parent cwd refreshes the base it lies in", async () => {
   const cwd = tmp("uf-ign-nested-");
   const pkg = path.join(cwd, "pkg");
@@ -544,14 +477,11 @@ test("ignore cache: a .prettierignore written from a parent cwd refreshes the ba
 
   await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: ign, content: "late.json\n" } });
 
-  writeFileSync(ign, "late.json\n"); // the Write tool lands it
+  writeFileSync(ign, "late.json\n");
 
   assert.deepEqual(await formatPre({ cwd: pkg, tool_name: "Write", tool_input: { file_path: fp, content: "{\"a\":1}" } }), {});
 });
 
-// cwd is a HINT, not a gate: a file written outside the session cwd is formatted against its OWN
-// project. Its git root's .prettierignore governs it; the session cwd's does not reach into it.
-// This is the correctness claim of the whole anchoring design, asserted in both directions.
 test("out-of-cwd anchoring: the file's own git root governs, not the session cwd", async () => {
   const cwd = tmp("uf-anchor-cwd-");
 
@@ -574,8 +504,6 @@ test("out-of-cwd anchoring: the file's own git root governs, not the session cwd
   assert.deepEqual(blocked, {}, "the file's own project's .prettierignore must govern it");
 });
 
-// A linked worktree's and a submodule's .git is a FILE, so resolveBase existence-checks .git
-// rather than stat'ing it as a directory. Without that, a worktree would fall through to branch 3.
 test("out-of-cwd anchoring: a .git FILE (worktree/submodule shape) is a project root too", async () => {
   const cwd = tmp("uf-anchor-cwd2-");
   const proj = tmp("uf-anchor-wt-");
@@ -595,10 +523,6 @@ test("out-of-cwd anchoring: a .git FILE (worktree/submodule shape) is a project 
   assert.equal(preContent(kept), "{ \"a\": 1 }\n", "a non-ignored file in that worktree is still formatted");
 });
 
-// No residual project-membership gate: a file belonging to no project at all is formatted,
-// anchored at its own directory -- and a .prettierignore sitting right next to it is still a
-// working opt-out, which is why no plugin-side toggle is needed. Plus the one unresolvable case:
-// a relative file_path with no cwd to resolve it against.
 test("out-of-cwd anchoring: an orphan file formats, its own directory's .prettierignore still opts out", async () => {
   const cwd = tmp("uf-orphan-cwd-");
   const orphan = tmp("uf-orphan-");
@@ -624,11 +548,6 @@ test("out-of-cwd anchoring: an orphan file formats, its own directory's .prettie
   assert.deepEqual(noCwdRelative, {}, "a relative path with no cwd has nothing to resolve against");
 });
 
-// Out-of-cwd absolute write into a SIBLING agent's worktree (the session's own cwd is elsewhere):
-// resolveBase's git-root walk lands directly on the worktree root (its `.git` is a FILE), which
-// would erase `.claude/worktrees` from a base-relative `rel`. isClaudeInternalPath's absolute-path
-// check (gated on base !== cwd) must still exclude it -- this agent never entered that worktree, so
-// it must not reformat another agent's in-flight scratch state.
 test("out-of-cwd absolute write into a sibling agent's worktree is still excluded", async () => {
   const cwd = tmp("uf-sibling-cwd-");
   const siblingRepo = tmp("uf-sibling-repo-");

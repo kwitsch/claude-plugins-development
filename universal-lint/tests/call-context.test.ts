@@ -1,4 +1,3 @@
-// Unit tests of the per-call context and the state cap of src/hooks/lint-core.ts.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";

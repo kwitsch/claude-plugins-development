@@ -1,5 +1,3 @@
-// Pure functions of src/hooks/ and the copies the mod tests in claude-tests/ must keep in step with the source (those
-// tests run on the built plugin under `claude plugin test` and cannot import src/).
 import { expect, test } from "vitest";
 import { REQUEST_TOOL, TOOL_PREFIX } from "../claude-tests/world.js";
 import { SWITCH_AT } from "../src/hooks/agents.ts";
@@ -9,7 +7,6 @@ import { compactInstructions } from "../src/hooks/compact.ts";
 import { JEV_REQUEST, JEV_TOOL_PREFIX } from "../src/hooks/jev.ts";
 import { pickCandidate } from "../src/hooks/policy.ts";
 
-/** claude-tests/world.ts copies the request tool's name: it must equal the source's. */
 test("the jev-api tool prefix of the mod tests equals JEV_TOOL_PREFIX of src/hooks/jev.ts", () => {
   expect(TOOL_PREFIX).toBe(JEV_TOOL_PREFIX);
 });
@@ -25,7 +22,6 @@ test("the band words: 1 minute left reads <1m, 2 read 1m, 59 read 58m, none is c
   expect(cacheLabel(0)).toBe("cache cold");
 });
 
-// the per-test timeout is the bound: a quadratic scan would not finish in it
 test("mentionedPaths scans a 400 KB text full of quotes and paths in bounded time", async () => {
   expect(mentionedPaths(["\"abc\" a/b.ts ".repeat(30_000)])).toEqual(["a/b.ts"]);
 });

@@ -1,6 +1,3 @@
-// The fake environment of graphmind-helper's tests, bound to the source src/hooks/register.ts on the vitest plugin:
-// stubs answer the engine calls (tool list and calls, process.run, fs, env, cwd, toast); prompt.submit and tool.call end
-// in recording stubs, so the tests read the context the mod added (.claude/rules/hook-tests.md).
 import { mock } from "claude-code/testing";
 import type { TestApi } from "claude-code/testing";
 import { BIN, envValue, mcpText, OWN, processOut } from "./world.js";
@@ -68,14 +65,6 @@ export type World = {
   compactSkip?: boolean;
 };
 
-/**
- * Stubs every engine call of the module. One `setup` per test: `on()` after the test's first `$` call throws.
- *
- * @param mock - The kit's mock helpers.
- * @param on - The test's `on`.
- * @param w - The fake world.
- * @returns What the module did: prompts it passed on, toasts, MCP calls, CLI runs, and the fake clock.
- */
 function setupWith(mock: MockKit, on: On, w: World = {}) {
   const prompts: Array<{ context?: ReadonlyArray<string> }> = [];
   const toasts: Array<string> = [];
@@ -142,7 +131,6 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
 
     const text = mcpText(tool, w);
 
-    // The shape of a real MCP tool result (live, Claude Code 2.1.325): text parts under `result` and the joined text.
     return tool.includes("graphmind") ? { result: [{ type: "text", text }], text } : next(e);
   });
 

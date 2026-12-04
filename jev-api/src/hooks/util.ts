@@ -1,9 +1,3 @@
-/**
- * Small shared helpers: type guards, JSON parsing, tool errors, timeouts and the request's question keys.
- *
- * @packageDocumentation
- */
-
 import { OVERFLOWS, TOOL, TYPES } from "./types.js";
 import type { Overflow, Question, QuestionType, ToolResult } from "./types.js";
 
@@ -105,7 +99,7 @@ export function message(err: unknown): string {
   try {
     return String(err);
   } catch {
-    return "unknown error"; // a null-prototype object, or one whose toString throws
+    return "unknown error";
   }
 }
 

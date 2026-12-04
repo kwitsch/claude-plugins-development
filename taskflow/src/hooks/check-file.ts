@@ -1,12 +1,3 @@
-/**
- * The pure part of the `check-file` tool: input check and lens-line parsing.
- *
- * @remarks
- * No `$` and no `import()`: only `register.ts` uses the engine; this file is inlined into `plugin/hooks/register.js`.
- *
- * @packageDocumentation
- */
-
 /** The size cap (bytes): a file whose stat size is larger than this is never read for lenses; `lenses: true` is denied. */
 export const MAX_READ_BYTES = 8 * 1024 * 1024;
 
@@ -28,13 +19,10 @@ export type FileCheck = {
   lensFooters: Array<string>;
 };
 
-/** The prefix of a lens header line. */
 const HEADER = "## Lens: ";
 
-/** The prefix of a lens footer line (the line also ends with `_`). */
 const FOOTER = "_End of lens: ";
 
-/** An absolute POSIX path or a Windows drive path. */
 const ABSOLUTE = /^\/|^[A-Za-z]:[\\/]/;
 
 /**
@@ -59,13 +47,6 @@ export function parseCheckInput(input: Record<string, unknown>): { path: string;
   return { path, lenses: lenses === true };
 }
 
-/**
- * Cuts a name to {@link MAX_LENS_NAME_CHARS} code points (never inside a surrogate pair); the string is first sliced to
- * twice that many UTF-16 units so a huge line is not split into code points (the first 200 code points end within that edge).
- *
- * @param s - The name.
- * @returns The cut name.
- */
 const cut = (s: string): string => Array.from(s.slice(0, 2 * MAX_LENS_NAME_CHARS)).slice(0, MAX_LENS_NAME_CHARS).join("");
 
 /**

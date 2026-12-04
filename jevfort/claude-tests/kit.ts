@@ -1,6 +1,3 @@
-// The shared fake environment of jevfort's tests, bound to the source src/hooks/register.ts on the vitest plugin and to the
-// built register.js under `claude plugin test`: the fake Jev (jev-api's request tool) and the stubs beneath the mod, in the
-// shapes the real engine answers (.claude/rules/hook-tests.md).
 import { mock } from "claude-code/testing";
 import type { TestApi } from "claude-code/testing";
 import { NEUTRAL, questionId, REQUEST_TOOL, TOOL_PREFIX } from "./world.js";
@@ -76,7 +73,6 @@ export function overridable(testOn: On, wrapMocks = false) {
   const on = ((event: string, ...rest: Array<unknown>) => {
     const fn = rest.at(-1) as Hook;
 
-    // A streaming hook (turn.step, process.spawn) must stay an async generator: it takes no override.
     if (fn.constructor.name === "AsyncGeneratorFunction") {
       return testOn(event, ...(rest as [never]));
     }
@@ -84,7 +80,6 @@ export function overridable(testOn: On, wrapMocks = false) {
     const wrapped: Hook = (a, e, next) => {
       const over = overrides.get(event);
 
-      // The `next` an override gets runs the stub below it and keeps the hook's own `signal`.
       return over ? over(a, e, Object.assign((x: Record<string, unknown>) => fn(a, x, next), { to: next.to, origin: next.origin, event: next.event, signal: next.signal }) as typeof next) : fn(a, e, next);
     };
 
@@ -117,7 +112,6 @@ export function setup(testOn: On, opts: SetupOpts) {
   let reads = 0;
   const statted: Array<string> = [];
   const { on, mockOn, over } = overridable(testOn, opts.wrapMocks);
-  // Not `mock.env`: the engine's kit copies its variables, and the tests change `env` between calls.
   const env = opts.env ?? {};
 
   on("env.get", (_$, e) => ({ value: Object.hasOwn(env, String(e.name)) ? env[String(e.name)] : undefined }));
@@ -136,7 +130,6 @@ export function setup(testOn: On, opts: SetupOpts) {
 
   on("session.id", () => ({ value: SID }));
 
-  // `existsDenied` refuses every `fs.exists` probe, as a hook above or the engine may; `locks` are the project's lock files.
   on("fs.exists", (_$, e) => (opts.existsDenied ? { deny: "EACCES" } : { value: (Boolean(opts.packageJson) && e.path === `${CWD}/package.json`) || (opts.locks ?? []).some((f) => e.path === `${CWD}/${f}`) }));
 
   on("fs.stat", (_$, e) => {
@@ -161,7 +154,6 @@ export function setup(testOn: On, opts: SetupOpts) {
 
   on("ui.status", () => ({ value: undefined }));
 
-  // `tools: null` makes the listing fail.
   on("tool.list", () => (opts.tools === null ? { deny: "tool.list failed" } : { value: opts.tools ?? JEV_TOOLS }));
 
   on("tool.call", async (_$, e) => {
@@ -169,10 +161,8 @@ export function setup(testOn: On, opts: SetupOpts) {
       return { result: "tool output" };
     }
 
-    // Counted before the deny: a call at an unlisted tool records no question in `sent`, so `calls()` is the only trace that the mod asked.
     const call = requestCalls++;
 
-    // As the engine: a tool that is not listed is unknown, so the mod's call rejects.
     if (opts.tools === null || (opts.tools !== undefined && !opts.tools.some((t) => t.name === REQUEST_TOOL))) {
       throw new Error(`unknown tool ${REQUEST_TOOL}`);
     }
@@ -183,7 +173,6 @@ export function setup(testOn: On, opts: SetupOpts) {
 
     const answers = await Promise.all(asked.map(async (q) => opts.jev(q)));
 
-    // `{ __deny: text }` makes the request deny with that text (an error body of any size).
     const denied = answers.find((a) => typeof a === "object" && a !== null && "__deny" in a) as { __deny: string } | undefined;
 
     if (denied) {
@@ -204,7 +193,6 @@ export function setup(testOn: On, opts: SetupOpts) {
   return { sent, clock, statted, over, calls: () => requestCalls, reads: () => reads };
 }
 
-// Stubs beneath the mod: the turn's end, and the prompts submitted through it (their texts).
 export function followUps(on: On) {
   const submitted: Array<string> = [];
 
@@ -219,7 +207,6 @@ export function followUps(on: On) {
   return submitted;
 }
 
-// A main-loop `turn.complete` that ended with an answer; `extra` adds or overrides fields (an `agentId`).
 export const answered = (turnId: string, answer: string, extra: Record<string, unknown> = {}) => ({ turnId, reason: "answer", answer, durationMs: 1, isAborted: false, ...extra });
 
 export const user = (text: string): Msg => ({ role: "user", text, toolUses: [] });
@@ -228,7 +215,6 @@ export const step = { turnId: "t1", index: 0, model: "claude-opus-5-5", effort: 
 
 export const easy = { type: "score", score: 0.2, probabilities: { "0": 0.85, "1": 0.1, "2": 0.05, "3": 0 }, confidence: 0.8 };
 
-// A Jev score answer; a mechanical (noul) answer.
 export const scored = (score: number, confidence = 0.9) => ({ type: "score", score, probabilities: {}, confidence });
 export const mech = (p: number) => ({ type: "noul", noul: p });
 /**
@@ -316,7 +302,6 @@ export function effortOf(on: On) {
 
     await drain($.turn.step({ ...step, turnId: `e${n++}`, ...over }));
 
-    // Only what this step logged: an earlier step's line must not answer for a step that logged none.
     let m: RegExpExecArray | null = null;
 
     for (const line of logged.slice(before)) {

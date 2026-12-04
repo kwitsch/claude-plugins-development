@@ -1,24 +1,15 @@
-// Cache countdown, auto-compact and Haiku compaction (ported from HeyCubit/effortless) of src/hooks/.
-// None of it needs jev-api: these tests list no tools. Options: the manifest defaults (routing, compaction and Haiku compaction on, auto-compact at 60%).
 import { expect, mock, test } from "claude-code/testing";
 import { BAND, BENEATH, overridable, START } from "./kit.js";
 
-/** The cache lifetimes the countdown assumes (ms): 5 minutes and 1 hour. */
 const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;
-/** The output cap of a Haiku compaction summary (tokens). */
 const COMPACT_MAX_TOKENS = 16_000;
 
-/** Usage of one main-loop step that writes 900 tokens to the one-hour cache. */
 const usage1h = { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 900, cache_creation: { ephemeral_1h_input_tokens: 900 } };
 
-/** The band's countdown text (` cache 59m`), or `undefined` when it shows none. */
 const label = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ children: Array<unknown> } | undefined> }) => (await ui.find({ type: "Text", text: /cache/ }))?.children[0];
 
-/** A 5-minute cache write: the usage names the 5-minute lifetime. */
 const usage5m = { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 900, cache_creation: { ephemeral_5m_input_tokens: 900 } };
-/** A warm read of 900 tokens with no write: the cache was still there. */
 const warmRead = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 900, cache_creation_input_tokens: 0 };
-/** Usage as Claude Code 2.1.322 reports it: four counts and the model, no `cache_creation` detail. */
 const cold = { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 90_000, model: "claude-opus-5-5" };
 
 test("a 1-hour cache write starts a 59-minute countdown", async ($, on) => {
@@ -109,7 +100,6 @@ test("a 5-minute write over a warm 1-hour read keeps the 1-hour lifetime", async
   await ui.unmount();
 });
 
-/** A main-loop response with `read` tokens from the cache and `input` uncached, no write detail. */
 const readShare = (read: number, input: number) => ({ input_tokens: input, output_tokens: 5, cache_read_input_tokens: read, cache_creation_input_tokens: 0 });
 
 for (const [gap, expected] of [[4, /^ cache [45]m$/], [6, /^ cache 59m$/]] as const) {
@@ -226,11 +216,8 @@ test("usage that names no lifetime keeps the assumed 1-hour countdown", async ($
   await ui.unmount();
 });
 
-/** An assistant row with one finished tool call. */
 const call = (id: string, text: string) => ({ role: "assistant" as const, text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "ls" }, text }] });
-/** The user row that carries that call's result, as the engine lists it. */
 const result = (id: string, text: string) => ({ role: "user" as const, text: "", toolUses: [], toolResults: [{ tool_use_id: id, text, isError: false }] });
-/** A row with nothing to print but its text. */
 const filler = (role: "user" | "assistant") => ({ role, text: "more", toolUses: [] });
 
 test("the Haiku transcript prints each result once, keeps the tail whole and cuts old tool results", async ($, on) => {
@@ -241,13 +228,11 @@ test("the Haiku transcript prints each result once, keeps the tail whole and cut
     call("old", `OLDMARK${"x".repeat(4993)}`),
     result("old", `OLDMARK${"x".repeat(4993)}`),
     filler("assistant"),
-    // The last six rows start here.
     call("new", `NEWMARK${"§".repeat(5000)}`),
     result("new", `NEWMARK${"§".repeat(5000)}`),
     filler("assistant"),
     filler("user"),
     filler("assistant"),
-    // A call whose result no user row carries yet is printed from the call.
     call("pending", "PENDMARK"),
   ];
 
@@ -298,7 +283,6 @@ test("a transcript too long even in the short form gets no Haiku summary", async
   expect(asked.length).toBe(0);
 });
 
-/** A session with a long enough transcript, no jev-api tools and a Haiku that answers `text`. */
 function haikuSetup(on: Parameters<typeof mock.clock>[0], text: string | undefined, outputTokens = 1) {
   mock.store(on, {});
 
@@ -321,10 +305,8 @@ function haikuSetup(on: Parameters<typeof mock.clock>[0], text: string | undefin
   return asked;
 }
 
-/** The one-message transcript a compaction that stands answers with. */
 const SUMMARY = [{ role: "user", text: "summary", toolUses: [] }];
 
-/** Two-message transcript used as compaction input. */
 const MESSAGES = [{ role: "user", text: "fix the date bug", toolUses: [] }, { role: "assistant", text: "on it", toolUses: [] }];
 
 test("session.compact is written by Haiku, with the user's note, without jev-api", async ($, on) => {
@@ -423,26 +405,18 @@ test("haikuCompact off leaves the summary to Claude Code", { options: { haikuCom
   expect(asked.length).toBe(0);
 });
 
-/** Runs one main-loop response with usage, so the cache countdown starts. */
 async function respond($: Parameters<Parameters<typeof test>[2]>[0]) {
   const stream = $.turn.step({ turnId: "t1", index: 0, model: "claude-opus-5-5", effort: "high", messageCount: 1 });
 
-  while (!(await stream.next()).done) {
-    // drain the stream
+  let chunk = await stream.next();
+
+  while (!chunk.done) {
+    chunk = await stream.next();
   }
 
   await $.turn.complete({ turnId: "t1", reason: "answer", answer: "ok", durationMs: 1, isAborted: false });
 }
 
-/**
- * A main loop that answers with 1-hour cache writes, a context `percent` full and a `/compact` that `run` answers.
- *
- * @param on - The test's `on`.
- * @param percent - What `$.session.usage()` reports as the context fill.
- * @param run - Answers a `/compact` run: `{ value }` resolves it, `{ deny }` refuses it, a pending promise queues it.
- * @param wrapMocks - Lets `over` reach the clock stubs (see `overridable` in kit.ts).
- * @returns The clock, the state (`/compact` run count; `hold` true keeps each `$.session.usage()` pending in `held` until called), and `over(event, fn)`: the test's own hook ahead of the stub of `event`.
- */
 function chatSetup(testOn: Parameters<typeof mock.clock>[0], percent: number, run: () => unknown = () => ({ value: undefined }), wrapMocks = false) {
   const { on, mockOn, over } = overridable(testOn, wrapMocks);
 
@@ -500,12 +474,10 @@ for (const [percent, option, runs] of [[70, 60, 1], [50, 60, 0], [90, 0, 0], [Nu
 
     await respond($);
 
-    // Warm for an hour: nothing yet.
     await clock.advance(CACHE_TTL["1h"] - 60_000);
 
     expect(state.compacts).toBe(0);
 
-    // Cold: one run, never a second one for the same cold period.
     await clock.advance(120_000);
 
     await clock.advance(60_000);
@@ -538,10 +510,8 @@ test("a response after an auto-compact opens a new cold period that compacts aga
 
 test("a repeated session.start (reload) replaces the cache tick instead of adding a second one", async ($, on) => {
   let reads = 0;
-  // 50% stays below autoCompactPercent 60: every cold tick reads the fill, none compacts.
   const { clock, over } = chatSetup(on, 50);
 
-  // Ahead of chatSetup's answer: counts every fill read.
   over("session.usage", (_$, e, next) => {
     reads++;
 
@@ -567,7 +537,6 @@ test("a response that lands while the cold tick reads the clock keeps the warm c
   let armed = false;
   const { clock, state, over } = chatSetup(on, 70, undefined, true);
 
-  // Ahead of mock.clock's answer: one-shot, the tick's own clock read runs a whole turn.
   over("clock.now", async (_$, e, next) => {
     if (armed) {
       armed = false;
@@ -592,7 +561,6 @@ test("a response that lands while the cold tick reads the clock keeps the warm c
   expect(state.compacts).toBe(0);
 });
 
-// The tick's clock read yields: a response or a /clear landing then has drawn the fresh countdown, the tick must not redraw the old one.
 for (
   const [what, before, after, warmFor, during] of [
     ["a response on a cold cache", " cache cold", " cache 59m", CACHE_TTL["1h"] + 60_000, respond],
@@ -605,7 +573,6 @@ for (
     let armed = false;
     const { clock, over } = chatSetup(on, 10, undefined, true);
 
-    // Ahead of mock.clock's answer: one-shot, on the tick's own clock read.
     over("clock.now", async (_$, e, next) => {
       if (armed) {
         armed = false;
@@ -640,7 +607,6 @@ for (
   });
 }
 
-// The cold tick's fill read yields: whatever happens while it is pending must be judged again after it.
 for (
   const [what, reads, runs, during] of [
     ["two more cold ticks overlap it", 3, 1, async (_$, clock) => {
@@ -661,7 +627,6 @@ for (
 
     await $.session.start(START);
 
-    // turn.complete reads the fill too: hold only the reads after it.
     await respond($);
 
     state.hold = true;
@@ -689,7 +654,6 @@ test("a background subagent's step does not hold off auto-compact", async ($, on
 
   await respond($);
 
-  // A background agent: no main-loop turn.complete ever follows its step.
   await $.turn.step({ turnId: "s1", index: 0, model: "claude-opus-5-5", effort: "high", messageCount: 1, agentId: "a1" }).next();
 
   await clock.advance(CACHE_TTL["1h"] + 60_000);
@@ -716,8 +680,10 @@ test("a subagent's response leaves the main loop's cache countdown alone", async
 
   const stream = $.turn.step({ turnId: "s1", index: 0, model: "claude-opus-5-5", effort: "high", messageCount: 1, agentId: "a1" });
 
-  while (!(await stream.next()).done) {
-    // drain the stream
+  let chunk = await stream.next();
+
+  while (!chunk.done) {
+    chunk = await stream.next();
   }
 
   await clock.advance(15_000);
@@ -736,7 +702,6 @@ test("a subagent's turn end leaves a running main-loop turn running: no auto-com
 
   await clock.advance(CACHE_TTL["1h"] - 60_000);
 
-  // A main-loop turn starts its step and is still running.
   await $.turn.step({ turnId: "t2", index: 0, model: "claude-opus-5-5", effort: "high", messageCount: 1 }).next();
 
   await $.turn.complete({ turnId: "a-t1", agentId: "a1", reason: "answer", answer: "ok", durationMs: 1 });
@@ -747,7 +712,6 @@ test("a subagent's turn end leaves a running main-loop turn running: no auto-com
 });
 
 test("a /compact still queued behind the session is not issued again by the next ticks", async ($, on) => {
-  // The engine keeps a plugin's `command.run` pending until the command ran: only the flag stops a repeat.
   const { clock, state } = chatSetup(on, 70, () => new Promise(() => {}));
 
   await $.session.start(START);
@@ -795,7 +759,6 @@ test("a precompute or a vetoed compaction leaves the countdown, a compaction tha
 
   expect(await label(ui)).toMatch(/^ cache \d+m$/);
 
-  // Nothing is installed: the cache is as warm as before.
   await $.session.compact({ trigger: "precompute", messages: MESSAGES });
 
   await clock.advance(30_000);
@@ -808,7 +771,6 @@ test("a precompute or a vetoed compaction leaves the countdown, a compaction tha
 
   expect(await label(ui)).toMatch(/^ cache \d+m$/);
 
-  // A compaction that stands rewrites the cache: the countdown waits for the next response.
   vetoed = false;
 
   await $.session.compact({ trigger: "manual", messages: MESSAGES });
@@ -852,10 +814,8 @@ test("a Haiku-written compaction clears the countdown, and the old cold period d
   await ui.unmount();
 });
 
-// A context-fill /compact still queued (its command.run pending) is done once a compaction stands: the next turn end may queue again.
 for (const [path, options, answer] of [["Haiku", {}, "S".repeat(300)], ["Claude Code", { haikuCompact: false }, undefined]] as const) {
   test(`a compaction that stands (${path}) lets the next forced turn end queue /compact again`, { options }, async ($, on) => {
-    // 96% is above forceCompactPercent 95: every turn end compacts, Jev or not.
     const { state } = chatSetup(on, 96, () => new Promise(() => {}));
 
     on("session.compact", () => ({ messages: SUMMARY }));
@@ -868,7 +828,6 @@ for (const [path, options, answer] of [["Haiku", {}, "S".repeat(300)], ["Claude 
 
     expect(state.compacts).toBe(1);
 
-    // Still queued: the next turn end does not queue a second one.
     await respond($);
 
     expect(state.compacts).toBe(1);
@@ -954,7 +913,6 @@ test("a /clear (session.end, no session.start follows) starts the countdown over
 
   expect(await label(ui)).toBeUndefined();
 
-  // The old chat's cold period does not compact the new one.
   await clock.advance(CACHE_TTL["1h"] + 120_000);
 
   expect(state.compacts).toBe(0);

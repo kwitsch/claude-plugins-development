@@ -1,5 +1,3 @@
-// Phase 3 (subagent types, compaction) through src/hooks/register.ts: upstream jev-pilot
-// tests/phase3.test.ts, as kit tests on the source.
 import { expect, mock, test } from "claude-code/testing";
 import { CWD, JEV_TOOLS, REQUEST_TOOL } from "./kit.js";
 
@@ -7,10 +5,8 @@ type On = Parameters<typeof mock.clock>[0];
 
 type Msg = { role: "user" | "assistant"; text: string; toolUses: Array<Record<string, unknown>> };
 
-/** One question of a request call as the fake saw it; `state` is the call's JSON text. */
 type Asked = { type: string; instructions: string; state: string; criteria?: unknown };
 
-/** Lists the request tool, answers each request question with `jev`'s answer and stubs the session reads the hooks make; returns the questions. */
 function base(on: On, jev: (q: Asked) => Record<string, unknown>, messages: Array<Msg> = []) {
   const sent: Array<Asked> = [];
   let beneath: (e: Record<string, unknown>) => unknown = () => ({ result: undefined });
@@ -36,15 +32,12 @@ function base(on: On, jev: (q: Asked) => Record<string, unknown>, messages: Arra
 
     sent.push(...asked);
 
-    // The tool result `{ result }`: the answers in question order.
     return { result: JSON.stringify(asked.map((q) => jev(q))) };
   });
 
-  // `other` sets the answer for every tool call that is not the request tool's (the engine takes one `tool.call` stub).
   return { sent, other: (fn: typeof beneath) => void (beneath = fn) };
 }
 
-/** A listed skill whose name is the classifier's no-skill option. */
 test("A general-purpose subagent is switched only when Jev is confident; an explicit type is kept", async ($, on) => {
   let p = 0.92;
   const { sent, other } = base(on, () => ({ type: "choice", choice: "Explore", probabilities: { Explore: p, "general-purpose": 1 - p }, confidence: 0.85 }));
@@ -67,17 +60,13 @@ test("A general-purpose subagent is switched only when Jev is confident; an expl
 
   await $.tool.call({ tool: "Agent", description: "plan", prompt: "Find every caller of addTodo", subagent_type: "Plan", tool_use_id: "a2" });
 
-  // "claude" means no specific type, so it is switched too.
   await $.tool.call({ tool: "Agent", description: "find usages", prompt: "Find every caller of addTodo", subagent_type: "claude", tool_use_id: "a3" });
 
-  // Below SWITCH_AT (0.85) the general-purpose call is kept.
   p = 0.6;
 
   await $.tool.call({ tool: "Agent", description: "find usages", prompt: "Find every caller of addTodo", tool_use_id: "a4" });
 
   expect(spawned).toEqual(["Explore", "Plan", "Explore", undefined]);
-  // The offered agent types are the options of one choice call per Agent call.
-  // The call with a specific type (a2) is never switched, so it asks nothing.
   expect(sent.map((q) => q.type)).toEqual(["choice", "choice", "choice"]);
   expect(sent[0].criteria).toEqual({ "general-purpose": "General tasks", Explore: "Read-only codebase search" });
 });
@@ -167,7 +156,6 @@ test("An agent type no longer offered in a later turn is not a switch target", a
 
   await $.turn.complete({ turnId: "t1", reason: "aborted", answer: "", durationMs: 1, isAborted: true });
 
-  // The next turn's listing, after the lab plugin was unloaded.
   await $.agent.offer({ agent: "general-purpose", description: "General tasks", source: "built-in" });
 
   await $.agent.offer({ agent: "Explore", description: "Read-only codebase search", source: "built-in" });
@@ -192,7 +180,6 @@ test("Compaction instructions keep relevant results and mark stale ones", async 
     },
   ];
 
-  // The ranking scores of the three results, by their labels: the first and last are kept, the middle one is stale.
   const scores: Record<string, number> = { "Read /proj/todo.js": 2.5, "Bash ls": 0.2, "Bash npm test": 2.9 };
 
   base(on, (q) => {
@@ -260,7 +247,6 @@ test("session.compact passes the ranking to the summarizer", async ($, on) => {
     },
   ];
 
-  // One score call per tool result: only the first (`step a`) is relevant.
   const { sent } = base(on, (q) => ({ type: "score", score: q.instructions.includes("Call: Bash step a.") ? 2.8 : 0.3, probabilities: {}, confidence: 0.8 }));
   let instructions = "";
 
@@ -279,7 +265,6 @@ test("session.compact passes the ranking to the summarizer", async ($, on) => {
 test("compaction: false sends no ranking call and no ranking instructions", { options: { compaction: false } }, async ($, on) => {
   const messages: Array<Msg> = [
     { role: "user", text: "fix the failing date test", toolUses: [] },
-    // Three results: the fewest withJevRanking ranks.
     { role: "assistant", text: "", toolUses: ["a", "b", "c"].map((x, i) => ({ tool_use_id: `t${i}`, tool: "Bash", input: { command: `step ${x}` }, text: x })) },
   ];
 
@@ -310,7 +295,7 @@ test("session.compact waits longer for Jev than an interactive call, and tells j
 
   mock.store(on, {});
 
-  mock.env(on, { TYPESAFE_API_KEY: "k" }); // Jev configured: System One answers, not Haiku
+  mock.env(on, { TYPESAFE_API_KEY: "k" });
 
   const clock = mock.clock(on);
 
@@ -331,7 +316,7 @@ test("session.compact waits longer for Jev than an interactive call, and tells j
 
     apiTimeout = e.timeout;
 
-    await clock.sleep(4500); // longer than the interactive 4 s budget
+    await clock.sleep(4500);
 
     const asked = e.questions as Array<{ instructions: string }>;
 
@@ -350,7 +335,7 @@ test("session.compact waits longer for Jev than an interactive call, and tells j
 
   while (apiTimeout === undefined) {
     await clock.advance(0);
-  } // until the request call is under way
+  }
 
   await clock.advance(4600);
 
@@ -360,7 +345,6 @@ test("session.compact waits longer for Jev than an interactive call, and tells j
   expect(instructions).toContain("Keep exact details (paths, errors, decisions, values) from: Bash step a.");
 });
 
-// JJ: the compaction ranking's budget and jev-api timeout, with Jev configured and while Haiku answers.
 for (const [label, env, ms, s] of [["Jev", { TYPESAFE_API_KEY: "k" }, 9000, 9], ["Haiku", {}, 15_000, 14]] as const) {
   test(`JJ session.compact gives a ${label} ranking ${ms} ms and jev-api ${s} s`, async ($, on) => {
     const messages: Array<Msg> = [

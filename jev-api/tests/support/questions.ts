@@ -1,6 +1,3 @@
-// Shared helpers of jev-api's vitest-only tests: the default `request` call with one valid question per type. The mod
-// tests in claude-tests/ keep a copy (kit.ts), which tests/kit-drift.test.ts holds in step with this file.
-
 /**
  * The full name the engine gives a tool of jev-api.
  *

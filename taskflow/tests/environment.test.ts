@@ -1,10 +1,8 @@
-// Unit tests of src/hooks/environment.ts: the pure rules behind the get-environment tool.
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { advisorConfigured, binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, COMPACTION_PREFIX, compactionMark, listedTools, pluginEnabled, TOOL_NAMES } from "../src/hooks/environment.ts";
 import type { SessionMessage } from "../src/hooks/types.ts";
 
-/** The captured, redacted output of `coderabbit usage --agent`. */
 const FIXTURE = readFileSync(new URL("./fixtures/coderabbit-usage.json", import.meta.url), "utf8");
 
 describe("listedTools", () => {
@@ -14,7 +12,6 @@ describe("listedTools", () => {
     ["nothing listed", [], none],
     ["jev-api only", ["mcp__jev-api__request"], { ...none, jevApi: true }],
     ["graphmind only", ["mcp__graphmind__gm_search"], { ...none, graphmind: true }],
-    // the advisor in the list proves it is ignored
     ["both among others", ["Read", "mcp__jev-api__request", "advisor", "mcp__graphmind__gm_search", "mcp__other__x"], { jevApi: true, graphmind: true }],
     ["similar names do not count", ["mcp__jev-api__request_x", "advisor2", "mcp__graphmind__gm_fn"], none],
   ];
@@ -39,7 +36,6 @@ describe("advisorConfigured", () => {
 });
 
 describe("pluginEnabled", () => {
-  /** One settings text with the given `enabledPlugins` entries. */
   const s = (entries: Record<string, unknown>) => JSON.stringify({ enabledPlugins: entries });
 
   const rows: Array<[string, Array<string | undefined>, boolean]> = [
@@ -59,7 +55,6 @@ describe("pluginEnabled", () => {
 
   test.each(rows)("%s", (_name, texts, want) => expect(pluginEnabled(texts, "ponytail")).toBe(want));
 
-  /** chisle uses the same rule (its user settings hold `"chisle@chisle": true`). */
   const chisleRows: Array<[string, Array<string | undefined>, boolean]> = [
     ["chisle enabled", [s({ "chisle@chisle": true })], true],
     ["chisle disabled locally although the project enables it", [s({ "chisle@chisle": false }), s({ "chisle@chisle": true })], false],
@@ -97,29 +92,12 @@ describe("coderabbitAuthenticated", () => {
   test.each(rows)("%s", (_name, stdout, want) => expect(coderabbitAuthenticated(stdout)).toBe(want));
 });
 
-/** A remaining review count's key (mirrors environment.ts). */
 const REMAINING = /remaining|left|available/i;
-/** A used review count's key. */
 const USED = /used/i;
-/** A review limit's key. */
 const LIMIT = /limit|cap|max|quota|total|allowance/i;
 
-/**
- * Whether a key counts for the review allowance.
- *
- * @param k - The key.
- * @param scope - Whether an enclosing key mentioned reviews.
- * @returns True when it counts.
- */
 const inReview = (k: string, scope: boolean): boolean => (scope || /review/i.test(k)) && !/credit/i.test(k);
 
-/**
- * The same value with every review allowance used up: remaining counts 0, used counts equal to their limit.
- *
- * @param v - A parsed usage value.
- * @param scope - Whether an enclosing key mentioned reviews.
- * @returns The exhausted copy.
- */
 function exhaust(v: unknown, scope = false): unknown {
   if (Array.isArray(v)) {
     return v.map((x) => exhaust(x, scope));
@@ -147,12 +125,6 @@ function exhaust(v: unknown, scope = false): unknown {
   );
 }
 
-/**
- * The fixture text with its allowance used up, in the same form (one JSON value, or NDJSON lines).
- *
- * @param text - The usage output.
- * @returns The exhausted output.
- */
 function exhaustText(text: string): string {
   try {
     return JSON.stringify(exhaust(JSON.parse(text)));
@@ -190,9 +162,7 @@ describe("coderabbitAllowanceLeft", () => {
 });
 
 describe("compactionMark", () => {
-  /** A user row. */
   const user = (text: string): SessionMessage => ({ role: "user", text });
-  /** An assistant row. */
   const assistant = (text: string): SessionMessage => ({ role: "assistant", text });
   const one = `${COMPACTION_PREFIX} Summary one.`;
   const two = `${COMPACTION_PREFIX} Summary two.`;

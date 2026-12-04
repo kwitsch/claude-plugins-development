@@ -19,9 +19,9 @@ test("matchGlob supports *, *.ext, *.{a,b}, **.ext; rejects unsupported forms", 
 
   assert.equal(matchGlob("**.java", "Foo.java"), true);
 
-  assert.equal(matchGlob("src/*.java", "Foo.java"), false); // path separator -> unsupported
+  assert.equal(matchGlob("src/*.java", "Foo.java"), false);
 
-  assert.equal(matchGlob("[abc].js", "a.js"), false); // charset -> unsupported
+  assert.equal(matchGlob("[abc].js", "a.js"), false);
 });
 
 test("parseEditorconfig reads root flag and sections in order", () => {
@@ -67,9 +67,9 @@ test("resolveEditorconfig: nearer file overrides farther; stops climbing at root
 
   const r = resolveEditorconfig(path.join(sub, "a.py"), root);
 
-  assert.equal(r.props.indent_size, 8); // nearer file wins
+  assert.equal(r.props.indent_size, 8);
 
-  assert.equal(r.props.max_line_length, 120); // inherited from the root file
+  assert.equal(r.props.max_line_length, 120);
 });
 
 test("resolveEditorconfig: nothing found -> {found:false}", () => {

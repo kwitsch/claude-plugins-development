@@ -1,5 +1,3 @@
-// The mod's source src/hooks/register.ts through the shared kit (tests/support/kit.ts): stubs answer the engine calls;
-// prompt.submit and tool.call end in recording stubs, so the tests read the context the mod added.
 import { expect, test } from "claude-code/testing";
 import { BIN, CWD, prompt, SETUP, setup, toolCall } from "./kit.js";
 
@@ -18,11 +16,9 @@ test("the first prompt gets the briefing and the recall, a later one only recall
   expect(first).toMatch(/always use X/);
   expect(first).toMatch(/recent one/);
   expect(first).toMatch(/Auto-memory is ON/);
-  // The briefing reuses the readiness probe's status text: gm_status is called once.
   expect(calls.filter((c) => c.tool.endsWith("__gm_status")).length).toBe(1);
   expect(first).toMatch(/about foo_bar/);
   expect(first).toMatch(/\[graphmind code\] Relevant symbols:/);
-  // The calls go to graphmind's server with the session cwd; the CLI only does what the tools cannot.
   expect(calls.every((c) => c.project === CWD)).toBe(true);
   expect(calls.find((c) => c.tool.endsWith("__gm_search"))).toMatchObject({ query: "foo_bar defined code", code_only: true, limit: 5 });
   expect(runs.map((r) => r.join(" "))).toContain([BIN, "memory", "search", "foo_bar defined code", "--limit", "5", "--max-chars", "300", "--no-recall"].join(" "));
@@ -33,7 +29,6 @@ test("the first prompt gets the briefing and the recall, a later one only recall
   const second = (prompts[1].context ?? []).join("\n");
 
   expect(second).not.toMatch(/Project indexed and ready/);
-  // aaaaaaaa was shown in the briefing: not offered again.
   expect(second).not.toMatch(/always use X/);
 });
 
@@ -111,7 +106,6 @@ test("an abandoned first prompt does not cost the conversation its briefing", {
   plugins: [{
     name: "above",
     tier: "prepend",
-    // `register` runs in the engine's sandbox under `claude plugin test`: no state outside it. `above` settles the first prompt before the module does (the engine then abandons the dispatch).
     register(on) {
       let abandonNext = true;
 
@@ -135,7 +129,6 @@ test("an abandoned first prompt does not cost the conversation its briefing", {
 
   await clock.settle();
 
-  // The lingering module finished and passed the prompt on, but delivered nothing for the abandoned dispatch.
   expect((prompts[0]?.context ?? []).join("\n")).toBe("");
 
   await prompt($, "where is foo_bar defined in the code");
@@ -148,7 +141,6 @@ test("an abandoned first prompt does not cost the conversation its briefing", {
 });
 
 test("a full briefing does not starve the first prompt's recall", async ($, on) => {
-  // A real project's priority block is about 6000 chars: the briefing and the recall each get their own budget.
   const priority = `>> 20\n${Array.from({ length: 20 }, (_, i) => `★ ${String(i).padStart(8, "a")} [decision] ${"x".repeat(280)}`).join("\n")}\n`;
   const map = Array.from({ length: 20 }, (_, i) => `  src/file${i}.ts ${"y".repeat(150)}`).join("\n");
   const { prompts } = setup(on, { priority, map });
@@ -181,7 +173,6 @@ test("a priority entry cut from the briefing is offered on the next prompt", asy
 });
 
 test("a memory search hit that is a priority entry is not shown again", async ($, on) => {
-  // Real CLI shape (graphmind 0.3.7): the search lists the priority entry without its star.
   const { prompts } = setup(on, { search: ">> 2 result(s):\n\n  aaaaaaaa [decision] always use X (tags: x)\n  bbbbbbbb [pattern] about foo_bar\n" });
 
   await $.session.start({ source: "startup", cwd: CWD });
@@ -221,7 +212,6 @@ test("the same terms are not searched again within three minutes", async ($, on)
 });
 
 test("an empty priority store adds no priority block", async ($, on) => {
-  // Real CLI output (graphmind 0.3.7) for a store without priority entries: a notice without an entry id.
   const { prompts } = setup(on, { priority: "No priority memories found.\n" });
 
   await $.session.start({ source: "startup", cwd: CWD });
@@ -236,7 +226,6 @@ test("an empty priority store adds no priority block", async ($, on) => {
 });
 
 test("a recent memory that is a priority entry is left out of the briefing", async ($, on) => {
-  // Real MCP shape (graphmind 0.3.7): gm_memory_list lists a priority entry without its star; the summary may hold 8 hex.
   const recent = ">> 3\n  [decision] always use X (id: aaaaaaaa-1111-2222-3333-444444444444)\n  [pattern] see aaaaaaaa notes (id: cccccccc-1111-2222-3333-444444444444)\n  [bug] recent one (id: dddddddd-1111-2222-3333-444444444444)";
   const { prompts, calls } = setup(on, { recent });
 
@@ -451,7 +440,6 @@ test("session start stays quiet with the binary in place", async ($, on) => {
   expect(toasts.length).toBe(0);
 });
 
-/** Where the binary is in each row, and which path the module must run. */
 const binRows = [
   { name: "a PATH entry", path: "/opt/gm/bin", home: "/home/v", files: ["/opt/gm/bin/graphmind"], bin: "/opt/gm/bin/graphmind" },
   { name: "~/.graphmind/bin", path: "/usr/bin", home: "/home/v", files: ["/home/v/.graphmind/bin/graphmind"], bin: "/home/v/.graphmind/bin/graphmind" },

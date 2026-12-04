@@ -1,4 +1,3 @@
-// Unit tests of jev-api's small helpers (src/hooks/util.ts): guards, JSON parsing, tool errors, timeouts, question keys, untilAbort.
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_TIMEOUT_S, fail, isOptionalString, isOverflow, isRecord, isText, isType, json, MAX_TIMEOUT_S, message, questionId, questionsBody, seconds, untilAbort } from "../src/hooks/util.ts";
 

@@ -1,8 +1,3 @@
-/**
- * `.editorconfig` resolver and the mapping of its properties to CLI formatter flags.
- *
- * @packageDocumentation
- */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { FormatTool } from "./registry.js";
@@ -47,7 +42,6 @@ export function buildInvocation(tool: FormatTool, opts: { hasNativeConfig?: bool
   return MAPPERS[tool.name](tool.base, editorconfig);
 }
 
-/** `.editorconfig` to CLI flags, per mapped tool. */
 const MAPPERS: Record<string, (base: Array<string>, ec: EditorConfigProps) => Invocation> = {
   ruff(base, ec) {
     const argv = base.slice();
@@ -60,7 +54,6 @@ const MAPPERS: Record<string, (base: Array<string>, ec: EditorConfigProps) => In
       argv.push("--config", `format.indent-style='${ec.indent_style}'`);
     }
 
-    // `indent-width` is a top-level ruff setting: `format.indent-width` is rejected (exit 2, no output)
     if (typeof ec.indent_size === "number") {
       argv.push("--config", `indent-width=${ec.indent_size}`);
     }
@@ -70,7 +63,7 @@ const MAPPERS: Record<string, (base: Array<string>, ec: EditorConfigProps) => In
   black(base, ec) {
     if (ec.indent_style === "tab") {
       return { skip: true };
-    } // black is fixed at 4 spaces
+    }
 
     const argv = base.slice();
 
@@ -133,7 +126,6 @@ export function findNativeConfig(fileDir: string, cwd: string, entries: Array<st
       try {
         text = readFileSync(p, "utf8");
       } catch {
-        // unreadable: treated as absent
       }
 
       const escaped = entry.section.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
@@ -169,7 +161,6 @@ export function findNativeConfig(fileDir: string, cwd: string, entries: Array<st
 export function resolveEditorconfig(file: string, cwd: string, opts: { unbounded?: boolean } = {}): { found: boolean; props: EditorConfigProps } {
   const { unbounded = false } = opts;
   const basename = path.basename(file);
-  /** The files found, nearest first. */
   const parsed: Array<ParsedEditorconfig> = [];
   let dir = path.dirname(file);
 
@@ -182,7 +173,6 @@ export function resolveEditorconfig(file: string, cwd: string, opts: { unbounded
       try {
         text = readFileSync(p, "utf8");
       } catch {
-        // unreadable: treated as absent
       }
 
       if (text !== undefined) {
@@ -215,7 +205,6 @@ export function resolveEditorconfig(file: string, cwd: string, opts: { unbounded
 
   const raw: Record<string, string> = {};
 
-  // farthest first, so the nearer file wins
   for (const pf of parsed.slice().reverse()) {
     for (const section of pf.sections) {
       if (matchGlob(section.glob, basename)) {
@@ -291,12 +280,6 @@ export function matchGlob(glob: string, basename: string): boolean {
   return globToRegExp(glob)?.test(basename) ?? false;
 }
 
-/**
- * Compiles a supported section glob.
- *
- * @param glob - The section glob.
- * @returns The anchored expression, or null for an unsupported glob.
- */
 function globToRegExp(glob: string): RegExp | null {
   if (glob.includes("/") || glob.includes("[") || glob.includes("]") || glob.includes("!")) {
     return null;
@@ -304,7 +287,7 @@ function globToRegExp(glob: string): RegExp | null {
 
   if (/\{[^}]*\.\.[^}]*\}/.test(glob)) {
     return null;
-  } // brace range {1..9}
+  }
 
   const escape = (s: string): string => s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   let re = "";
@@ -340,17 +323,9 @@ function globToRegExp(glob: string): RegExp | null {
   return new RegExp("^" + re + "$");
 }
 
-/**
- * Normalises raw properties: styles lower case, sizes positive integers only (anything else is dropped), an explicit
- * `max_line_length = off` dropped.
- *
- * @param raw - The raw properties of the matching sections.
- * @returns The typed properties.
- */
 function normalizeProps(raw: Record<string, string>): EditorConfigProps {
   const out: EditorConfigProps = {};
 
-  /** A positive integer, else undefined. */
   const positive = (v: string): number | undefined => {
     const n = Number(v);
 

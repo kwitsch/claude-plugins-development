@@ -1,4 +1,3 @@
-// Unit tests of src/hooks/size.ts: the pure part of the size-task mod.
 import { describe, expect, it } from "vitest";
 import { MAX_SUBSYSTEM_CHARS, MAX_SUBSYSTEMS, MAX_TASK_CHARS, modelPrompt, OPTIONS, parseInput, readAnswer, readModelSize, SIZES, textOf } from "../src/hooks/size.ts";
 

@@ -1,6 +1,3 @@
-// Acceptance criteria A1 to A5 of the effort calibration, against 120 recorded Jev answers (60 prompts, German and
-// English; labels 0 low .. 4 max; d1-3b, 2026-11-13), through src/hooks/register.ts: each record's score
-// and mechanical answer are Jev's answers to step 0's `effort` and `mechanical` questions, and the level and source step 0 logs are checked.
 import { expect, test } from "claude-code/testing";
 import { ROWS } from "./fixtures/effort-scores.js";
 import type { Row } from "./fixtures/effort-scores.js";
@@ -9,17 +6,10 @@ import type { On, Runner } from "./kit.js";
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
-/**
- * Feeds the fake Jev one record at a time: the record's score and, unless `shortcut` is off, its mechanical answer.
- *
- * @param on - The test's `on`.
- * @returns The state to set before each estimate, and the step-0 runner.
- */
 function feed(on: On) {
   const state = { row: ROWS[0], shortcut: true };
 
   setup(on, {
-    // The fake answers by question id: the prompt text does not matter.
     messages: [user("estimate this")],
     jev: byId({
       get effort() {
@@ -34,15 +24,6 @@ function feed(on: On) {
   return { state, run: effortOf(on) };
 }
 
-/**
- * The estimate of one record, as step 0 logs it (Opus, session effort high, options low..xhigh).
- *
- * @param $ - The test's `$`.
- * @param fed - The fake Jev's state and runner from `feed`.
- * @param r - The record.
- * @param shortcut - Whether the mechanical answer counts (false: the score alone decides).
- * @returns The effort's level index and the estimate's source.
- */
 async function estimate($: Runner, fed: ReturnType<typeof feed>, r: Row, shortcut = true) {
   fed.state.row = r;
   fed.state.shortcut = shortcut;
@@ -68,7 +49,6 @@ test("A1: no record falls back, whatever its confidence", async ($, on) => {
   for (const r of ROWS) {
     const { level, source } = await estimate($, fed, r);
 
-    // Level -1: step 0 chose no effort (Jev's answer was rejected: it logs `unchanged · jev unavailable`, read as source `jev`).
     if (source === "fallback" || level < 0) {
       fallbacks++;
     }

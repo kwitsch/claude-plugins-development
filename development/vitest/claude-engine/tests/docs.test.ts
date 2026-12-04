@@ -1,4 +1,3 @@
-// The docs' kit examples (https://code.claude.com/docs/en/plugins/mods/test.md), ported by changing imports only.
 import { expect } from "vitest";
 import { createKit } from "../index.ts";
 
@@ -68,7 +67,7 @@ const mod = (name: string) => new URL(`./mods/${name}.ts`, import.meta.url);
 
     await clock.advance(5000);
 
-    expect(toasts).toEqual(["Time is up"]); // the cancelled timer fires no more
+    expect(toasts).toEqual(["Time is up"]);
   });
 
   test("a timer fires exactly on its period boundary, and set moves the clock to a time", async ($, on) => {
@@ -94,9 +93,9 @@ const mod = (name: string) => new URL(`./mods/${name}.ts`, import.meta.url);
 
     on("ui.toast", () => (toasts.push(clock.now()), { value: undefined }));
 
-    await $.command.run({ command: "countdown", args: "3" }); // toasts at 3000
+    await $.command.run({ command: "countdown", args: "3" });
 
-    await $.command.run({ command: "countdown", args: "1" }); // cancels itself at 1000
+    await $.command.run({ command: "countdown", args: "1" });
 
     await clock.advance(5000);
 

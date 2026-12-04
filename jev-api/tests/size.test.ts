@@ -1,5 +1,3 @@
-// Unit tests of jev-api's size logic (src/hooks/size.ts): the learned density, the latency budget, the state cut and the refusal texts.
-// loadKnowledge is covered by size-knowledge.test.ts.
 import { describe, expect, it } from "vitest";
 import { aimHundreds, CUT_MARGIN_TOKENS, cutState, estimateTokens, isTooBig, LATENCY_LINEAR_MS, LATENCY_MARGIN, LATENCY_QUADRATIC_MS, learn, MAX_DENSITY, MIN_BUDGET_TOKENS, MIN_DENSITY, MIN_SAMPLE_TOKENS, preflightError, PROMPT_OVERHEAD_TOKENS, refusedDensity, stateForBudget, timeBudgetTokens, tooBigError } from "../src/hooks/size.ts";
 
@@ -7,10 +5,8 @@ type Engine = Parameters<typeof learn>[0];
 
 type Knowledge = Parameters<typeof learn>[1];
 
-/** A knowledge record at density 3 whose stored value is also 3. */
 const fresh = (): Knowledge => ({ density: 3, persisted: 3, samples: 0, nctx: 32_768, loaded: undefined });
 
-/** A fake `$` that records every store write; `broken` makes the write throw synchronously. */
 function fakeStore(broken = false) {
   const sets: Array<[string, unknown]> = [];
 
@@ -32,7 +28,6 @@ function fakeStore(broken = false) {
   return { $, sets };
 }
 
-/** The characters of a prompt that measures `density` characters per token at `tokens` tokens. */
 const charsAt = (density: number, tokens: number): number => density * (tokens - PROMPT_OVERHEAD_TOKENS);
 
 describe("isTooBig", () => {
@@ -90,12 +85,12 @@ describe("learn", () => {
     const { $, sets } = fakeStore();
     const k = fresh();
 
-    learn($, k, charsAt(4, 1000), 1000); // 3.2: 6.7 % from 3
+    learn($, k, charsAt(4, 1000), 1000);
 
     expect(sets).toEqual([]);
     expect(k.persisted).toBe(3);
 
-    learn($, k, charsAt(4, 1000), 1000); // 3.36: 12 % from 3
+    learn($, k, charsAt(4, 1000), 1000);
 
     expect(sets).toHaveLength(1);
 
@@ -127,7 +122,6 @@ describe("learn", () => {
 });
 
 describe("timeBudgetTokens", () => {
-  /** The latency model's time for `t` tokens in ms, with the margin. */
   const latency = (t: number): number => (LATENCY_LINEAR_MS * t + LATENCY_QUADRATIC_MS * t * t) * LATENCY_MARGIN;
 
   it("is the largest token count whose modelled latency fits the timeout", () => {
@@ -162,10 +156,10 @@ describe("estimates and cuts", () => {
   });
 
   it("cutState never leaves half a surrogate pair at either cut", () => {
-    const state = "😀".repeat(10); // 20 UTF-16 units
+    const state = "😀".repeat(10);
 
-    expect(cutState(state, 5)).toBe("😀\n[... 16 characters omitted ...]\n😀"); // head 3 units -> 2, tail 2
-    expect(cutState(state, 3)).toBe("😀\n[... 18 characters omitted ...]\n"); // tail 1 unit (a low surrogate) -> dropped
+    expect(cutState(state, 5)).toBe("😀\n[... 16 characters omitted ...]\n😀");
+    expect(cutState(state, 3)).toBe("😀\n[... 18 characters omitted ...]\n");
   });
 
   it("stateForBudget keeps the overhead and the margin free and never goes below zero", () => {

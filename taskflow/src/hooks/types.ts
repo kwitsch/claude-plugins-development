@@ -1,9 +1,3 @@
-/**
- * The part of the mods engine interface this module uses, typed structurally (the engine typings are not in the repo).
- *
- * @packageDocumentation
- */
-
 /** The result of `$.tool.call`. */
 export type ToolResult = {
   /** The refusal text. */

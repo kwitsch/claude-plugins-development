@@ -1,76 +1,39 @@
 #!/usr/bin/env node
-// ship-pr.mjs <branch> <base> --title-file <path> --body-file <path> [--merge-check]: the Ship phase's push and PR/MR
-// create-or-update, run once by agents/shipper.md. Steps: inputs (one-line title file, non-empty body file), preflight
-// (clean tree, HEAD on <branch>), non-forced push of <branch> only, platform from the origin URL (github.com, gitlab.com,
-// any other host by gh/glab auth probes), create-or-update (the update changes only title and body, never the base),
-// and with --merge-check the merge check (ensureMergeable from mergeable.ts, in-process).
-// stdout: exactly one JSON line for every exit: {status, url?, platform?, prId?, mergeState?, detail?}.
-// Exit codes: 0 created/updated, 1 blocked, 64 usage error (bad arguments, unreadable title or body file, empty or
-// multi-line title). One overall deadline of 540 s; each spawn gets min(120 s, time left).
-// It never merges, never turns on automatic merging, never retargets or pushes the base and never pushes with force.
 import { readFileSync } from "node:fs";
 import { DeadlineError, ensureMergeable, run, setDeadline, ShipError } from "./mergeable.js";
 import type { MergeState, Platform, RunResult } from "./mergeable.js";
 
-/** The usage line: stderr and blocked detail of every argument error. */
 const USAGE = "usage: ship-pr.mjs <branch> <base> --title-file <path> --body-file <path> [--merge-check]";
 
-/** The overall deadline in milliseconds, below the Bash tool's 600 s cap. */
 const DEADLINE_MS = 540_000;
 
-/** An argument or input error: exit 64 instead of 1. */
 class UsageError extends ShipError {}
 
-/** A step name, recorded after the step finishes. */
 type Step = "none" | "inputs" | "preflight" | "push" | "platform" | "create-or-update" | "merge-check";
 
-/** The parsed command line. */
 type Args = {
-  /** Work branch, pushed to origin. */
   branch: string;
-  /** Base branch, only passed to the create call. */
   base: string;
-  /** File holding the one-line PR/MR title. */
   titleFile: string;
-  /** File holding the PR/MR body. */
   bodyFile: string;
-  /** Run the merge check after create-or-update. */
   mergeCheck: boolean;
 };
 
-/** The one JSON line on stdout; absent values stay undefined so JSON.stringify drops them. */
 type Result = {
-  /** The outcome. */
   status: "created" | "updated" | "blocked";
-  /** PR/MR URL, once known. */
   url?: string;
-  /** The detected platform, once known. */
   platform?: Platform;
-  /** PR number / MR iid as a string, once known. */
   prId?: string;
-  /** The merge-check outcome (`unknown` without --merge-check); only on created/updated. */
   mergeState?: MergeState;
-  /** The failure reason on blocked; on created/updated only a note that an existing PR/MR keeps a different base. */
   detail?: string;
 };
 
-/** What is known so far; a blocked line keeps url, platform and prId. */
 const result: Result = { status: "blocked" };
 
-/** The last step that finished, named in the deadline detail. */
 let lastStep: Step = "none";
 
-/** The process exit code: 0 created/updated, 1 blocked, 64 usage error. */
 let exitCode = 1;
 
-/**
- * Parses the command line; flags may stand anywhere among the two positionals.
- *
- * @param argv - The arguments after the script path.
- * @returns The parsed arguments.
- * @throws {@link UsageError} with the usage line for a wrong positional count, a missing, empty or repeated flag value,
- * an unknown flag, a branch or base that is empty or starts with `-`, or a branch equal to the base.
- */
 function parseArgs(argv: Array<string>): Args {
   const positionals: Array<string> = [];
   const seen = new Set<string>();
@@ -121,13 +84,6 @@ function parseArgs(argv: Array<string>): Args {
   return { branch, base, titleFile, bodyFile, mergeCheck };
 }
 
-/**
- * Reads the title: exactly one trailing `\n` or `\r\n` is stripped, the rest is used verbatim.
- *
- * @param path - The title file.
- * @returns The title.
- * @throws {@link UsageError} when the file is unreadable, the title is empty or spans more than one line.
- */
 function readTitle(path: string): string {
   let raw: string;
 
@@ -150,13 +106,6 @@ function readTitle(path: string): string {
   return title;
 }
 
-/**
- * Reads the body file.
- *
- * @param path - The body file.
- * @returns Its content.
- * @throws {@link UsageError} when it is unreadable; {@link ShipError} when it is empty.
- */
 function readBody(path: string): string {
   let raw: string;
 
@@ -173,21 +122,10 @@ function readBody(path: string): string {
   return raw;
 }
 
-/**
- * The reason text of a failed spawn: its stderr, else its spawn error code.
- *
- * @param r - The failed run.
- * @returns A non-empty reason.
- */
 function why(r: RunResult): string {
   return r.err || r.code || "no output";
 }
 
-/**
- * Checks for a clean working tree and HEAD on the work branch.
- *
- * @param branch - The work branch.
- */
 function preflight(branch: string): void {
   if (/^[0-9]+$/.test(branch)) {
     throw new ShipError(`branch name ${branch} is all digits; gh pr view would read it as a PR number`);
@@ -203,7 +141,6 @@ function preflight(branch: string): void {
     throw new ShipError("working tree not clean; commit or stash first");
   }
 
-  // the full ref: --short prints heads/<branch> when a tag has the same name
   const head = run("git", ["symbolic-ref", "-q", "HEAD"]);
 
   if (!head.ok) {
@@ -215,13 +152,7 @@ function preflight(branch: string): void {
   }
 }
 
-/**
- * Pushes the work branch to origin, never with force and without retry.
- *
- * @param branch - The work branch.
- */
 function push(branch: string): void {
-  // full refspec: a bare name is ambiguous when a tag has the same name
   const p = run("git", ["push", "-u", "origin", `refs/heads/${branch}:refs/heads/${branch}`]);
 
   if (!p.ok) {
@@ -229,14 +160,6 @@ function push(branch: string): void {
   }
 }
 
-/**
- * Extracts the host of a remote URL: `scheme://[user@]host[:port]/...` or scp-style `[user@]host:path`. For an ssh or
- * scp-style URL whose host is not github.com/gitlab.com, an ssh alias is resolved: the two known ssh-only names by
- * name, any other host through `ssh -G` (kept as written when ssh is missing or prints no hostname).
- *
- * @param url - The origin URL.
- * @returns The host in lower case.
- */
 function originHost(url: string): string {
   let host: string;
   let ssh = false;
@@ -277,25 +200,15 @@ function originHost(url: string): string {
   return resolved ? web(resolved.toLowerCase()) : host;
 }
 
-/**
- * The platform CLIs probed for auth: program, platform, name for the install hint, login command for a named host.
- */
 const CLIS: ReadonlyArray<{ cli: string; platform: Platform; name: string; login: string }> = [
   { cli: "gh", platform: "github", name: "GitHub CLI", login: "gh auth login" },
   { cli: "glab", platform: "gitlab", name: "GitLab CLI", login: "glab auth login --hostname gitlab.com" },
 ];
 
-/**
- * Decides the platform: github.com and gitlab.com by name, any other host by asking both CLIs.
- *
- * @param host - The origin host, lower case.
- * @returns The platform.
- */
 function detectPlatform(host: string): Platform {
   const probe = (c: (typeof CLIS)[number]) => {
     const r = run(c.cli, ["auth", "status", "--hostname", host]);
 
-    // gh exits 1 when any account of the host has issues; retry for the active account (an older gh rejects the flag)
     if (c.cli === "gh" && !r.ok && r.code === undefined) {
       const active = run("gh", ["auth", "status", "--active", "--hostname", host]);
 
@@ -343,12 +256,6 @@ function detectPlatform(host: string): Platform {
   throw new ShipError(`cannot tell the platform of origin host ${host}: ${why}; run gh auth login --hostname ${host} (GitHub) or glab auth login --hostname ${host} (GitLab)`);
 }
 
-/**
- * Parses CLI output as a JSON object.
- *
- * @param out - The captured stdout.
- * @returns The object, or an empty one when the output is not a JSON object.
- */
 function parseObject(out: string): Record<string, unknown> {
   try {
     const v = JSON.parse(out) as unknown;
@@ -359,15 +266,8 @@ function parseObject(out: string): Record<string, unknown> {
   }
 }
 
-/** The base an existing PR/MR targets when it differs from the passed one; the merge check runs against it. */
 let keptBase: string | undefined;
 
-/**
- * Notes the base of an existing PR/MR; a differing one is kept (never retargeted) and named in the result detail.
- *
- * @param existing - The base the PR/MR reports (`baseRefName` / `target_branch`); anything but a non-empty string means the passed base.
- * @param passed - The base passed on the command line.
- */
 function keepBase(existing: unknown, passed: string): void {
   if (typeof existing !== "string" || existing === "" || existing === passed) {
     return;
@@ -378,15 +278,6 @@ function keepBase(existing: unknown, passed: string): void {
   result.detail = `existing PR/MR targets ${existing}, not ${passed}; kept its base`;
 }
 
-/**
- * GitHub create-or-update: an OPEN PR gets its title and body patched, none (or MERGED/CLOSED) gets a new PR.
- * Sets `result.url` and `result.prId`.
- *
- * @param host - The origin host (the PATCH's `--hostname`).
- * @param a - The parsed arguments.
- * @param title - The PR title.
- * @returns Created or updated.
- */
 function githubCreateOrUpdate(host: string, a: Args, title: string): "created" | "updated" {
   const view = run("gh", ["pr", "view", a.branch, "--json", "number,state,url,baseRefName"]);
 
@@ -446,15 +337,6 @@ function githubCreateOrUpdate(host: string, a: Args, title: string): "created" |
   return "created";
 }
 
-/**
- * GitLab create-or-update: an opened MR for the branch gets title and description updated, none gets a new MR.
- * Sets `result.url` and `result.prId`.
- *
- * @param a - The parsed arguments.
- * @param title - The MR title.
- * @param body - The body file content (trailing newlines are stripped for the description).
- * @returns Created or updated.
- */
 function gitlabCreateOrUpdate(a: Args, title: string, body: string): "created" | "updated" {
   const lookup = run("glab", ["api", `projects/:id/merge_requests?source_branch=${encodeURIComponent(a.branch)}&state=opened`]);
   let list: unknown;
@@ -471,7 +353,6 @@ function gitlabCreateOrUpdate(a: Args, title: string, body: string): "created" |
 
   const description = body.replace(/\n+$/, "");
 
-  // a fork's MR with the same source branch name is not ours; an MR lacking either id counts as same-project
   const own = (list as Array<unknown>).filter((m) => {
     const o = typeof m === "object" && m !== null ? (m as Record<string, unknown>) : {};
 
@@ -521,12 +402,6 @@ function gitlabCreateOrUpdate(a: Args, title: string, body: string): "created" |
   return "created";
 }
 
-/**
- * Runs the steps in order, filling {@link result} and {@link lastStep}.
- *
- * @param argv - The arguments after the script path.
- * @returns Created or updated.
- */
 function main(argv: Array<string>): "created" | "updated" {
   const a = parseArgs(argv);
   const title = readTitle(a.titleFile);

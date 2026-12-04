@@ -1,9 +1,3 @@
-/**
- * Path-scope helpers of the plugins that format or lint files from hooks: which paths are never touched, whether a
- * path leaves a directory, the real path of a file that may not exist yet, and the upward directory walk.
- *
- * @packageDocumentation
- */
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
 
@@ -91,7 +85,7 @@ export function realish(p: string): string {
       return dir === p ? p : path.join(realish(dir), path.basename(p));
     }
 
-    throw error; // p itself exists: a dangling symlink
+    throw error;
   }
 }
 

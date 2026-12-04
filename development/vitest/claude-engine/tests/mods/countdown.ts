@@ -1,4 +1,3 @@
-// The countdown example of the docs: a one-second timer that toasts at zero.
 import type { On } from "../../index.ts";
 
 export function register(on: On) {

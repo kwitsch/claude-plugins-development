@@ -1,98 +1,46 @@
 #!/usr/bin/env node
-// Usage: node universal-lint/scripts/perf.ts [runs=5]   (from any directory; run `pnpm --filter universal-lint build` first)
-// Per-call cost of the built server plugin/mcp/server.mjs (one process per PATH variant) and of plugin/hooks/watch-paths.mjs
-// (dev only, never shipped). The Write/Edit and FileChanged rows are tool calls of the server, timed from writing the
-// tools/call line to its answer line; the SessionStart rows and the floor spawn their process directly. 16 cases, once
-// with the real PATH and once with the /mnt/ dirs removed, print a Markdown table of median (min-max) ms over `runs`
-// timed rounds after one warm-up round. Fixtures live in an os.tmpdir() directory removed at the end; nothing is written
-// into the repo. Needs the real linters on PATH to reproduce real costs; the header lists which of them were found per PATH variant.
-// Exit 0 = every run passed its check, 1 = a case failed, 2 = usage error, missing build or a setup/spawn error.
 import { execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, homedir, loadavg, release, tmpdir, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-/** The universal-lint plugin directory (parent of scripts/). */
 const ROOT = resolve(import.meta.dirname, "..");
-/** The built MCP server under measurement (one process per PATH variant). */
 const SERVER = join(ROOT, "plugin/mcp/server.mjs");
-/** The built SessionStart/CwdChanged watch-paths hook under measurement. */
 const WATCH = join(ROOT, "plugin/hooks/watch-paths.mjs");
-/** universal-lint version from package.json (the only manifest source). */
 const VERSION = String((JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as Record<string, unknown>).version);
-/** Per-run kill timeout: above the 90 s tool-call budget, so a server-side kill shows as its own status. */
 const RUN_TIMEOUT_MS = 120_000;
-/** Linters the cases invoke (`.sh`, `.py`, `.yml`, `.md`, `.css`, `.ts`, `.mts`); the header says which were found on PATH. */
 const TOOLS = ["shellcheck", "ruff", "yamllint", "markdownlint-cli2", "eslint", "oxlint", "stylelint"];
-/** Printed to stderr on a bad argument. */
 const USAGE = "usage: node universal-lint/scripts/perf.ts [runs=5]";
-/** Session id the harness uses for its one main-conversation session per server. */
 const SESSION = "perf";
 
-/** A JSON object of a tool answer or a hook answer. */
 type Answer = Record<string, unknown>;
 
-/** One measured case (a table row). */
 interface Case {
-  /** Row name. */
   name: string;
-  /** Spawn cwd, and the cwd of the payload. */
   cwd: string;
-  /** Hook payload; null = the floor case (`node -e 0`, no hook). */
   payload: Record<string, unknown> | null;
-  /** Expected exit status: 0 = no finding or skip, 2 = finding. */
   expect: number;
-  /** The server tool the row calls, from the payload's event; null = a spawned process (watch-paths or the floor). */
   tool: "file_edited" | "file_changed" | null;
-  /** Extra per-run assertion: `"watchPaths"` in stdout, or `"skipped"`: a FileChanged of `a.sh` right after its Write is skipped. */
   observable?: "watchPaths" | "skipped";
 }
 
-/** One timed run. */
 interface Run {
-  /** Wall time, ms. */
   ms: number;
-  /** Exit status (0 or 2 for a server row); null when killed by a signal. */
   status: number | null;
-  /** Captured stdout (spawned rows only). */
   stdout: string;
-  /** Captured stderr, or the finding text of a server row. */
   stderr: string;
 }
 
-/** One running server with its session key: the JSON-RPC line client of tests/support/call-server.ts (scripts do not import tests). */
 interface Server {
-  /** The session key the server issued for `SESSION`. */
   key: string;
-  /**
-   * Call a tool; resolves with its structured content (`{}` for a JSON-RPC error).
-   *
-   * @param tool - Tool name.
-   * @param args - Tool arguments.
-   */
   call(tool: string, args: Record<string, unknown>): Promise<Answer>;
-  /** Close stdin and wait for the process to exit (killed after `RUN_TIMEOUT_MS`). */
   close(): Promise<void>;
 }
 
-/**
- * Run git with a throwaway identity and the user's global signing and hook config neutralised (a `commit.gpgsign` or a
- * global `core.hooksPath` pre-commit hook would otherwise fail the fixture commit); output is discarded, a failure throws.
- *
- * @param cwd - Repository directory.
- * @param args - git arguments.
- */
 function git(cwd: string, ...args: Array<string>): void {
   execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, stdio: "ignore" });
 }
 
-/**
- * The server tool a payload's row calls: `file_changed` for a FileChanged payload, `null` for a SessionStart payload
- * (watch-paths) and for the floor (no payload), `file_edited` for everything else (PostToolUse and the empty payload).
- *
- * @param payload - The row's payload, or null for the floor.
- * @returns The tool name, or null when the row spawns a process.
- */
 function toolOf(payload: Record<string, unknown> | null): Case["tool"] {
   if (payload === null) {
     return null;
@@ -107,12 +55,6 @@ function toolOf(payload: Record<string, unknown> | null): Case["tool"] {
   return ev === "FileChanged" ? "file_changed" : "file_edited";
 }
 
-/**
- * Write the fixture repo into `dir` (one commit of every tracked file) and build the case list.
- *
- * @param dir - Empty fixture directory.
- * @returns The 16 cases in run order (a `.css` row is dropped by `main` when a stylelint config is visible).
- */
 function makeFixtures(dir: string): Array<Case> {
   const sh = "#!/bin/sh\necho ok\n";
   const fns = Array.from({ length: 28 }, (_, k) => `export function f${k + 1}(a: number): number { return a + ${k + 1}; }`);
@@ -120,7 +62,7 @@ function makeFixtures(dir: string): Array<Case> {
   const files: Record<string, string> = {
     "a.json": "{}\n",
     "a.sh": sh,
-    "t.sh": sh, // FileChanged target only: no Write/Edit case may record a digest for it
+    "t.sh": sh,
     "a.py": "x = 1\n",
     "a.yml": "a: 1\n",
     "a.md": "# T\n\nText.\n",
@@ -144,13 +86,9 @@ function makeFixtures(dir: string): Array<Case> {
   git(dir, "commit", "-q", "-m", "fixture");
 
   const repo = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: ROOT, encoding: "utf8" }).trim();
-  /** PostToolUse payload for fixture file `f`. */
   const post = (tool: string, f: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ hook_event_name: "PostToolUse", tool_name: tool, tool_input: { file_path: join(dir, f), content: tool === "Write" ? files[f] : undefined }, tool_response: { success: true, ...extra }, cwd: dir });
-  /** FileChanged payload for fixture file `f`. */
   const changed = (event: string, f: string): Record<string, unknown> => ({ hook_event_name: "FileChanged", event, file_path: join(dir, f), cwd: dir });
-  /** SessionStart payload for `cwd`. */
   const start = (cwd: string): Record<string, unknown> => ({ hook_event_name: "SessionStart", source: "startup", cwd });
-  /** Edit hunk replacing line 1 of a.ts (EDIT_L1 shape from tests/tsc.test.ts). */
   const edit = { structuredPatch: [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, lines: ["-export const x = 1;", "+export const x: number = 1;", " export const y: string = \"2\";"] }] };
 
   const rows: Array<Omit<Case, "tool">> = [
@@ -164,7 +102,6 @@ function makeFixtures(dir: string): Array<Case> {
     { name: ".css Write (no stylelint config)", cwd: dir, payload: post("Write", "a.css"), expect: 0 },
     { name: ".ts Write (no eslint config)", cwd: dir, payload: post("Write", "a.ts"), expect: 0 },
     { name: ".ts Edit (no eslint config)", cwd: dir, payload: post("Edit", "a.ts", edit), expect: 0 },
-    // A real repo file through the root .oxlintrc.json and node_modules/.bin/oxlint (F04's local-bin route).
     { name: ".mts Write (this repo)", cwd: repo, payload: { hook_event_name: "PostToolUse", tool_name: "Write", tool_input: { file_path: join(repo, "universal-lint/scripts/perf.ts") }, tool_response: { success: true }, cwd: repo }, expect: 0 },
     { name: "FileChanged tracked unchanged", cwd: dir, payload: changed("change", "t.sh"), expect: 0 },
     { name: "FileChanged ignored", cwd: dir, payload: changed("change", "ign.sh"), expect: 0 },
@@ -176,14 +113,6 @@ function makeFixtures(dir: string): Array<Case> {
   return rows.map((c) => ({ tool: toolOf(c.payload), ...c }));
 }
 
-/**
- * A stylelint config the hook could find for a file in `dir`: a config file name in `dir`, `dir/.config` or an ancestor
- * (loose name pattern: a false hit only drops the `.css` row), a `package.json` with a `stylelint` key, or an existing
- * user config dir. The `.css` row measures the no-config skip, so a visible config would time stylelint instead.
- *
- * @param dir - Fixture directory.
- * @returns Path of the first config found, or null.
- */
 function stylelintConfigVisible(dir: string): string | null {
   const home = homedir();
   const user = [process.env.XDG_CONFIG_HOME || join(home, ".config"), join(home, "Library", "Preferences")].map((d) => join(d, "stylelint")).find((p) => existsSync(p));
@@ -200,14 +129,14 @@ function stylelintConfigVisible(dir: string): string | null {
         if (hit) {
           return join(x, hit);
         }
-      } catch { /* unreadable or absent: no config there */ }
+      } catch {}
     }
 
     try {
       if (((JSON.parse(readFileSync(join(d, "package.json"), "utf8")) as { stylelint?: unknown } | null)?.stylelint ?? null) !== null) {
         return join(d, "package.json");
       }
-    } catch { /* no package.json or invalid: no key */ }
+    } catch {}
 
     if (dirname(d) === d) {
       return null;
@@ -215,13 +144,6 @@ function stylelintConfigVisible(dir: string): string | null {
   }
 }
 
-/**
- * One-time fixture precheck and header label: the PATH `tsc` must type-check the fixture tsconfig.json, so a `.ts`
- * row never times a silently skipped tsc config-load failure. No `--incremental`: writes nothing, builds no cache.
- *
- * @param dir - Fixture directory.
- * @returns `tsc <version>`, or `tsc absent` when no tsc is on PATH.
- */
 function tscLabel(dir: string): string {
   let version: string;
 
@@ -244,25 +166,10 @@ function tscLabel(dir: string): string {
   return `tsc ${version.replace(/^Version /, "")}`;
 }
 
-/**
- * Whether an executable-named file `tool` exists in a directory of `path`.
- *
- * @param tool - Command name.
- * @param path - A PATH value.
- */
 function onPath(tool: string, path: string): boolean {
-  return path.split(":").some((d) => d !== "" && existsSync(join(d, tool))); // shortcut: existence only, exec bit not checked
+  return path.split(":").some((d) => d !== "" && existsSync(join(d, tool)));
 }
 
-/**
- * Spawn one run of a process row (the SessionStart rows run watch-paths, the floor runs `node -e 0`) with `payloadFile`
- * as stdin (a file descriptor, so the timing excludes the parent's pipe writes) and time it.
- *
- * @param c - The case; `payload: null` spawns the bare `node -e 0`, resolved through `env.PATH` like a hook's shebang.
- * @param payloadFile - Payload JSON file.
- * @param env - Child environment.
- * @returns Wall time, exit status (null when killed after `RUN_TIMEOUT_MS`), stdout and stderr.
- */
 function runOnce(c: Case, payloadFile: string, env: NodeJS.ProcessEnv): Promise<Run> {
   return new Promise((done, fail) => {
     const fd = openSync(payloadFile, "r");
@@ -272,7 +179,7 @@ function runOnce(c: Case, payloadFile: string, env: NodeJS.ProcessEnv): Promise<
       ? spawn("node", ["-e", "0"], { cwd: c.cwd, env, stdio: [fd, "pipe", "pipe"] })
       : spawn(WATCH, [], { cwd: c.cwd, env, stdio: [fd, "pipe", "pipe"] });
 
-    closeSync(fd); // the child holds its own copy once spawn() returns
+    closeSync(fd);
 
     let stdout = "";
     let stderr = "";
@@ -299,13 +206,6 @@ function runOnce(c: Case, payloadFile: string, env: NodeJS.ProcessEnv): Promise<
   });
 }
 
-/**
- * Start one server with `env` in `cwd` and fetch the harness session's key (a keyless `next_report` with `wait_ms: 0`).
- *
- * @param env - Child environment (one PATH variant).
- * @param cwd - Server working directory.
- * @returns The running server; its `key` is the session key.
- */
 async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server> {
   const child = spawn(SERVER, [], { env, cwd, stdio: ["pipe", "pipe", "pipe"] });
 
@@ -316,14 +216,8 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
   child.stderr.resume();
 
   const waiting = new Map<number, { resolve: (answer: Answer) => void; reject: (e: Error) => void }>();
-  /** Set once the process errored or closed: every later and every pending call rejects with it. */
   let gone: Error | undefined;
 
-  /**
-   * Rejects every outstanding call and remembers why, so a dead server fails the run instead of hanging it.
-   *
-   * @param e - Why the server is gone.
-   */
   const failAll = (e: Error): void => {
     gone ??= e;
 
@@ -350,7 +244,6 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
       buf = buf.slice(i + 1);
 
       if (m.id !== undefined) {
-        // a JSON-RPC error fails the call (no empty answer that a row would score as a clean run); an empty structuredContent stays a valid answer
         if (m.error) {
           waiting.get(m.id)?.reject(new Error(`the server answered an error: ${m.error.message ?? JSON.stringify(m.error)}`));
         } else {
@@ -362,13 +255,6 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
     }
   });
 
-  /**
-   * One tool call: resolves with the answer's `structuredContent` (`{}` when it has none), rejects on a JSON-RPC error and once the server is gone.
-   *
-   * @param tool - The tool name.
-   * @param args - The tool arguments.
-   * @returns The answer.
-   */
   const call = (tool: string, args: Record<string, unknown>): Promise<Answer> => {
     if (gone) {
       return Promise.reject(gone);
@@ -383,7 +269,6 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
     });
   };
 
-  // the first request runs under a deadline: a server that never answers is killed, not waited for
   let key: string;
   const timer = setTimeout(() => child.kill("SIGKILL"), RUN_TIMEOUT_MS);
 
@@ -402,7 +287,6 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
   return {
     key,
     call,
-    /** Closes the server's stdin and waits for it to exit; it is killed after `RUN_TIMEOUT_MS`. */
     close: async () => {
       const timer = setTimeout(() => child.kill("SIGKILL"), RUN_TIMEOUT_MS);
 
@@ -415,16 +299,6 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
   };
 }
 
-/**
- * Run one case: a server row calls its tool (timed from the request line to the answer line, the findings of a
- * FileChanged row drained after the timing); a process row spawns its process.
- *
- * @param c - The case.
- * @param payloadFile - Payload JSON file (process rows only).
- * @param env - Child environment (process rows only).
- * @param s - The server of this PATH variant.
- * @returns The run; a server row's status is 2 when its answer carries a finding (`context`), else 0.
- */
 async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: Server): Promise<Run> {
   if (c.tool === null) {
     return runOnce(c, payloadFile, env);
@@ -439,7 +313,6 @@ async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: 
   let context = typeof answer["context"] === "string" ? answer["context"] : "";
 
   if (c.tool === "file_changed") {
-    // a FileChanged report is queued: drain it outside the timing and let it decide the row's status
     const drained = (await s.call("prompt_submitted", { cwd: c.cwd, session_id: SESSION }))["hookSpecificOutput"] as { additionalContext?: unknown } | undefined;
 
     if (typeof drained?.additionalContext === "string") {
@@ -450,14 +323,6 @@ async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: 
   return { ms, status: context === "" ? 0 : 2, stdout: "", stderr: context };
 }
 
-/**
- * The `skipped` observable, checked outside the timing: a FileChanged of `a.sh` right after its Write leaves no
- * report (the keyed `next_report` answers `timeout`). Drains whatever a report left.
- *
- * @param s - The server of this PATH variant.
- * @param dir - Fixture directory.
- * @returns Whether the FileChanged was skipped.
- */
 async function skipped(s: Server, dir: string): Promise<boolean> {
   await s.call("file_changed", { hook_event_name: "FileChanged", event: "change", file_path: join(dir, "a.sh"), cwd: dir, session_id: SESSION });
 
@@ -468,12 +333,6 @@ async function skipped(s: Server, dir: string): Promise<boolean> {
   return state === "timeout";
 }
 
-/**
- * Median, min and max, rounded to integer ms.
- *
- * @param xs - Samples (at least one).
- * @returns The rounded statistics; the median of an even count is the mean of the middle two.
- */
 function stats(xs: Array<number>): { med: number; min: number; max: number } {
   const s = [...xs].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
@@ -482,7 +341,6 @@ function stats(xs: Array<number>): { med: number; min: number; max: number } {
   return { med: Math.round(med), min: Math.round(s[0]), max: Math.round(s.at(-1) ?? med) };
 }
 
-/** Parse the arguments, run every case `1 + runs` times per PATH variant, print header and table, set the exit code. */
 async function main(): Promise<void> {
   const arg = process.argv[2] ?? "5";
 
@@ -502,7 +360,6 @@ async function main(): Promise<void> {
   const realPath = process.env.PATH ?? "";
   const dirs = realPath.split(":");
   const mnt = dirs.filter((d) => d.startsWith("/mnt/")).length;
-  // without /mnt/ entries both variants are the same PATH: run only the real one
   const paths = mnt > 0 ? [realPath, dirs.filter((d) => !d.startsWith("/mnt/")).join(":")] : [realPath];
   const dir = mkdtempSync(join(tmpdir(), "ul-perf-"));
   const servers: Array<Server> = [];
@@ -520,7 +377,6 @@ async function main(): Promise<void> {
 
     cases.forEach((c, i) => writeFileSync(join(data, `p${i}.json`), JSON.stringify(c.payload ?? {})));
 
-    // UNIVERSAL_LINT_SETTLE_MS=0: the harness measures lint cost, not the quiet-time hold of findings (F34, F40)
     const base: NodeJS.ProcessEnv = { ...process.env, CLAUDE_PLUGIN_DATA: data, UNIVERSAL_LINT_SETTLE_MS: "0" };
 
     delete base.NODE_OPTIONS;
@@ -582,7 +438,6 @@ async function main(): Promise<void> {
     const names = mnt > 0 ? ["real PATH", "no /mnt"] : ["PATH"];
     const toolField = paths.map((p, v) => `${names[v]} ${TOOLS.filter((t) => onPath(t, p)).join("+") || "none"}`).join("; ");
 
-    /** One table cell: `med (min-max)`, or `-` for a variant that did not run. */
     const cell = (xs: Array<number> | undefined): string => {
       if (!xs) {
         return "-";
@@ -623,7 +478,7 @@ async function main(): Promise<void> {
 }
 
 await main().catch((error: unknown) => {
-  console.error(error); // 1 means "a case failed"; a setup or spawn error exits 2 (the fixture directory is already removed by main's finally)
+  console.error(error);
 
   process.exitCode = 2;
 });

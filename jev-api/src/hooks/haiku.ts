@@ -1,9 +1,3 @@
-/**
- * The Haiku stand-in for System One: prompt, answer checking and calibration toward Jev.
- *
- * @packageDocumentation
- */
-
 import type { Engine, Question, ToolResult } from "./types.js";
 import { fail, isRecord, json, message, questionId, questionsBody } from "./util.js";
 
@@ -138,7 +132,6 @@ export function checkAnswer(q: Question, a: unknown): Record<string, unknown> | 
       return undefined;
     }
 
-    // Like System One (and like score below) the probabilities sum to 1: jevfort compares probabilities[choice] with a threshold.
     const sum = options.reduce((t, o) => t + probabilities[o], 0);
 
     if (!(sum > 0)) {
@@ -160,21 +153,12 @@ export function checkAnswer(q: Question, a: unknown): Record<string, unknown> | 
     return undefined;
   }
 
-  // Like Jev, the score is the mean level index of the (normalized) probabilities; Haiku's own `score` field is ignored
-  // (it is rounded toward whole levels and inflated: measured 2026-11-13).
   const normalized = levels.map((l) => probabilities[l] / total);
   const mean = normalized.reduce((sum, p, i) => sum + i * p, 0);
 
   return { type: "score", score: round4(mean), confidence, legend: Object.fromEntries(q.criteria.map((l, i) => [i, l])), probabilities: Object.fromEntries(levels.map((l, i) => [l, round4(normalized[i])])) };
 }
 
-/**
- * Output tokens an option name needs in Haiku's reply: ASCII at about 3 characters per token (kept pessimistic), any
- * other UTF-16 unit (CJK measured at about 1 token per character) as one token.
- *
- * @param key - The option name.
- * @returns The token estimate.
- */
 function nameTokens(key: string): number {
   let other = 0;
 
@@ -201,7 +185,6 @@ export function haikuTokens(questions: Array<Question>): number {
     n += 256;
 
     if (q.type === "choice") {
-      // an option name is echoed twice (`choice` field, `probabilities` key): count the longest once more
       let longest = 0;
 
       for (const key of Object.keys(q.criteria)) {
@@ -241,7 +224,7 @@ export async function askHaiku($: Engine, state: string, questions: Array<Questi
     const reply = $.model.complete({ model: HAIKU_MODEL, system: HAIKU_SYSTEM, prompt, maxTokens: haikuTokens(questions), timeoutMs }, { signal });
 
     // oxlint-disable-next-line landmines/no-silent-catch -- late rejection of an already answered call: only keep it from going unhandled
-    reply.catch(() => undefined); // a late rejection after an abort must not go unhandled
+    reply.catch(() => undefined);
 
     const aborted = new Promise<"aborted">((resolve) => {
       if (signal.aborted) {
@@ -264,7 +247,6 @@ export async function askHaiku($: Engine, state: string, questions: Array<Questi
         return fail(`fallback: ${r.reason}`);
       }
 
-      // `aborted` is also how the engine reports its own timeout; the signal tells the two apart (whichever abort path won the race)
       return fail(signal.aborted ? "the call was abandoned" : `fallback: timeout after ${timeoutMs}ms`);
     }
 
@@ -288,6 +270,6 @@ export async function askHaiku($: Engine, state: string, questions: Array<Questi
   } finally {
     if (onAbort) {
       signal.removeEventListener("abort", onAbort);
-    } // a signal shared by many calls must not collect listeners
+    }
   }
 }

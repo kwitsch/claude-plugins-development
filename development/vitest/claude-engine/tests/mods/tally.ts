@@ -1,4 +1,3 @@
-// The first-mod example of the docs: counts tool calls, /tally reports them.
 import type { On } from "../../index.ts";
 
 let count = 0;

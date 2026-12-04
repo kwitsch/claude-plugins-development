@@ -1,4 +1,3 @@
-// Unit tests of jev-api's tool registration (src/hooks/registry.ts) with a fake `$`: names, retry back-off, bounded waits.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ensureTools, MAX_RETRY_MS, registerOne, RETRY_BASE_MS } from "../src/hooks/registry.ts";
 
@@ -16,10 +15,8 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-/** The registration state of a fresh module instance. */
 const fresh = (): RegState => ({ names: new Set<string>(), registered: false, pending: undefined, gen: 0, retryAt: 0, failures: 0, stuck: false });
 
-/** A fake `$`: `register` answers each `$.tool.register`, log lines and `$.clock.after` timers are recorded. */
 function fake(register: () => Promise<unknown>) {
   const logs: Array<string> = [];
   const timers: Array<{ ms: number; fn: () => unknown; cancelled: boolean }> = [];

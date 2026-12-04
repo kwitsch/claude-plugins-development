@@ -1,4 +1,3 @@
-// Unit tests of the exports of src/hooks/lint-core.ts (ported from test/universal-lint/registry.test.mjs).
 import assert from "node:assert/strict";
 import type { SpawnSyncReturns } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
@@ -9,16 +8,13 @@ import { test, vi } from "vitest";
 import { acquireSlot, admitGit, buildArgv, classifyCheckstyleOutput, classifyExit, coalesceProjectCheck, configExists, editRanges, FILE_CHANGED_SLOTS, fileChangedHandler, gateFinding, GIT_GATE_MAX, hasProjectMarkdownlintConfig, hasProjectYamllintConfig, isToolAvailable, lintFileHandler, lintFilesHandler, looksLikeSolutionStyleTsconfig, onPath, oxlintConfigTypeChecks, recordWritten, REGISTRY, resolveCargoManifest, resolveCheckstyleConfig, resolveLintTarget, resolveOxlintConfig, resolveTsconfig, runInCall, scopedTarget, slotDeadlineMs, stripTrailingCommas, truncate, tsBuildInfoPathFor, tscOutputHasSourceDiagnostic, WATCH_LIMIT, writtenContent } from "../src/hooks/lint-core.ts";
 import { makeEnv } from "./support/lint-hook.ts";
 
-/** Lets pending promise callbacks and queued I/O callbacks run once. */
 const flush = (): Promise<void> =>
   new Promise<void>((resolve) => {
     setImmediate(resolve);
   });
 
-/** The hook input type; the tests pass partial payloads on purpose (a Write, a missing patch). */
 type HookInput = Parameters<typeof writtenContent>[0];
 
-// The handler tests below call lintFileHandler in this process: report findings at once, no settle window (F34).
 process.env.UNIVERSAL_LINT_SETTLE_MS = "0";
 
 const shellcheck = REGISTRY.shell.chain[0];
@@ -63,7 +59,6 @@ test("buildArgv: plain tool appends the resolved file last", () => {
 });
 
 test("buildArgv: ruff check keeps its subcommand before the file and forces the project's exclude", () => {
-  // Without --force-exclude ruff lints an explicitly passed file even when extend-exclude covers it.
   assert.deepEqual(buildArgv(ruff, "/proj/a.py", "/proj"), ["check", "--force-exclude", "/proj/a.py"]);
 });
 
@@ -327,7 +322,6 @@ test("resolveTsconfig: unreadable tsconfig.json (a directory of that name -> EIS
 
   const sub = path.join(root, "pkg");
 
-  // a directory named tsconfig.json: existsSync -> true, readFileSync -> EISDIR
   mkdirSync(path.join(sub, "tsconfig.json"), { recursive: true });
 
   assert.equal(resolveTsconfig(sub, root), path.join(root, "tsconfig.json"));
@@ -364,7 +358,7 @@ test("looksLikeSolutionStyleTsconfig: a genuine solution-style config with an un
 test("looksLikeSolutionStyleTsconfig: a string value containing // is not misread as a comment start (files array entry survives stripping)", () => {
   assert.equal(
     looksLikeSolutionStyleTsconfig("{\n  \"files\": [\"http://example/a.ts\"],\n  \"references\": [{\"path\": \"./pkg\"}]\n}"),
-    false, // files has a real non-empty entry -> not solution-style
+    false,
   );
 });
 
@@ -442,7 +436,6 @@ test("slotDeadlineMs: the FileChanged slot wait stops at 85 s minus the file's l
   assert.equal(slotDeadlineMs(".sh"), 55_000);
 });
 
-// The stale-slot cases (dead pid, mtime 90 s old or ahead) are gone with slotStale: the slots live in the server's memory.
 test("acquireSlot: FILE_CHANGED_SLOTS slots, a waiter gives up at its deadline, releases serve waiters in arrival order", async () => {
   const held: Array<() => void> = [];
 
@@ -495,14 +488,12 @@ test("onPath: a miss is trusted for PROBE_MISS_TTL_MS, a miss dated in the futur
 
   const bin = path.join(dir, "ttl-probe-tool");
 
-  /** Puts an executable of the probed name into the one PATH directory. */
   const install = (): void => {
     writeFileSync(bin, "#!/bin/sh\n");
 
     chmodSync(bin, 0o755);
   };
 
-  /** One probe in its own call context: the per-call memo starts empty, only the server's store carries over. */
   const probe = (): Promise<boolean> => runInCall(new AbortController().signal, () => Promise.resolve(onPath("ttl-probe-tool")));
   const t = Date.now();
   const now = vi.spyOn(Date, "now").mockReturnValue(t);
@@ -561,7 +552,7 @@ test("admitGit: GIT_GATE_MAX concurrent spawns, further callers wait in arrival 
 
   assert.deepEqual(order, [1]);
 
-  held[0](); // a second release does nothing: w2 keeps waiting
+  held[0]();
 
   await flush();
 
@@ -583,7 +574,7 @@ test("admitGit: GIT_GATE_MAX concurrent spawns, further callers wait in arrival 
 
   for (let i = 0; i < GIT_GATE_MAX; i++) {
     again.push(await admitGit());
-  } // all spawns are free again: none of these waits
+  }
 
   for (const r of again) {
     r();
@@ -601,7 +592,6 @@ test("acquireSlot: a waiter whose deadline passes gets null and is no longer ser
     held.push(r);
   }
 
-  // uptime + 50 ms: a short wait that runs out while every slot is held
   assert.equal(await acquireSlot(process.uptime() * 1000 + 50), null);
 
   for (const r of held) {
@@ -623,13 +613,6 @@ test("acquireSlot: a waiter whose deadline passes gets null and is no longer ser
   }
 });
 
-/**
- * A counting stand-in for coalesceProjectCheck's async `run`.
- *
- * @param result - Fields merged over a clean spawn result (status 0, no error, no signal).
- * @param inside - Awaited during each run (holds the lock while it is pending).
- * @returns The `run` function and its call counter.
- */
 function stubRun(result: Partial<SpawnSyncReturns<string>> = {}, inside: () => void | Promise<void> = () => {}): { run: () => Promise<SpawnSyncReturns<string>>; calls: { n: number } } {
   const calls = { n: 0 };
 
@@ -644,12 +627,6 @@ function stubRun(result: Partial<SpawnSyncReturns<string>> = {}, inside: () => v
   return { run, calls };
 }
 
-/**
- * A fresh `.ts` file whose ctime lies at least 20 ms in the past (file timestamps use the coarse kernel clock, up to
- * one tick behind `Date.now()`), so a run started now covers it.
- *
- * @returns The file path.
- */
 async function oldFile(): Promise<string> {
   const file = path.join(mkdtempSync(path.join(tmpdir(), "ul-pc-")), "a.ts");
 
@@ -657,12 +634,11 @@ async function oldFile(): Promise<string> {
 
   const past = new Date(Date.now() - 5000);
 
-  utimesSync(file, past, past); // older than any stamp written from here on
+  utimesSync(file, past, past);
 
   return file;
 }
 
-// Removed with the file store: the planted future-dated `.last` stamp and the lock held by a dead pid (nothing can plant either in memory).
 test("coalesceProjectCheck: without a stamp it runs once and a second call for the same file and session is covered (null)", async () => {
   const file = await oldFile();
 
@@ -704,7 +680,7 @@ test("coalesceProjectCheck: a file changed after the run is not covered", async 
 
   const later = new Date(Date.now() + 5000);
 
-  utimesSync(file, later, later); // newer than the stamp the run wrote
+  utimesSync(file, later, later);
 
   assert.equal((await coalesceProjectCheck("m3", file, 45_000, run))?.status, 0);
 
@@ -770,7 +746,6 @@ test("coalesceProjectCheck: past the lock-wait deadline it runs unlocked", async
 
   const { run, calls } = stubRun({}, () => gate);
   const first = coalesceProjectCheck("m7", file, 45_000, run);
-  // reserveMs 1e9: FILE_CHANGED_BUDGET_MS - reserveMs is already past, so no wait for the held lock
   const second = coalesceProjectCheck("m7", file, 1e9, run);
 
   await flush();
@@ -873,7 +848,6 @@ test("hasProjectMarkdownlintConfig: nothing found -> false", () => {
 test("buildArgv: yamllint gets -d line-length-disable override when no project .yamllint exists", () => {
   const yamllint = REGISTRY.yaml.chain[0];
   const dir = mkdtempSync(path.join(tmpdir(), "ul-yl-"));
-  // Isolate from the developer's own ~/.yamllint, ~/.config/yamllint/config and YAMLLINT_CONFIG_FILE.
   const keys = ["HOME", "XDG_CONFIG_HOME", "YAMLLINT_CONFIG_FILE"] as const;
   const prev = keys.map((k) => process.env[k]);
 
@@ -1001,7 +975,6 @@ test("buildArgv: classic markdownlint keeps the guard for configs it never reads
 
     assert.deepEqual(buildArgv(classic, file, root), ["--config", ...guarded]);
 
-    // spawned in sub (a local package root there): markdownlint reads sub's configs
     assert.deepEqual(buildArgv(classic, file, root, null, sub), [file]);
 
     writeFileSync(path.join(root, ".markdownlint.yaml"), "MD009: false\n");
@@ -1085,7 +1058,6 @@ test("classifyExit: psalm is 0-clean/2-issues/else-skip (NOT the shared 0/1/else
   assert.equal(classifyExit("psalm", 3), "skip");
 });
 
-/** The PostToolUse payload resolveLintTarget reads. */
 function mockResolveArgs(cwd: string, filePath: string, success = true) {
   return {
     session_id: "test-session",
@@ -1171,8 +1143,6 @@ test("REGISTRY: rust chain's clippy entry is probed as cargo-clippy but spawned 
 
   assert.deepEqual(clippy.spawnAs, { name: "cargo", args: ["clippy"] });
 
-  // cargo check (chain[1]) has no spawnAs -- it's already spawned under its
-  // own probed name, no decoupling needed.
   assert.equal(REGISTRY.rust.chain[1].spawnAs, undefined);
 });
 
@@ -1273,12 +1243,6 @@ test("REGISTRY.oxlint: one-entry alternate jsts chain with exact name, npmSpec a
   assert.deepEqual(oxlint.args, ["--no-error-on-unmatched-pattern"]);
 });
 
-/**
- * Fresh project root with an empty `sub/` dir; writes each root-relative file.
- *
- * @param files - Root-relative path -> content.
- * @returns The root and its `sub/` dir.
- */
 function oxlRoot(files: Record<string, string>): { root: string; sub: string } {
   const root = mkdtempSync(path.join(tmpdir(), "ul-oxl-"));
   const sub = path.join(root, "sub");
@@ -1338,13 +1302,6 @@ test("resolveOxlintConfig: oxlint config only above cwd -> null (walk bounded at
   assert.equal(resolveOxlintConfig(sub, sub), null);
 });
 
-/**
- * Write one oxlint config into a fresh temp dir.
- *
- * @param name - Config file name.
- * @param content - File content.
- * @returns Absolute path of the written config.
- */
 function oxlCfg(name: string, content: string): string {
   const p = path.join(mkdtempSync(path.join(tmpdir(), "ul-oxl-")), name);
 
@@ -1395,12 +1352,6 @@ test("oxlintConfigTypeChecks: a directory named .oxlintrc.json (EISDIR) -> false
   assert.equal(oxlintConfigTypeChecks(p), false);
 });
 
-/**
- * An Edit payload with the given structuredPatch hunks.
- *
- * @param hunks - The `structuredPatch` value.
- * @returns The payload.
- */
 const editArgs = (hunks: unknown) => ({ cwd: "/p", tool_name: "Edit", tool_input: { file_path: "a.sh" }, tool_response: { success: true, structuredPatch: hunks } });
 
 test("editRanges: replaced and added lines give the `+` run (0-based, inclusive)", () => {
@@ -1418,7 +1369,6 @@ test("editRanges: several hunks and runs each give a range; `\\ No newline` is n
 
   assert.deepEqual(editRanges(editArgs(hunks)), [[0, 0], [2, 2], [20, 20]]);
 
-  // mid-hunk marker (old last line replaced): counting it as a line would widen and shift the range
   assert.deepEqual(editRanges(editArgs([{ newStart: 1, lines: [" a", "-b", String.raw`\ No newline at end of file`, "+B", String.raw`\ No newline at end of file`] }])), [[1, 1]]);
 });
 
@@ -1430,18 +1380,10 @@ test("editRanges: Write, a missing or a malformed patch gives null (whole file)"
   assert.equal(editRanges(editArgs([{ lines: [] }])), null);
 });
 
-/** Scratch base directory for the gateFinding tests; holds a real `other.ts` (a different existing file). */
 const GATE_DIR = mkdtempSync(path.join(tmpdir(), "ul-gate-"));
 
 writeFileSync(path.join(GATE_DIR, "other.ts"), "");
 
-/**
- * A finding as runChainLint/runTypeCheck build it.
- *
- * @param text - The tool's raw findings text.
- * @param base - Directory the tool's relative paths resolve against.
- * @returns The finding.
- */
 const gf = (text: string, base: string = GATE_DIR) => ({ tool: "t", target: ".", text, base });
 
 test("gateFinding: eslint stylish keeps only rows on edited lines; all rows missing drops header and summary (null)", () => {
@@ -1632,8 +1574,6 @@ test("gateFinding: only own-file misses and no foreign location gives null", () 
 });
 
 test("gateFinding: repeated lines of one path classify identically (suffix-fallback own path and real foreign x/b.ts, interleaved)", () => {
-  // resolved = dir/sub/x/b.ts. `b.ts` resolves to the absent dir/b.ts and is a suffix of resolved: own (cached false).
-  // `x/b.ts` resolves to the real dir/x/b.ts: foreign (cached true). Ranges cover only some own lines.
   const dir = mkdtempSync(path.join(tmpdir(), "ul-f21-"));
 
   mkdirSync(path.join(dir, "x"));
@@ -1716,7 +1656,6 @@ test("scopedTarget: a lexical scratchpad hit is null before any fs call; a sibli
 
   writeFileSync(path.join(dir, "s-x", "e.sh"), "echo hi\n");
 
-  // real path of the link lies outside the scratchpad: only the lexical test rejects this spelling
   symlinkSync(path.join(dir, "a.sh"), path.join(s, "link.sh"));
 
   assert.equal(scopedTarget(dir, "s/missing.sh", s), null);
@@ -1741,7 +1680,6 @@ test("scopedTarget: null for cwd itself, an excluded path and an unsupported ext
 
   writeFileSync(path.join(dir, "x.txt"), "hi\n");
 
-  // A cwd with a lintable extension, so the `rel === ""` guard (not the extension gate) decides.
   const shdir = path.join(dir, "proj.sh");
 
   mkdirSync(shdir);
@@ -1837,7 +1775,7 @@ test("recordWritten: a matching digest makes fileChangedHandler skip the file (i
 test("fileChangedHandler: a call that was aborted while it waited for a git permit spawns no git", async () => {
   const e = makeEnv();
 
-  rmSync(path.join(e.bin, "git"), { force: true }); // the harness symlinks the real git: replace it by a recording stub
+  rmSync(path.join(e.bin, "git"), { force: true });
 
   e.recStub("git", 0);
 
@@ -1859,11 +1797,11 @@ test("fileChangedHandler: a call that was aborted while it waited for a git perm
     const run = runInCall(ac.signal, () => fileChangedHandler(args));
 
     // oxlint-disable-next-line landmines/no-fixed-sleep -- the call waits for a permit on real timers; nothing observable signals that it is waiting
-    await sleep(50); // the call waits for a permit
+    await sleep(50);
 
     ac.abort("deadline");
 
-    held[0](); // the permit goes to the aborted call
+    held[0]();
 
     assert.deepEqual(await run, {});
 
@@ -1909,11 +1847,6 @@ test("WATCH_LIMIT is 5000", () => {
   assert.equal(WATCH_LIMIT, 5000);
 });
 
-/**
- * A fresh directory under the OS temp dir, so configExists's per-process memo has no entry for it yet.
- *
- * @returns The new directory.
- */
 const freshCeDir = (): string => mkdtempSync(path.join(tmpdir(), "ul-ce-"));
 
 test("configExists: default (no /mnt/ gate) is plain existsSync", () => {
@@ -1931,7 +1864,7 @@ test("configExists: forced prefilter matches case-insensitively but confirms wit
 
   writeFileSync(path.join(upper, "ESLINT.CONFIG.JS"), "");
 
-  assert.equal(configExists(upper, "eslint.config.js", true), false); // listed (upper-cased), existsSync says no on ext4
+  assert.equal(configExists(upper, "eslint.config.js", true), false);
 
   const lower = freshCeDir();
 
@@ -1963,13 +1896,13 @@ test("configExists: forced prefilter rejects a dangling symlink", () => {
 test("configExists: the listing is memoized per process (accepted staleness)", () => {
   const d = freshCeDir();
 
-  assert.equal(configExists(d, "Cargo.toml", true), false); // lists d once
+  assert.equal(configExists(d, "Cargo.toml", true), false);
 
   writeFileSync(path.join(d, "Cargo.toml"), "");
 
-  assert.equal(configExists(d, "Cargo.toml", true), false); // memoized listing does not see the new file
+  assert.equal(configExists(d, "Cargo.toml", true), false);
 
-  assert.equal(configExists(d, "Cargo.toml", false), true); // existsSync does
+  assert.equal(configExists(d, "Cargo.toml", false), true);
 });
 
 test.skipIf(process.getuid?.() === 0)("configExists: unreadable (x-only) directory falls back to existsSync", () => {
@@ -1988,11 +1921,11 @@ test.skipIf(process.getuid?.() === 0)("configExists: unreadable (x-only) directo
 
 test("gateFinding: a long whitespace-free line (minified) stays linear and keeps the located hit", () => {
   const resolved = path.join(GATE_DIR, "a.js");
-  const text = `a.js:1:5: error: no-eval\n${"ab.c".repeat(256 * 1024)}`; // 1 MiB single token, the dotty worst case
+  const text = `a.js:1:5: error: no-eval\n${"ab.c".repeat(256 * 1024)}`;
 
-  assert.ok(gateFinding(gf(text), null, resolved)?.text.startsWith("a.js:1:5")); // Write path
+  assert.ok(gateFinding(gf(text), null, resolved)?.text.startsWith("a.js:1:5"));
 
-  assert.ok(gateFinding(gf(text), [[0, 0]], resolved)?.text.startsWith("a.js:1:5")); // Edit path, hit
+  assert.ok(gateFinding(gf(text), [[0, 0]], resolved)?.text.startsWith("a.js:1:5"));
 
-  assert.equal(gateFinding(gf(text), [[7, 7]], resolved), null); // Edit path, miss gated
+  assert.equal(gateFinding(gf(text), [[7, 7]], resolved), null);
 });

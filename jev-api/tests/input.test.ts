@@ -1,4 +1,3 @@
-// Unit tests of jev-api's input validation (src/hooks/input.ts): one question's fields per type, then the whole tool input.
 import { describe, expect, it } from "vitest";
 import { parseInput, parseQuestion } from "../src/hooks/input.ts";
 import { MAX_LEVELS, MAX_OPTIONS, MIN_LEVELS } from "../src/hooks/tools.ts";
@@ -8,9 +7,7 @@ const NOUL_MSG = "criteria must be an object with optional string fields true an
 const CHOICE_MSG = `criteria must map 1 to ${MAX_OPTIONS} non-blank option names to string descriptions`;
 const SCORE_MSG = `criteria must be an array of ${MIN_LEVELS} to ${MAX_LEVELS} strings`;
 
-/** `n` choice options named o0, o1, ... */
 const options = (n: number): Record<string, string> => Object.fromEntries(Array.from({ length: n }, (_, i) => [`o${i}`, "d"]));
-/** `n` score levels. */
 const levels = (n: number): Array<string> => Array.from({ length: n }, (_, i) => `level ${i}`);
 
 describe("parseQuestion", () => {

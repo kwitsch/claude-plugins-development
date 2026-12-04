@@ -1,5 +1,3 @@
-// What the fake Jev of jevfort answers, shared by kit.ts and the test files (vitest and `claude plugin test`). No imports: `claude plugin test` runs it from a temp copy without node_modules.
-
 /** The prefix of every jev-api tool name (equals `JEV_TOOL_PREFIX` of src/hooks/jev.ts; tests/pure.test.ts fails on drift of the source). */
 export const TOOL_PREFIX = "mcp__jev-api__";
 

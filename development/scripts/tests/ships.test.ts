@@ -1,6 +1,3 @@
-// Every state of .github/scripts/ships.sh (the release rule) and the helpers changed-plugins.sh, ships-notice.sh and
-// test-set.sh: one throwaway git repo, one commit per case on top of a shared base, the script run in that checkout
-// as release.yml and pr.yml run it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import type { SpawnSyncReturns } from "node:child_process";
@@ -16,7 +13,6 @@ const tmp = mkdtempSync(path.join(os.tmpdir(), "ships-"));
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-// the caller's git state (a hook's GIT_DIR, user or system config) must not reach the throwaway repo
 const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
 
 env.GIT_CONFIG_NOSYSTEM = "1";
@@ -67,7 +63,7 @@ beforeAll(() => {
 
   write("development/shared/src/s.ts", "export const s = 1;\n");
 
-  write("docs/fixture-old.md", "x\n"); // the rename case
+  write("docs/fixture-old.md", "x\n");
 
   git("add", "-A");
 
@@ -76,7 +72,6 @@ beforeAll(() => {
   base = git("rev-parse", "HEAD");
 });
 
-/** Commits `files` (null deletes) on top of the base; HEAD is that commit afterwards. */
 function change(files: Record<string, string | null>): void {
   git("checkout", "-q", "--detach", base);
 
@@ -200,7 +195,7 @@ test("an unknown <to> revision -> non-zero exit", () => {
 test("a version-only bump ships the inputs that changed since the previous release (a change merged without a bump)", () => {
   git("tag", "-f", "p-1.0.0", base);
 
-  change({ "p/src/a.ts": "export const a = 3;\n" }); // merged without a bump (Dependabot)
+  change({ "p/src/a.ts": "export const a = 3;\n" });
 
   const unshipped = git("rev-parse", "HEAD");
 
@@ -221,7 +216,6 @@ test("a version-only bump with no input change since the previous release stays 
   expectState("p", "version", base);
 });
 
-/** Runs a helper script of .github/scripts in the throwaway repo. */
 function helper(script: string, ...args: Array<string>): SpawnSyncReturns<string> {
   return spawnSync("bash", [fileURLToPath(new URL(`../../../.github/scripts/${script}`, import.meta.url)), ...args], { cwd: tmp, env, encoding: "utf8" });
 }
@@ -246,15 +240,10 @@ test("ships-notice.sh prints one annotation per state and rejects another one", 
   assert.notEqual(helper("ships-notice.sh", "p", "ship").status, 0);
 });
 
-/** Runs test-set.sh from `from` to HEAD in the throwaway repo. */
 function testSet(from = base): SpawnSyncReturns<string> {
   return helper("test-set.sh", from, "HEAD");
 }
 
-/**
- * Asserts the script's stdout, a zero status and no stderr for the change that is checked out.
- * @param stdout - the exact expected stdout
- */
 function expectSet(stdout: string): void {
   const r = testSet();
 
@@ -265,7 +254,6 @@ function expectSet(stdout: string): void {
   assert.equal(r.stdout, stdout);
 }
 
-/** The `packages:` list of pnpm-workspace.yaml that test-set.sh's pkg_dir has to mirror. */
 const WORKSPACE_GLOBS = ["*", "development/vitest/*", "development/scripts", "development/shared"];
 
 test("test-set.sh: docs paths that no test names add nothing and exit 0 (git grep status 1 is no error)", () => {
@@ -347,7 +335,7 @@ test("test-set.sh fails closed on an unknown <from>: non-zero exit, empty stdout
 
 test("test-set.sh: pkg_dir recognises exactly the packages: list of pnpm-workspace.yaml", () => {
   const yaml = readFileSync(fileURLToPath(new URL("../../../pnpm-workspace.yaml", import.meta.url)), "utf8");
-  const [block] = yaml.split(/\n\s*\n/); // the packages: list ends at the first blank line
+  const [block] = yaml.split(/\n\s*\n/);
 
   const globs = block.split("\n").flatMap((line) => {
     const m = /^\s*-\s*"([^"]+)"\s*$/.exec(line);
@@ -357,7 +345,6 @@ test("test-set.sh: pkg_dir recognises exactly the packages: list of pnpm-workspa
 
   assert.deepEqual(globs, WORKSPACE_GLOBS, "pnpm-workspace.yaml packages: changed; update pkg_dir in .github/scripts/test-set.sh and WORKSPACE_GLOBS in this test");
 
-  // (b) every glob is recognised: a package.json plus a non-md file there must classify as a package (a miss would print ALL)
   for (const glob of globs) {
     const dir = glob.replace("*", "fixture-ws");
 
@@ -366,9 +353,6 @@ test("test-set.sh: pkg_dir recognises exactly the packages: list of pnpm-workspa
     expectSet("");
   }
 
-  // (c) negative probes, each a fresh commit on the plain base (change() checks out the base first, so no
-  // fixture-ws/package.json exists in the second probe): dirs the patterns do not cover are no packages although
-  // they hold a package.json
   change({ "development/fixture-other/package.json": pkg("ws"), "development/fixture-other/x.json": "{}\n" });
 
   expectSet("ALL\n");

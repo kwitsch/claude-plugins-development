@@ -1,10 +1,3 @@
-/**
- * The turn as Jev sees it: the request, the steps after it, and compact summaries. Pure; the transcript read
- * (`readTurn`, `previousReply`) lives in `register.ts`.
- *
- * @packageDocumentation
- */
-
 /** One tool call of an assistant message, with its outcome once known. */
 export type ToolUse = {
   /** The call's id. */
@@ -80,20 +73,8 @@ export const clip = (text: string, max: number): string => {
   return `${kept}… [${text.length - kept.length} more chars]`;
 };
 
-/**
- * Rows the person didn't type as a request: `!` shell runs, slash-command output, and the engine's notices
- * (background task results, reminders). See {@link isTranscriptOnly}.
- */
 const TRANSCRIPT_ONLY = /^\s*<(bash-input|bash-stdout|bash-stderr|local-command-stdout|local-command-caveat|command-name|command-message|command-args|system-reminder|task-notification)>/;
 
-/**
- * Whether a row is the engine's own notice rather than something the person typed: it starts with one of those
- * tags and, after that tag's last closing tag, holds nothing or another tag. Text typed after a pasted tag makes the
- * row the person's request; an unclosed tag (a cut notice) stays a notice.
- *
- * @param text - The row's text.
- * @returns True for a transcript-only row.
- */
 function isTranscriptOnly(text: string): boolean {
   const m = TRANSCRIPT_ONLY.exec(text);
 
@@ -110,31 +91,15 @@ function isTranscriptOnly(text: string): boolean {
 
   const rest = text.slice(end + close.length).trim();
 
-  // What follows must itself be notices all the way: a question after two pasted tags is the person's.
   return rest === "" || isTranscriptOnly(rest);
 }
 
-/**
- * The row of a slash command that started a turn (a skill typed as `/name args`): `<command-message>` first, then the
- * name and optional arguments, nothing else. The arguments group is greedy, so the row's last closing tag ends it
- * whatever the arguments contain. A local command such as `/context` starts with `<command-name>` and starts no turn.
- * The name group takes its surrounding blanks and {@link typedCommand} trims them: a lazy group beside `\s*` backtracks
- * cubically on a long run of blanks (2000 of them took 2 s).
- */
 const COMMAND_ROW = /^\s*<command-message>[\s\S]*?<\/command-message>\s*<command-name>([^<]*)<\/command-name>\s*(?:<command-args>([\s\S]*)<\/command-args>\s*)?$/;
 
-/** How the row a compaction leaves begins. */
 const COMPACT_SUMMARY = "This session is being continued from a previous conversation that ran out of context.";
 
-/** The row Claude Code stores when the user presses Esc. */
 const INTERRUPT = /^\[Request interrupted by user( for tool use)?\]$/;
 
-/**
- * The slash command a row stands for, as typed.
- *
- * @param text - The row's text.
- * @returns `/name args`, or `undefined` when the row is not a command row.
- */
 function typedCommand(text: string): string | undefined {
   const m = COMMAND_ROW.exec(text);
   const name = m?.[1]?.trim();
@@ -168,13 +133,10 @@ export function splitTurn(messages: ReadonlyArray<SessionMessage>): TurnContext 
 
     const text = m.text.trim();
 
-    // No request for this turn: an empty row (an image-only prompt), the user's interrupt marker, a `!` shell command.
-    // The walk stops: an older prompt is not what this turn answers.
     if (text === "" || INTERRUPT.test(text) || (text.startsWith("<bash-input>") && isTranscriptOnly(text))) {
       return undefined;
     }
 
-    // The summary a compaction leaves is no request; it stands in only when nothing typed is left before it.
     if (text.startsWith(COMPACT_SUMMARY)) {
       summary ??= i;
 
@@ -215,7 +177,6 @@ export function toolCalls(steps: ReadonlyArray<SessionMessage>): Array<ToolUse> 
 export function summarize(steps: ReadonlyArray<SessionMessage>, limit = 8): Array<StepSummary> {
   const out: Array<StepSummary> = [];
 
-  // From the end, so a long turn costs `limit` entries, not its whole length.
   for (let i = steps.length - 1; i >= 0 && out.length < limit; i--) {
     const m = steps[i];
 

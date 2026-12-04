@@ -1,4 +1,3 @@
-// Unit tests of src/hooks/check-file.ts
 import { describe, expect, it } from "vitest";
 import { lensLines, MAX_LENS_NAME_CHARS, MAX_LENSES, MAX_READ_BYTES, parseCheckInput } from "../src/hooks/check-file.ts";
 

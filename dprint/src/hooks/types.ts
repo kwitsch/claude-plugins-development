@@ -1,10 +1,3 @@
-/**
- * Structural types of the function-hooks module: the engine members it uses (the engine's declaration file is not in
- * the repo) and the state one `register()` call owns.
- *
- * @packageDocumentation
- */
-
 /** Why one dprint is not usable: `kind` drives the caller's logic, `text` goes into the toast. */
 export type Problem = {
   /** Spawn rejected (cannot start or timeout), non-zero exit, no version in the output, or below the minimum version. */

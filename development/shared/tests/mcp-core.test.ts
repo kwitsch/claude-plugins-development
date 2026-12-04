@@ -8,20 +8,16 @@ const MODERN = { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28
 
 type Msg = { id?: number; result?: Record<string, unknown>; error?: { code: number; message: string; data?: unknown } };
 
-/** A tool entry of `tools/list`. */
 type ListedTool = { name: string; _meta: unknown; inputSchema: unknown };
 
-/** The tools of a `tools/list` result. */
 const toolsOf = (r: Msg["result"]): Array<ListedTool> => (r?.["tools"] ?? []) as Array<ListedTool>;
 
-/** A running fixture server: send JSON-RPC lines, wait for the answer of an id, end stdin. */
 function start() {
   const child = spawn(process.execPath, [FIXTURE], { stdio: ["pipe", "pipe", "pipe"], env: process.env });
   const answers: Array<Msg> = [];
   let stderr = "";
   let buf = "";
 
-  // decoded by the stream, not per chunk: a multibyte character can straddle two pipe chunks
   child.stdout.setEncoding("utf8");
 
   child.stdout.on("data", (d: string) => {
@@ -292,7 +288,6 @@ test("bad input lines are logged and ignored; a request after them is still serv
 test("a raw U+2028 or U+2029 inside a JSON string is no line break: the request and the one after it are answered", async () => {
   const s = start();
 
-  // JSON.stringify leaves both characters raw (valid JSON); readline would split the line at them
   s.send({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "echo", arguments: { text: "a b c" } } });
 
   s.send({ jsonrpc: "2.0", id: 2, method: "ping" });
@@ -306,7 +301,6 @@ test("a raw U+2028 or U+2029 inside a JSON string is no line break: the request 
 
 test("a message far larger than a pipe chunk is answered whole, and so is the CRLF-terminated request behind it", async () => {
   const s = start();
-  // multibyte text: the 64 KiB pipe chunks end inside characters and inside the one line, which is joined once
   const text = "é".repeat(1_000_000);
 
   s.raw(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "echo", arguments: { text } } }));

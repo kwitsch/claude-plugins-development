@@ -1,24 +1,12 @@
-/**
- * The lookup of CLI formatters on PATH.
- *
- * @packageDocumentation
- */
 import { accessSync, constants as fsConstants } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 
-/** Whether a tool is on PATH, by tool name, for the life of the process. */
 const probeCache = new Map<string, boolean>();
 
-/** Whether `~/.local/bin` was already appended to this process's PATH. */
 let pathExtended = false;
 
-/**
- * Appends `~/.local/bin` to this process's PATH, once: user-level formatters are installed there, and the PATH of the
- * Claude Code process need not hold it. Appended, so a tool on the inherited PATH wins; the formatter children inherit
- * the same PATH.
- */
 function extendPath(): void {
   if (pathExtended) {
     return;
@@ -62,7 +50,6 @@ export function onPath(tool: string): boolean {
 
       break;
     } catch {
-      // keep looking
     }
   }
 

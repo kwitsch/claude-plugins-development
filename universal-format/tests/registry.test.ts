@@ -15,9 +15,6 @@ test("native/fixed tools always run bare regardless of editorconfig (and never c
   assert.deepEqual(buildInvocation(gofmt, { editorconfig: { indent_style: "tab" } }), { argv: [] });
 });
 
-// Every chain tool must be able to run in stdin mode: the handler never writes the file itself, so
-// a tool without a stdin tail could only ever be a no-op. The tail names the real file so project
-// config (pyproject.toml, .editorconfig, a Go module) resolves as for the file on disk.
 test("REGISTRY: every chain tool declares stdinArgs, and selectFormatter appends them after the mapped flags", () => {
   for (const entry of Object.values(REGISTRY)) {
     for (const tool of entry.chain) {
@@ -43,7 +40,7 @@ test("REGISTRY: every chain tool declares stdinArgs, and selectFormatter appends
 
   const originalPath = process.env.PATH;
 
-  process.env.PATH = bin; // onPath caches per tool name for the process lifetime: this is the only PATH probe in this file
+  process.env.PATH = bin;
 
   try {
     const py = selectFormatter(REGISTRY.python.chain, path.join(proj, "a.py"), proj);
@@ -66,9 +63,6 @@ test("REGISTRY: every chain tool declares stdinArgs, and selectFormatter appends
   }
 });
 
-// rustfmt parses stdin as Rust 2015 unless told otherwise, so the crate's edition is what `cargo fmt`
-// would pass: the nearest Cargo.toml stating one, walking up to the project base for a crate that
-// inherits `edition.workspace = true` from its workspace root.
 test("cargoEdition: nearest literal wins, workspace inheritance walks up, none -> empty", () => {
   const root = tmp("uf-cargo-");
   const crate = path.join(root, "crates", "a", "src");
@@ -113,9 +107,6 @@ test("ruff: editorconfig maps line length + indent style/width", () => {
   );
 });
 
-// Tripwire 1 (inverse of the old "only prettier carries npmSpec" test): prettier is not in
-// REGISTRY at all any more, and no surviving chain tool ever carried npmSpec or guardPrintWidth.
-// Existence checks only — `tool.npmSpec` would be a TS2339 typecheck failure.
 test("REGISTRY: no chain tool carries npmSpec or guardPrintWidth", () => {
   for (const entry of Object.values(REGISTRY)) {
     for (const tool of entry.chain) {
@@ -126,9 +117,6 @@ test("REGISTRY: no chain tool carries npmSpec or guardPrintWidth", () => {
   }
 });
 
-// Tripwire 2: EXT_MAP partitions exactly — every mapped language is either owned by the bundled
-// prettier (in-process) or has a CLI chain in REGISTRY (stdin), never both and never neither. This
-// is the unit-level pin for formatPre's dispatch (PRETTIER_LANGS first, then REGISTRY[lang]).
 test("EXT_MAP partitions exactly into PRETTIER_LANGS and REGISTRY keys", () => {
   for (const lang of Object.values(EXT_MAP)) {
     assert.equal(PRETTIER_LANGS.has(lang) !== Object.hasOwn(REGISTRY, lang), true, `${lang} must be in exactly one of PRETTIER_LANGS / REGISTRY`);
@@ -139,9 +127,6 @@ test("EXT_MAP partitions exactly into PRETTIER_LANGS and REGISTRY keys", () => {
   }
 });
 
-// Tripwire 3: every PRETTIER_LANGS member is reachable from at least one EXT_MAP entry. The
-// partition test above iterates EXT_MAP *values* only, so it structurally cannot catch a
-// PRETTIER_LANGS member added without its extension -- a language that would then never dispatch.
 test("every PRETTIER_LANGS member is reachable from at least one EXT_MAP extension", () => {
   const mapped = new Set(Object.values(EXT_MAP));
 
@@ -150,10 +135,6 @@ test("every PRETTIER_LANGS member is reachable from at least one EXT_MAP extensi
   }
 });
 
-// Tripwire 4: REGISTRY holds exactly the four languages with no viable prettier plugin (surveyed:
-// kotlin's only plugin shells out to a bundled 39.9 MB JVM jar and needs prettier 1.x, python's has
-// one 2018 release pinned to a prettier git SHA, no prettier plugin formats Go source at all, and no
-// viable prettier plugin formats Rust source either). Pins the shell/java/php CLI-chain removal.
 test("REGISTRY holds exactly go, kotlin, python, rust", () => {
   assert.deepEqual(Object.keys(REGISTRY).sort(), ["go", "kotlin", "python", "rust"]);
 });

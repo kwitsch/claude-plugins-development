@@ -1,5 +1,3 @@
-// Shape of the development tooling of the reference files: the project skills update-cc-references and
-// dispatch-cc-references-update and the agent cc-reference-validator, all in this repository's `.claude/` (not shipped).
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
@@ -106,7 +104,6 @@ test("dispatch-cc-references-update launch line pins fixed model haiku and effor
 test("dispatch-cc-references-update payload starts with the slash command and cuts a timestamped fix branch", () => {
   expect(DISPATCH).toContain("fix/refresh-cc-references-<target>-$(date +%Y%m%d-%H%M%S)");
 
-  // the line right after the heredoc opener must be the slash command
   const lines = DISPATCH.split("\n");
   const i = lines.indexOf("  cat << 'DISPATCH_CC_REFERENCES_PROMPT_EOF'");
 
@@ -120,7 +117,6 @@ test("dispatch-cc-references-update keeps the safe-name regex", () => {
 
 test("dispatch-cc-references-update heredoc is single-quoted with the fixed delimiter", () => {
   expect(DISPATCH).toContain("cat << 'DISPATCH_CC_REFERENCES_PROMPT_EOF'");
-  // opener line + terminator line are the only lines ending in the delimiter
   expect(DISPATCH.split("\n").filter((l) => /DISPATCH_CC_REFERENCES_PROMPT_EOF'?$/.test(l))).toHaveLength(2);
 });
 

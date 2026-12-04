@@ -1,5 +1,3 @@
-// In-process access to the handler (src/mcp/handlers.ts) for the unit tests, with an isolated HOME: the handler reads user settings
-// and appends `~/.local/bin` to PATH, neither of which may come from the developer's machine.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";

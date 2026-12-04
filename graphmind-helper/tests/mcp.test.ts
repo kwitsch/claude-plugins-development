@@ -1,4 +1,3 @@
-// Pure functions of the MCP wrapper, loaded from src/ (a temp HOME per test).
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +6,6 @@ import { afterEach, beforeEach, test } from "vitest";
 import { findGraphmind } from "../src/bin/common.ts";
 import { indexable } from "../src/bin/mcp.ts";
 
-/** A stand-in graphmind binary. */
 const FAKE = "#!/bin/sh\nexit 0\n";
 
 let root = "";

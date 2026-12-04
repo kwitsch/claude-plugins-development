@@ -1,9 +1,3 @@
-/**
- * How large a prompt System One takes: the measured limits, the optimistic preflight estimate, the latency budget, the state cut, the server's context refusal and the characters-per-token density learned across sessions.
- *
- * @packageDocumentation
- */
-
 import type { Engine, ToolResult } from "./types.js";
 import { fail, isRecord, MAX_TIMEOUT_S } from "./util.js";
 
@@ -113,7 +107,6 @@ export function isTooBig(r: ToolResult | TooBig): r is TooBig {
  * @returns A promise that never rejects.
  */
 export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
-  /** Takes a store answer: the valid stored density (the default when missing or out of range) is what was persisted. */
   const apply = (stored: unknown): void => {
     const v = isRecord(stored) ? stored["v"] : undefined;
     const ok = typeof v === "number" && Number.isFinite(v) && v >= MIN_DENSITY && v <= MAX_DENSITY;
@@ -123,14 +116,12 @@ export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
     const n = isRecord(stored) ? stored["n"] : undefined;
     const count = typeof n === "number" && Number.isInteger(n) && n > 0 ? n : 0;
 
-    // a late or retried read holding more samples than learned meanwhile wins: few samples never overwrite it
     if (ok && (k.samples === 0 || k.samples < count)) {
       k.density = v;
       k.samples = count;
     }
   };
 
-  /** A refused read is not cached: the next call reads again; until then learn() must not overwrite the unknown value. */
   const failed = (): void => {
     k.persisted = Number.NaN;
     k.loaded = undefined;
@@ -140,7 +131,6 @@ export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
     let timer: { cancel(): void } | undefined;
 
     try {
-      // a sync throw must become a rejection: k.loaded is assigned only after this IIFE returns, so a sync failure would be memoized
       const read = new Promise((resolve) => {
         resolve($.store.get(DENSITY_KEY));
       });
@@ -154,7 +144,6 @@ export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
       const stored = await Promise.race([read, late.then(() => (timedOut = true, undefined))]);
 
       if (timedOut) {
-        // a slow store still holds the real statistic: unknown until read, so learn() must not overwrite it; a late answer still counts
         k.persisted = Number.NaN;
 
         read.then(apply, failed);
@@ -162,7 +151,6 @@ export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
         apply(stored);
       }
     } catch {
-      // best effort: an unreachable store must not fail a call
       failed();
     } finally {
       timer?.cancel();
@@ -206,11 +194,9 @@ export function learn($: Engine, k: Knowledge, chars: number, tokens: unknown): 
   k.persisted = k.density;
 
   try {
-    // not awaited: a statistic must not hold an answer; a failing store only loses it
     // oxlint-disable-next-line landmines/no-silent-catch -- best-effort persistence: a failing store never fails a call
     void Promise.resolve($.store.set(DENSITY_KEY, { v: k.density, n: k.samples })).catch(() => undefined);
   } catch {
-    // best effort
   }
 }
 
@@ -258,14 +244,14 @@ export function cutState(state: string, keep: number): string {
 
   if (last >= 0xd8_00 && last <= 0xdb_ff) {
     head = head.slice(0, -1);
-  } // not a lone high surrogate
+  }
 
   let tail = tailLength > 0 ? state.slice(-tailLength) : "";
   const first = tail.charCodeAt(0);
 
   if (first >= 0xdc_00 && first <= 0xdf_ff) {
     tail = tail.slice(1);
-  } // not a lone low surrogate
+  }
 
   return `${head}\n[... ${state.length - head.length - tail.length} characters omitted ...]\n${tail}`;
 }
@@ -331,7 +317,6 @@ export function preflightError(estimate: number, budget: number, limit: number, 
     return fail(`state too large for System One: at least ${estimate} tokens, the limit is ${limit}; shorten the state to about ${aimHundreds(aim)} characters`);
   }
 
-  // At the floor the timeout allows fewer tokens than the budget, so neither the budget nor a size taken from it fits: only a longer timeout helps.
   if (budget <= MIN_BUDGET_TOKENS) {
     return fail(`state too large for the timeout of ${timeoutMs / 1000} s: at least ${estimate} tokens; raise the timeout (at most ${MAX_TIMEOUT_S} s)`);
   }

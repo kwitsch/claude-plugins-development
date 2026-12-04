@@ -1,8 +1,6 @@
-// The kit's own rules: stubs before $, unanswered calls, skipped hooks and the engine report, origins, inline plugins.
 import { expect, test as vitest } from "vitest";
 import { createKit } from "../index.ts";
 
-/** Lets pending promise callbacks and queued I/O callbacks run once. */
 const flush = (): Promise<void> =>
   new Promise<void>((resolve) => {
     setImmediate(resolve);
@@ -10,7 +8,6 @@ const flush = (): Promise<void> =>
 
 const { test } = createKit({ module: new URL("./mods/probe.ts", import.meta.url), plugin: "probe", options: { a: 1, b: 1 } });
 
-/** The `text` of a command.run result. */
 const text = async (p: Promise<unknown>) => ((await p) as { text: string }).text;
 
 test("the test's own $ is engine-origin, and register gets the kit options under the test's", { options: { b: 2 } }, async ($) => {
@@ -63,7 +60,6 @@ test("a throwing hook is skipped and the chain goes on beneath it", async ($, on
 
 vitest("a failing test lists the skipped hooks under the engine reported", async () => {
   let body: (() => Promise<void>) | undefined;
-  // Capture the wrapped body instead of registering a nested vitest test.
   const { test: capture } = createKit({ module: new URL("./mods/probe.ts", import.meta.url), plugin: "probe", runner: (_name, _opts, fn) => (body = fn) });
 
   capture("x", async ($, on) => {
@@ -94,7 +90,6 @@ test("a mods API call fires through the hooks of the plugins above the caller, t
   expect(await text($.command.run({ command: "close" }))).toBe("probe saw {\"value\":\"closed\"} from p");
 });
 
-/** The next.signal each hook of the abandonment test saw. */
 const seen: { above?: AbortSignal; below?: AbortSignal } = {};
 
 test("a hook that settles before its next abandons the rest of the chain: next.signal aborts beneath it only", {
@@ -121,9 +116,7 @@ test("a hook that settles before its next abandons the rest of the chain: next.s
   release();
 });
 
-/** Opens the gate of the late-dispatch abandonment test. */
 let open = () => {};
-/** The next.signal the stub of the late-dispatch abandonment test saw. */
 let late: AbortSignal | undefined;
 
 test("a hook dispatched after its chain was abandoned passes the abort on", {

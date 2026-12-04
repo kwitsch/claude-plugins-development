@@ -1,10 +1,3 @@
-// The mod's tests, one set for both runners: `pnpm test` runs them on src/hooks/register.ts through
-// @kwitsch/vitest-plugin-claude-code-mod (vitest.config.ts), `pnpm test:plugin` on the built plugin/ under
-// `claude plugin test` (development/scripts/plugin-test.ts), same names. The size-task tool (jev-api first, then a plain
-// model), the get-environment tool (tool list, enabledPlugins settings for ponytail and chisle, CodeRabbit CLI,
-// graphmind which, its session cache with one test per drop point) and the check-file tool (exists, stat size cap, read,
-// lens lines). The fake environment is world.ts; the hook driven directly with an aborted signal is
-// tests/abandoned.test.ts (vitest only: the engine has no such dispatch).
 import { expect, mock, test } from "claude-code/testing";
 import { ALL_FALSE, AUTH_OK, BIN, bytesOf, check, COMPACTION_PREFIX, environment, failed, FALLBACK_MODEL, fileAnswer, flags, GM_BIN, GM_SEARCH, JEV_REQUEST, jevAnswer, MAX_READ_BYTES, PROJECT_SETTINGS, said, setup, size, START, WHICH_OK } from "./world.ts";
 import type { On, Runner, SessionMessage, World } from "./world.ts";
@@ -167,7 +160,6 @@ test("get-environment reports jevApi when mcp__jev-api__request is listed", asyn
   expect(flags(await environment($))).toEqual({ ...ALL_FALSE, jevApi: true });
 });
 
-/** graphmind = gm_search listed AND `graphmind which` exits 0. */
 const GRAPHMIND_ROWS: Array<[string, World, boolean]> = [
   ["listed and which exits 0", { tools: [GM_SEARCH, "mcp__other__x"], bins: [GM_BIN], which: WHICH_OK }, true],
   ["listed and which exits 1", { tools: [GM_SEARCH], bins: [GM_BIN], which: { exitCode: 1, stdout: "" } }, false],
@@ -251,10 +243,8 @@ test("graphmind not listed: which is never run, and the second call is served fr
   expect(runs.filter((a) => a[1] === "which")).toEqual([]);
 });
 
-/** A settings text with chisle's entry. */
 const chisleEntry = (v: boolean) => JSON.stringify({ enabledPlugins: { "chisle@chisle": v } });
 
-/** Settings scopes and whether chisle counts as enabled in them. */
 const CHISLE_ROWS: Array<[string, Record<string, string>, boolean]> = [
   ["enabled in the project settings", { "/proj/.claude/settings.json": chisleEntry(true) }, true],
   ["enabled in the user settings", { "/home/u/.claude/settings.json": chisleEntry(true) }, true],
@@ -272,7 +262,6 @@ for (const [name, files, want] of CHISLE_ROWS) {
   });
 }
 
-/** Settings scopes and whether an advisor model counts as configured in them. */
 const ADVISOR_ROWS: Array<[string, Record<string, string>, boolean]> = [
   ["set in the user settings", { "/home/u/.claude/settings.json": JSON.stringify({ advisorModel: "fable" }) }, true],
   ["set in the project settings", { "/proj/.claude/settings.json": JSON.stringify({ advisorModel: "opus" }) }, true],
@@ -290,7 +279,6 @@ for (const [name, files, want] of ADVISOR_ROWS) {
   });
 }
 
-/** A settings text with ponytail's entry. */
 const ponytailEntry = (v: boolean) => JSON.stringify({ enabledPlugins: { "ponytail@kwitsch-plugins": v } });
 
 const PONYTAIL_ROWS: Array<[string, Record<string, string>, Record<string, string>, boolean]> = [
@@ -373,22 +361,8 @@ test("every probe stub refusing still answers, all false", async ($, on) => {
   expect(flags(r)).toEqual(ALL_FALSE);
 });
 
-// The get-environment cache. A module reload (/reload-plugins, an edit, enabling the plugin) loads the module into a
-// fresh vm context: the engine gives every test a fresh register(), so every test starts uncached (the reload drop point).
-
-/** A compaction summary row. */
 const summary = (text: string): SessionMessage => ({ role: "user", text: `${COMPACTION_PREFIX} ${text}` });
 
-/**
- * Calls get-environment, lets `change` alter the world, calls it again and reports both answers and what the second
- * call probed (every probe run reads the settings files, so a re-probe always shows `fs` calls).
- *
- * @param $ - The test's `$`.
- * @param on - The test's `on`.
- * @param change - Alters the world fields and the settings files between the calls.
- * @param base - The world fields before the first call; the settings files start empty.
- * @returns Both answers and the `fs` calls of the second call.
- */
 async function twoCalls($: Runner, on: On, change: (w: World, files: Record<string, string>) => void, base: World = {}) {
   const files: Record<string, string> = {};
   const world: World = { ...base, files };
@@ -417,7 +391,6 @@ test("get-environment: a second call with the same key answers from the cache an
   expect(probed).toEqual([]);
 });
 
-/** Each drop point: the world before the first call, and the change that must force a re-probe (ponytail turns on). */
 const DROP_ROWS: Array<[string, World, (w: World, files: Record<string, string>) => void]> = [
   ["a new session id (/clear, /resume)", {}, (w, files) => {
     w.sessionId = "s2";
@@ -476,7 +449,6 @@ test("get-environment: a refused session id means no caching, both calls probe",
   expect(probed.length > 0).toBe(true);
 });
 
-/** Calls get-environment while the key read settles after `ms` ms, then calls it again with the read instant; returns the second call's `fs` calls. */
 async function keyReadAfter($: Runner, on: On, ms: number): Promise<Array<string>> {
   let open!: () => void;
 
@@ -534,9 +506,7 @@ test("get-environment: an answer with a timed-out probe is not cached, the next 
   expect(runs.slice(before).map((a) => a[1])).toContain("auth");
 });
 
-/** The exploration file path the check-file tests read. */
 const EXPLORE = "/s/explore-x.md";
-/** The exploration file text with two lenses, one with a multi-byte character. */
 const EXPLORE_TEXT = "# Exploration reports\n\n## Lens: a_b\nbody é\n_End of lens: a_b_\n\n## Lens: c\nx\n_End of lens: c_\n";
 
 test("check-file with lenses answers exists, the stat size and both lens lists", async ($, on) => {
@@ -547,7 +517,6 @@ test("check-file with lenses answers exists, the stat size and both lens lists",
   const r = await check($, { path: EXPLORE, lenses: true });
 
   expect(r.deny).toBeUndefined();
-  // the fake stat's default size is the text's UTF-8 length (é is two bytes), not its UTF-16 length
   expect(bytesOf(EXPLORE_TEXT)).toBe(EXPLORE_TEXT.length + 1);
   expect(r.result).toBe(fileAnswer({ exists: true, bytes: bytesOf(EXPLORE_TEXT), lensHeaders: ["a_b", "c"], lensFooters: ["a_b", "c"] }));
 });
@@ -568,7 +537,6 @@ test("check-file on a missing file answers exists false, bytes 0, empty lists", 
   expect((await check($, { path: "/s/missing.json", lenses: true })).result).toBe(fileAnswer({ exists: false, bytes: 0 }));
 });
 
-/** Invalid check-file inputs with the denial text each one gets. */
 const BAD_CHECK_INPUTS: Array<[Record<string, unknown>, string]> = [
   [{ path: "a/b" }, "check-file: path must be an absolute path"],
   [{ path: "" }, "check-file: path must be an absolute path"],

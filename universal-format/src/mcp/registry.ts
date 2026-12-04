@@ -1,9 +1,3 @@
-/**
- * The extension to language map and the CLI formatter chains. The prettier languages have no chain: prettier is never
- * spawned.
- *
- * @packageDocumentation
- */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { buildInvocation, findNativeConfig, resolveEditorconfig } from "./editorconfig.js";
@@ -82,7 +76,6 @@ export const REGISTRY: Record<string, LangEntry> = {
         strategy: "native",
         base: ["--format", "--log-level=none"],
         stdinArgs: (file) => ["--stdin", "--stdin-path", file],
-        // 1: reformatted, violations it cannot fix remain; stdout is still the whole formatted file
         okExit: [0, 1],
       },
       {
@@ -113,7 +106,6 @@ export const REGISTRY: Record<string, LangEntry> = {
   },
   go: {
     chain: [
-      // -srcdir may be the complete file name: import grouping then sees the file's own module
       { name: "goimports", strategy: "fixed", base: [], stdinArgs: (file) => ["-srcdir", file] },
       { name: "gofmt", strategy: "fixed", base: [], stdinArgs: () => [] },
     ],
@@ -125,14 +117,12 @@ export const REGISTRY: Record<string, LangEntry> = {
         strategy: "mapped",
         nativeConfig: ["rustfmt.toml", ".rustfmt.toml"],
         base: [],
-        // without --edition rustfmt parses stdin as Rust 2015
         extraArgs: (file, base) => {
           const edition = cargoEdition(path.dirname(file), base);
 
           return edition ? ["--edition", edition] : [];
         },
         stdinArgs: () => [],
-        // no path flag for stdin: rustfmt finds rustfmt.toml by walking up from the cwd
         spawnCwd: "fileDir",
       },
     ],
@@ -159,7 +149,6 @@ export function cargoEdition(fileDir: string, base: string): string {
       try {
         text = readFileSync(manifest, "utf8");
       } catch {
-        // unreadable manifest: keep walking
       }
 
       const m = /^\s*edition\s*=\s*"(\d{4})"/m.exec(text);

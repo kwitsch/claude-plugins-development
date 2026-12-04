@@ -1,10 +1,3 @@
-/**
- * The size question of `build-task`, pure: the calibrated question for System One, how its answer and a plain model
- * answer are read, and how the tool input becomes the state. No engine access here (only `register.ts` touches `$`).
- *
- * @packageDocumentation
- */
-
 import type { ToolResult } from "./types.js";
 
 /** The sizes, smallest first. */
@@ -76,7 +69,6 @@ export function parseInput(input: Record<string, unknown>): string | { error: st
     return { error: `subsystems must be at most ${MAX_SUBSYSTEMS} non-blank strings` };
   }
 
-  // A generated focus text may run long: cut it by code point (never inside a surrogate pair), do not refuse the call (a refusal drops the skill to its uncalibrated own reasoning).
   return buildState(task, ((subs as Array<string> | undefined) ?? []).map((s) => Array.from(s).slice(0, MAX_SUBSYSTEM_CHARS).join("")));
 }
 
@@ -117,7 +109,6 @@ export function readAnswer(text: string): Pick | undefined {
 
   const p = (probabilities as Record<string, unknown>)[choice];
 
-  // `confidence` of a choice answer is a different, lower number: the calibration is on the probability
   return typeof p === "number" && Number.isFinite(p) ? { size: choice, probability: p } : undefined;
 }
 
@@ -134,7 +125,6 @@ export function isSize(s: string): s is Size {
 /** What the plain model call is told. */
 export const MODEL_SYSTEM = "You size software tasks. Answer with the option name only (S, M, L or XL), nothing else.";
 
-/** The part of the model prompt after the task: instructions and the options. */
 const MODEL_TAIL = `\n\n${INSTRUCTIONS}\n\nOptions:\n${SIZES.map((s) => `${s}: ${OPTIONS[s]}`).join("\n")}`;
 
 /**

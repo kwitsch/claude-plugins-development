@@ -5,18 +5,6 @@ import { test } from "vitest";
 import { resolveBase } from "../src/mcp/handlers.ts";
 import { tmp } from "./support/plugin.ts";
 
-// resolveBase replaced the old relativeInCwd gate: cwd is a HINT (preferred when it really
-// contains the file, so every in-cwd behavior is byte-identical to before), never a gate. These
-// tests assume no `.git` entry exists above os.tmpdir(), which holds on CI and on a normal box.
-
-/**
- * The invariant every downstream consumer relies on: `base` is an ancestor-or-equal directory of
- * the file, so `path.relative(base, resolved)` never escapes with `..` (isExcludedPath keeps the
- * shape it was written for) and both bounded upward walks terminate at `base`.
- *
- * @param base - The base directory.
- * @param resolved - The file path.
- */
 function assertAncestor(base: string, resolved: string): void {
   const rel = path.relative(base, resolved);
 
@@ -114,7 +102,7 @@ test("resolveBase: the git-root walk stops AT $HOME, so a dotfiles repo there is
   const originalHome = process.env.HOME;
   const fakeHome = tmp("uf-rb-home-");
 
-  mkdirSync(path.join(fakeHome, ".git")); // simulates a git-tracked dotfiles checkout at $HOME
+  mkdirSync(path.join(fakeHome, ".git"));
 
   process.env.HOME = fakeHome;
 
@@ -135,7 +123,7 @@ test("resolveBase: a real project nested inside $HOME still resolves to its own 
   const originalHome = process.env.HOME;
   const fakeHome = tmp("uf-rb-home2-");
 
-  mkdirSync(path.join(fakeHome, ".git")); // dotfiles repo at $HOME -- must not win over the nearer project
+  mkdirSync(path.join(fakeHome, ".git"));
 
   process.env.HOME = fakeHome;
 
@@ -162,7 +150,7 @@ test("resolveBase: the out-of-cwd git-root walk is memoized per file directory",
 
   assert.equal(resolveBase("", fp), fileDir, "no .git ancestor yet -> falls back to the file's own directory");
 
-  mkdirSync(path.join(parent, ".git")); // a fresh walk would now find this ancestor
+  mkdirSync(path.join(parent, ".git"));
 
   assert.equal(resolveBase("", fp), fileDir, "the earlier miss stays cached -- a later git init at an ancestor is not picked up (documented, accepted trade-off)");
 });

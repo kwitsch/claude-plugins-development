@@ -1,4 +1,3 @@
-// Settle window (F34, F40): edits are journaled per owner, findings are held until the owner is quiet and reported by the lint of the newest state.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -9,25 +8,13 @@ import { afterAll, afterEach, beforeAll, test, vi } from "vitest";
 import { carryLine, editHunks, editRanges, hashPath, ownerOf, pendingRanges, recordEdit, runInCall, settleFindings, settleWaitMs, sweepHandler } from "../src/hooks/lint-core.ts";
 import type { PendingRecord } from "../src/hooks/lint-core.ts";
 
-/** The hook input type; the tests pass partial payloads on purpose (a Write, a missing patch). */
 type HookInput = Parameters<typeof editHunks>[0];
 
-/** An Edit payload with the given structuredPatch hunks. */
 const edit = (structuredPatch: unknown) => ({ tool_name: "Edit", tool_response: { structuredPatch } });
-/** Edit replacing line 2 of a 4-line file (same shape as tests/core.test.ts). */
 const REPLACE_L2 = [{ oldStart: 1, oldLines: 4, newStart: 1, newLines: 4, lines: [" echo a", "-echo $x", "+echo $1", " echo b", " echo $2"] }];
-/** Edit deleting one line between lines 1 and 2. */
 const DELETE_L2 = [{ oldStart: 1, oldLines: 5, newStart: 1, newLines: 4, lines: [" echo a", "-rm x", " echo $1", " echo b", " echo $2"] }];
-/** Edit inserting two lines between lines 1 and 2. */
 const INSERT_2 = [{ oldStart: 1, oldLines: 3, newStart: 1, newLines: 5, lines: [" l1", "+n1", "+n2", " l2", " l3"] }];
 
-/**
- * Run `fn` with `UNIVERSAL_LINT_SETTLE_MS` and `CLAUDE_CODE_ENTRYPOINT` set (or unset), restoring the previous values.
- *
- * @param value - The seam value, or undefined to unset.
- * @param fn - The body.
- * @param entrypoint - The entrypoint value, or undefined to unset (vitest may itself run inside Claude Code).
- */
 function withSeam(value: string | undefined, fn: () => void, entrypoint?: string): void {
   const old = { UNIVERSAL_LINT_SETTLE_MS: process.env.UNIVERSAL_LINT_SETTLE_MS, CLAUDE_CODE_ENTRYPOINT: process.env.CLAUDE_CODE_ENTRYPOINT };
 
@@ -76,7 +63,7 @@ test("settleWaitMs: the time the owner has already been quiet counts", () => {
 
     assert.equal(settleWaitMs(0, 20_000), 0);
 
-    assert.equal(settleWaitMs(0, Date.now()), 0); // no activity stamp: quiet since the epoch
+    assert.equal(settleWaitMs(0, Date.now()), 0);
   });
 });
 
@@ -137,7 +124,7 @@ test("carryLine: a replaced line is touched, the others keep or shift their plac
 
   assert.equal(carryLine(2, h), 2);
 
-  assert.equal(carryLine(9, h), 9); // after the hunk, same size: no shift
+  assert.equal(carryLine(9, h), 9);
 });
 
 test("carryLine: a deletion shifts the lines after it, an insertion pushes them down", () => {
@@ -160,38 +147,29 @@ test("carryLine: a deletion shifts the lines after it, an insertion pushes them 
 
 test("carryLine: lines before the first hunk are unchanged, shifts of several hunks add up", () => {
   const hunks = [
-    { oldStart: 10, oldLines: 2, newStart: 10, newLines: 4, map: [9, 12] }, // +2 lines
-    { oldStart: 30, oldLines: 3, newStart: 32, newLines: 2, map: [31, -1, 33] }, // -1 line
+    { oldStart: 10, oldLines: 2, newStart: 10, newLines: 4, map: [9, 12] },
+    { oldStart: 30, oldLines: 3, newStart: 32, newLines: 2, map: [31, -1, 33] },
   ];
 
   assert.equal(carryLine(3, hunks), 3);
 
-  assert.equal(carryLine(15, hunks), 17); // between the hunks: +2
+  assert.equal(carryLine(15, hunks), 17);
 
-  assert.equal(carryLine(30, hunks), null); // the removed line of the second hunk
+  assert.equal(carryLine(30, hunks), null);
 
-  assert.equal(carryLine(50, hunks), 51); // after both: +2 -1
+  assert.equal(carryLine(50, hunks), 51);
 });
 
 test("carryLine: a hunk without old lines names the line before it", () => {
-  const hunks = [{ oldStart: 5, oldLines: 0, newStart: 6, newLines: 2, map: [] }]; // two lines inserted after 1-based line 5
+  const hunks = [{ oldStart: 5, oldLines: 0, newStart: 6, newLines: 2, map: [] }];
 
-  assert.equal(carryLine(4, hunks), 4); // the 5th line itself stays
+  assert.equal(carryLine(4, hunks), 4);
 
   assert.equal(carryLine(5, hunks), 7);
 });
 
-// ---- journal, pending lines and the hold ----------------------------------------------------------------------------
-// The journal lives in the module's memory, shared by every test of this file: each world has its own owners, and the
-// presence of a record is asserted through behaviour (a sweep of the owner reports it, or answers {} when none is left).
-// Removed with the file journal (spec inventory): "recordEdit fails open: an unusable data dir gives null" and
-// "settleFindings: an unreadable journal means report"; a map has no unusable directory and no unreadable record.
-
-/** Scratch root of this file's journal tests, removed when the file finishes. */
 const SCRATCH = mkdtempSync(path.join(tmpdir(), "universal-lint-settle-"));
-/** A directory holding a `shellcheck` stub that reports a marker on lines 1 to 8 of `a.sh` (exit 1). */
 const STUB_BIN = path.join(SCRATCH, "bin");
-/** The PATH before this file put the stub first. */
 const OLD_PATH = process.env.PATH;
 
 beforeAll(() => {
@@ -212,24 +190,15 @@ afterAll(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-/** Counter giving every `world` its own directory and owners. */
 let worlds = 0;
-/** The 6-line file the scenarios start from. */
 const SIX = "l1\nl2\nl3\nl4\nl5\nl6\n";
-/** SHA-256 base64 of a text, as `fileDigest` computes it. */
 const digestOf = (text: string): string => createHash("sha256").update(text).digest("base64");
-/** Hunks replacing line 3 of SIX. */
 const REPLACE_3 = [{ oldStart: 1, oldLines: 6, newStart: 1, newLines: 6, lines: [" l1", " l2", "-l3", "+L3", " l4", " l5", " l6"] }];
-/** Hunks replacing line 6 of SIX. */
 const REPLACE_6 = [{ oldStart: 4, oldLines: 3, newStart: 4, newLines: 3, lines: [" l4", " l5", "-l6", "+L6"] }];
-/** Hunks inserting two lines after line 1 of SIX. */
 const INSERT_AFTER_1 = [{ oldStart: 1, oldLines: 3, newStart: 1, newLines: 5, lines: [" l1", "+n1", "+n2", " l2", " l3"] }];
-/** The owner of a payload without session and agent. */
 const MAIN = ownerOf(undefined);
-/** Another owner: a subagent of the same (unnamed) session. */
 const AGENT = ownerOf({ cwd: "", agent_id: "a1" });
 
-/** Make the scratch directory of one scenario, with its own session and owners. */
 function world() {
   const session = `w${worlds++}`;
   const proj = path.join(SCRATCH, session);
@@ -239,25 +208,13 @@ function world() {
   process.env.UNIVERSAL_LINT_SETTLE_MS = "0";
 
   const file = path.join(proj, "a.sh");
-  /** The records this world's `journalEdit` calls stored, oldest first. */
   const recs: Array<PendingRecord> = [];
 
   return { proj, file, session, recs, real: realpathSync(proj) + "/a.sh", main: ownerOf({ cwd: "", session_id: session }), agent: ownerOf({ cwd: "", session_id: session, agent_id: "a1" }) };
 }
 
-/** A shellcheck-style finding with one diagnostic per given 1-based line. */
 const found = (proj: string, lines: Array<number>) => ({ tool: "shellcheck", target: "a.sh", base: proj, text: lines.map((n) => `a.sh:${n}:6: note: m${n}-marker [SC2086]`).join("\n\n") });
 
-/**
- * Journal one Edit of the world's file as the hook does: write the new content, record hunks, lines and digests.
- *
- * @param w - The `world`.
- * @param before - The content the hunks apply to.
- * @param content - The content after the edit.
- * @param hunks - The `structuredPatch` hunks, or null for a Write.
- * @param owner - The journal owner; default the world's main conversation.
- * @returns The record handle.
- */
 function journalEdit(w: ReturnType<typeof world>, before: string, content: string, hunks: unknown, owner = w.main) {
   writeFileSync(w.file, content);
 
@@ -273,25 +230,10 @@ function journalEdit(w: ReturnType<typeof world>, before: string, content: strin
   return rec;
 }
 
-/** The records the world's `journalEdit` calls stored, oldest first. */
 const stored = (w: ReturnType<typeof world>) => w.recs;
 
-/**
- * The Stop sweep of the world's main conversation (or with `agent` its subagent's SubagentStop), in a call context.
- *
- * @param w - The `world`.
- * @param agent - Sweep the subagent `a1` instead.
- * @returns The sweep's hook result: the stub's findings when a record was pending, else {}.
- */
 const sweep = (w: ReturnType<typeof world>, agent = false) => runInCall(new AbortController().signal, () => sweepHandler({ cwd: w.proj, session_id: w.session, ...(agent ? { agent_id: "a1", hook_event_name: "SubagentStop" } : { hook_event_name: "Stop" }) }));
 
-/**
- * Whether a promise is still pending after `ms`.
- *
- * @param p - The promise.
- * @param ms - How long to wait.
- * @returns `"pending"` or `"held"` (settled first).
- */
 const after = (p: Promise<unknown>, ms: number) => Promise.race([p.then(() => "held"), sleep(ms).then(() => "pending")]);
 
 test("ownerOf: the session and the agent name the owner, a payload without them is the main conversation of no session", () => {
@@ -342,15 +284,15 @@ test("recordEdit keeps pending records for a day and prunes older ones", async (
   const day = 24 * 60 * 60 * 1000;
   const now = vi.spyOn(Date, "now").mockReturnValue(t);
 
-  assert.ok(recordEdit(w.file, w.real, null, null, null, w.agent, null, w.proj)); // the old record
+  assert.ok(recordEdit(w.file, w.real, null, null, null, w.agent, null, w.proj));
 
   now.mockReturnValue(t + 120_000);
 
-  assert.ok(recordEdit(w.file, w.real, null, null, null, w.main, null, w.proj)); // still pending a day later
+  assert.ok(recordEdit(w.file, w.real, null, null, null, w.main, null, w.proj));
 
   now.mockReturnValue(t + day + 60_000);
 
-  const other = path.join(w.proj, "b.txt"); // not lintable: its record never reports
+  const other = path.join(w.proj, "b.txt");
 
   writeFileSync(other, "x\n");
 
@@ -463,7 +405,7 @@ test("pendingRanges: a Write among the pending edits means the whole file", () =
 test("pendingRanges: a broken chain means the whole file (a change nobody journaled, a formatter, hooks out of edit order)", () => {
   const a = SIX.replace("l3", "L3");
   const b = a.replace("l6", "L6");
-  const between = world(); // the second edit was cut from content no record holds
+  const between = world();
 
   journalEdit(between, SIX, a, REPLACE_3);
 
@@ -471,7 +413,7 @@ test("pendingRanges: a broken chain means the whole file (a change nobody journa
 
   assert.equal(pendingRanges(stored(between), digestOf(b)), null);
 
-  const later = world(); // the file is no longer what the last edit wrote
+  const later = world();
 
   journalEdit(later, SIX, a, REPLACE_3);
 
@@ -481,7 +423,7 @@ test("pendingRanges: a broken chain means the whole file (a change nobody journa
 
   assert.equal(pendingRanges(stored(later), digestOf("reformatted")), null);
 
-  const swapped = world(); // the later edit's hook journaled first
+  const swapped = world();
 
   journalEdit(swapped, a, b, REPLACE_6);
 
@@ -537,7 +479,7 @@ test("settleFindings: a newer edit of the file by the same owner takes the repor
 
   journalEdit(w, SIX, SIX.replace("l6", "L6"), REPLACE_6);
 
-  writeFileSync(w.file, SIX); // even with the content back to what the first lint read
+  writeFileSync(w.file, SIX);
 
   assert.deepEqual(await settleFindings([found(w.proj, [3])], w.file, rec, digestOf(SIX), digestOf(SIX), w.main), []);
 
@@ -561,7 +503,7 @@ test("settleFindings: the own record gone (a sweep claimed it, a later clean lin
   const w = world();
   const rec = journalEdit(w, "", SIX, null);
 
-  await sweep(w); // the sweep claims the record
+  await sweep(w);
 
   assert.deepEqual(await settleFindings([found(w.proj, [3])], w.file, rec, digestOf(SIX), digestOf(SIX), w.main), []);
 });
@@ -617,7 +559,7 @@ test("settleFindings: the quiet time starts again with every Write/Edit of the o
   // oxlint-disable-next-line landmines/no-fixed-sleep -- the code under test holds for a real quiet time (UNIVERSAL_LINT_SETTLE_MS), so the test lets real time pass
   await sleep(300);
 
-  assert.ok(recordEdit(other, realpathSync(other), null, null, null, w.main)); // the owner edits another file: quiet again from here
+  assert.ok(recordEdit(other, realpathSync(other), null, null, null, w.main));
 
   assert.equal(await after(held, 350), "pending", "the hold restarted with the owner's edit");
 

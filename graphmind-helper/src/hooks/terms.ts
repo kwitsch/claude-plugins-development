@@ -1,13 +1,5 @@
-/**
- * Pure helpers of the graphmind-helper module: prompt term extraction, the search nudge rule, tool-name resolution
- * and the output budget. Ports of the logic in the scripts `graphmind setup` installs (`graphmind-prompt.sh`,
- * `graphmind-search.sh`). Nothing here touches `$`; inlined into `plugin/hooks/register.js` by the build.
- *
- * @packageDocumentation
- */
 import { binaryDirs } from "@shared/graphmind-paths.js";
 
-/** Where the hook output limit of Claude Code cuts a message, in characters (the setup scripts use the same). */
 const MAX_CHARS = 9000;
 
 /** The scripts `graphmind setup` installs; their names in `~/.claude/settings.json` mean the user already wired the hooks. */
@@ -16,25 +8,18 @@ export const SETUP_SCRIPTS = ["graphmind-session.sh", "graphmind-prompt.sh", "gr
 /** The nudge sent once per session when a code search could go through graphmind. */
 export const NUDGE = "⚡ This project is graphmind-indexed. Use /gm <query> for code exploration (symbols, callers, deps, outlines). Grep only for string literals/config values.";
 
-/** Words that make poor search terms. */
 const STOPWORDS = new Set(
   ("comment how where what who why which show montre explique explain trace parcour fonctionne marche does is me moi la le les the this that these those a an de du des un une et ou en au pour avec sur dans qui que ce ca il elle nous vous ils sont est ont fait faire peut doit from to in of and or but not for with on at by all each can will would should could may might just also very too here there now then be been have has had do it its i you we they je tu ne pas plus aussi bien tout rien encore deja toujours jamais trop peu maintenant ici oui non ok go fais veux peux dois bump version commit push test build run check fix add remove update change make create delete set get put u ur pls please need want like use using see know think sure yes any some into about after before again still done let lets did was were are am our your my their them him her his she he one two other more most much many out up down off over only same than if else so because thing things way good better best new old").split(" "),
 );
 
-/** Prompts nobody typed: task results, messages from other sessions, command expansions. */
 const NOT_TYPED = ["<task-notification", "<cross-session-message", "<command-", "<local-command", "<system-reminder"];
 
-/** A prompt about code (explore or implement): worth a code pre-fetch. */
-// `^(?=(?<x>.*?w))\k<x>` pins each gap pattern to the first `w` per line (an atomic group): linear, not quadratic, on long lines.
 const CODE_PROMPT = /comment (fonctionne|marche)|how does|where is|où est|show me|montre|architecture|structure|schema|diagram|explique|explain|what does|qui appelle|who calls|trace|flow|parcour|find|cherche|search|look|refactor|implement|ajoute|^(?=(?<a>.*?add))\k<a>.*to|modify|^(?=(?<c>.*?change))\k<c>.*in|^(?=(?<f>.*?fix))\k<f>.*in|debug|implémente|créer|create/im;
 
-/** A search command starts a command line segment: at a line start (multiline, as grep reads the setup script's pattern), or after `&&`, `||` or `;` (not after a pipe, which filters output). */
 const SEG = String.raw`(^|&&|\|\||;)\s*(rtk\s+)?`;
 
-/** A command that is graphmind itself. */
 const GRAPHMIND_CMD = new RegExp(`${SEG}graphmind\\b`, "m");
 
-/** A command that is a text or file search. */
 const SEARCH_CMD = new RegExp(`${SEG}(grep|egrep|rg|ag|ugrep|find|fd|bfs)\\b`, "m");
 
 /**
@@ -64,9 +49,7 @@ export function isCodePrompt(prompt: string): boolean {
  * @returns The terms joined by a space.
  */
 export function searchTerms(prompt: string): string {
-  // No symbol is 200+ chars; dropping such runs (hex dumps, base32) keeps the backtracking below off the event loop.
   const text = prompt.replaceAll(/[A-Za-z0-9_.]{200,}/g, " ");
-  // Dotted first: JS alternation is leftmost-first, the setup script's grep -oE leftmost-longest.
   const idents = (text.match(/[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+|[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+|[A-Za-z][A-Za-z0-9]*[a-z0-9][A-Z][A-Za-z0-9]*/g) ?? []).map((w) => w.toLowerCase());
   const words = text.toLowerCase().replaceAll(/[^a-z0-9_]+/g, " ").split(" ").filter((w) => /^[a-z_][a-z0-9_]{2,}$/.test(w) && !STOPWORDS.has(w));
 
@@ -76,12 +59,6 @@ export function searchTerms(prompt: string): string {
 /** A tool call as the nudge rule reads it: the tool name and the input fields the engine puts on the event. */
 export type SearchCall = { tool: string } & Record<string, unknown>;
 
-/**
- * A field as text.
- *
- * @param v - Any value.
- * @returns The value when it is a string, else `""`.
- */
 function str(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
@@ -183,9 +160,7 @@ export function fit(head: string, blocks: Array<Block>, max: number = MAX_CHARS)
         whole.add(l);
       }
     } else if (room > 300) {
-      // drop a high surrogate the cut split from its pair (emoji): a lone one breaks the JSON the API gets
       const kept = block.slice(0, room - 60).replace(/[\uD800-\uDBFF]$/, "");
-      // a line made it in whole when it ends inside the cut, even if its newline was cut off
       let end = b.title ? b.title.length + 1 : 0;
 
       for (const l of b.lines) {

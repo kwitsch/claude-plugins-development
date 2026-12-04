@@ -1,4 +1,3 @@
-// Fixture MCP server for mcp-core.test.ts: three tools on top of serveMcp. `MCP_CORE` names the module to load (a mutated copy in the mutation check).
 import type { serveMcp } from "../../src/mcp-core.ts";
 
 const core = (await import(process.env["MCP_CORE"] ?? new URL("../../src/mcp-core.ts", import.meta.url).href)) as { serveMcp: typeof serveMcp };
@@ -14,9 +13,7 @@ core.serveMcp({
         throw new Error("kaput");
       },
     },
-    // a result JSON.stringify cannot serialize: the loop itself throws after the handler returned
     bigint: { description: "returns a BigInt", handler: () => ({ n: 1n }) },
-    // answers at once but keeps listening on its signal: a cancel for the finished call must not reach it
     watch: {
       description: "answers at once, logs a later abort",
       handler: (_args: never, signal: AbortSignal) => {

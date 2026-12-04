@@ -1,23 +1,13 @@
-// Unit tests of run() in src/bin/mergeable.ts: the deadline (no spawn once it passed, a capped timeout is the
-// deadline), the missing-program code and the output capture. No wall-clock thresholds: only error types and results.
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { DeadlineError, ensureMergeable, run, setDeadline, SPAWN_TIMEOUT_MS } from "../src/bin/mergeable.ts";
 
-/** Throwaway directories, removed after each test. */
 const made: Array<string> = [];
 
-/** Environment variables a test set, restored after each test. */
 const envBackup: Record<string, string | undefined> = {};
 
-/**
- * Sets an environment variable until the test ends.
- *
- * @param k - Name.
- * @param v - Value.
- */
 function setEnv(k: string, v: string): void {
   if (!(k in envBackup)) {
     envBackup[k] = process.env[k];
@@ -108,7 +98,6 @@ describe("run()", () => {
   });
 });
 
-/** A node stub for `gh` or `git`: logs its arguments as one JSON line to $STUB_LOG, behaviour from the STUB_* variables. */
 const STUB = `#!${process.execPath}
 const fs = require("node:fs");
 const a = process.argv.slice(2);
@@ -125,15 +114,6 @@ if (process.argv[1].endsWith("gh")) {
 `;
 
 describe("a deadline during the conflict merge", () => {
-  /**
-   * Runs ensureMergeable on a conflicting PR with stub gh/git. The clock jumps to 100 ms before the deadline once the
-   * stub git has logged `trigger`, so the next spawn is capped and the hanging stub is killed.
-   *
-   * @param trigger - The git subcommand after which the deadline is near.
-   * @param hangOn - The git subcommand that hangs.
-   * @param mergeHead - Whether the stub reports a MERGE_HEAD.
-   * @returns The thrown error and the stub's call log.
-   */
   function conflictRun(trigger: string, hangOn: string, mergeHead: boolean): { err: unknown; calls: Array<Array<string>> } {
     const dir = mkdtempSync(join(tmpdir(), "tf-mergeable-"));
 
@@ -216,7 +196,6 @@ describe("ship-pr.ts with an already-passed deadline", () => {
 
     writeFileSync(body, "B\n");
 
-    // the first Date.now() sets the deadline; every later read is 1e12 ms past it
     const spy = vi.spyOn(Date, "now");
 
     spy.mockReturnValueOnce(0).mockReturnValue(1e12);

@@ -5,28 +5,10 @@ import { test } from "vitest";
 import { formatPre, tmp } from "./support/plugin.ts";
 import type { HookOut } from "./support/plugin.ts";
 
-// The CLI languages (Kotlin/Python/Go/Rust) in stdin mode, driven through the built artifact with a
-// stub formatter. Its own file on purpose: onPath()'s PATH probe is cached per tool name for the
-// process lifetime (util.ts), so the FIRST probe of "goimports"/"gofmt" in this process must happen
-// with the stub directory on PATH -- in prettier.test.mjs a real gofmt on the machine would win.
-
 const preContent = (res: HookOut): string => res.hookSpecificOutput.updatedInput.content;
 
-// The handler feeds the would-be content to the tool on stdin and hands its stdout back as
-// updatedInput, exactly like the prettier path. A stub goimports that records its argv and prints a
-// deterministic result makes a real stdin-mode format distinguishable from a same-shaped {} (no tool
-// on PATH / excluded path). A gofmt stub sits next to it so the chain can never fall through to a
-// real gofmt on the machine.
 const STUB_GO_OUTPUT = "package main\n\n// stub-formatted\n";
 
-/**
- * Installs an executable `goimports` stub on `process.env.PATH` for the duration of `fn`, restoring
- * the original PATH afterward even if `fn` throws. The stub appends its argv to `argvLog`, drains
- * stdin and prints STUB_GO_OUTPUT (a heredoc, so the newlines are real), exiting with `exitCode`.
- *
- * @param opts - `argvLog`: the file the stub appends its argv to; `exitCode`: its exit code; `silent`: print nothing.
- * @param fn - Runs while the stub is on PATH.
- */
 async function withGoimportsStub(opts: { argvLog: string; exitCode?: number; silent?: boolean }, fn: () => Promise<void>): Promise<void> {
   const binDir = tmp("uf-stub-bin-");
   const body = opts.silent ? "" : `cat <<'STUBEOF'\n${STUB_GO_OUTPUT}STUBEOF\n`;

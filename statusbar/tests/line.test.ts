@@ -1,33 +1,19 @@
-// Rows of the pure formatter in src/hooks/line.ts. Expected strings are written from the printf formats of the user's
-// statusline-command.sh (ANSI codes, glyph bytes, thresholds, '%.0f' rounding), not from the source.
 import { expect, test } from "vitest";
 import { gitBranch, statusLine } from "../src/hooks/line.ts";
 import type { GitFs, LineInput } from "../src/hooks/line.ts";
 
-/** Red, `\033[0;31m`. */
 const R = "\u001b[0;31m";
-/** Green, `\033[0;32m`. */
 const G = "\u001b[0;32m";
-/** Yellow, `\033[0;33m`. */
 const Y = "\u001b[0;33m";
-/** Reset, `\033[0m`. */
 const X = "\u001b[0m";
-/** Folder glyph, U+1F4C2. */
 const DIR = "\u{1F4C2}";
-/** Branch glyph, U+2387. */
 const BR = "\u{2387}";
-/** Context glyph with VS16, U+1F5C3 U+FE0F. */
 const CTX = "\u{1F5C3}\u{FE0F}";
-/** 5-hour glyph, U+1F554 (no VS16). */
 const H5 = "\u{1F554}";
-/** 7-day glyph with VS16, U+1F5D3 U+FE0F. */
 const D7 = "\u{1F5D3}\u{FE0F}";
-/** A git repo on branch main. */
 const BASE: LineInput = { cwd: "/work/proj", isGit: true, branch: "main" };
-/** Folder and branch segments of {@link BASE}. */
 const HEAD = `${DIR} proj | ${BR} main`;
 
-/** Context rows: label, value, expected segment. */
 const contextRows: Array<[string, number | undefined, string]> = [
   ["undefined", undefined, `${CTX} 0%`],
   ["0", 0, `${G}${CTX} 0%${X}`],
@@ -48,7 +34,6 @@ for (const [label, context, seg] of contextRows) {
   });
 }
 
-/** 5-hour rows: label, value, expected segment. */
 const fiveRows: Array<[string, number | undefined, string]> = [
   ["undefined", undefined, `${H5} 0%`],
   ["79", 79, `${G}${H5} 79%${X}`],
@@ -65,7 +50,6 @@ for (const [label, fiveHour, seg] of fiveRows) {
   });
 }
 
-/** 7-day rows: label, value, expected segment ("" = omitted). */
 const sevenRows: Array<[string, number | undefined, string]> = [
   ["undefined", undefined, ""],
   ["79", 79, ""],
@@ -81,7 +65,6 @@ for (const [label, sevenDay, seg] of sevenRows) {
   });
 }
 
-/** Folder rows: label, input, expected line. */
 const folderRows: Array<[string, LineInput, string]> = [
   ["git repo with branch", BASE, `${HEAD} | ${CTX} 0% | ${H5} 0%`],
   ["not a git repo: red folder, no branch", { ...BASE, isGit: false }, `${R}${DIR} proj${X} | ${CTX} 0% | ${H5} 0%`],
@@ -104,13 +87,6 @@ for (const [label, input, line] of folderRows) {
   });
 }
 
-/**
- * An in-memory `GitFs`: a path exists when it is a key or a directory above a key.
- *
- * @param files - Path to content.
- * @param failRead - A path whose read rejects although it exists.
- * @returns The fake.
- */
 function memFs(files: Map<string, string>, failRead?: string): GitFs {
   return {
     exists: async (path) => files.has(path) || [...files.keys()].some((k) => k.startsWith(`${path}/`)),
@@ -126,10 +102,8 @@ function memFs(files: Map<string, string>, failRead?: string): GitFs {
   };
 }
 
-/** A 40-hex object name. */
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 
-/** Git rows: label, cwd, files, failing read, expected result. */
 const gitRows: Array<[string, string, Array<[string, string]>, string | undefined, { isGit: boolean; branch: string }]> = [
   ["repo root", "/r", [["/r/.git/HEAD", "ref: refs/heads/main\n"]], undefined, { isGit: true, branch: "main" }],
   ["subdirectory", "/r/a/b", [["/r/.git/HEAD", "ref: refs/heads/main\n"]], undefined, { isGit: true, branch: "main" }],

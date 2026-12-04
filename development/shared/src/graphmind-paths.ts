@@ -1,10 +1,4 @@
 /**
- * Where graphmind-helper looks for the graphmind binary.
- *
- * @packageDocumentation
- */
-
-/**
  * The directories to look for the graphmind binary in, as the setup scripts do: absolute PATH entries, then
  * `~/.graphmind/bin`, `~/.local/bin` and `/usr/local/bin`. Shared by the module and the MCP wrapper.
  *
@@ -22,5 +16,5 @@ export function binaryDirs(pathVar: string | undefined, home: string | undefined
 
   dirs.push("/usr/local/bin");
 
-  return dirs.map((d) => d.replace(/(.)\/+$/, "$1")); // keep "/" itself: "" would make the binary path relative
+  return dirs.map((d) => d.replace(/(.)\/+$/, "$1"));
 }

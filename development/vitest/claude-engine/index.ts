@@ -1,6 +1,3 @@
-// A vitest stand-in for Claude Code's mod test kit (`claude-code/testing`, which exists only inside the `claude`
-// binary and runs under `claude plugin test`). Mirrors the kit's API so a kit test ports by changing its imports.
-// Semantics follow https://code.claude.com/docs/en/plugins/mods/test.md and the kit's typings; see README.md.
 import { isRegExp } from "node:util/types";
 import { test as vitestTest } from "vitest";
 
@@ -75,90 +72,55 @@ type HookApi = {
   } & Record<string, Call>;
 } & Record<string, Record<string, Call>>;
 
-/** A test's `$` call: fires its event as Claude Code and resolves to the chain's result. */
 type Fire = (input?: Data) => Promise<unknown>;
 
-/** The test's own `$`: fires events as Claude Code; each namespace with own members also takes every other name as a `Fire`. */
 type TestApi = {
-  /** Render sites. */
   ui: {
-    /** Draws a render site through the ui.render chain. */
     mount: (e: Data) => Promise<Mounted>;
-    /** Presses the drawn Button `key` of a mounted site of `plugin`. */
     press: (target: { plugin: string; requestId?: string; key: string }) => Promise<unknown>;
   } & Record<string, Fire>;
-  /** Turns. */
   turn: {
-    /** Fires the streaming turn.step event. */
     step: (input?: Data) => AsyncGenerator<unknown, unknown>;
   } & Record<string, Fire>;
-  /** Processes. */
   process: {
-    /** Fires the streaming process.spawn event. */
     spawn: (input?: Data) => AsyncGenerator<unknown, unknown>;
   } & Record<string, Fire>;
 } & Record<string, Record<string, Fire>>;
 
-/** A find query: every given field must match; a string `text` is a substring match. */
 interface Query {
-  /** The element name. */
   type?: string;
-  /** Its text (string children, nested elements included). */
   text?: string | RegExp;
-  /** Its `key` prop. */
   key?: string;
 }
 
-/** The handle `$.ui.mount` returns. */
 interface Mounted {
-  /** The first drawn element matching `q`. */
   find(q: Query): Promise<UiElement | undefined>;
-  /** Every drawn element matching `q`. */
   findAll(q?: Query): Promise<Array<UiElement>>;
-  /** Presses the drawn Button `key`. */
   press(t: { key: string }): Promise<unknown>;
-  /** Types `text` into the drawn Input `key` (`kind: "change"` for onInput, else onSubmit). */
   input(t: { key: string; text: string; kind?: string }): Promise<unknown>;
-  /** Selects `value` in the drawn Select `key`. */
   select(t: { key: string; value: unknown }): Promise<unknown>;
-  /** Unmounts the site after its last draw. */
   unmount(): Promise<void>;
 }
 
-/** A test's own options. */
 interface TestOptions {
-  /** Merged over the kit's `options`. */
   options?: Data;
-  /** Inline plugins loaded with the module. */
   plugins?: Array<Plugin>;
-  /** The test's timeout (5000 when not given). */
   timeoutMs?: number;
 }
 
-/** A test body: the test's `$` and `on`. */
 type Body = ($: TestApi, on: On) => unknown;
 
-/** Who calls a mods API from inside a hook. */
 interface Caller {
-  /** The calling plugin. */
   plugin: string;
-  /** Its load order. */
   idx: number;
-  /** The calling hook. */
   hook: Hook;
-  /** false once the hook's frame has ended. */
   active: () => boolean;
 }
 
-/** How one dispatch is fired. */
 interface Ctx {
-  /** Who fires it. */
   origin: Origin;
-  /** The calling hook, for a mods API call. */
   caller?: Caller;
-  /** Aborted when the caller gives up. */
   signal?: AbortSignal;
-  /** The answer beneath the chain (the kit's own when not given). */
   bottom?: (e: Data) => unknown;
 }
 
@@ -182,35 +144,21 @@ interface UiElement {
   children: Array<unknown>;
 }
 
-/** One registered hook (a plugin's or a test stub). */
 interface Hook {
-  /** The registering plugin (`test` for a stub). */
   plugin: string;
-  /** Its tier. */
   tier: string;
-  /** Load order of the plugin (Infinity for stubs). */
   idx: number;
-  /** The `on` pattern. */
   event: string;
-  /** Fields the event input must hold. */
   matcher?: Data;
-  /** The hook. */
   fn: HookFn;
-  /** The handler set by `.catch(handler)`. */
   catcher?: HookFn;
 }
 
-/** A mounted render site. */
 interface Site {
-  /** The ui.render event it was mounted with. */
   e: Data;
-  /** The last drawn tree. */
   tree: unknown;
-  /** The draw under way (resolves when it is done). */
   drawing: Promise<unknown>;
-  /** false once unmounted. */
   mounted: boolean;
-  /** Queues a redraw. */
   redraw: () => unknown;
 }
 
@@ -234,7 +182,6 @@ const ENGINE: Origin = Object.freeze({ plugin: "engine", tier: "core" });
 const TIERS = ["prepend", "user", "append", "builtin"];
 const STREAMING = new Set(["turn.step", "process.spawn"]);
 
-// Positional arguments of each mods API call, as its event's input fields ("..." spreads an options object).
 const POSITIONAL: Record<string, Array<string> | undefined> = {
   "mcp.connect": ["server"],
   "mcp.call": ["server", "tool", "args"],
@@ -260,16 +207,12 @@ const POSITIONAL: Record<string, Array<string> | undefined> = {
   "env.set": ["name", "value"],
 };
 
-// Mods API calls: a test's own $ cannot fire them (the kit's rule); trigger them through a mod.
 const OPS = new Set([...Object.keys(POSITIONAL), "ui.open", "ui.close", "ui.resolve", "ui.blit", "clock.now", "clock.after", "clock.every", "store.keys", "session.messages", "tool.register", "command.register", "model.complete", "model.fork"]);
 
-/** Whether `v` is a non-null object: an event input, a matcher, a tree node. */
 const isData = (v: unknown): v is Data => typeof v === "object" && v !== null;
 
-/** Whether `v` is callable (a handler prop such as `onPress`, a module's `register`). */
 const isCallable = (v: unknown): v is (...args: Array<unknown>) => unknown => typeof v === "function";
 
-/** Deep-freezes `o` in place. */
 const freeze = (o: unknown): void => {
   if (isData(o) && !Object.isFrozen(o)) {
     Object.freeze(o);
@@ -280,14 +223,12 @@ const freeze = (o: unknown): void => {
   }
 };
 
-/** Deep-freezes a copy of `v`, as the engine hands each hook its input; values structuredClone refuses stay as they are. */
 const frozen = <T>(v: T): T => {
   let c = v;
 
   try {
     c = structuredClone(v);
   } catch {
-    // functions inside (a Button's onPress): freeze in place
   }
 
   freeze(c);
@@ -295,7 +236,6 @@ const frozen = <T>(v: T): T => {
   return c;
 };
 
-/** Whether `e` holds every field of `matcher` (nested objects compared field by field; an array leaf is any-of). */
 const fits = (matcher: Data | undefined, e: unknown): boolean =>
   matcher === undefined || Object.entries(matcher).every(([k, m]) => {
     const v = isData(e) ? e[k] : undefined;
@@ -307,17 +247,8 @@ const fits = (matcher: Data | undefined, e: unknown): boolean =>
     return isData(m) ? isData(v) && fits(m, v) : v === m;
   });
 
-/** Whether an `on` pattern (a name, `ns.*` or `*`) selects `event`. */
 const selects = (pattern: string, event: string): boolean => pattern === event || pattern === "*" || (pattern.endsWith(".*") && event.startsWith(pattern.slice(0, -1)));
 
-/**
- * Splits `on(event, fn)` / `on(event, matcher, fn)` arguments.
- *
- * @param event - The `on` pattern, for the error message.
- * @param a - The hook, or the matcher when `b` is given.
- * @param b - The hook after a matcher.
- * @returns The hook and its matcher (undefined without one).
- */
 const parseOn = (event: string, a: HookFn | Data, b?: HookFn): { fn: HookFn; matcher: Data | undefined } => {
   const fn = b ?? a;
 
@@ -328,23 +259,18 @@ const parseOn = (event: string, a: HookFn | Data, b?: HookFn): { fn: HookFn; mat
   return { fn, matcher: b === undefined || typeof a === "function" ? undefined : a };
 };
 
-/** Whether `err` is a failed assertion (node:assert or vitest's expect). */
 const isAssertion = (err: unknown): boolean => isData(err) && (err.name === "AssertionError" || err.matcherResult !== undefined);
 
-/** The message of `err`. */
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
-/** The concatenated text of an element's string children, nested elements included. */
 const textOf = (n: unknown): string => {
   const children: Array<unknown> = isData(n) && Array.isArray(n.children) ? n.children : [];
 
   return children.map((c) => (typeof c === "string" || typeof c === "number" ? String(c) : isData(c) ? textOf(c) : "")).join("");
 };
 
-/** Whether `n` is a drawn element (an object with a string `type`). */
 const isElement = (n: unknown): n is UiElement => isData(n) && typeof n.type === "string";
 
-/** Every element of a tree, depth first. */
 const nodes = (n: unknown, out: Array<UiElement> = []): Array<UiElement> => {
   if (Array.isArray(n)) {
     for (const c of n) {
@@ -359,20 +285,16 @@ const nodes = (n: unknown, out: Array<UiElement> = []): Array<UiElement> => {
   return out;
 };
 
-/** Whether element `n` matches a find query `{ type, text, key }`; a string `text` is a substring match. */
 const matches = (n: UiElement, q: Query): boolean =>
   (q.type === undefined || n.type === q.type) && (q.key === undefined || n.props?.key === q.key)
   && (q.text === undefined || (isRegExp(q.text) ? q.text.test(textOf(n)) : textOf(n).includes(q.text)));
 
-/** Runs element `n`'s handler prop `name` with `args`; nothing when it has none. */
 const handle = (n: UiElement, name: string, ...args: Array<unknown>): unknown => {
   const f = n.props[name];
 
   return isCallable(f) ? f(...args) : undefined;
 };
 
-/** `$.ui.resolve(e)`: every element name is a factory turning props into plain `{ type, props, children }` data. */
-// The Proxy answers every string key with a factory; TypeScript cannot see that.
 const elements = new Proxy({}, {
   get: (_, type) =>
     typeof type === "string"
@@ -386,39 +308,22 @@ const elements = new Proxy({}, {
 
 let loads = 0;
 
-/** One test's engine: the loaded plugins, the test's stubs, mounted sites, held clock waits and what it reported. */
 class Engine {
-  /** module (URL), plugin (name), tier, options, plugins (inline). */
   cfg: EngineConfig;
-  /** The plugins' hooks, in load order. */
   hooks: Array<Hook> = [];
-  /** The test's stubs. */
   stubs: Array<Hook> = [];
-  /** Whether the test called $ (no more stubs then). */
   started = false;
-  /** Loads the plugins, once. */
   loading: Promise<void> | undefined = undefined;
-  /** The engine report: each skipped hook and why. */
   reported: Array<string> = [];
-  /** Failures that fail the test even when the body passes. */
   fatal: Array<unknown> = [];
-  /** The mounted render sites. */
   mounts = new Set<Site>();
-  /** Bumped on every dispatch step: settle waits until it stops moving. */
   activity = 0;
-  /** Orders clock waits due at the same time. */
   seq = 0;
 
-  /**
-   * An engine for one test.
-   *
-   * @param cfg - module (URL), plugin (name), tier, options, plugins (inline).
-   */
   constructor(cfg: EngineConfig) {
     this.cfg = cfg;
   }
 
-  /** The test's `on`: registers a stub beneath every plugin, before the first call on `$`. */
   stubOn = (event: string, a: HookFn | Data, b?: HookFn): Registration => {
     if (this.started) {
       throw new Error(`on("${event}") after the test first called $`);
@@ -432,7 +337,6 @@ class Engine {
     return { catch: (handler) => void (hook.catcher = handler) };
   };
 
-  /** Loads every plugin once, at the test's first call on `$`: a fresh instance of the module under test, then inline ones. */
   load() {
     this.started = true;
 
@@ -480,12 +384,6 @@ class Engine {
     return this.loading;
   }
 
-  /**
-   * Records a failing hook in the engine report; an assertion failing inside one fails the test.
-   *
-   * @param hook - The failing hook.
-   * @param err - What it threw.
-   */
   report(hook: Hook, err: unknown): void {
     const where = hook.plugin === "test" ? `the test's ${hook.event} hook` : `${hook.plugin}'s ${hook.event} hook`;
 
@@ -496,14 +394,6 @@ class Engine {
     }
   }
 
-  /**
-   * The hooks one dispatch runs, in order: the plugins' (for a mods API call only those at or above the caller, the
-   * calling hook skipped, or every hook of the caller when it called from outside a hook), then the test's stubs.
-   *
-   * @param event - The event name.
-   * @param e - The event's input.
-   * @param caller - The calling hook, for a mods API call.
-   */
   chain(event: string, e: Data, caller?: Caller): Array<Hook> {
     const plugins = this.hooks.filter((h) => {
       if (!selects(h.event, event) || !fits(h.matcher, e)) {
@@ -524,12 +414,6 @@ class Engine {
     return [...plugins, ...this.stubs.filter((h) => selects(h.event, event) && fits(h.matcher, e))];
   }
 
-  /**
-   * The kit's own answer beneath the stubs: `no implementation for <event>`, except for the calls the kit answers.
-   *
-   * @param event - The event name.
-   * @param e - The event's input.
-   */
   bottom(event: string, e: Data): unknown {
     if (event === "ui.invalidate") {
       for (const m of this.mounts) {
@@ -548,18 +432,10 @@ class Engine {
     throw new Error(`no implementation for ${event}`);
   }
 
-  /**
-   * Fires `event` through its chain and resolves to the chain's result (an async generator for a streaming event).
-   *
-   * @param event - The event name.
-   * @param input - The event's input.
-   * @param ctx - Who fires it.
-   */
   dispatch(event: string, input: Data, ctx: Ctx): Promise<unknown> | AsyncGenerator<unknown, unknown> {
     const hooks = this.chain(event, input, ctx.caller);
     const signal = ctx.signal ?? new AbortController().signal;
     const bottom = ctx.bottom ?? ((e: Data) => this.bottom(event, e));
-    // `sig` is the signal hook i sees, `below` the one the rest of the chain gets from its next.
     const nextFor = (i: number, called: { value: boolean }, sig = signal, below = signal): Next => Object.assign((e2: Data) => (called.value = true, step(i + 1, e2, below)), { origin: ctx.origin, event, signal: sig });
 
     const stream = async function*(this: Engine, i: number, e: Data, _sig?: AbortSignal): AsyncGenerator<unknown, unknown> {
@@ -580,7 +456,6 @@ class Engine {
           try {
             return yield* h.catcher($, frozen(e), Object.assign(nextFor(i, called), { error: { kind: "throw", message: message(error) }, called: called.value })) as AsyncGenerator<unknown, unknown>;
           } catch {
-            // the handler failed too: skip the hook as without one
           }
         }
 
@@ -609,8 +484,6 @@ class Engine {
         const called = { value: false };
         let pending: unknown;
         let settled = false;
-        // The rest of the chain is abandoned (its next.signal aborts) when this hook settles before its next does, or when this hook's own dispatch is abandoned.
-        // AbortSignal.any: also aborted when `sig` already is, and holds no listener on a long-lived `sig` (a `$.clock.every` timer's).
         const own = new AbortController();
         const next = nextFor(i, called, sig, AbortSignal.any([sig, own.signal]));
 
@@ -643,7 +516,6 @@ class Engine {
 
               return r;
             } catch {
-              // the handler failed too: skip the hook as without one
             }
           }
 
@@ -651,7 +523,7 @@ class Engine {
 
           if (pending) {
             return pending;
-          } // the rest of the chain already ran: its outcome stands
+          }
 
           return await step(i + 1, e, sig);
         } finally {
@@ -664,7 +536,6 @@ class Engine {
     return step(0, input);
   }
 
-  /** The test's own `$`: each call fires its event, as Claude Code, over every plugin; `ui.mount` and `ui.press` draw and press. */
   engine(): TestApi {
     const fire = (event: string, input: Data): Promise<unknown> | AsyncGenerator<unknown, unknown> => {
       if (OPS.has(event)) {
@@ -682,7 +553,6 @@ class Engine {
       return this.load().then(() => this.dispatch(event, input, { origin: ENGINE }));
     };
 
-    // The Proxy answers every namespace and member; TypeScript cannot see that.
     return new Proxy({}, {
       get: (_, ns) =>
         new Proxy({}, {
@@ -701,13 +571,6 @@ class Engine {
     }) as TestApi;
   }
 
-  /**
-   * The `$` one hook invocation (or a stub's) gets: each mods API call fires its event beneath the caller, and
-   * resolves to the chain's `{ value }` or rejects with its `{ deny }`. `end` closes the hook's frame: a call made
-   * after it (a timer, an unawaited chain) comes from outside the hook, so none of the caller's hooks see it.
-   *
-   * @param hook - The hook the `$` is for.
-   */
   api(hook: Hook): { $: HookApi; end: () => boolean } {
     let running = true;
     const caller: Caller = { plugin: hook.plugin, idx: hook.idx, hook, active: () => running };
@@ -749,7 +612,6 @@ class Engine {
       return out;
     };
 
-    // A timer: one dispatch per period, `fn` run as each resolves; cancel drops the held wait.
     const timer = (event: string, ms: number, fn: () => unknown, repeat: boolean): Timer => {
       const ctl = new AbortController();
 
@@ -768,7 +630,6 @@ class Engine {
       return { cancel: () => ctl.abort() };
     };
 
-    // The Proxy answers every namespace and member; TypeScript cannot see that.
     const $ = new Proxy({}, {
       get: (_, ns) =>
         new Proxy({}, {
@@ -787,7 +648,6 @@ class Engine {
               return (ms: number, fn: () => unknown) => timer(event, ms, fn, false);
             }
 
-            // Like the real engine, these return undefined: a `.catch` on them throws.
             if (event === "ui.invalidate" || event === "ui.log") {
               return (...args: Array<unknown>) => void call(event, input(event, args)).catch((error: unknown) => this.report(hook, error));
             }
@@ -795,7 +655,6 @@ class Engine {
             return (...args: Array<unknown>) => {
               const p = call(event, input(event, args));
 
-              // A call the mod never awaits (a void $.ui.log) rejects into the engine report, not as an unhandled rejection.
               p.catch((error: unknown) => this.reported.push(`in ${hook.plugin}'s ${hook.event} hook: $.${event} rejected: ${message(error)}`));
 
               return p;
@@ -807,11 +666,6 @@ class Engine {
     return { $, end: () => (running = false) };
   }
 
-  /**
-   * Draws a render site through the ui.render chain and returns the kit's handle on it.
-   *
-   * @param e - The ui.render event.
-   */
   async mount(e: Data): Promise<Mounted> {
     const site: Site = { e, tree: undefined, drawing: Promise.resolve(), mounted: true, redraw: () => undefined };
 
@@ -857,15 +711,6 @@ class Engine {
     };
   }
 
-  /**
-   * Uses a drawn control: its event's chain over every plugin, the control's own handler at the bottom.
-   *
-   * @param event - The control's event (ui.press, ui.input, ui.select).
-   * @param target - The plugin (and render site) and the control's key.
-   * @param type - The control's element name.
-   * @param act - Runs the control's own handler.
-   * @param site - The one site to look in (every mounted site of the plugin when not given).
-   */
   async control(event: string, target: { plugin: unknown; requestId?: unknown; key: string }, type: string, act: (n: UiElement) => unknown, site?: Site): Promise<unknown> {
     const sites = site ? [site] : [...this.mounts].filter((s) => s.e.plugin === target.plugin && (target.requestId === undefined || s.e.requestId === target.requestId));
 
@@ -886,7 +731,6 @@ class Engine {
     return r;
   }
 
-  /** Lets everything under way run as far as it can: until a full event-loop turn moves nothing. */
   async settle() {
     for (let n = 0;; n++) {
       if (n > 10_000) {
@@ -915,19 +759,10 @@ class Engine {
  * @returns The kit's `test` and `mock`.
  */
 export function createKit(cfg: EngineConfig) {
-  /** The engine of the test running now: `mock.*` registers its stubs there through the `on` it is handed. */
   const engines = new WeakMap<On, Engine>();
-  /** What runs each test: the config's runner, or vitest's `test`. */
   // oxlint-disable-next-line vitest/valid-title, vitest/expect-expect -- the title and the body are the caller's test
   const run = cfg.runner ?? ((n: string, o: { timeout: number }, f: () => Promise<void>) => vitestTest(n, o, f));
 
-  /**
-   * One test: `test(name, [options { options, plugins, timeoutMs }], async ($, on) => ...)`.
-   *
-   * @param name - The test's name.
-   * @param a - The body, or the test's options.
-   * @param b - The body, after the options.
-   */
   function test(name: string, body: Body): void;
   function test(name: string, opts: TestOptions, body: Body): void;
   function test(name: string, a: TestOptions | Body, b?: Body): void {
@@ -959,11 +794,6 @@ export function createKit(cfg: EngineConfig) {
     });
   }
 
-  /**
-   * The engine whose test was handed `on`.
-   *
-   * @param on - The test's `on`.
-   */
   const engineOf = (on: On): Engine => {
     const e = engines.get(on);
 
@@ -975,12 +805,6 @@ export function createKit(cfg: EngineConfig) {
   };
 
   const mock = {
-    /**
-     * Answers `$.clock` from a clock that moves only when the test moves it.
-     *
-     * @param on - The test's `on`.
-     * @param options - Where the clock starts (0 when not given).
-     */
     clock(on: On, options: { now?: number } = {}) {
       const engine = engineOf(on);
       let now = options.now ?? 0;
@@ -997,7 +821,7 @@ export function createKit(cfg: EngineConfig) {
 
             if (i >= 0) {
               waits.splice(i, 1);
-            } // a wait that already resolved is gone: never drop another timer's
+            }
           }, { once: true });
         });
 
@@ -1043,12 +867,6 @@ export function createKit(cfg: EngineConfig) {
         sleep: (ms: number) => wait(ms),
       };
     },
-    /**
-     * Answers `$.store` from a store in memory.
-     *
-     * @param on - The test's `on`.
-     * @param entries - What the store holds at the start.
-     */
     store(on: On, entries: Data = {}) {
       const m = new Map<string, unknown>(Object.entries(entries));
 
@@ -1060,21 +878,9 @@ export function createKit(cfg: EngineConfig) {
 
       on("store.keys", () => ({ value: [...m.keys()] }));
     },
-    /**
-     * Answers `$.env.get` from a set of variables; one not listed is unset.
-     *
-     * @param on - The test's `on`.
-     * @param variables - The environment.
-     */
     env(on: On, variables: Record<string, string | undefined>) {
       on("env.get", (_$, e) => ({ value: variables[String(e.name)] }));
     },
-    /**
-     * Records the rows the mods append with `$.session.append`.
-     *
-     * @param on - The test's `on`.
-     * @returns The rows, oldest first.
-     */
     session(on: On) {
       const rows: Array<unknown> = [];
 

@@ -1,13 +1,9 @@
-// What jevfort offers Jev and what it carries (the request, the recent steps), through src/hooks/register.ts:
-// the next-action question's criteria are the offered candidates, the state of any question is the request and recent steps.
 import { expect, test } from "claude-code/testing";
 import { claudeBeneath, CWD, drain, JEV_TOOLS, setup, step, user } from "./kit.js";
 import type { Msg, On, Runner, SetupOpts } from "./kit.js";
 
-// Candidates are offered from the first step of a turn; takeOnlyForBypass off so a Read is offered, not taken.
 const OPTIONS = { takeOnlyForBypass: false };
 
-/** One turn step: the messages, what Jev was asked, and the next-action question's criteria keys when it was asked. */
 async function ask($: Runner, on: On, messages: Array<Msg>, extra: Partial<SetupOpts> = {}) {
   const { sent } = setup(on, { messages, jev: () => undefined, ...extra });
 
@@ -20,20 +16,15 @@ async function ask($: Runner, on: On, messages: Array<Msg>, extra: Partial<Setup
   return { sent, keys: next ? Object.keys(next.criteria as object) : [] };
 }
 
-/** The request the questions carried (every question's state holds it). */
 const requestOf = (sent: Array<{ state: string }>) => (sent.length ? (JSON.parse(sent[0].state) as { request: string }).request : undefined);
-/** The criteria of a question as a map from option to description (empty when it has none). */
 const criteriaOf = (q: { criteria?: unknown } | undefined): Record<string, string> => (q?.criteria ?? {}) as Record<string, string>;
-/** The read candidates among the keys. */
 const reads = (keys: Array<string>) => keys.filter((k) => k.startsWith("read "));
-/** The search candidates among the keys. */
 const searches = (keys: Array<string>) => keys.filter((k) => k.startsWith("run grep"));
 const user1 = (text: string) => [user(text)];
 
 test("quoted terms become searches, file names do not", { options: OPTIONS }, async ($, on) => {
   const { keys } = await ask($, on, user1("where is `useAuth` used? and \"TODO: fix\" in `src/app.ts`"), { files: [`${CWD}/src/app.ts`] });
 
-  // the search key is `run grep … -- '<term>' .`: the term is the part after `--`
   expect(searches(keys).map((k) => k.split(" -- ")[1])).toEqual(["'useAuth' .", "'TODO: fix' ."]);
   expect(reads(keys)).toEqual(["read src/app.ts"]);
 });
@@ -113,7 +104,6 @@ test("cutting the request never leaves a lone surrogate when the cut falls insid
 });
 
 test("shell output rows are not taken as the request", { options: OPTIONS }, async ($, on) => {
-  // Live (2.1.325): a `!` command starts a turn of its own, so the prompt before it is not what that turn answers.
   const { sent } = await ask($, on, [user("delete the folder /tmp/x"), user("<bash-input>mkdir -p /tmp/x</bash-input>"), user("<bash-stdout>(Bash completed with no output)</bash-stdout>")]);
 
   expect(sent).toEqual([]);
@@ -156,8 +146,6 @@ test("a `..` path is never offered", { options: OPTIONS }, async ($, on) => {
   expect(reads(keys)).toEqual([]);
 });
 
-// The scanner does not mention a name with `..` in it at all (isSafeToOffer alone would keep such a name); through the
-// hook that is only observable as "not offered". The old unit assertion on isSafeToOffer has no hook-level equivalent.
 test("a name with `..` inside it is not offered by the scanner", { options: OPTIONS }, async ($, on) => {
   const { keys } = await ask($, on, user1("read /proj/a..b/c.ts"), { files: [`${CWD}/a..b/c.ts`] });
 
@@ -205,7 +193,6 @@ const SKILLS = [
   { name: "chrome-browser", description: "Read this skill before the first step that uses Claude in Chrome, the browser extension", source: "user" },
 ];
 
-/** The skill candidates among the keys. */
 const skills = (keys: Array<string>) => keys.filter((k) => k.startsWith("skill "));
 
 test("a skill listed under two names is offered once, unprefixed", { options: OPTIONS }, async ($, on) => {
@@ -307,13 +294,9 @@ test("a path named in an earlier step stays offered until it is read, and a new 
 
   const second = sent.slice(before).find((q) => q.id === "next_action");
 
-  // the earlier path is offered again (no Read of it yet); the candidates are a set, the order is not the point
   expect(reads(Object.keys(criteriaOf(second))).sort()).toEqual(["read a/one.ts", "read b/two.ts"]);
 });
 
-// Lost in the move: the old rows were poisoned with a `toJSON` that throws, to show they are never serialized. The engine
-// takes plain data only for `session.messages`, so the test shows the cap (8 entries) and the entries kept, not that the
-// older rows stay unserialized.
 test("a summary of the recent steps keeps only the last 8 entries", { options: OPTIONS }, async ($, on) => {
   const row = (n: number, input: Record<string, unknown> = { n }): Msg => ({ role: "assistant", text: `t${n}`, toolUses: [{ tool_use_id: `c${n}`, tool: "Read", input, text: `r${n}` }] });
   const messages: Array<Msg> = [user("fix the bug"), row(0), row(1), ...Array.from({ length: 5 }, (_, i) => row(i + 2))];
@@ -342,7 +325,6 @@ test("the summary keeps the caps: inputs 300 and results 400 characters, errors 
 
   const small: Msg = { role: "assistant", text: "s", toolUses: [{ tool_use_id: "s", tool: "Read", input: {}, text: "r" }] };
 
-  // 4 + 2 + 4 entries from the end: the loop overshoots 8, only the slice trims it.
   const { sent } = await ask($, on, [user("fix the bug"), wide(0), small, wide(1)]);
 
   const recent = (JSON.parse(sent[0].state) as { recent: Array<{ tool?: string; input?: string; result?: string; isError?: true }> }).recent;
@@ -363,7 +345,6 @@ test("the summary keeps the caps: inputs 300 and results 400 characters, errors 
   expect(tools.filter((t) => t.isError).length).toBe(2);
 });
 
-/** The project script candidates among the keys (`run npm …`). */
 const scripts = (keys: Array<string>) => keys.filter((k) => k.startsWith("run npm")).sort();
 
 test("only safe project scripts are offered: no fixers, watchers or dev servers", { options: OPTIONS }, async ($, on) => {
@@ -436,7 +417,6 @@ test("the same skill as the last call is not offered again", { options: OPTIONS 
   expect(skills(keys)).toEqual([]);
 });
 
-// Built-in commands are never offered as skills, whatever the prompt says (the Skill tool refuses them).
 for (const builtin of ["login", "diff", "help", "compact"]) {
   test(`built-in command /${builtin} is never offered as a skill`, { options: OPTIONS }, async ($, on) => {
     on("command.list", () => ({ value: [{ name: builtin, description: "merge pdf files", source: "user" }, { name: "pdf-merge", description: "merge pdf files", source: "user" }] }));
@@ -447,7 +427,6 @@ for (const builtin of ["login", "diff", "help", "compact"]) {
   });
 }
 
-// MCP sign-in tools (authenticate, complete_authentication) are never offered; the related tool beside them is.
 test("MCP sign-in tools are never offered, a related tool of the same server is", { options: OPTIONS }, async ($, on) => {
   const tools = [
     ...JEV_TOOLS,
@@ -461,11 +440,9 @@ test("MCP sign-in tools are never offered, a related tool of the same server is"
   expect(keys.filter((k) => k.startsWith("load "))).toEqual(["load mcp__claude_ai_Slack__send_message"]);
 });
 
-// relevant() scans the prompt's words against the skill list once: a pasted log must not cost ten times the prompt's own scan.
 test("relevant stays fast on a pasted log with many skills", { options: OPTIONS }, async ($, on) => {
   const many = Array.from({ length: 300 }, (_, i) => ({ name: `tool-${i}`, description: `does thing ${i} with files`, source: "user" }));
   const log = `look at this log ${Array.from({ length: 50_000 }, (_, i) => `req${i.toString(36)}x`).join(" ")}`;
-  // The skill list is read once per turn, so each timed turn gets its own turn id; the list is set before any `$` use.
   let skillsList: typeof many = [];
 
   setup(on, { messages: user1(log), jev: () => undefined });
@@ -541,7 +518,6 @@ test("a notice after a local command does not make it a turn", { options: OPTION
 });
 
 test("a command row with a long run of blanks in its name is read in linear time, blanks around the name are trimmed", { options: OPTIONS }, async ($, on) => {
-  // A lazy name group beside `\s*` took 2 s at 2000 blanks and grows cubically: a pasted prompt could hang the hook.
   const t = performance.now();
 
   const { sent } = await ask($, on, [typed("Thanks!"), typed(`<command-message>x</command-message><command-name>${" ".repeat(20_000)}y`)]);
@@ -616,7 +592,6 @@ test("a never-settling fs.stat does not hold the step: it goes to Claude after 4
 
   const run = drain($.turn.step(step));
 
-  // The module loads by dynamic import: flush until the hung stat is out, so the budget timer is running.
   while (statted.length < 1) {
     await clock.advance(0);
   }

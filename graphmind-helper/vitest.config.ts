@@ -1,6 +1,3 @@
-// graphmind-helper's own vitest config: the claude-code/testing alias for the mod tests in claude-tests/ (which also run
-// under `claude plugin test`), beside the workspace's `@shared` alias and timeout (the root vitest.config.mts, not reused:
-// it excludes claude-tests/).
 import claudeCodeMod from "@kwitsch/vitest-plugin-claude-code-mod";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";

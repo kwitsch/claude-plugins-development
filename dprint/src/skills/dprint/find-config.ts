@@ -1,8 +1,3 @@
-/**
- * Locate the dprint project config for a directory, shared by `mcp/format.ts` and `scan-plugins.ts`.
- *
- * @packageDocumentation
- */
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { CONFIG_NAMES } from "./config-names.js";
@@ -35,7 +30,6 @@ export function findConfig(dir: string): FoundConfig | null {
   const hit = cache.get(key);
 
   if (hit !== undefined) {
-    // still there, and no name of higher priority (CONFIG_NAMES order) appeared next to it
     const higher = CONFIG_NAMES.slice(0, CONFIG_NAMES.indexOf(hit.name)).some((n) => existsSync(path.join(hit.dir, n)));
 
     if (!higher && existsSync(path.join(hit.dir, hit.name))) {
@@ -50,7 +44,7 @@ export function findConfig(dir: string): FoundConfig | null {
   if (found !== null && found.dir === key) {
     if (cache.size >= 64) {
       cache.clear();
-    } // bounded: one entry per distinct start directory
+    }
 
     cache.set(key, found);
   }
@@ -58,15 +52,8 @@ export function findConfig(dir: string): FoundConfig | null {
   return found;
 }
 
-/** Found configs by start directory; see {@link findConfig}. */
 const cache = new Map<string, FoundConfig>();
 
-/**
- * The uncached lookup of {@link findConfig}.
- *
- * @param start - Absolute directory to start from.
- * @returns The config found, or `null`.
- */
 function walk(start: string): FoundConfig | null {
   for (let d = start;; d = path.dirname(d)) {
     for (const name of CONFIG_NAMES) {

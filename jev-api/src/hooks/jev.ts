@@ -1,10 +1,3 @@
-/**
- * The System One call: the answer handling of one request (`ask`) and the overflow reactions of one call (`answerJev`).
- * The request itself is the shared HTTP core's `sendRequest`, sent through the transport of `transport.ts`.
- *
- * @packageDocumentation
- */
-
 import { askHaiku, HAIKU_MAX_CHARS, hasAnswerShape } from "./haiku.js";
 import { cutState, DEFAULT_CONTEXT_TOKENS, DEFAULT_DENSITY, estimateTokens, isTooBig, learn, MAX_DENSITY, OPTIMISTIC_FACTOR, preflightError, refusedDensity, stateForBudget, timeBudgetTokens, tooBigError } from "./size.js";
 import type { Knowledge, TooBig } from "./size.js";
@@ -20,12 +13,6 @@ type Failed = {
   failed: string;
 };
 
-/**
- * Whether an answer is an HTTP failure for Haiku to take over.
- *
- * @param answer - What {@link ask} returned.
- * @returns True for {@link Failed}.
- */
 function isFailed(answer: ToolResult | TooBig | Failed): answer is Failed {
   return "failed" in answer;
 }
@@ -47,10 +34,8 @@ function isFailed(answer: ToolResult | TooBig | Failed): answer is Failed {
  * refusal of a prompt over its context window ({@link TooBig}), or an HTTP error status ({@link Failed}).
  */
 export async function ask($: Engine, state: string, questions: Array<Question>, env: Env, timeoutMs: number, signal: AbortSignal, questionsChars: number, onSample: (chars: number, tokens: unknown) => void, link: Link): Promise<ToolResult | TooBig | Failed> {
-  // The id of each question in the request and of its answer in the response.
   const ids = questions.map((_, i) => questionId(i));
   const questionsObject = questionsBody(questions);
-  // The prompt the server tokenizes is the state plus the questions: both count for the density and the limit.
   const chars = state.length + questionsChars;
 
   const outcome = await sendOutcome($, link, env, state, questionsObject, timeoutMs, signal);
@@ -61,7 +46,6 @@ export async function ask($: Engine, state: string, questions: Array<Question>, 
 
   if (outcome.kind === "http") {
     if (outcome.refusal) {
-      // The refusal counts the prompt exactly: it teaches the density, and the caller reacts with the numbers.
       onSample(chars, outcome.refusal.tokens);
 
       return { tooBig: { tokens: outcome.refusal.tokens, limit: outcome.refusal.nctx - 1, chars, questionsChars } };
@@ -117,7 +101,6 @@ export async function answerJev($: Engine, input: { state: string; questions: Ar
 
   const started = await now($);
 
-  /** Haiku takes a call over whose request failed with an HTTP error: its timeout is the call's, less the time the request used. */
   const takeOver = async (why: string): Promise<ToolResult> => {
     const left = timeoutMs - ((await now($)) - started);
 
@@ -131,11 +114,9 @@ export async function answerJev($: Engine, input: { state: string; questions: Ar
 
     const r = await askHaiku($, cutState(input.state, HAIKU_MAX_CHARS), input.questions, Math.round(left), signal);
 
-    // Haiku failed too: the model reads both reasons, the HTTP one first
     return r.deny?.startsWith(`${TOOL}: fallback: `) ? fail(`${why}; ${r.deny.slice(`${TOOL}: `.length)}`) : r;
   };
 
-  // A refusal also tells the server's context window: remembered while the endpoint and model stay the same.
   const src = JSON.stringify([env.jevUrl, env.base, env.model]);
 
   if (know.nctxFor !== src) {
@@ -155,8 +136,6 @@ export async function answerJev($: Engine, input: { state: string; questions: Ar
 
   const limit = know.nctx - 1;
   const budget = Math.min(limit, timeBudgetTokens(timeoutMs));
-  // Only what does not fit even at an optimistic density is refused before sending: a wrong refusal costs a valid call, a late one a fast 400.
-  // The learned density is a mix over earlier states (hex, emoji), so it never makes this test stricter than the default's; it only sizes cuts.
   const estimate = estimateTokens(input.state.length + questionsChars, Math.min(MAX_DENSITY, OPTIMISTIC_FACTOR * Math.max(DEFAULT_DENSITY, know.density)));
   let refused: TooBig["tooBig"] | undefined;
 
@@ -183,7 +162,6 @@ export async function answerJev($: Engine, input: { state: string; questions: Ar
   }
 
   if (mode === "haiku") {
-    // after a refusal the request used part of the budget: Haiku gets the time left, as in takeOver; the preflight path sent nothing
     const left = refused ? timeoutMs - ((await now($)) - started) : timeoutMs;
 
     if (signal.aborted) {
@@ -197,10 +175,6 @@ export async function answerJev($: Engine, input: { state: string; questions: Ar
     return await askHaiku($, cutState(input.state, HAIKU_MAX_CHARS), input.questions, Math.round(left), signal);
   }
 
-  // truncate: what the budget (the limit and the timeout) allows, at the learned density, or after a refusal at the exact density its count gave;
-  // a cut sent without a refusal before it (the preflight said no) that is refused too gets one more cut at its exact density, so never more than two requests
-  // No state left to send (the questions alone fill the budget): the answer would be about an empty text, so refuse instead.
-  // a cut that follows a request gets the time left, as in takeOver, and is sized to it; the first cut of the preflight path has the whole timeout
   const cut = async (r: TooBig["tooBig"] | undefined, afterRequest: boolean) => {
     const left = afterRequest ? timeoutMs - ((await now($)) - started) : timeoutMs;
 

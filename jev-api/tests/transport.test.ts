@@ -1,4 +1,3 @@
-// Tests of the MCP transport of the jev-api mod: the hooks driven directly with a hand-made `$` (the kit cannot abandon a dispatch).
 import { describe, expect, it } from "vitest";
 import { register } from "../src/hooks/register.ts";
 import { TOOL } from "./support/questions.js";
@@ -14,17 +13,11 @@ type McpResult = { isError: boolean; content: Array<{ type: string; text: string
 
 type Call = { server: string; tool: string; args: Args };
 
-/** An MCP tool result carrying an outcome, the way the server answers. */
 const outcome = (o: Args): McpResult => ({ isError: o["kind"] === "error", content: [{ type: "text", text: JSON.stringify(o) }], structuredContent: o });
 const okOutcome = outcome({ kind: "ok", status: 200, text: OK_TEXT });
 
 type Rig = Awaited<ReturnType<typeof rig>>;
 
-/**
- * The module's hooks with a fake engine: recorded MCP calls, `http.fetch`, log lines, manual timers and clock.
- *
- * @param opts - `connect` answers `$.mcp.connect` (default: connected); `onCall` answers `$.mcp.call` (default: an ok outcome for `request`, `{cancelled:true}` for `cancel`); `noMcp` leaves `$.mcp` out like the older tests' world; `options` is the plugin's userConfig; `env` the env values.
- */
 async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) => unknown; noMcp?: boolean; complete?: (r: Args) => unknown; store?: () => Promise<unknown>; register?: () => Promise<unknown>; options?: Record<string, unknown>; env?: Record<string, string> } = {}) {
   const hooks = new Map<string, (...a: Array<unknown>) => Promise<unknown>>();
 
@@ -84,19 +77,16 @@ async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) 
     };
   }
 
-  // an HTTP error is taken over by Haiku: the stub has none by default, its failure text is cut off
   const run = async (type = "noul", input: Args = {}, signal: AbortSignal = new AbortController().signal) => {
     const r = (await hooks.get("tool.call")?.($, { tool: TOOL("request"), state: BASE.state, questions: [{ type, instructions: BASE.instructions }], ...input }, Object.assign(async () => ({}), { signal }))) as { result?: string; deny?: string };
 
     return r.deny === undefined ? r : { ...r, deny: r.deny.replace("; fallback: unavailable", "") };
   };
 
-  /** Runs every live timer of this length. */
   const fire = (ms: number) => timers.filter((t) => t.ms === ms && !t.cancelled).forEach((t) => t.fn());
   const requests = () => mcpCalls.filter((c) => c.tool === "request");
   const cancels = () => mcpCalls.filter((c) => c.tool === "cancel");
 
-  /** Waits until n calls of a tool were made. */
   const until = async (tool: string, n: number) => {
     for (let i = 0; i < 200 && mcpCalls.filter((c) => c.tool === tool).length < n; i++) {
       await new Promise((r) => {
@@ -110,7 +100,6 @@ async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) 
 
 const NEVER = () => new Promise<never>(() => {});
 
-/** The log lines about the transport server (the registration of the tools logs too in this world, where `$.tool` is missing). */
 const outage = (t: Rig) => t.logs.filter((l) => l.startsWith("jev-api: HTTP server not available"));
 
 describe("the request goes through the server", () => {
@@ -130,7 +119,6 @@ describe("the request goes through the server", () => {
     expect(call.args).toMatchObject({ state: BASE.state, timeoutMs: 20_000, questions: { q0: { type: "noul", instructions: BASE.instructions } } });
     expect(call.args["callId"]).toMatch(/^[a-z0-9]+-\d+$/);
     expect(Object.keys(call.args).sort((a, b) => a.localeCompare(b))).toEqual(["callId", "questions", "state", "timeoutMs"]);
-    // the server reads its own environment: no config call precedes the request
     expect(t.mcpCalls.map((c) => c.tool)).toEqual(["request"]);
   });
 
@@ -323,10 +311,10 @@ describe("timeout guard and abandonment", () => {
   it("a dispatch abandoned while the call id is made sends no request", async () => {
     const t = await rig();
 
-    await t.run(); // connects
+    await t.run();
 
     let release: (n: number) => void = () => undefined;
-    let reads = 0; // the first read is the call's start time, the second the call id's
+    let reads = 0;
 
     (t.$.clock as { now: () => Promise<number> }).now = () => (++reads === 2
       ? new Promise<number>((resolve) => {
@@ -356,10 +344,10 @@ describe("timeout guard and abandonment", () => {
   it("a dispatch abandoned while the time left is read sends no request", async () => {
     const t = await rig();
 
-    await t.run(); // connects
+    await t.run();
 
     const ctl = new AbortController();
-    let reads = 0; // 1 start time, 2 call id, 3 time left
+    let reads = 0;
 
     (t.$.clock as { now: () => Promise<number> }).now = async () => (++reads === 3 && ctl.abort(), 1_000_000);
 
@@ -604,7 +592,6 @@ describe("fallback to $.http.fetch", () => {
 
   for (const [name, hang] of [["store read", "store"], ["tool registration", "register"]] as const) {
     it(`a call abandoned while the ${name} is pending is answered before its timer and sends nothing`, async () => {
-      // the store case needs the registration to finish, or the call is abandoned before it reaches the store
       let reached = false;
 
       const t = await rig({ register: async () => ({}), [hang]: () => (reached = true, NEVER()) });
@@ -674,7 +661,6 @@ describe("fallback to $.http.fetch", () => {
 
     const text = await rig({ onCall: () => ({ isError: true, content: [{ type: "text", text: "request: state must be a non-empty string" }] }) });
 
-    // the server names its own tool in the text (`request: <why>`): the model-visible `request:` prefix is not repeated
     expect(await text.run()).toEqual({ deny: "request: state must be a non-empty string" });
 
     expect(text.fetched).toHaveLength(0);
@@ -801,7 +787,7 @@ describe("Haiku takes over after an HTTP error status", () => {
         onCall: (c) => {
           if (c.tool === "request") {
             t.clock.now += 4000;
-          } // the request used 4 s
+          }
 
           return outcome({ kind: "http", status, reason: "boom" });
         },
@@ -900,11 +886,10 @@ describe("Haiku takes over after an HTTP error status", () => {
       expect(timeouts).toEqual(expected === undefined ? [4000] : [4000, expected]);
       expect(r.deny).toMatch(/state too large/);
 
-      // sized to the 500 ms left (the 1000-token floor), not to the 4 s the call started with
       if (expected !== undefined) {
         // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
         expect(String(t.requests()[1].args["state"]).length).toBeLessThan(400);
-      } // the 4 s budget would keep about 900
+      }
     }
   });
 
@@ -933,7 +918,6 @@ describe("Haiku takes over after an HTTP error status", () => {
 
     const real = t.$.clock.now;
 
-    // the abort comes after the HTTP outcome is back: the first clock read then is takeOver's own
     (t.$.clock as { now: () => Promise<number> }).now = () => (t.requests().length > 0 && ac.abort(), real());
 
     expect((await t.run("noul", {}, ac.signal)).deny).toBe("request: the call was abandoned");

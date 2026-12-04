@@ -1,10 +1,3 @@
-/**
- * Actions Jev may take itself. Code builds the list; Jev only picks from it, so every argument is a known value and
- * never generated text. Pure: `buildCandidates` and `packageRunner` (filesystem, command and tool lists) live in
- * `register.ts` and use the exported constants and helpers below.
- *
- * @packageDocumentation
- */
 import { head } from "./context.js";
 
 /** One action Jev may take. */
@@ -23,11 +16,8 @@ export type Candidate = {
 export const MAX_READS = 8;
 /** How many mentioned paths one candidate build may stat that the turn has not statted yet (missing paths do not count towards {@link MAX_READS}). */
 export const MAX_STATS = 16;
-/** How many quoted-term searches a turn may be offered. */
 const MAX_SEARCHES = 3;
-/** package.json script names that may run unasked if no word of them is in {@link UNSAFE_WORD}. */
 const SCRIPT_HEAD = /^(?:test|tests|lint|build|typecheck|type-check|check|test:[\w:-]+|lint:[\w:-]+)$/;
-/** Script name words (lowercased) that rewrite files (`fix`, `autofix`, `update`, `u`) or never exit (`watch`, `dev`, `ui`, `open`, `debug`). */
 const UNSAFE_WORD = /^(?:(?:auto)?fix|write|format|update|u|watch|dev|serve|ui|open|debug)$/;
 
 /**
@@ -55,9 +45,7 @@ export const SKILL_BLOCKLIST_KEY = "skillBlocklist";
 
 /** Makefile targets safe to run unasked. */
 export const SAFE_MAKE = /^(test|tests|check|lint|build|typecheck)$/;
-/** Paths like src/app.ts, ./README.md, /abs/x.json: something with a file extension, also at a sentence end (`src/app.ts.`, `src/app.ts?`). */
 const PATH = /(?:^|[\s`'"([])((?:~|\.{1,2})?\/?[\w@.-]+(?:\/[\w@.-]+)*\.[A-Za-z][A-Za-z0-9]{0,7})(?=[.?!]*(?:$|[\s`'"),:;\]]))/g;
-/** Terms the user quoted: `useAuth`, "TODO: fix". Spans of any short length pair up, so `ls` does not shift the next pair (`` `ls` and `cd` `` is two spans, not " and "); `quotedTerms` drops the short ones. */
 const QUOTED = /`([^`\n]{1,60})`|"([^"\n]{1,60})"/g;
 
 /**
@@ -76,10 +64,6 @@ export function mentionedPaths(texts: ReadonlyArray<string>, seen: Set<string> =
       const p = m[1];
       const start = m.index + m[0].length - p.length;
 
-      // A match that follows exactly one word inside a quoted span is the tail of a name with a space (`"docs/my notes.md"`),
-      // not a path of its own; a quote whose first word is a path head without extension (`"docs/my new notes.md"`) is one name, one whose first word is a full path (`"src/a.ts and src/b.ts"`) is not; a longer quote (`"fix the bug in src/app.ts"`) still names its path.
-      // shortcut: `"fix src/app.ts"` (one word, then a path) is skipped too, an ambiguous case; refine if users quote that.
-      // Matches come in ascending order and spans do not overlap, so a moving index finds the one candidate span.
       while (si < spans.length && spans[si][1] <= start) {
         si++;
       }
@@ -121,22 +105,8 @@ export function quotedTerms(text: string): Array<string> {
   return [...seen].slice(0, MAX_SEARCHES);
 }
 
-/**
- * Never offered for reading: Claude Code's temp and task folders (a subagent's `.output` file is its whole
- * transcript and floods the context), system temp dirs, and Claude's own config tree.
- */
 const UNSAFE_PATH = /(^|\/)(tmp|private\/tmp|private\/var\/folders|var\/folders)\/|\/\.claude\/|\/tasks\/[^/]+\.output$|\.output$|\.jsonl$/i;
-/**
- * Inside the project only transcripts are refused, so a project that lives in a temp dir (a scratch copy, a
- * benchmark) can still be read.
- */
 const TRANSCRIPT = /\/tasks\/[^/]+\.output$|\.output$|\.jsonl$/i;
-/**
- * Claude's own config and credentials (`~/.claude.json` with MCP env values, the OAuth token file, settings,
- * project memory), refused wherever the cwd is, also when the project is `$HOME` itself. Suffixed copies
- * (`settings.json.bak`, `.claude.json~`) hold the same secrets and are refused too. All three patterns ignore case:
- * on APFS, Windows and WSL `/mnt/c` any capitalisation (`.CLAUDE.json`) opens the same file.
- */
 const CLAUDE_CONFIG = /\/\.claude\.json(?:$|[.~-])|\/\.claude\/(?:projects\/|(?:\.credentials|settings(?:\.local)?)\.json(?:$|[.~-]))/i;
 /**
  * Whether a file may be offered as a Read candidate: never one with a `..` segment, which can leave the project
@@ -207,10 +177,8 @@ export const bash = (command: string, description: string): Candidate => ({
 
 /** MCP sign-in tools are never the next step of a coding turn. */
 export const AUTH_TOOL = /__(authenticate|complete_authentication)$/;
-/** How many related skills or tools a turn may be offered. */
 const MAX_RELATED = 8;
 
-/** Words too common in prompts and skill descriptions to show a relation. */
 const STOPWORDS = new Set(
   ("the and for with this that these those when what which where how why who any all can could would should will "
     + "you your use used using user users from into onto about over than then them they its it's are was were has have "
@@ -264,7 +232,6 @@ export function relevant<T extends { name: string; description: string }>(prompt
     const desc = words(item.description);
     let score = 0;
 
-    // The item's few words, not the prompt's: a pasted log has 100k distinct words (prompt x items took 1.7 s at 2 MB). A word in both name and description counts once, as 2.
     for (const w of name) {
       if (want.has(w)) {
         score += 2;

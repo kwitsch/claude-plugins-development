@@ -1,50 +1,24 @@
 #!/usr/bin/env node
-/**
- * dprint skill helper: list the project's file types and report every type that a plugin in
- * `dprint-plugins.json` can format but no plugin in the project's dprint config covers.
- *
- * @remarks
- * File types come from `git ls-files` in the working directory; the config is found by `findConfig`
- * (the working directory or the nearest ancestor up to the repository root). Output and exit codes are documented in `scan-plugins.reference.md`. Read-only.
- *
- * @packageDocumentation
- */
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { findConfig } from "./find-config.js";
 
-/** One plugin entry of `dprint-plugins.json`. */
 interface RefPlugin {
-  /** Registry name, as accepted by `dprint config add`. */
   id: string;
-  /** npm package name, when the plugin is published there. */
   npm?: string;
-  /** Lower-cased file extensions without the leading dot. */
   extensions: Array<string>;
-  /** Exact file names the plugin formats (for example `Dockerfile`). */
   fileNames?: Array<string>;
 }
 
-/** Outcome of {@link scan}: the exit code plus the header fields and one line per uncovered file type. */
 interface ScanResult {
-  /** Process exit code (0 ok, 2 error, 10 missing, 11 noconfig). */
   code: number;
-  /** `ok`, `missing`, `noconfig` or `error`. */
   status: string;
-  /** Config file name that was read, or `-`. */
   config: string;
-  /** `type=… files=… candidates=…` lines, most frequent type first. */
   lines: Array<string>;
 }
 
-/**
- * Convert JSONC to JSON by dropping comments and trailing commas outside string literals.
- *
- * @param text - JSONC source.
- * @returns Text that `JSON.parse` accepts when the input was valid JSONC.
- */
 function stripJsonc(text: string): string {
   const keep = (m: string) => (m[0] === "\"" ? m : "");
 
@@ -53,13 +27,6 @@ function stripJsonc(text: string): string {
     .replaceAll(/"(?:\\.|[^"\\])*"|,(?=\s*[\]}])/g, keep);
 }
 
-/**
- * Check whether a config `plugins` entry references a reference plugin.
- *
- * @param p - Reference plugin.
- * @param entries - String entries of the config's `plugins` array.
- * @returns `true` when an entry is p's registry URL, npm specifier or `node_modules` path.
- */
 function inConfig(p: RefPlugin, entries: Array<string>): boolean {
   const prefix = `https://plugins.dprint.dev/${p.id}-`;
   const npm = p.npm;
@@ -75,14 +42,6 @@ function inConfig(p: RefPlugin, entries: Array<string>): boolean {
   );
 }
 
-/**
- * Map a git path to its file-type key.
- *
- * @param path - Repository-relative path as printed by `git ls-files`.
- * @param names - Exact file names known from the reference data.
- * @returns The base name when it is a known file name, else `.` plus the extension as written (dprint matches
- * extensions case-sensitively, so `README.MD` is no `.md` file), else `null`.
- */
 function fileType(path: string, names: Set<string>): string | null {
   const base = path.slice(path.lastIndexOf("/") + 1);
 
@@ -95,12 +54,6 @@ function fileType(path: string, names: Set<string>): string | null {
   return dot > 0 ? "." + base.slice(dot + 1) : null;
 }
 
-/**
- * Run the scan in the current working directory.
- *
- * @param args - Command-line arguments after the script path; any argument is a usage error.
- * @returns The exit code, header fields and per-type lines to print.
- */
 function scan(args: Array<string>): ScanResult {
   if (args.length > 0) {
     process.stderr.write("usage: node scan-plugins.mjs (takes no arguments)\n");
@@ -115,7 +68,6 @@ function scan(args: Array<string>): ScanResult {
     return { code: 11, status: "noconfig", config: "-", lines: [] };
   }
 
-  // the header carries only the config's name (never a path: it is space-delimited); an ancestor's config is noted on stderr
   const config = cfg.name;
   const configPath = join(cfg.dir, cfg.name);
 
@@ -128,12 +80,10 @@ function scan(args: Array<string>): ScanResult {
   try {
     const raw = readFileSync(configPath, "utf8");
 
-    // dprint itself rejects a UTF-8 BOM ("Unexpected token on line 1 column 1"), so a config with one is no config
     if (raw.startsWith("\uFEFF")) {
       throw new Error("starts with a UTF-8 BOM, which dprint rejects");
     }
 
-    // a non-object config (e.g. `null`) throws on the member access below -> reported as unreadable
     const parsed = JSON.parse(stripJsonc(raw)) as {
       plugins?: unknown;
       extends?: unknown;
@@ -171,7 +121,6 @@ function scan(args: Array<string>): ScanResult {
       {
         encoding: "utf8",
         timeout: 60_000,
-        // shortcut: 256 MiB of NUL-separated paths (~ millions of files), raise if a monorepo hits it
         maxBuffer: 256 * 1024 * 1024,
         stdio: ["ignore", "pipe", "pipe"],
       },
@@ -189,7 +138,6 @@ function scan(args: Array<string>): ScanResult {
   let ref: Array<RefPlugin>;
 
   try {
-    // bundled, hand-maintained reference data (shape checked by its tests), not user input
     ref = (
       JSON.parse(
         readFileSync(new URL("./dprint-plugins.json", import.meta.url), "utf8"),
@@ -266,9 +214,7 @@ function scan(args: Array<string>): ScanResult {
   };
 }
 
-/** Result of this run. */
 const r = scan(process.argv.slice(2));
-/** Count printed as `missing=`; `-` when the scan did not get that far. */
 const missing = r.code === 0 || r.code === 10 ? String(r.lines.length) : "-";
 
 process.stdout.write(
@@ -277,4 +223,4 @@ process.stdout.write(
   ) + "\n",
 );
 
-process.exitCode = r.code; // not process.exit(): never truncate multi-line stdout on a pipe
+process.exitCode = r.code;

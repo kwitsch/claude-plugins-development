@@ -1,9 +1,3 @@
-/**
- * The types of the engine interface `$` this plugin uses, of the System One questions and of the hook chain, plus the tool name and the overflow name list.
- *
- * @packageDocumentation
- */
-
 /** The System One question types a `request` question may have. */
 export const TYPES = ["noul", "choice", "score"] as const;
 

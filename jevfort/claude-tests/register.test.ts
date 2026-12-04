@@ -1,7 +1,3 @@
-// Hook-wiring tests for src/hooks/register.ts: a port of upstream jev-pilot's tests/pilot.test.ts onto
-// the vitest plugin (`expect`, `test` and `mock` from claude-code/testing). Upstream's "shadow mode
-// logs a take but lets Claude act" is gone with the mode; its shadow compare test runs on the measure path instead.
-// Jev is the jev-api plugin's request tool: a fake `tool.call` answers `mcp__jev-api__request` question by question.
 import { expect, test } from "claude-code/testing";
 import { answered, autoLabel, BAND, below, BENEATH, beneathCheck, byId, claudeBeneath, CWD, decision, drain, easy, followUps, ids, inOrder, JEV_TOOLS, levelProps, mech, REQUEST_TOOL, scored, sessionStubs, setup, SID, SINGLE_TOOLS, START, stateOf, step, toolId, user } from "./kit.js";
 import type { Asked, Msg, On, Runner } from "./kit.js";
@@ -89,7 +85,6 @@ test("When Jev is unreachable the step goes to Claude unchanged", async ($, on) 
   expect(chunks.find((c) => c.kind === "text" && c.index === 0)).toEqual({ kind: "text", index: 0, text: "from claude" });
 });
 
-// askJev: all questions of a decision go out in one jev-api request call; `state` travels as JSON text.
 test("A turn-start decision sends its questions in one jev-api request call", async ($, on) => {
   const { sent, calls } = setup(on, { messages: [user("what does src/app.ts export?")], files: [`${CWD}/src/app.ts`], jev: () => undefined, env: { TYPESAFE_API_KEY: "k" } });
 
@@ -98,7 +93,6 @@ test("A turn-start decision sends its questions in one jev-api request call", as
   await drain($.turn.step(step));
 
   expect(calls()).toBe(1);
-  // Every interactive jev-api call gives jev-api an HTTP timeout equal to the 4 s askJev budget (14 s while Haiku answers because no Jev variable is set).
   expect(sent.every((q) => q.timeout === 4)).toBe(true);
 
   expect(sent.map((q) => [q.id, q.type])).toEqual([
@@ -133,7 +127,6 @@ test("jevfort writes no status line: a failed decision, an estimate and a take s
   const said: Array<unknown> = [];
   const { over } = setup(on, { messages: [user("what does this project do?")], jev: () => 503 });
 
-  // Ahead of setup's stub, so it sees every call.
   over("ui.status", (_$, e) => (said.push(e.text), { value: undefined }));
 
   claudeBeneath(on, []);
@@ -146,7 +139,6 @@ test("jevfort writes no status line: a failed decision, an estimate and a take s
 test("One wrong answer discards the other answers of the same decision", async ($, on) => {
   const seen: Array<unknown> = [];
 
-  // The easy effort score alone would lower the turn to low; the score answered for `mechanical` voids it.
   setup(on, { messages: [user("what does this project do?")], jev: (q) => (q.id === "mechanical" ? easy : scored(0.2)) });
 
   claudeBeneath(on, seen);
@@ -156,7 +148,6 @@ test("One wrong answer discards the other answers of the same decision", async (
   expect(seen[0]).toMatchObject({ effort: "high" });
 });
 
-// One malformed answer per case, every other answer valid, so only the field under test can fail the decision.
 const choiceOk = { type: "choice", choice: "claude", probabilities: { claude: 1 }, confidence: 0.9 };
 
 for (
@@ -172,8 +163,6 @@ for (
   test(`An answer with ${name} fails the decision instead of crashing a hook`, async ($, on) => {
     const seen: Array<unknown> = [];
 
-    // Each would throw inside the hooks (pickCandidate) or read "1" as >= 0.95.
-    // A readable file makes step 0 ask next_action (questions[0]) ahead of effort and mechanical.
     setup(on, { messages: [user("what does src/app.ts export?")], files: [`${CWD}/src/app.ts`], jev: (q) => (q.id === id ? answer : q.id === "effort" ? scored(0.2) : undefined) });
 
     claudeBeneath(on, seen);
@@ -186,7 +175,6 @@ for (
 
 test("Core's error result for the request call fails the decision with a request: prefix", async ($, on) => {
   const seen: Array<unknown> = [];
-  // Ahead of setup's fake: what core answers when jev-api's hook was skipped and no hook answered its tool.
   const error = "Error: jev-api registered the tool request but no tool.call hook answered this call";
   const { over } = setup(on, { messages: [user("what does this project do?")], jev: () => undefined });
 
@@ -244,7 +232,6 @@ test("Jev calls that do not answer within 4000 ms time out and Claude takes the 
 
   const run = drain($.turn.step(step));
 
-  // The module loads by dynamic import (file I/O), which one settle does not wait for: flush until both questions are out.
   while (sent.length < 2) {
     await clock.advance(0);
   }
@@ -279,12 +266,10 @@ test("After a timeout Jev is not asked again for 30 s, then once more", async ($
 
   expect(calls()).toBe(1);
 
-  // Within the pause nothing is sent.
   await drain($.turn.step(step));
 
   expect(calls()).toBe(1);
 
-  // After it, one probe goes out.
   await clock.advance(30_000);
 
   run = drain($.turn.step(step));
@@ -300,14 +285,7 @@ test("After a timeout Jev is not asked again for 30 s, then once more", async ($
   expect(calls()).toBe(2);
 });
 
-/** The turn ids of the probes so far: each probe is a fresh turn. */
 let probes = 0;
-/**
- * One step 0 of a fresh turn: the probe of the Jev-pause tests (an Opus step 0 asks Jev at every turn).
- *
- * @param $ - The test's `$`.
- * @returns The drained step.
- */
 const probe = ($: Runner) => drain($.turn.step({ ...step, turnId: `p${probes++}` }));
 
 test("A second timeout doubles the pause to 60 s and a success resets it", async ($, on) => {
@@ -350,21 +328,21 @@ test("A second timeout doubles the pause to 60 s and a success resets it", async
     return sent;
   };
 
-  await timeoutAt(1); // pause 30 s
+  await timeoutAt(1);
 
   await clock.advance(30_000);
 
-  await timeoutAt(2); // the probe times out too: the pause doubles to 60 s
+  await timeoutAt(2);
 
   expect(await sentAfter(31_000)).toBe(false);
 
   hang = false;
 
-  expect(await sentAfter(30_000)).toBe(true); // 61 s after: sent, answered, resets the pause
+  expect(await sentAfter(30_000)).toBe(true);
 
   hang = true;
 
-  await timeoutAt(4); // the first timeout after a success pauses 30 s again
+  await timeoutAt(4);
 
   expect(await sentAfter(31_000)).toBe(true);
 });
@@ -377,7 +355,6 @@ test("Further timeouts double the pause up to 10 min and no further", async ($, 
   const timeoutAt = async (n: number) => {
     const p = probe($);
 
-    // The first call waits out the module's dynamic import (file I/O), which no settle count bounds.
     for (let i = 0; n === 1 ? calls() < n : i < 1000 && calls() < n; i++) {
       await clock.advance(0);
     }
@@ -389,7 +366,6 @@ test("Further timeouts double the pause up to 10 min and no further", async ($, 
     await p;
   };
 
-  // Pauses 30, 60, 120, 240, 480 s, then capped at 600 s twice.
   await timeoutAt(1);
 
   for (const [n, pause] of [[2, 30_000], [3, 60_000], [4, 120_000], [5, 240_000], [6, 480_000], [7, 600_000]] as const) {
@@ -397,7 +373,7 @@ test("Further timeouts double the pause up to 10 min and no further", async ($, 
 
     await probe($);
 
-    expect(calls()).toBe(n - 1); // still paused 1 s before the end
+    expect(calls()).toBe(n - 1);
 
     await clock.advance(1000);
 
@@ -432,7 +408,6 @@ test("Parallel calls that time out in one outage lengthen the pause once", async
 
   await Promise.all(estimates);
 
-  // One 30 s pause, not 30 s doubled by the second timeout: 31 s later a call goes out again.
   await clock.advance(31_000);
 
   const again = probe($);
@@ -469,7 +444,6 @@ test("A clock that reads earlier than the last timeout ends the pause (a new ses
 
   await p;
 
-  // The 30 s pause would still hold; the clock now reads 5 s, before the timeout at 100 s.
   back.at = 5000;
 
   hang = false;
@@ -490,7 +464,6 @@ for (const [name, deny, env] of [["a jev-api timeout answered before jevfort's o
 
     expect(calls()).toBe(1);
 
-    // Within the pause nothing is sent.
     await drain($.turn.step(step));
 
     expect(calls()).toBe(1);
@@ -548,7 +521,6 @@ test("A submitted prompt is not classified: no Jev request, the prompt goes on u
   expect(seen).toEqual(["rewrite the storage layer to use IndexedDB"]);
 });
 
-// Jev's own calls skip auto mode's classifier: the mod approves them itself, but a settings deny rule beneath still wins.
 for (const [beneath, expected] of [["ask", "allow"], ["deny", "deny"]] as const) {
   test(`A call Jev made itself is approved over "${beneath}" → ${expected}`, { options: { takeOnlyForBypass: false } }, async ($, on) => {
     setup(on, {
@@ -571,12 +543,10 @@ for (const [beneath, expected] of [["ask", "allow"], ["deny", "deny"]] as const)
 
     expect(await decision($, { tool: "Bash", input: { command: "npm test" }, tool_use_id: id })).toBe(expected);
 
-    // Claude's own call to the same tool is left to the engine.
     expect(await decision($, { tool: "Bash", input: { command: "npm test" }, tool_use_id: "toolu_claude" })).toBe(beneath);
   });
 }
 
-// Claude Code allows in-project reads itself, so its ask on a Read means the path resolves outside the working directories (a symlink).
 test("A Read Jev made itself keeps Claude Code's ask", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   setup(on, {
     messages: [user("what does src/app.ts export?")],
@@ -607,7 +577,6 @@ test("A symlinked file is never offered as a Read candidate", { options: { takeO
   expect(toolId((await drain($.turn.step(step))).chunks)).toBe("");
 });
 
-// The 2 MB cap: a file of exactly 2,000,000 bytes is still offered, a larger one is not, even with a confident pick.
 for (const [size, offered] of [[2_000_000, true], [2_000_001, false], [5_000_000, false]] as const) {
   test(`A ${size}-byte file is ${offered ? "" : "never "}offered as a Read candidate`, { options: { takeOnlyForBypass: false } }, async ($, on) => {
     setup(on, {
@@ -623,7 +592,6 @@ for (const [size, offered] of [[2_000_000, true], [2_000_001, false], [5_000_000
   });
 }
 
-// An allow that a settings rule already gave stays as it is: rewording it makes the security plugin warn the user.
 test("A call Jev made itself keeps a settings allow verdict untouched", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   setup(on, {
     messages: [user("what does src/app.ts export?")],
@@ -658,7 +626,6 @@ test("A settings ask rule beats the allow for a call Jev made itself", { options
   expect(await decision($, { tool: "Read", input: { file_path: `${CWD}/src/app.ts` }, tool_use_id: id })).toBe("ask");
 });
 
-// A slash command's skill text is not in the transcript: Jev must not take a step or bypass the turn on the bare command.
 test("A turn started by a slash command is left to Claude (no take, no bypass)", async ($, on) => {
   const seen: Array<unknown> = [];
   const command = "<command-message>read-file</command-message>\n<command-name>/read-file</command-name>\n<command-args>src/app.ts</command-args>";
@@ -725,7 +692,6 @@ test("An MCP server that connects after session.start is offered at the first st
 
   await $.session.start(START);
 
-  // A new array: the baseline listing must not see the server through a shared reference.
   opts.tools = [...JEV_TOOLS, { name: "mcp__weather__ask", description: "Ask a question about the weather", mcp: true }];
 
   await drain($.turn.step(step));
@@ -770,7 +736,6 @@ test("Bash commands and edits are not gated", async ($, on) => {
   expect(sent.length).toBe(0);
 });
 
-// Writes into this session's scratchpad are allowed in every permission mode; a settings deny still wins.
 const SP = "/tmp/claude-1000/-proj/sid-1/scratchpad";
 
 const scratch: Array<{ name: string; tool: string; key: string; path: string; beneath: string; expected: string; env?: Record<string, string> }> = [
@@ -807,7 +772,6 @@ for (const c of scratch) {
   });
 }
 
-// The path field is chosen by tool: a decoy in the other field must not decide the verdict.
 const decoys: Array<{ name: string; tool: string; input: Record<string, string>; expected: string }> = [
   { name: "NotebookEdit with a scratchpad decoy file_path", tool: "NotebookEdit", input: { notebook_path: "/home/u/real.ipynb", file_path: `${SP}/x` }, expected: "ask" },
   { name: "Write with a notebook_path decoy in the scratchpad", tool: "Write", input: { file_path: "/home/u/real.md", notebook_path: `${SP}/x` }, expected: "ask" },
@@ -853,7 +817,6 @@ test("After /clear (session.end and a new session id) the new scratchpad is allo
   expect(await decision($, { tool: "Write", input: { file_path: `${SP}/x` }, tool_use_id: "toolu_sp7" })).toBe("ask");
 });
 
-// Phase 3: a simple request is answered by Jev's action plus a small-model summary.
 for (const [single, expectBypass] of [[0.95, true], [0.3, false]] as const) {
   test(`Whole-turn bypass ${expectBypass ? "answers" : "does not answer"} when single_action=${single}`, async ($, on) => {
     const messages: Array<Msg> = [user("run the tests")];
@@ -884,7 +847,6 @@ for (const [single, expectBypass] of [[0.95, true], [0.3, false]] as const) {
 
     claudeBeneath(on, seen);
 
-    // Step 0: Jev runs the tests itself, but only when the whole turn can be bypassed.
     const first = await drain($.turn.step(step));
 
     const id = toolId(first.chunks);
@@ -900,7 +862,6 @@ for (const [single, expectBypass] of [[0.95, true], [0.3, false]] as const) {
 
     expect(id === "").toBe(false);
 
-    // The tool ran; step 1 sees its result.
     messages.push({ role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "npm test" }, text: "# tests 3\n# pass 3\n# fail 0" }] }, { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: "# pass 3", isError: false }] });
 
     const second = await drain($.turn.step({ ...step, index: 1, messageCount: 3 }));
@@ -965,7 +926,6 @@ test("bypass: false asks no single_action question and leaves a one-action reque
   expect(seen.length).toBe(1);
 });
 
-// A bypass take the user rejected (or a rule/hook denied) is Claude's to answer: the feedback must reach it.
 for (
   const refusal of [
     "The user doesn't want to proceed with this tool use. The tool use was rejected. To tell you how to proceed, the user said: run only the unit tests with pnpm test:unit",
@@ -1026,7 +986,6 @@ test("Built-in commands are never offered as skills, and a skill that fails is b
 
   on("command.list", () => ({
     value: [
-      // All share the prompt's words, so only the name/source filters can drop the first two.
       { name: "diff", description: "Summarize recent changes", source: "user" },
       { name: "recap", description: "Summarize recent changes", source: "mcp" },
       { name: "changelog", description: "Summarize recent changes", source: "plugin" },
@@ -1087,7 +1046,6 @@ test("A skill listed only after turn 1 is offered at turn 2's step 0 (the skill 
   expect(offered[before] ?? []).toContain("skill changelog");
 });
 
-// F13: a prompt that says "skill" offered every listed skill at step 0 (255 options with 300 skills, a timeout).
 test("A prompt that says \"skill\" offers at most 8 related skills at step 0", async ($, on) => {
   const offered: Array<Array<string>> = [];
 
@@ -1168,7 +1126,6 @@ test("By default Jev takes no steps inside a longer turn", async ($, on) => {
 
   claudeBeneath(on, seen);
 
-  // A later step of the turn: Jev is not asked at all.
   const { chunks } = await drain($.turn.step({ ...step, index: 4 }));
 
   expect(toolId(chunks)).toBe("");
@@ -1245,12 +1202,10 @@ test("There is no mode: a stored legacy mode is ignored", async ($, on) => {
 
   await drain($.turn.step(step));
 
-  // One decision: its two questions went to jev-api.
   expect(ids(sent)).toEqual(["effort", "mechanical"]);
   expect(seen.length).toBe(1);
 });
 
-// jevfort registers no tool of its own (estimate_effort was removed in 0.14.0).
 test("session.start registers no tool", async ($, on) => {
   setup(on, { messages: [], jev: () => undefined });
 
@@ -1276,7 +1231,6 @@ test("Effort routing does not ask Jev the difficulty question", async ($, on) =>
   expect(sent.map((q) => [q.id, q.type])).toEqual([["effort", "score"], ["mechanical", "noul"]]);
 });
 
-// The debug log (`$.ui.log`) names the effort chosen for a turn: the only line jevfort logs.
 test("The chosen effort is written to the debug log, with its source and score", async ($, on) => {
   const logged: Array<string> = [];
   const to: Array<unknown> = [];
@@ -1290,11 +1244,9 @@ test("The chosen effort is written to the debug log, with its source and score",
   await drain($.turn.step({ ...step, effort: "medium" }));
 
   expect(logged).toEqual(["effort claude-opus-5-5: session medium → xhigh · jev (score 2.90)"]);
-  // `to` defaults to "transcript", a visible system row on every estimated turn.
   expect(to).toEqual(["debug"]);
 });
 
-// $.ui.log returns undefined in the real engine (and the kit): a `.catch` on it threw and skipped the whole step hook.
 test("Writing the debug line does not cost the step its routed effort", async ($, on) => {
   const seen: Array<{ effort?: string }> = [];
 
@@ -1357,7 +1309,6 @@ test("routing: false writes no effort line to the debug log", { options: { routi
   expect(logged).toEqual([]);
 });
 
-// The failed-ask branch: a take ask (next_action) still goes out with routing off, and its failure logs nothing.
 test("routing: false writes no 'jev unavailable' line when a take ask fails", { options: { routing: false } }, async ($, on) => {
   const logged: Array<string> = [];
 
@@ -1407,7 +1358,6 @@ test("A package.json saved with a UTF-8 BOM still offers its scripts", async ($,
   expect(Object.keys(sent.find((q) => q.id === "next_action")?.criteria ?? {})).toContain("run npm test");
 });
 
-// `bun test` would start Bun's own test runner instead of the package script, so bun goes through `run`.
 for (const [lock, command] of [["pnpm-lock.yaml", "pnpm test"], ["yarn.lock", "yarn test"], ["bun.lockb", "bun run test"], ["bun.lock", "bun run test"], [undefined, "npm test"]] as const) {
   test(`${lock ?? "No lock file"} offers the test script as ${command}`, async ($, on) => {
     const { sent } = setup(on, { messages: [user("run the tests")], packageJson: { scripts: { test: "vitest" } }, locks: lock ? [lock] : [], jev: () => undefined });
@@ -1478,7 +1428,6 @@ test("A refused clock read does not fail a turn step", {
   await drain($.turn.step(step));
 
   expect(seen.length).toBe(1);
-  // Jev is still asked and its estimate applies: a throw out of askJev would reach Claude too (the engine skips the hook), at the session effort.
   expect(seen[0]?.effort).toBe("medium");
 });
 
@@ -1527,7 +1476,6 @@ test("A file statted by an earlier step is still offered after 16 new paths used
 
   const before = sent.length;
 
-  // A mid-turn compaction starts a new scan but keeps the turn's stat results: the new paths now come first.
   messages.splice(0, messages.length, user(`This session is being continued from a previous conversation that ran out of context. Summary: tsc says ${missing.join(" ")}, fix src/a.ts`));
 
   await drain($.turn.step({ ...step, index: 2 }));
@@ -1550,7 +1498,6 @@ test("After a mid-turn compaction the path scan starts over and offers a newly n
 
   await drain($.turn.step({ ...step, index: 3 }));
 
-  // Auto-compaction between two steps of the same turn: the transcript now starts with the summary row.
   messages.splice(0, messages.length, user("This session is being continued from a previous conversation that ran out of context. Summary: fix the build."), ...bash("c4", "error TS2304 in src/new.ts"));
 
   await drain($.turn.step({ ...step, index: 4 }));
@@ -1569,7 +1516,6 @@ test("The path scan starts over when the transcript has fewer steps under the sa
 
   await drain($.turn.step({ ...step, index: 1 }));
 
-  // Same request row, but the step rows were replaced by fewer ones naming a new file.
   messages.splice(1, messages.length, said("look at src/new.ts"));
 
   await drain($.turn.step({ ...step, index: 2 }));
@@ -1587,7 +1533,6 @@ test("The path scan starts over on a message delivered mid-turn without fewer st
 
   await drain($.turn.step(step));
 
-  // A new request row with no step rows after it: the step count does not shrink.
   messages.push(user("also check src/late.ts"));
 
   await drain($.turn.step({ ...step, index: 1 }));
@@ -1608,7 +1553,6 @@ test("A mid-turn cd moves a later step's Read candidate to the new cwd", { optio
 
   await drain($.turn.step(step));
 
-  // Claude's step 0 ran `cd sub` (carried over), its output names src/b.ts.
   cwd = `${CWD}/sub`;
 
   messages.push(
@@ -1631,14 +1575,12 @@ test("A mid-turn cd away from the package.json drops its scripts", { options: { 
 
   expect(Object.keys(sent.filter((q) => q.id === "next_action").at(-1)?.criteria ?? {})).toContain("run npm test");
 
-  // A carried-over `cd sub` moves the cwd to a directory without a package.json.
   cwd = `${CWD}/sub`;
 
   const before = sent.length;
 
   await drain($.turn.step({ ...step, index: 1 }));
 
-  // Without candidates step 1 asks no next_action at all; with the stale scripts it would offer `run npm test`.
   const offered = sent.slice(before).filter((q) => q.id === "next_action").flatMap((q) => Object.keys(q.criteria ?? {}));
 
   expect(offered.includes("run npm test")).toBe(false);
@@ -1653,7 +1595,6 @@ test("A call's result that arrives a step later is still scanned for file paths"
 
   await drain($.turn.step({ ...step, index: 1 }));
 
-  // The result lands on the call already seen without text; no new row names the file.
   call.text = "error TS2304 in src/x.ts";
 
   await drain($.turn.step({ ...step, index: 2 }));
@@ -1688,7 +1629,6 @@ test("A file the turn already read is not offered again under another spelling",
     user("check src/./app.ts"),
     { role: "assistant", text: "", toolUses: [{ tool_use_id: "r1", tool: "Read", input: { file_path: "src/app.ts" }, text: "1\texport const a = 1" }] },
     { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: "r1", text: "1\texport const a = 1", isError: false }] },
-    // A later call, so the Read is not the step's last call and only the already-read filter can drop it.
     { role: "assistant", text: "", toolUses: [{ tool_use_id: "b1", tool: "Bash", input: { command: "git status" }, text: "clean" }] },
     { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: "b1", text: "clean", isError: false }] },
   ];
@@ -1704,7 +1644,6 @@ test("A file the turn already read is not offered again under another spelling",
   expect(Object.keys(last?.criteria ?? {}).filter((k) => k.startsWith("read "))).toEqual([]);
 });
 
-// Turn-start effort estimate: Jev's effort score within minEffort..maxEffort.
 test("A mechanical turn runs at minEffort even on a hard score", async ($, on) => {
   const seen: Array<{ effort?: string }> = [];
 
@@ -1753,7 +1692,6 @@ test("An inverted minEffort/maxEffort config falls back to low..xhigh", { option
   expect(seen.map((s) => s.effort)).toEqual(["xhigh"]);
 });
 
-// Cadence (USER DECISION U1): Opus/Sonnet every turn; Haiku/Fable only on the loop's first turn, then held.
 const turnStep = (turnId: string, model: string, effort: string) => ({ turnId, index: 0, model, effort, messageCount: 1 });
 
 for (const model of ["claude-opus-5-5", "claude-sonnet-5-5"]) {
@@ -1785,7 +1723,6 @@ for (const model of ["claude-haiku-5-5", "claude-fable-5"]) {
 
     await drain($.turn.step(turnStep("t2", model, "high")));
 
-    // A held turn in effort routing has nothing to ask Jev at step 0.
     expect(ids(sent)).toEqual(["effort", "mechanical"]);
     expect(seen.map((s) => s.effort)).toEqual([estimated, estimated]);
   });
@@ -1814,7 +1751,6 @@ for (const row of ["", "[Request interrupted by user]"]) {
 
 test("A held Haiku effort still applies when Jev fails on a later turn", async ($, on) => {
   const seen: Array<{ effort?: string }> = [];
-  // A named file gives the held t2 a step-0 question, so its 401 reaches the failure branch.
   const { sent } = setup(on, { messages: [user("explain src/app.ts")], files: [`${CWD}/src/app.ts`], jev: inOrder({ effort: scored(1.6) }, 401) });
 
   claudeBeneath(on, seen);
@@ -1889,23 +1825,7 @@ test("A /clear (session.end) starts a new Haiku first turn with its own estimate
   expect(seen.map((s) => s.effort)).toEqual(["medium", "xhigh"]);
 });
 
-// Per-step effort (stepEffort): an Opus/Sonnet step k > 0 that goes to the model asks step_effort on the steps since
-// Jev's last effort answer of the turn; fallback is the turn's step-0 effort, else the session effort.
-/**
- * An assistant transcript row with text only.
- *
- * @param text - The row's text.
- * @returns The row.
- */
 const assistantSays = (text: string): Msg => ({ role: "assistant", text, toolUses: [] });
-/**
- * Step `index` of main-loop turn t1.
- *
- * @param index - The step index.
- * @param model - The session model.
- * @param effort - The session effort.
- * @returns The step event.
- */
 const stepAt = (index: number, model = "claude-opus-5-5", effort = "high") => ({ ...turnStep("t1", model, effort), index });
 
 test("Without stepEffort later steps ask Jev nothing about effort", async ($, on) => {
@@ -2002,7 +1922,6 @@ test("stepEffort: a failed Jev request turns the scoring off for the rest of the
     asked.push(ids(sent.slice(before)));
   }
 
-  // Step 0 high (2.2), step 1 low, step 2 fails: from there on nothing is asked and the session effort (medium) runs.
   expect(asked).toEqual([["effort", "mechanical"], ["step_effort"], ["step_effort"], [], []]);
   expect(seen.map((s) => s.effort)).toEqual(["high", "low", "medium", "medium", "medium"]);
 });
@@ -2015,7 +1934,6 @@ test("stepEffort rides the take request at a step Jev takes (answer unused), and
   const { sent } = setup(on, {
     messages,
     files: [`${CWD}/src/app.ts`, `${CWD}/src/lib.ts`],
-    // Step 0 (call 0) leaves the step to Claude; step 1's take request (call 1) takes the Read; later calls leave it to Claude.
     jev: (q: Asked) => (q.id === "effort" ? scored(2.2) : q.id === "step_effort" ? scored(0.2) : q.id === "next_action" && q.call === 1 ? take : undefined),
   });
 
@@ -2032,7 +1950,6 @@ test("stepEffort rides the take request at a step Jev takes (answer unused), and
   const id = toolId(taken.chunks);
 
   expect(id === "").toBe(false);
-  // The step question rides in the take request; the taken step never goes to the model, so its answer is unused and `seen` stays.
   expect(ids(sent.slice(before1))).toEqual(["next_action", "step_effort"]);
 
   messages.push({ role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Read", input: { file_path: `${CWD}/src/app.ts` }, text: "export const app = 1;" }] }, { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: "export const app = 1;", isError: false }] });
@@ -2041,7 +1958,6 @@ test("stepEffort rides the take request at a step Jev takes (answer unused), and
 
   await drain($.turn.step(stepAt(2)));
 
-  // One Jev round trip: the step question shares the take request's call.
   expect(ids(sent.slice(before2))).toEqual(["next_action", "step_effort"]);
 
   const stepAsk = sent.findIndex((q, i) => i >= before2 && q.id === "step_effort");
@@ -2108,12 +2024,9 @@ test("stepEffort: a step score that is no number fails the request like an outag
     await drain($.turn.step(stepAt(k, "claude-opus-5-5", "medium")));
   }
 
-  // Step 0 high (2.2), step 1 xhigh, then the score that is no number (isAnswer fails the whole request) runs the session effort.
   expect(seen.map((s) => s.effort)).toEqual(["high", "xhigh", "medium"]);
 });
 
-// The step cuts (STEP_EFFORT_CUTS, calibrated with scripts/step-calibrate.ts) sit below the request question's: a delta
-// score of 0.5 is medium, 1.3 high, 2.0 xhigh, and 0.4 stays low; the edges are 0.45, 1.2 and 1.95.
 for (const [score, effort] of [[0.4, "low"], [0.5, "medium"], [1.1, "medium"], [1.3, "high"], [1.9, "high"], [2.0, "xhigh"], [2.9, "xhigh"]] as const) {
   test(`stepEffort: a step score of ${score} runs at ${effort}`, { options: { stepEffort: true } }, async ($, on) => {
     const seen: Array<{ effort?: string }> = [];
@@ -2146,7 +2059,6 @@ test("stepEffort without a step-0 estimate falls back to the session effort", { 
 
   const ui = await $.ui.mount(BAND);
 
-  // Auto off at step 0: no step-0 estimate; on again before step 1.
   await ui.press({ key: "auto" });
 
   await clock.settle();
@@ -2296,7 +2208,6 @@ test("stepEffort draws a main-loop step's effort blue and leaves the band alone 
 
   expect(await levelProps(ui, "xhigh")).toEqual({ dimColor: true });
 
-  // A subagent's steps 0 and 1 (its own estimate and step estimate) keep the main loop's choice.
   await drain($.turn.step({ ...step, turnId: "a-t1", agentId: "a1" }));
 
   messages.push(assistantSays("two"));
@@ -2316,7 +2227,6 @@ test("stepEffort draws a main-loop step's effort blue and leaves the band alone 
   await ui.unmount();
 });
 
-// Self-disable: without jev-api's request tool in the listing (here jev-api 0.1's three tools), every hook but /jev passes through untouched.
 test("Without a jev-api tool jevfort is inactive: every hook passes through", async ($, on) => {
   const seen: Array<unknown> = [];
 
@@ -2333,7 +2243,6 @@ test("Without a jev-api tool jevfort is inactive: every hook passes through", as
 
   on("session.start", async () => ({ cwd: CWD }));
 
-  // The engine checks the test's own Agent call too: only the scratchpad write keeps the "ask" under test.
   on("tool.check", (_$, e) => ({ decision: e.tool === "Agent" ? "allow" : "ask" }));
 
   over("tool.call", below(() => ({ result: "beneath" })));
@@ -2342,11 +2251,8 @@ test("Without a jev-api tool jevfort is inactive: every hook passes through", as
 
   on("session.compact", () => ({ skip: "test" }));
 
-  // session.start applies the listing: Jev is missing.
   await $.session.start({ cwd: CWD, surface: "terminal", isInteractive: true });
 
-  // The step goes to Claude unchanged, the scratchpad write keeps Claude Code's verdict, the turn's end is not checked
-  // and a prompt is not classified.
   await drain($.turn.step(step));
 
   expect(seen).toEqual([step]);
@@ -2359,7 +2265,6 @@ test("Without a jev-api tool jevfort is inactive: every hook passes through", as
 
   expect(submitted).toEqual(["rewrite the storage layer to use IndexedDB"]);
 
-  // Offered agent types are not collected, an Agent call is not routed and a compaction gets no ranking.
   await $.agent.offer({ agent: "general-purpose", description: "General tasks", source: "built-in" });
 
   await $.agent.offer({ agent: "Explore", description: "Read-only codebase search", source: "built-in" });
@@ -2395,10 +2300,8 @@ test("jev-api registering request inside session.start's next(e) makes jevfort a
 
   over("tool.call", (_$, e, next) => (e.tool === "Read" ? { deny: "not here" } : next(e)));
 
-  // Beneath jevfort, as in the engine's dependency order: another plugin's session.start makes a tool call, which
-  // jevfort's tool.call hook sees while request is not listed yet; then jev-api registers request.
   on("session.start", async ($2) => {
-    await clock.settle(); // lands the redraw session.start itself raised before next(e)
+    await clock.settle();
 
     before = redraws;
 
@@ -2417,7 +2320,6 @@ test("jev-api registering request inside session.start's next(e) makes jevfort a
 
   await clock.settle();
 
-  // The listing raised beneath next(e) (before jev-api registered) applied nothing, so it redrew no band; the session's baseline did.
   expect(beneath).toBe(0);
   expect(redraws > before).toBe(true);
 
@@ -2441,21 +2343,18 @@ test("The jev-api lookup is repeated after each turn", async ($, on) => {
 
   await drain($.turn.step(step));
 
-  // jev-api appears inside a turn: the turn's listing stands until the turn ends.
   tools.push(...JEV_TOOLS);
 
   await drain($.turn.step({ ...step, index: 1 }));
 
   expect(sent.length).toBe(0);
 
-  // From the next turn on jevfort is active.
   await $.turn.complete(answered("t1", "It is a todo app."));
 
   await drain($.turn.step({ ...step, turnId: "t2" }));
 
   expect(ids(sent)).toEqual(["effort", "mechanical"]);
 
-  // jev-api goes away: from the next turn jevfort is inactive again.
   tools.length = 0;
 
   await $.turn.complete(answered("t2", "It is a todo app."));
@@ -2466,7 +2365,6 @@ test("The jev-api lookup is repeated after each turn", async ($, on) => {
   expect(seen.map((s) => s.effort)).toEqual(["high", "high", "low", "high"]);
 });
 
-// The band follows the listing: jevMissing applies a change after the baseline (jevState), also when jev-api goes away again.
 test("The band draws the effort row from the turn after jev-api appears and passes again after it goes away", async ($, on) => {
   const tools: typeof JEV_TOOLS = [];
   const { clock } = setup(on, { messages: [user("what does this project do?")], tools, jev: byId({ effort: easy }) });
@@ -2485,7 +2383,7 @@ test("The band draws the effort row from the turn after jev-api appears and pass
 
   await clock.settle();
 
-  expect(await autoLabel(ui)).toBeUndefined(); // jev-api is not there: the band passes
+  expect(await autoLabel(ui)).toBeUndefined();
 
   tools.push(...JEV_TOOLS);
 
@@ -2526,7 +2424,6 @@ test("/jev between turns does not carry its listing into the next turn", async (
 
   await $.turn.complete(answered("t1", "It is a todo app."));
 
-  // The user runs /jev, reads "it looks again at the next turn" and enables jev-api.
   tools.push(...JEV_TOOLS);
 
   await drain($.turn.step({ ...step, turnId: "t2" }));
@@ -2552,7 +2449,6 @@ test("A subagent's turn.complete does not drop the jev-api listing", async ($, o
 
   await $.turn.complete(answered("s1", "Found it.", { agentId: "a1" }));
 
-  // Another subagent of the same main-loop turn still sees the turn's listing (no jev-api): it asks nothing.
   await drain($.turn.step({ ...step, turnId: "s2", agentId: "a2" }));
 
   expect(sent.length).toBe(0);
@@ -2583,12 +2479,10 @@ test("A subagent's turn.complete with jev-api listed keeps the turn's listing fo
 
   await $.turn.complete(answered("s1", "Found it.", { agentId: "a1" }));
 
-  // jev-api goes away mid-turn: the subagent's end must not have dropped the turn's listing, so the next step still asks Jev.
   tools.length = 0;
 
   await drain($.turn.step({ ...step, turnId: "t2b" }));
 
-  // A relisting would find jev-api missing and hide the band's effort row.
   const ui = await $.ui.mount(BAND);
 
   expect(await levelProps(ui, "low")).toBeDefined();
@@ -2607,12 +2501,10 @@ test("The band shows the session effort bold and Jev's choice blue", async ($, o
 
   const ui = await $.ui.mount(BAND);
 
-  // Before the first turn every level is dim and only the button is live.
   for (const level of ["low", "medium", "high", "xhigh"]) {
     expect(await levelProps(ui, level)).toEqual({ dimColor: true });
   }
 
-  // `max` lies above the default maxEffort (xhigh): not drawn.
   expect(await levelProps(ui, "max")).toBeUndefined();
 
   expect(await autoLabel(ui)).toBe("Jevfort ✔️");
@@ -2629,7 +2521,6 @@ test("The band shows the session effort bold and Jev's choice blue", async ($, o
     expect(await levelProps(ui, level)).toEqual({ dimColor: true });
   }
 
-  // /clear (session.end) drops the previous chat's efforts from the band.
   await $.session.end({ reason: "clear", sessionId: SID, resume: { id: SID } });
 
   await clock.settle();
@@ -2669,7 +2560,6 @@ test("The band draws a held Haiku effort blue on a later turn", async ($, on) =>
   await ui.unmount();
 });
 
-// A subagent's step 0 (estimated, or a held Haiku turn) leaves the main loop's bold and blue levels alone.
 for (const model of ["claude-opus-5-5", "claude-haiku-5-5"]) {
   test(`A subagent's step 0 leaves the main loop's band (${model})`, async ($, on) => {
     const { clock } = setup(on, { messages: [user("what does this project do?")], jev: inOrder({ effort: easy }, { effort: scored(2.9) }) });
@@ -2686,7 +2576,6 @@ for (const model of ["claude-opus-5-5", "claude-haiku-5-5"]) {
 
     await drain($.turn.step({ ...step, turnId: "a-t1", agentId: "a1", model, effort: "medium" }));
 
-    // On Haiku the subagent's second turn holds its first estimate (xhigh).
     await drain($.turn.step({ ...step, turnId: "a-t2", agentId: "a1", model, effort: "medium" }));
 
     await clock.settle();
@@ -2721,7 +2610,6 @@ test("A main-loop turn without a request clears the last turn's choice from the 
 
   expect(await levelProps(ui, "low")).toEqual({ color: "blue" });
 
-  // An image-only prompt: an empty user row, no request; the session effort changed to medium.
   messages.push({ role: "assistant", text: "done", toolUses: [] }, user(""));
 
   await drain($.turn.step({ ...step, turnId: "t2", effort: "medium" }));
@@ -2789,7 +2677,6 @@ test("The Auto button turns the effort choice off until pressed again", async ($
 
   await clock.settle();
 
-  // No estimate: the turn runs at the session effort, shown bold with no blue choice.
   expect(sent.length).toBe(0);
   expect(seen.map((s) => s.effort)).toEqual(["high"]);
 
@@ -2808,7 +2695,6 @@ test("The Auto button turns the effort choice off until pressed again", async ($
   expect(ids(sent)).toEqual(["effort", "mechanical"]);
   expect(seen.map((s) => s.effort)).toEqual(["high", "low"]);
 
-  // A new session turns Auto back on.
   await ui.press({ key: "auto" });
 
   await clock.settle();
@@ -2889,7 +2775,6 @@ test("Auto pressed off while a held Haiku turn waits for Jev drops the held effo
     return q.id === "effort" ? scored(1.6) : undefined;
   }) as never;
 
-  // A named file gives the held t2 a step-0 question, so it waits for Jev.
   const { sent, clock } = setup(on, { messages: [user("explain src/app.ts")], files: [`${CWD}/src/app.ts`], jev });
 
   claudeBeneath(on, seen);
@@ -3004,11 +2889,6 @@ test("With routing off step 0 asks no effort questions and keeps Claude's effort
   expect(seen.map((s) => s.effort)).toEqual(["high"]);
 });
 
-// routing is a boolean and Claude Code type-checks `userConfig` before it loads the mod: a non-boolean value never reaches
-// the hook (`claude plugin test`: "options do not fit plugin.json userConfig"), so the old rows that handed the hook
-// "model", "off", 0 or null as `routing` have no equivalent here; `options.routing !== false` in src/hooks/register.ts
-// only guards an absent value, which the manifest default (true) fills in the engine.
-
 test("There is no done check: an unfinished-looking answer asks Jev nothing and submits no follow-up", async ($, on) => {
   const { sent, calls } = setup(on, { messages: [user("rename foo to bar in all files")], jev: byId({ done: { type: "noul", noul: 0.01 } }) });
   const submitted = followUps(on);
@@ -3052,13 +2932,11 @@ test("a settings env change between turns counts from the next turn, also after 
 
   env.JEV_URL = "https://jev.example/x";
 
-  // The next turn's step 0, not another turn end: every main-loop turn end re-reads the env itself.
   await drain($.turn.step({ ...step, turnId: "t2" }));
 
   expect(sent.at(-1)?.timeout).toBe(4);
 });
 
-// A background subagent's step is an out-of-turn reader too: its env read is dropped at the next main-loop step (`readBetweenTurns`).
 test("a background subagent's step between session.start and the first main step does not carry its env read into that step", async ($, on) => {
   const env: Record<string, string> = {};
   const { sent } = setup(on, { messages: [user("what does this project do?")], jev: () => undefined, env });
@@ -3069,7 +2947,6 @@ test("a background subagent's step between session.start and the first main step
 
   await $.session.start(START);
 
-  // no Jev variable: the Haiku path (14 s)
   await drain($.turn.step({ ...step, turnId: "bg1", agentId: "bg" }));
 
   expect(sent.at(-1)?.timeout).toBe(14);
@@ -3105,7 +2982,6 @@ test("a /compact between turns drops its env read and listing: a later settings 
 
   await $.session.compact({ trigger: "manual", messages: [user("fix the date bug"), row("a"), row("b"), row("c"), { role: "assistant", text: "done", toolUses: [] }] });
 
-  // The ranking ran on the Haiku path (no Jev variable set yet).
   expect(sent.slice(before).length > 0).toBe(true);
   expect(sent.at(-1)?.timeout).toBe(14);
 
@@ -3144,7 +3020,6 @@ test("the task-end check's tool listing is dropped too: the next turn lists agai
 
   expect(before.calls).toBe(1);
 
-  // Between turns jev-api goes away: the next turn's step 0 must list again and ask nothing.
   tools.length = 0;
 
   await drain($.turn.step({ ...step, turnId: "t2" }));
@@ -3190,11 +3065,9 @@ test("a background subagent's tool.check between turns lists the tools; the next
   expect(calls()).toBe(before);
 });
 
-// Context-fill compaction: from taskCompactPercent the first judged task end compacts, from forceCompactPercent any turn end does.
 const finished = byId({ end: { type: "noul", noul: 0.9 } });
 const intermediate = byId({ end: { type: "noul", noul: 0.1 } });
 
-/** Stubs `/compact` and the context fill (`state.percent`, writable); returns the `/compact` run count. `pending`: `/compact` stays queued (never runs). */
 function compactStubs(on: On, percent: number, pending = false) {
   const state = { compacts: 0, percent };
 
@@ -3227,7 +3100,6 @@ for (const [percent, jev, runs, label] of [[85, finished, 1, "a task end"], [85,
   });
 }
 
-// `0` turns either threshold off; a custom value is used and compacts from (>=) that fill.
 for (
   const [options, percent, jev, runs] of [
     [{ forceCompactPercent: 0 }, 99, intermediate, 0],
@@ -3249,7 +3121,6 @@ for (
   });
 }
 
-// The task-end judgement is its own request with one transcript read, and only from the task-end fill.
 for (const [percent, ids] of [[85, ["end"]], [30, []]] as const) {
   test(`Turn end at ${percent}% fill: ${ids.length} request call(s), ${ids.length} transcript read(s)`, async ($, on) => {
     const { sent, calls, reads } = setup(on, { messages: [user("rename foo to bar")], jev: finished });
@@ -3329,7 +3200,6 @@ test("Two concurrent turn ends at 96% fill queue /compact once", async ($, on) =
   expect(state.compacts).toBe(1);
 });
 
-// F07: facts that do not change within a turn are read from the engine once per turn.
 test("A turn reads the project, env and lists once, the cwd once at step 0 and the transcript once per hook", async ($, on) => {
   const ops: Record<string, number> = {};
   const { over } = setup(on, { messages: [user("what does src/app.ts export?")], files: [`${CWD}/src/app.ts`], packageJson: { scripts: { test: "vitest" } }, jev: () => undefined, env: { TYPESAFE_API_KEY: "k" }, wrapMocks: true });
@@ -3344,7 +3214,6 @@ test("A turn reads the project, env and lists once, the cwd once at step 0 and t
     });
   }
 
-  // command.list has no stub in setup: this one counts and answers.
   on("command.list", () => {
     ops["command.list"] = (ops["command.list"] ?? 0) + 1;
 
@@ -3364,10 +3233,8 @@ test("A turn reads the project, env and lists once, the cwd once at step 0 and t
     before = { ...ops };
   }
 
-  // Step 0 reads the transcript once (no second read for the previous reply).
   expect(perHook[0]["session.messages"]).toBe(1);
 
-  // Later steps ask Jev nothing by default: they probe no project file and read no cwd.
   for (const k of [1, 2]) {
     for (const ev of ["fs.exists", "fs.read"]) {
       expect(perHook[k][ev] ?? 0).toBe(0);
@@ -3378,7 +3245,6 @@ test("A turn reads the project, env and lists once, the cwd once at step 0 and t
     expect(perHook[k]["session.cwd"] ?? 0).toBe(0);
   }
 
-  // Once per turn: the three env values, the command list, the skill blocklist, the tool listing; the cwd once, at step 0.
   expect(ops["env.get"]).toBe(3);
   expect(ops["command.list"]).toBe(1);
   expect(ops["store.get skillBlocklist"]).toBe(1);
@@ -3400,7 +3266,6 @@ test("Context compaction is queued once while it waits to run", async ($, on) =>
   expect(state.compacts).toBe(1);
 });
 
-// The live engine (2.1.325) bypasses jevfort's session.compact hook: the ran /compact itself must re-arm the next one.
 test("A /compact that ran without the session.compact hook lets a later high fill compact again", async ($, on) => {
   const { clock } = setup(on, { messages: [user("rename foo to bar")], jev: intermediate });
 
@@ -3463,7 +3328,6 @@ test("A background subagent that completes between turns drops its env read befo
 
   await $.turn.complete(answered("t1", "It does X."));
 
-  // No Jev variable: the subagent asks on the Haiku path.
   await drain($.turn.step({ ...step, turnId: "bg-t1", agentId: "bg" }));
 
   expect(sent.at(-1)?.timeout).toBe(14);
@@ -3494,7 +3358,6 @@ test("A background subagent's step between turns does not carry its env read int
 
   await $.turn.complete(answered("t1", "It does X."));
 
-  // A background agent started in t1 runs on after t1 ended, without completing before t2; no Jev variable: Haiku path.
   await drain($.turn.step({ ...step, turnId: "bg1", agentId: "bg" }));
 
   expect(sent.at(-1)?.timeout).toBe(14);

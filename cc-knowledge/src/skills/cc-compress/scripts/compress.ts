@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * Compresses a markdown file into caveman-style prose via a one-shot `claude --print` call, validates the result,
- * retries with one targeted fix, and backs up the original outside the source directory.
- *
- * @remarks
- * The caller (the cc-compress `SKILL.md`) passes the backup root, usually the invoking session's temp/scratchpad
- * dir. Validation and retry happen entirely on in-memory strings; the source file is written at most once, only
- * after a valid result exists, so a crash mid-retry can never leave it half-compressed.
- *
- * @packageDocumentation
- */
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -17,31 +6,16 @@ import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSyn
 import type { Stats } from "node:fs";
 import { basename, dirname, extname, resolve, sep } from "node:path";
 
-/** 1 initial compress attempt + 1 targeted-fix retry. */
 const MAX_RETRIES = 2;
 
-/** Largest file compressed (500 KB). */
 const MAX_FILE_SIZE = 500_000;
 
-/** Timeout of one `claude --print` call. */
 const CLAUDE_TIMEOUT_MS = 120_000;
 
-// ---------- Frontmatter / fence helpers ----------
-// JS has no \A/\Z: `^`/`$` without the `m` flag already anchor to the whole
-// string, which is the equivalent. `re.DOTALL` maps to the `s` flag.
-
-/** YAML frontmatter at the start of a file. */
 const FRONTMATTER_REGEX = /^(---\r?\n.*?\r?\n---\r?\n)(.*)$/s;
 
-/** An outer code fence wrapped around the whole model answer. */
 const OUTER_FENCE_REGEX = /^\s*(`{3,}|~{3,})[^\n]*\n(.*)\n\1\s*$/s;
 
-/**
- * Splits YAML frontmatter from the body.
- *
- * @param text - The file text.
- * @returns The frontmatter (with its closing line) and the body; the frontmatter is empty when there is none.
- */
 function splitFrontmatter(text: string): { frontmatter: string; body: string } {
   const m = text.match(FRONTMATTER_REGEX);
 
@@ -52,41 +26,18 @@ function splitFrontmatter(text: string): { frontmatter: string; body: string } {
   return { frontmatter: "", body: text };
 }
 
-/**
- * Removes an outer code fence the model put around its whole answer.
- *
- * @param text - The model answer.
- * @returns The text inside the fence, or the text unchanged.
- */
 function stripLlmWrapper(text: string): string {
   const m = text.match(OUTER_FENCE_REGEX);
 
   return m ? m[2] : text;
 }
 
-// ---------- Sensitive-path denylist ----------
-// Best-effort filename/path check, refused before any content reaches the
-// `claude` subprocess. It does not scan file content — a secret pasted into
-// an ordinary-looking notes.md would not be caught.
-
-/** Basenames that look like credentials or keys. */
 const SENSITIVE_BASENAME_REGEX = /^(\.env(\..+)?|\.netrc|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|authorized_keys|known_hosts|.*\.(pem|key|p12|pfx|crt|cer|jks|keystore|asc|gpg))$/i;
 
-/** Directory names that hold private material. */
 const SENSITIVE_PATH_COMPONENTS = new Set([".ssh", ".aws", ".gnupg", ".kube", ".docker"]);
 
-/**
- * Substring tokens are checked against the separator-stripped basename, which already subsumes whole-basename
- * patterns like "credentials"/"secrets" — keep those families here only, not duplicated in the regex above.
- */
 const SENSITIVE_NAME_TOKENS = ["secret", "credential", "password", "passwd", "apikey", "accesskey", "token", "privatekey"];
 
-/**
- * Whether the file name or path looks sensitive.
- *
- * @param filepath - Absolute path of the file.
- * @returns `true` when compression must be refused.
- */
 function isSensitivePath(filepath: string): boolean {
   const name = basename(filepath);
 
@@ -105,14 +56,6 @@ function isSensitivePath(filepath: string): boolean {
   return SENSITIVE_NAME_TOKENS.some((tok) => lowered.includes(tok));
 }
 
-// ---------- Detection (markdown-only) ----------
-
-/**
- * Whether the file is a markdown file that is not a backup.
- *
- * @param filepath - Path of the file.
- * @returns `true` for a `.md` file other than `*.original.md`.
- */
 function shouldCompress(filepath: string): boolean {
   if (basename(filepath).toLowerCase().endsWith(".original.md")) {
     return false;
@@ -121,25 +64,13 @@ function shouldCompress(filepath: string): boolean {
   return extname(filepath).toLowerCase() === ".md";
 }
 
-// ---------- Git recoverability ----------
-// git-tracked + clean means `git checkout -- <file>` is a second rollback
-// path alongside the session-temp backup; untracked or dirty means the
-// session-temp backup is the ONLY rollback path, which the caller should
-// confirm with the user before proceeding (see the --confirmed flag).
-
-/**
- * Whether `git checkout -- <file>` restores the file: tracked and without uncommitted changes.
- *
- * @param filepath - Absolute path of the file.
- * @returns `true` when git is a second rollback path.
- */
 function isGitRecoverable(filepath: string): boolean {
   const dir = dirname(filepath);
 
   try {
     execFileSync("git", ["-C", dir, "ls-files", "--error-unmatch", "--", filepath], { stdio: "ignore" });
   } catch {
-    return false; // untracked, or not inside a git repo at all
+    return false;
   }
 
   let status: string;
@@ -153,20 +84,6 @@ function isGitRecoverable(filepath: string): boolean {
   return status.trim() === "";
 }
 
-// ---------- Backup path ----------
-// Mirrors the parent directory name PLUS a short hash of its full resolved
-// path under the backup root. A bare parent-dir-name mirror collides for two
-// different directories that share a basename (e.g. two repos both named
-// "app"); the hash suffix makes the mirrored segment unique to the actual
-// source directory instead of merely "usually" distinct.
-
-/**
- * Where the backup of a file goes.
- *
- * @param filepath - Absolute path of the file.
- * @param backupRoot - Backup root directory.
- * @returns `<backupRoot>/<parent>-<hash>/<stem>.original.md`.
- */
 function backupPathFor(filepath: string, backupRoot: string): string {
   const dir = dirname(filepath);
   const parentName = basename(dir);
@@ -176,15 +93,6 @@ function backupPathFor(filepath: string, backupRoot: string): string {
   return resolve(backupRoot, `${parentName}-${hash}`, `${stem}.original.md`);
 }
 
-// ---------- claude CLI call ----------
-
-/**
- * Sends a prompt to `claude --print` on stdin.
- *
- * @param prompt - The prompt.
- * @returns The answer without an outer code fence.
- * @throws Error when the CLI is missing, fails or times out.
- */
 function callClaude(prompt: string): string {
   const result = execFileSync("claude", ["--print", "--model", "sonnet"], {
     input: prompt,
@@ -196,12 +104,6 @@ function callClaude(prompt: string): string {
   return stripLlmWrapper(result.trim());
 }
 
-/**
- * The compression prompt.
- *
- * @param original - The markdown body.
- * @returns The prompt text.
- */
 function buildCompressPrompt(original: string): string {
   return `Compress this markdown into caveman format.
 
@@ -220,14 +122,6 @@ ${original}
 `;
 }
 
-/**
- * The targeted-fix prompt.
- *
- * @param original - The original file text.
- * @param compressed - The compressed text that failed validation.
- * @param errors - The validation errors to fix.
- * @returns The prompt text.
- */
 function buildFixPrompt(original: string, compressed: string, errors: Array<string>): string {
   const errorsStr = errors.map((e) => `- ${e}`).join("\n");
 
@@ -258,59 +152,28 @@ Return ONLY the fixed compressed file. No explanation.
 `;
 }
 
-// ---------- Validation ----------
-
-// Trailing-punctuation lookbehind: a URL immediately followed by sentence
-// punctuation (a period, comma, closing quote/bracket, ...) must not capture
-// that punctuation as part of the URL — otherwise a harmless change in
-// surrounding sentence structure looks like a URL mismatch.
-
-/** A URL, without trailing sentence punctuation. */
 const URL_REGEX = /https?:\/\/[^\s)]+(?<![.,;:!?)"'\]])/g;
 
-/** A code fence line (opening or closing). */
 const FENCE_OPEN_REGEX = /^(\s{0,3})(`{3,}|~{3,})(.*)$/;
 
-/** An ATX heading. */
 const HEADING_REGEX = /^(#{1,6})\s+(.*)/gm;
 
-/** A list bullet. */
 const BULLET_REGEX = /^\s*[-*+]\s+/gm;
 
-/** A file path. */
 const PATH_REGEX = /(?:\.\/|\.\.\/|\/|[A-Za-z]:\\)[\w\-/\\.]+|[\w\-.]+[/\\][\w\-/\\.]+/g;
 
-/** A heading as `[hashes, text]`. */
 type Heading = [string, string];
 
-/** The outcome of comparing the original and the compressed text. */
 type Validation = {
-  /** `true` when `errors` is empty. */
   isValid: boolean;
-  /** Blocking problems. */
   errors: Array<string>;
-  /** Non-blocking problems. */
   warnings: Array<string>;
 };
 
-/**
- * The headings of a text.
- *
- * @param text - Markdown text.
- * @returns Each heading's hashes and trimmed text.
- */
 function extractHeadings(text: string): Array<Heading> {
   return [...text.matchAll(HEADING_REGEX)].map((m): Heading => [m[1], m[2].trim()]);
 }
 
-/**
- * Line-based, variable-length-fence, nesting-aware extractor: a closing fence must use the same char, be >= the
- * opening length, and have nothing but whitespace after it on that line (CommonMark) — a shorter/inner fence line
- * with trailing content does not close the block.
- *
- * @param text - Markdown text.
- * @returns Each closed fenced block, fences included.
- */
 function extractCodeBlocks(text: string): Array<string> {
   const blocks: Array<string> = [];
   const lines = text.split("\n");
@@ -359,45 +222,18 @@ function extractCodeBlocks(text: string): Array<string> {
   return blocks;
 }
 
-/**
- * The URLs of a text.
- *
- * @param text - Markdown text.
- * @returns The distinct URLs.
- */
 function extractUrls(text: string): Set<string> {
   return new Set(text.match(URL_REGEX) ?? []);
 }
 
-/**
- * The file paths of a text.
- *
- * @param text - Markdown text.
- * @returns The distinct paths.
- */
 function extractPaths(text: string): Set<string> {
   return new Set(text.match(PATH_REGEX) ?? []);
 }
 
-/**
- * The number of list bullets of a text.
- *
- * @param text - Markdown text.
- * @returns The count.
- */
 function countBullets(text: string): number {
   return [...text.matchAll(BULLET_REGEX)].length;
 }
 
-/**
- * Strips fenced blocks using the already-nesting-aware `codeBlocks` list (from {@link extractCodeBlocks}) rather than
- * re-matching fences with a simpler regex — a naive `` ^```[\s\S]*?^``` `` stops at the first inner fence line inside
- * a 4+-backtick outer fence, leaking its content into inline-code scanning.
- *
- * @param text - Markdown text.
- * @param codeBlocks - The fenced blocks of the text.
- * @returns The inline code spans outside fenced blocks.
- */
 function extractInlineCodes(text: string, codeBlocks: Array<string>): Array<string> {
   let stripped = text;
 
@@ -408,36 +244,14 @@ function extractInlineCodes(text: string, codeBlocks: Array<string>): Array<stri
   return [...stripped.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 }
 
-/**
- * Whether two heading lists are equal in order, hashes and text.
- *
- * @param a - First list.
- * @param b - Second list.
- * @returns `true` when equal.
- */
 function headingsEqual(a: Array<Heading>, b: Array<Heading>): boolean {
   return a.length === b.length && a.every((h, i) => h[0] === b[i][0] && h[1] === b[i][1]);
 }
 
-/**
- * Whether two string lists are equal in order.
- *
- * @param a - First list.
- * @param b - Second list.
- * @returns `true` when equal.
- */
 function arraysEqual(a: Array<string>, b: Array<string>): boolean {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
-/**
- * Compares the compressed text with the original: code blocks, URLs, inline code and heading count are blocking,
- * heading text, paths and bullet count are warnings.
- *
- * @param origText - The original text.
- * @param compText - The compressed text.
- * @returns The errors and warnings.
- */
 function validate(origText: string, compText: string): Validation {
   const errors: Array<string> = [];
   const warnings: Array<string> = [];
@@ -530,19 +344,8 @@ function validate(origText: string, compText: string): Validation {
   return { isValid: errors.length === 0, errors, warnings };
 }
 
-/** The part of a thrown `execFileSync` or `fs` error the script reads. */
 type ProcessError = { code?: string; stderr?: string; message: string };
 
-// ---------- Core ----------
-
-/**
- * Compresses one file in place, after backing it up.
- *
- * @param filepath - Path of the markdown file.
- * @param backupRoot - Backup root directory.
- * @param confirmed - `true` to proceed although git is no second rollback path.
- * @returns The process exit code: 0 done or skipped, 1 refused or failed before a write, 2 validation or fix failed, 3 needs `--confirmed`.
- */
 function compressFile(filepath: string, backupRoot: string, confirmed: boolean): number {
   filepath = resolve(filepath);
 
@@ -663,9 +466,6 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
     return 1;
   }
 
-  // Validate + retry entirely in memory. The source file is never written
-  // until a valid result exists — a crash/kill mid-loop leaves nothing to
-  // restore, because nothing was ever touched.
   let compressed = frontmatter + compressedBody;
   let attempt = 1;
   let result = validate(originalText, compressed);
@@ -695,10 +495,6 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
       return 2;
     }
 
-    // Re-pin the ORIGINAL frontmatter: the fix prompt sends the full file
-    // (frontmatter included) and asks the model to leave everything else
-    // as-is, but a second LLM pass over YAML frontmatter is not a guarantee
-    // — re-split the fix response and keep only its body.
     compressed = frontmatter + splitFrontmatter(fixed).body;
 
     attempt++;
@@ -734,11 +530,6 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
 
   mkdirSync(dirname(backupPath), { recursive: true });
 
-  // Exclusive create (O_EXCL via 'wx'), not a plain write: closes the gap
-  // between the early existsSync check (before the claude round trip) and
-  // this write — two concurrent runs on the same file would otherwise both
-  // pass that check and the second write would silently clobber the first
-  // run's backup.
   try {
     writeFileSync(backupPath, originalText, { flag: "wx" });
   } catch (error) {
@@ -767,7 +558,6 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
     try {
       unlinkSync(backupPath);
     } catch {
-      /* best-effort cleanup */
     }
 
     return 1;
@@ -782,9 +572,6 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
   return 0;
 }
 
-// ---------- CLI ----------
-
-/** Parses the arguments and runs {@link compressFile}; the exit code is its result. */
 function main(): void {
   const args = process.argv.slice(2);
   const confirmed = args.includes("--confirmed");

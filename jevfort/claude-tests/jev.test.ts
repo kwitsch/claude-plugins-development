@@ -1,19 +1,9 @@
-// The jev-api tool jevfort needs (`mcp__jev-api__request`), through src/hooks/register.ts: a listing that
-// has it lets step 0 ask Jev for the effort, a listing that lacks it leaves the session effort without asking.
 import { expect, test } from "claude-code/testing";
 import { beneathCheck, byId, claudeBeneath, drain, ids, mech, REQUEST_TOOL, scored, setup, SINGLE_TOOLS, step, user } from "./kit.js";
 import type { Runner } from "./kit.js";
 
 const jev = (name: string) => ({ name, description: name, mcp: true });
 
-/**
- * Runs one step 0 of "add a retry" (Jev scores it 1.6: medium) with this tool listing.
- *
- * @param $ - The test's `$`.
- * @param on - The test's `on`.
- * @param tools - The full tool names the listing holds.
- * @returns The questions Jev got, how many request calls jevfort made (the fake denies a call at an unlisted tool and records no question) and the effort the step reached Claude with.
- */
 async function stepWith($: Runner, on: Parameters<typeof setup>[0], tools: ReadonlyArray<string>) {
   const { sent, calls } = setup(on, { messages: [user("add a retry")], jev: byId({ effort: scored(1.6), mechanical: mech(0.1) }), tools: tools.map(jev) });
   const seen: Array<{ effort?: string }> = [];
@@ -52,7 +42,6 @@ for (
   });
 }
 
-// A hook that consults jevMissing: the scratchpad allow is only given while jev-api's request is listed.
 const SCRATCH = "/tmp/claude-1000/-proj/sid-1/scratchpad/x.md";
 
 async function writeDecision($: Runner, on: Parameters<typeof setup>[0], tools: Array<string>) {

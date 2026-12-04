@@ -1,16 +1,3 @@
-/**
- * Claude Code function-hooks module of universal-lint: sends every Write/Edit to the plugin's `lint` MCP server and,
- * in an interactive session, wakes the idle session when a held lint report is ready.
- *
- * @remarks
- * EARLY ACCESS API (verified live on Claude Code 2.1.332 under a managed policy, evaluation page
- * `EVALUATION-2026-11-26-mod-server.md`, "Third probe round"). No `classic.*` and no `tool.check` hook: a managed org
- * passes those over user-tier plugins. Every `$` call after `next` is caught: the tool result is never altered by a
- * failure. The engine members are typed structurally (no engine type import). Only this file uses `$`.
- *
- * @packageDocumentation
- */
-
 /** The one prompt the idle wake submits; the findings themselves reach the model as `prompt_submitted` hook context. */
 export const WAKE_TEXT = "universal-lint: files that changed while the session was idle have lint findings. They are attached to this message as hook context. Fix them, or say why not.";
 
@@ -96,46 +83,24 @@ type On = {
   (event: "session.start" | "session.end" | "turn.complete" | "prompt.submit", hook: Hook<{ agentId?: string }, unknown>): void;
 };
 
-/** Most session ids whose key the mod remembers; past it the oldest is dropped (that session would not get its key back). The server's `STATE_CAP` for its keys (a mod imports no lint-core): the mod must not forget a key before the server does. */
 const MAX_KEYS = 5000;
 
-/** Mod state of one plugin load (it spans `/clear`: the server process and its session keys outlive a session id). */
 type State = {
-  /** The full server name after the first connect; cleared after a failed call so the next call connects again. */
   server: string | undefined;
-  /** The session key the server issued, per session id: the server keys each id once, and the process can come back to an id it keyed before. */
   keys: Map<string, string>;
-  /** The call that is fetching the key of a session id; overlapping calls of that session wait for it (see `call`). */
   shakes: Map<string, Promise<unknown>>;
-  /** Whether the session is headless (`claude -p`): `true` or `false` once a source answered, `undefined` while unknown. Only `false` arms the idle wake. */
   headless: boolean | undefined;
-  /** Generation of the idle window: bumped by `session.start`, `session.end` and every typed prompt, so a wake loop of an older window stops. */
   gen: number;
-  /** Whether a wake loop of the current generation is scheduled or polling; owned by `turn.complete` (set) and the loop's `finally` (cleared). */
   waiting: boolean;
 };
 
-/** A tool answer of the server: a key issue `{ key, headless }`, a `file_edited` `{ context }` or a `next_report` `{ state }`. */
 type Answer = {
-  /** The session key of a key issue. */
   key?: unknown;
-  /** The server's view of headless in a key issue. */
   headless?: unknown;
-  /** The findings text for the tool result (a `file_edited` answer). */
   context?: unknown;
-  /** The wake poll's state: `ready`, `timeout` or `busy` (a `next_report` answer). */
   state?: unknown;
 };
 
-/**
- * One tool call with the key of the call's session id (none yet: unkeyed); connects lazily.
- *
- * @param $ - The engine.
- * @param st - The mod state.
- * @param tool - The server tool.
- * @param args - The tool arguments without the key; `session_id` names the session.
- * @returns The parsed answer; throws on a missing answer or `isError`.
- */
 async function callOnce($: Engine, st: State, tool: string, args: Record<string, unknown>): Promise<Answer | undefined> {
   st.server ??= (await $.mcp.connect("lint")).server;
 
@@ -150,15 +115,6 @@ async function callOnce($: Engine, st: State, tool: string, args: Record<string,
   return JSON.parse(text) as Answer;
 }
 
-/**
- * One keyed tool call; a key-issue answer is stored for the call's session id and the call repeated once (a second key issue gives `undefined`). A neutral answer to a call whose key is no longer the stored one (a parallel call fetched the new key meanwhile) repeats the call with the stored key, in the same two rounds.
- *
- * @param $ - The engine.
- * @param st - The mod state.
- * @param tool - The server tool.
- * @param args - The tool arguments without the key.
- * @returns The answer, or `undefined` on any error (the server name is then cleared, so the next call reconnects).
- */
 async function callKeyed($: Engine, st: State, tool: string, args: Record<string, unknown>): Promise<Answer | undefined> {
   const sid = String(args.session_id);
 
@@ -169,7 +125,6 @@ async function callKeyed($: Engine, st: State, tool: string, args: Record<string
       const a = await callOnce($, st, tool, args);
 
       if (typeof a?.key !== "string") {
-        // a stale key (the server respawned): a parallel call may have fetched the new one meanwhile, this answer is only the neutral rejection
         if (st.keys.get(sid) !== sent && st.keys.has(sid)) {
           continue;
         }
@@ -177,7 +132,6 @@ async function callKeyed($: Engine, st: State, tool: string, args: Record<string
         return a;
       }
 
-      // the newest entry; past `MAX_KEYS` ids the oldest goes
       st.keys.delete(sid);
 
       st.keys.set(sid, a.key);
@@ -190,7 +144,6 @@ async function callKeyed($: Engine, st: State, tool: string, args: Record<string
         st.keys.delete(old);
       }
 
-      // the server's view: `true` always wins, `false` only fills an unknown
       if (a.headless === true) {
         st.headless = true;
       } else if (st.headless === undefined && a.headless === false) {
@@ -206,17 +159,6 @@ async function callKeyed($: Engine, st: State, tool: string, args: Record<string
   }
 }
 
-/**
- * One tool call of the mod's session. The server issues a session id's key to its first call and answers every other
- * call without that key neutrally (`{}`, `busy`), which reads as 'nothing to report': overlapping calls of a session
- * the mod has no key for therefore take turns, the first fetches the key and the others wait for it.
- *
- * @param $ - The engine.
- * @param st - The mod state.
- * @param tool - The server tool.
- * @param args - The tool arguments without the key; `session_id` names the session.
- * @returns The answer, or `undefined` on any error.
- */
 async function call($: Engine, st: State, tool: string, args: Record<string, unknown>): Promise<Answer | undefined> {
   const sid = String(args.session_id);
 
@@ -241,7 +183,6 @@ async function call($: Engine, st: State, tool: string, args: Record<string, unk
  * @param on - Registers a hook for an event.
  */
 export const register = (on: On): void => {
-  // State lives here, not at module level: the test kit reloads only this entry.
   const st: State = { server: undefined, keys: new Map(), shakes: new Map(), headless: undefined, gen: 0, waiting: false };
 
   on("session.start", async function onSessionStart($, e, next) {
@@ -260,13 +201,11 @@ export const register = (on: On): void => {
         st.headless = ep.startsWith("sdk");
       }
     } catch {
-      // unknown: the server's key answer is the second source
     }
 
     try {
       await call($, st, "next_report", { session_id: await $.session.id(), wait_ms: 0 });
     } catch {
-      // no key yet: the next call asks again
     }
 
     return r;
@@ -280,8 +219,6 @@ export const register = (on: On): void => {
     return next(e);
   });
 
-  // A prompt typed by the person ends the idle window (the hook runs for typed and queued prompts, live 2.1.332, managed;
-  // the mod's own `$.prompt.submit` does not pass through it): a wake loop scheduled or sleeping between polls stops.
   on("prompt.submit", async function onPrompt(_$, e, next) {
     st.gen++;
 
@@ -305,7 +242,6 @@ export const register = (on: On): void => {
         session_id,
         agent_id: e.agentId,
         tool_name: e.tool,
-        // the text that landed: `e.content` is the model's, before a PreToolUse rewrite, so its digest would not match the disk and the Write's own FileChanged echo would be linted again
         tool_input: { file_path: e.file_path, content: typeof r.result?.content === "string" ? r.result.content : e.content },
         tool_response: { structuredPatch: r.result?.structuredPatch, originalFile: r.result?.originalFile },
       });
@@ -314,7 +250,6 @@ export const register = (on: On): void => {
         return { ...r, context: [...(r.context ?? []), a.context] };
       }
     } catch {
-      // fail open: the tool result goes back unchanged
     }
 
     return r;
@@ -323,7 +258,6 @@ export const register = (on: On): void => {
   on("turn.complete", async function onTurnComplete($, e, next) {
     const r = await next(e);
 
-    // a pending $.mcp.call keeps `claude -p` alive: poll only when the session is known to be interactive
     if (!e.agentId && !st.waiting && st.headless === false) {
       st.waiting = true;
 
@@ -334,7 +268,7 @@ export const register = (on: On): void => {
           for (;;) {
             if (gen !== st.gen) {
               return;
-            } // a prompt came in before this poll: the idle window is over
+            }
 
             const a = await call($, st, "next_report", { session_id: await $.session.id() });
 
@@ -353,7 +287,6 @@ export const register = (on: On): void => {
             }
           }
         } catch {
-          // fail open: no wake
         } finally {
           if (gen === st.gen) {
             st.waiting = false;

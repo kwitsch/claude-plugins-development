@@ -1,37 +1,23 @@
-// Mod tests of src/hooks/register.ts on the vitest plugin (vitest.config.ts) and, unchanged, under `claude plugin test` on
-// the built plugin: every `$` call the mod makes is a stub. Imports only the kit (a built plugin has no src/ beside it).
 import { expect, mock, test } from "claude-code/testing";
 
-/** The wake prompt the mod submits (`WAKE_TEXT` in src/hooks/register.ts; this file cannot import src/ under `claude plugin test`). */
 const WAKE_TEXT = "universal-lint: files that changed while the session was idle have lint findings. They are attached to this message as hook context. Fix them, or say why not.";
 
-/** The test's `on`, taken from the kit's own types. */
 type On = Parameters<typeof mock.clock>[0];
 
-/** One `$.mcp.call` the mod made: the server name, the tool and its arguments. */
 type McpCall = { server: string; tool: string; args: Record<string, unknown> };
 
-/** What a test changes in the fake world. */
 type Options = {
-  /** The `CLAUDE_CODE_ENTRYPOINT` `$.env.get` answers; an `Error` denies the call. */
   entrypoint?: string | Error;
-  /** The JSON a tool call answers, given the call and its index (1-based); it may return a promise that resolves to the reply, and returning an `Error` denies the call. */
   answer?: (c: McpCall, n: number) => unknown;
-  /** The result the stubbed `tool.call` bottom answers instead of `RESULT`. */
   toolResult?: unknown;
 };
 
-/** The `session.start` input. */
 const START = { source: "startup", cwd: "/proj", surface: "terminal", isInteractive: true };
-/** The `turn.complete` input. */
 const DONE = { turnId: "t1", reason: "answer", answer: "Done.", durationMs: 1, isAborted: false };
 
-/** The full server name `$.mcp.connect` answers. */
 const SERVER = "plugin:universal-lint:lint";
-/** The stubbed Write/Edit result: a patch and the old content, as the engine's `tool.call` gives them. */
 const RESULT = { ref: "r", result: { structuredPatch: [{ newStart: 1, lines: ["+x"] }], originalFile: "old\n" }, text: "ok" };
 
-/** The default server: a key issue for an unkeyed call, `busy` for a keyed `next_report`, `{}` for a keyed `file_edited`. */
 function serverAnswer(c: McpCall): unknown {
   if (c.args.key === undefined) {
     return { key: "K1", headless: false };
@@ -40,13 +26,6 @@ function serverAnswer(c: McpCall): unknown {
   return c.tool === "next_report" ? { state: "busy" } : {};
 }
 
-/**
- * The server's key gate (handlers.ts `gate`): the first call of a session id is issued its key, any other call without that
- * key gets the neutral answer (`{}`, `busy`), a keyed call is answered with a finding naming the session and its key.
- *
- * @param epoch - Text in every key it issues: a respawned server issues keys the old one did not.
- * @returns The `answer` option of `world`.
- */
 function gateServer(epoch = ""): (c: McpCall) => unknown {
   const keys = new Map<string, string>();
 
@@ -70,7 +49,6 @@ function gateServer(epoch = ""): (c: McpCall) => unknown {
   };
 }
 
-/** Stubs every engine call of the mod; `answer(call, n)` gives the JSON a tool call answers (an Error denies it, a promise holds it). */
 function world(on: On, o: Options = {}) {
   const calls: Array<McpCall> = [];
   const submitted: Array<string> = [];
@@ -101,7 +79,6 @@ function world(on: On, o: Options = {}) {
 
   on("prompt.submit", (_$, e) => (submitted.push(String(e.text)), { text: String(e.text) }));
 
-  // the engine refuses a session.start answer without `cwd`
   on("session.start", async () => ({ cwd: "/proj" }));
 
   on("session.end", async () => ({ sessionId: "S" }));
@@ -113,7 +90,6 @@ function world(on: On, o: Options = {}) {
   return { calls, submitted, state, clock };
 }
 
-/** The wake polls among `calls`: keyed `next_report` calls without `wait_ms`. */
 const polls = (calls: Array<McpCall>): Array<McpCall> => calls.filter((c) => c.tool === "next_report" && c.args.wait_ms === undefined);
 
 test("session.start fetches the key with two next_report calls", async ($, on) => {
@@ -209,15 +185,14 @@ test("file_edited payload follows the session cwd per edit", async ($, on) => {
   expect(w.calls.at(-1)?.args.cwd).toBe("/proj/.claude/worktrees/w1");
 });
 
-/** One Write through the test's `$.tool.call`; the answer carries the `context` the mod appended. */
 const write = (call: (input?: Record<string, unknown>) => Promise<unknown>, file = "/proj/a.sh", content = "x") => call({ tool: "Write", file_path: file, content }) as Promise<{ context?: unknown }>;
 
 test("overlapping edits of a session the mod has no key for both reach the server with the issued key", async ($, on) => {
   const w = world(on, { answer: gateServer() });
 
-  await $.session.start(START); // S1 is keyed
+  await $.session.start(START);
 
-  w.state.session = "S2"; // /clear: a new session id and no session.start
+  w.state.session = "S2";
 
   const [a, b] = await Promise.all([write($.tool.call, "/proj/a.sh"), write($.tool.call, "/proj/b.sh")]);
 
@@ -228,9 +203,9 @@ test("a server respawn: overlapping edits with the stale key both end up linted,
   let server = gateServer();
   const w = world(on, { answer: (c) => server(c) });
 
-  await $.session.start(START); // S1: K1-S1
+  await $.session.start(START);
 
-  server = gateServer("b"); // the server process was replaced: it knows no key, the mod still holds K1-S1
+  server = gateServer("b");
 
   const [a, b] = await Promise.all([write($.tool.call, "/proj/a.sh"), write($.tool.call, "/proj/b.sh")]);
 
@@ -259,13 +234,13 @@ test("the mod keeps the keys of 5000 session ids (the server's cap); the 5001st 
 test("returning to a session id the server keyed before sends that session's own key", async ($, on) => {
   const w = world(on, { answer: gateServer() });
 
-  await $.session.start(START); // S1: K1
+  await $.session.start(START);
 
   w.state.session = "S2";
 
   expect((await write($.tool.call)).context).toEqual(["FINDING S2 K2-S2"]);
 
-  w.state.session = "S1"; // an in-process /resume back to S1: no session.start
+  w.state.session = "S1";
 
   expect((await write($.tool.call)).context).toEqual(["FINDING S1 K1-S1"]);
 });
@@ -357,7 +332,6 @@ for (const row of arming) {
   });
 }
 
-/** A server whose keyed polls answer the given states in order (then `busy`). */
 const pollingServer = (states: Array<string>) => (c: McpCall): unknown => {
   if (c.args.key === undefined) {
     return { key: "K1", headless: false };
@@ -377,7 +351,7 @@ test("a typed prompt before the first poll stops the wake loop", async ($, on) =
 
   await $.turn.complete(DONE);
 
-  await $.prompt.submit({ text: "typed" }); // the loop is scheduled (clock.after(0)) but has not polled yet
+  await $.prompt.submit({ text: "typed" });
 
   await w.clock.settle();
 
@@ -420,7 +394,7 @@ test("a typed prompt while a poll is pending stops the loop after that poll, wit
 
   await $.prompt.submit({ text: "typed" });
 
-  release({ state: "timeout" }); // the poll ends as a timeout: without the prompt hook the loop would poll again and wake
+  release({ state: "timeout" });
 
   await w.clock.settle();
 

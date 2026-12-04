@@ -1,55 +1,24 @@
-// Mod tests of src/hooks/register.ts on the vitest plugin (vitest.config.ts) and, unchanged, under `claude plugin test`
-// on the built plugin. The StatusLine site is mounted with the command's output "cmd"; a test-side ui.render stub
-// beneath the mod records the props.text it receives.
 import { expect, mock, test } from "claude-code/testing";
 
-/** The test's `on`. */
 type On = Parameters<typeof mock.clock>[0];
 
-/** Red. */
 const R = "\u001b[0;31m";
-/** Green. */
 const G = "\u001b[0;32m";
-/** Yellow. */
 const Y = "\u001b[0;33m";
-/** Reset. */
 const X = "\u001b[0m";
-/** The StatusLine site as the terminal raises it, carrying the command's output. */
 const SITE = { plugin: "statusbar", component: "StatusLine", props: { text: "cmd" }, surface: "terminal" };
-/** The session start input. */
 const START = { source: "startup", cwd: "/proj", surface: "terminal", isInteractive: true };
-/**
- * The line for /proj on main with context 42 %.
- *
- * @param five - The 5h figure.
- * @param color - Its ANSI colour.
- * @returns The expected ANSI line.
- */
 const line = (five: number, color: string) => `\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}️ 42%${X} | ${color}\u{1F554} ${five}%${X}`;
 
-/** The `turn.complete` input. */
 const DONE = { turnId: "t1", reason: "answer", answer: "Done.", durationMs: 1, isAborted: false };
 
-/** What the fake usage answers; mutated by a test between triggers. */
 type State = {
-  /** The `context` object of `$.session.usage()`. */
   context: { tokens?: number; window?: number; percent?: number };
-  /** The `five_hour` percentUsed, or undefined for no entry. */
   five?: number;
-  /** `$.session.usage()` is refused. */
   fail?: boolean;
-  /** `$.session.usage()` waits for this first. */
   hold?: Promise<void>;
 };
 
-/**
- * Stubs every engine call of the mod: cwd `/proj` (a git repo on main), usage from `state`, a fake clock, the
- * StatusLine site's recorder and the counted redraws and usage reads. One call per test, before the first `$` call.
- *
- * @param on - The test's `on`.
- * @param state - The fake usage.
- * @returns The clock, the recorded texts and the counters.
- */
 function world(on: On, state: State) {
   const seen: Array<unknown> = [];
   const counts = { invalidate: 0, usage: 0 };
@@ -84,11 +53,9 @@ function world(on: On, state: State) {
 
     seen.push(text);
 
-    // the engine refuses a text child with an escape sequence, so the drawn tree carries a plain label
     return { type: "Text", props: {}, children: ["site"] };
   });
 
-  // the engine refuses a session.start answer without `cwd`
   on("session.start", () => ({ cwd: "/proj" }));
 
   on("turn.complete", () => ({ text: "" }));

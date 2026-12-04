@@ -1,10 +1,3 @@
-/**
- * The one prettier of this process (the vendored bundle `./vendor/index.mjs`) with its java, php and shell plugins,
- * the printWidth guard for JSON/YAML, and the caches of project config and `.prettierignore` state. There is no
- * resolver: a project's own prettier is never looked up, its prettier config is honored in full.
- *
- * @packageDocumentation
- */
 import { walkToRoot } from "@shared/scope.js";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -16,21 +9,10 @@ import { loadJava, loadPhp, loadShell, prettier } from "./vendor/index.js";
 /** Version of the bundled prettier. */
 export const BUNDLED_PRETTIER_VERSION: string = String(prettier.version);
 
-/**
- * A plugin's module namespace as the plugin object prettier expects: java and shell expose it as `default`, the php
- * namespace is the plugin itself.
- *
- * @param ns - The module namespace.
- * @returns The plugin object.
- */
 function asPlugin(ns: unknown): prettier.Plugin {
   return ((ns as { default?: unknown }).default ?? ns) as prettier.Plugin;
 }
 
-/**
- * The bundled plugins, each loaded on first use: a server start evaluates none of them. No plugin option is ever set
- * from this code; the project's prettier config is the only knob.
- */
 const BUNDLED_PLUGIN_LOADERS = {
   java: () => loadJava().then(asPlugin),
   php: () => loadPhp().then(asPlugin),
@@ -40,9 +22,7 @@ const BUNDLED_PLUGIN_LOADERS = {
 /** Name of a bundled plugin. */
 type BundledPluginName = keyof typeof BUNDLED_PLUGIN_LOADERS;
 
-/** The languages prettier formats Markdown inside (tagged templates, script and custom blocks). */
 const MARKDOWN_HOSTS: ReadonlySet<string> = new Set(["jsts", "html", "vue"]);
-/** A source can embed Markdown only through a construct that names it. */
 const MARKDOWN_TOKEN = /\b(?:md|markdown)\b/i;
 
 /**
@@ -63,9 +43,6 @@ export function bundledPluginsFor(lang: string, src = ""): Array<BundledPluginNa
   return all.filter((name) => name === lang);
 }
 
-// prettier-plugin-java starts `Parser.init()` at module scope: with a missing or corrupt wasm file that promise rejects
-// with nothing attached, which ends a node process and with it every other language. Report it on stderr instead
-// (stdout is the JSON-RPC channel); only the affected language then fails open.
 process.on("unhandledRejection", (reason: unknown) => {
   const msg = (reason instanceof Error ? reason.message : String(reason)).split("\n")[0];
 
@@ -94,7 +71,6 @@ export const PRETTIER_CONFIG_FILENAMES = [
   ".prettierrc.toml",
 ];
 
-/** {@link hasPrettierProjectConfig} by directory; cleared by {@link clearPrettierConfigCaches}. */
 const projectConfigCache = new Map<string, boolean>();
 
 /**
@@ -124,7 +100,6 @@ export function hasPrettierProjectConfig(fileDir: string): boolean {
         return true;
       }
     } catch {
-      // missing, unreadable or invalid: treated as absent
     }
 
     try {
@@ -132,7 +107,6 @@ export function hasPrettierProjectConfig(fileDir: string): boolean {
         return true;
       }
     } catch {
-      // missing or unreadable: treated as absent
     }
 
     return false;
@@ -206,7 +180,6 @@ export function resolveConfigPlugins(plugins: unknown, cwd: string): Array<unkno
  * @returns The formatted text; `src` unchanged when a plugin the project's config names cannot be resolved.
  */
 export async function formatInProcess(src: string, filePath: string, cwd: string, lang: string): Promise<string> {
-  // a copy: prettier caches the resolved config, a mutation would leak into every later file with the same config
   const config: prettier.Options = { ...(await prettier.resolveConfig(filePath, { editorconfig: true })) };
 
   let projectPlugins: NonNullable<prettier.Options["plugins"]> = [];
@@ -221,12 +194,10 @@ export async function formatInProcess(src: string, filePath: string, cwd: string
     projectPlugins = resolved as NonNullable<prettier.Options["plugins"]>;
   }
 
-  // a finite width prettier resolved itself is the project's (an `.editorconfig` section glob the own resolver cannot match)
   if ((lang === "json" || lang === "yaml") && !Number.isFinite(config.printWidth ?? Number.NaN) && shouldOverridePrintWidth(filePath, cwd)) {
     config.printWidth = 99_999;
-  } // prettier rejects Infinity
+  }
 
-  // bundled plugins last: a project config naming the same plugin cannot leave prettier without a parser
   const bundled = await Promise.all(bundledPluginsFor(lang, src).map((name) => BUNDLED_PLUGIN_LOADERS[name]()));
 
   return await prettier.format(src, { ...config, plugins: [...projectPlugins, ...bundled], filepath: filePath });
@@ -243,31 +214,18 @@ export function clearPrettierConfigCaches(): void {
   try {
     void prettier.clearConfigCache();
   } catch {
-    // a broken clear must never break the hook
   }
 }
 
-/** The ignore state of one base directory. */
 type IgnoreState = {
-  /** False only when the base's `.prettierignore` is absent or holds blank and `#` lines only: nothing can be ignored. */
   hasRules: boolean;
-  /** prettier's answers by file path; matching is path-based, so an answer holds while the ignore file is unchanged. */
   verdicts: Map<string, boolean>;
 };
 
-/** Ignore state by base directory; filled on first use, refreshed only when a `.prettierignore` write landed. */
 const ignoreCache = new Map<string, IgnoreState>();
 
-/** The one ignore file, at the base directory. `.gitignore` is deliberately no ignore source. */
 const PRETTIER_IGNORE_FILENAME = ".prettierignore";
 
-/**
- * Reads the base's `.prettierignore` and derives `hasRules` from its content. Any doubt (an unreadable file) counts
- * as having rules, so prettier decides.
- *
- * @param cwd - The base directory.
- * @returns A fresh state without verdicts.
- */
 function readIgnoreState(cwd: string): IgnoreState {
   const verdicts = new Map<string, boolean>();
   const file = path.join(cwd, PRETTIER_IGNORE_FILENAME);
@@ -315,7 +273,6 @@ export async function isPrettierIgnored(filePath: string, cwd: string): Promise<
       return memo;
     }
 
-    // getFileInfo discovers no ignore file by itself; a missing one is tolerated
     const info = await prettier.getFileInfo(filePath, { ignorePath: [path.join(cwd, PRETTIER_IGNORE_FILENAME)] });
 
     state.verdicts.set(filePath, info.ignored);

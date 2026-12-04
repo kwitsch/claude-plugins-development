@@ -1,169 +1,63 @@
-// Structural checks of the taskflow assets: the seven skills, the six workflow scripts, the twelve
-// agents, the docs, plus the developer notes (taskflow/CLAUDE.md, taskflow/.claude/rules/) and oxlint.config.ts from
-// their source paths. Ported from the old bats suite; grep line matches become `m`-flag regexes over the whole text,
-// `[[:space:]]` becomes `[ \t]`.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
 
-/** The repository root. */
 const ROOT = resolve(import.meta.dirname, "../..");
-/** The plugin sources (assets/, copied byte for byte into the built plugin), relative to the root. */
 const PLUGIN = "taskflow/assets";
-/** The build-task skill. */
 const SKILL = `${PLUGIN}/skills/build-task`;
-/** The dispatch-task skill. */
 const DISPATCH = `${PLUGIN}/skills/dispatch-task`;
-/** The review-task skill. */
 const REVIEW_TASK = `${PLUGIN}/skills/review-task`;
-/** The spec-task skill. */
 const SPEC_TASK = `${PLUGIN}/skills/spec-task`;
-/** The plan-task skill. */
 const PLAN_TASK = `${PLUGIN}/skills/plan-task`;
-/** The spec script's usage doc, owned by spec-task. */
 const SPEC_REF = `${SPEC_TASK}/workflows/spec.md`;
-/** The plan script's usage doc, owned by plan-task. */
 const PLAN_REF = `${PLAN_TASK}/workflows/plan.md`;
-/** The design-task skill. */
 const DESIGN_TASK = `${PLUGIN}/skills/design-task`;
-/** The design script's usage doc, owned by design-task. */
 const DESIGN_REF = `${DESIGN_TASK}/workflows/design.md`;
-/** build-task's two usage docs. */
 const BT_WF = `${SKILL}/workflows`;
-/** The agent files. */
 const AGENTS = `${PLUGIN}/agents`;
-/** The workflow scripts. */
 const WORKFLOWS = `${PLUGIN}/workflows`;
-/** The plugin's developer notes (formerly plugins/taskflow/CLAUDE.md). */
 const DEV_NOTES = "taskflow/CLAUDE.md";
-/** The workflow rule (formerly workflows/CLAUDE.md). */
 const WF_RULE = "taskflow/.claude/rules/workflows.md";
-/** The dispatch-task rule (formerly skills/dispatch-task/CLAUDE.md). */
 const DISPATCH_RULE = "taskflow/.claude/rules/dispatch-task.md";
-/** Everything the old suite swept as "the plugin": the shipped files and the developer notes. */
 const TREE = [PLUGIN, DEV_NOTES, "taskflow/.claude/rules"];
-/** The NO_NARRATION constant every build-task script defines. */
 const NO_NARRATION_CONST = "const NO_NARRATION = \"No narrative text between tool calls — call tools silently and speak only in your final message (the report or structured output). Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered.\";";
-/** German stopwords that must not appear in workflow comments. */
 const GERMAN = /\b(und|oder|nicht|wird|werden|auch|sowie|sind|eine|einen|kein|keine|wenn|dass|immer|nie|schritt)\b/i;
-/** The five build-task script names. */
 const BT_NAMES = ["design", "spec", "plan", "implement", "ship"];
-/** build-task's two usage docs, relative to the build-task skill (design.md, spec.md and plan.md live in design-task, spec-task and plan-task). */
 const USAGE_DOCS = ["implement", "ship"].map((n) => `workflows/${n}.md`);
 
-/**
- * Absolute path of a repository path.
- *
- * @param rel - Path relative to the repository root.
- * @returns The absolute path.
- */
 const abs = (rel: string): string => join(ROOT, rel);
 
-/**
- * Reads a repository file.
- *
- * @param rel - Path relative to the repository root.
- * @returns The file text.
- */
 const read = (rel: string): string => readFileSync(abs(rel), "utf8");
 
-/**
- * Whether a file contains a literal string (grep -F).
- *
- * @param rel - Path relative to the repository root.
- * @param s - The literal.
- * @returns True on a match.
- */
 const has = (rel: string, s: string): boolean => read(rel).includes(s);
 
-/**
- * Whether a file exists and is not empty (test -s).
- *
- * @param rel - Path relative to the repository root.
- * @returns True when it has content.
- */
 const nonEmpty = (rel: string): boolean => existsSync(abs(rel)) && statSync(abs(rel)).size > 0;
 
-/**
- * Number of lines of a file that contain a literal (grep -c).
- *
- * @param rel - Path relative to the repository root.
- * @param s - The literal.
- * @returns The line count.
- */
 const countLines = (rel: string, s: string): number => read(rel).split("\n").filter((l) => l.includes(s)).length;
 
-/**
- * File names of a directory with a suffix, sorted.
- *
- * @param rel - Directory relative to the repository root.
- * @param suffix - File name suffix.
- * @returns The names.
- */
 const ls = (rel: string, suffix: string): Array<string> => readdirSync(abs(rel)).filter((f) => f.endsWith(suffix)).sort();
 
-/**
- * Every file below the given paths (files are returned as is).
- *
- * @param rels - Files or directories relative to the repository root.
- * @returns Repository-relative file paths.
- */
 function files(rels: Array<string>): Array<string> {
   return rels.flatMap((rel) => (statSync(abs(rel)).isDirectory() ? files(readdirSync(abs(rel)).map((n) => `${rel}/${n}`)) : [rel]));
 }
 
-/**
- * Files below the given paths that match (grep -r).
- *
- * @param rels - Files or directories relative to the repository root.
- * @param re - The pattern, matched per line.
- * @returns The matching files.
- */
 const sweep = (rels: Array<string>, re: RegExp): Array<string> => files(rels).filter((f) => read(f).split("\n").some((l) => re.test(l)));
 
-/**
- * Escapes a literal for use in a RegExp.
- *
- * @param s - The literal.
- * @returns The escaped pattern.
- */
 const lit = (s: string): string => s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
-/**
- * Whether a line containing `head` contains `next` itself or on the line after it (grep -A1 -F head | grep -F next).
- * dprint puts a multi-line arrow body or a `+` continuation on the line after its head.
- *
- * @param head - Literal of the first line.
- * @param next - Literal expected right after it.
- * @param rel - Path relative to the repository root.
- * @returns True on a match.
- */
 function followedBy(head: string, next: string, rel: string): boolean {
   const lines = read(rel).split("\n");
 
   return lines.some((l, i) => l.includes(head) && (l.includes(next) || (lines[i + 1] ?? "").includes(next)));
 }
 
-/** The AsyncFunction constructor: its body parser is the Workflow runtime's implicit async wrapper. */
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new(body: string) => unknown;
 
-/**
- * Parses a workflow script as an async function body; throws a SyntaxError when it does not parse.
- *
- * @param src - The script text.
- */
 function parsesAsAsyncBody(src: string): void {
   new AsyncFunction(src.replace(/^export /m, ""));
 }
 
-/**
- * The lines of a section of a markdown file: after the heading line, up to the next `## ` heading.
- *
- * @param rel - Path relative to the repository root.
- * @param heading - The exact heading line.
- * @returns The section text (empty when the heading is missing).
- */
 function section(rel: string, heading: string): string {
   const lines = read(rel).split("\n");
   const start = lines.indexOf(heading);
@@ -177,35 +71,18 @@ function section(rel: string, heading: string): string {
   return lines.slice(start + 1, end < 0 ? undefined : end).join("\n");
 }
 
-/**
- * Asserts that a file contains every literal.
- *
- * @param rel - Path relative to the repository root.
- * @param literals - The literals.
- */
 function expectHas(rel: string, literals: Array<string>): void {
   for (const s of literals) {
     expect(has(rel, s), `${rel} should contain ${s}`).toBe(true);
   }
 }
 
-/**
- * Asserts that a file contains none of the literals.
- *
- * @param rel - Path relative to the repository root.
- * @param literals - The literals.
- */
 function expectLacks(rel: string, literals: Array<string>): void {
   for (const s of literals) {
     expect(has(rel, s), `${rel} should not contain ${s}`).toBe(false);
   }
 }
 
-/**
- * Asserts that no comment text of a workflow script is German (diacritics anywhere, stopwords in `//` comments).
- *
- * @param rel - Path relative to the repository root.
- */
 function expectEnglishComments(rel: string): void {
   const text = read(rel);
 
@@ -313,7 +190,6 @@ describe("build-task skill", () => {
 
     expectLacks(F, ["User decisions go through `AskUserQuestion`", "separate, mandatory", "\"id\": \"intent\"", "\"id\": \"changes\"", "(step 3's Keypoints are shown by its decide call)", "headless design did not converge after 3 resumes", "reversal-"]);
 
-    // AskUserQuestion survives only in allowed-tools, the description and the never-call sentence
     for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
       expect(l).toMatch(/^allowed-tools:|decide skill \(AskUserQuestion|never call `AskUserQuestion` directly/);
     }
@@ -325,7 +201,7 @@ describe("build-task skill", () => {
     expect(fm.length).toBeGreaterThan(0);
     expect(fm).not.toMatch(/^arguments:/m);
     expect(read(F)).not.toContain("$task_description");
-    expect(read(F).split("$ARGUMENTS")).toHaveLength(2); // exactly one occurrence
+    expect(read(F).split("$ARGUMENTS")).toHaveLength(2);
   });
 
   test("build-task SKILL.md and scripts drop the stale citations; step 5 suggests /steward only for GitHub", () => {
@@ -375,7 +251,6 @@ describe("build-task scripts", () => {
 
     expectHas(F, ["mcp__taskflow__check-file", "report its lens headers and footers as the tool answers them", "Do not write anything. Check ${EXPLORE_PATH} with mcp__taskflow__check-file (lenses: true)"]);
 
-    // exactly one phase() call per section: Scout, Explore, Scribe, Size, Design
     expect(countLines(F, "phase(\"")).toBe(5);
     expect(followedBy("graphmindExplorePrompt = (s) =>", "`${NO_NARRATION}\\n\\nYou are a read-only codebase explorer", F)).toBe(true);
     expect(followedBy("graphmindRecallPrompt = () =>", "`${NO_NARRATION}", F)).toBe(true);
@@ -384,7 +259,6 @@ describe("build-task scripts", () => {
 
     expectLacks(F, ["difficulty", "resumeNote", "AGENTS", "ROLE", "SKILL_DIR", "SPEC_PATH", "explore:", "wc -c", "MIN_WRITE_RATIO", "minBytes", "expectedBytes", "Recorded project knowledge", "scribePrompt = `${NO_NARRATION}", "explorationBlock", "phase(\"Spec\")", "agent definition", "RESUME", "USER_INPUT", "user_input_required"]);
 
-    // the only agentTypes allowed in the design script: the built-in Explore agent and the three plugin roles
     const allowed = ["agentType: \"Explore\"", "agentType: \"taskflow:explore-scribe\"", "agentType: \"taskflow:designer\"", "agentType: \"taskflow:design-reviewer\""];
 
     expect(read(F).split("\n").filter((l) => l.includes("agentType") && !allowed.some((a) => l.includes(a)))).toEqual([]);
@@ -451,7 +325,6 @@ describe("build-task scripts", () => {
 });
 
 describe("agents", () => {
-  /** Every shipped agent name, from agents/*.md. */
   const allAgents = (): Array<string> => ls(AGENTS, ".md").map((f) => f.replace(/\.md$/, ""));
 
   test("every agent file has a matching name frontmatter", () => {
@@ -552,7 +425,6 @@ describe("agents", () => {
 
     expectHas(F, ["EnterWorktree` with `name: \"<slug>\"`", "git branch -m \"feature/<slug>\"", "select:EnterWorktree", "git worktree list --porcelain", "check-ignore -q"]);
 
-    // a path-entered `git worktree add` worktree cannot be removed by ExitWorktree
     expectLacks(F, ["git worktree add", "git checkout -b"]);
   });
 
@@ -656,7 +528,7 @@ describe("dispatch-task skill", () => {
     expect(fm.length).toBeGreaterThan(0);
     expect(fm).not.toMatch(/^arguments:/m);
     expect(read(F)).not.toContain("$task_description");
-    expect(read(F).split("$ARGUMENTS")).toHaveLength(2); // exactly one occurrence
+    expect(read(F).split("$ARGUMENTS")).toHaveLength(2);
   });
 
   test("dispatch-task is user-only (disable-model-invocation: true)", () => {
@@ -790,7 +662,6 @@ describe("review-task skill", () => {
     expect(h8a).toBeLessThan(h9);
     expect(h10a).toBeGreaterThan(h10);
     expect(h10a).toBeLessThan(h11);
-    // `git switch` appears once, in step 8a; step 11 holds the refusal only
     expect(t.match(/git switch/g)).toHaveLength(1);
     expect(t.indexOf("git switch <BRANCH_NAME>")).toBeGreaterThan(h8a);
     expect(t.indexOf("git switch <BRANCH_NAME>")).toBeLessThan(h9);
@@ -813,7 +684,6 @@ describe("review-task skill", () => {
     expect(strip).toBeGreaterThan(-1);
     expect(strip).toBeLessThan(read(F).indexOf("then the `--size=<v>` token"));
 
-    // AskUserQuestion survives only in allowed-tools and the never-call sentence
     for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
       expect(l).toMatch(/^allowed-tools:|never call `AskUserQuestion` directly/);
     }
@@ -867,7 +737,6 @@ describe("spec-task and plan-task skills", () => {
 
       expectLacks(F, ["!`", "context: fork", "disable-model-invocation"]);
 
-      // AskUserQuestion appears only in the never-call sentence
       for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
         expect(l).toMatch(/never call `AskUserQuestion` directly/);
       }
@@ -897,7 +766,6 @@ describe("design-task skill", () => {
 
     expectLacks(F, ["!`", "context: fork", "disable-model-invocation", "--size="]);
 
-    // AskUserQuestion appears only in the never-call sentence
     for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
       expect(l).toMatch(/never call `AskUserQuestion` directly/);
     }
@@ -938,7 +806,6 @@ describe("ship merge-state remediation wiring", () => {
   test("shipper runs ship-pr.mjs with node, never bash", () => {
     expectHas(`${AGENTS}/shipper.md`, ["`node \"<resolved ship-pr.mjs path>\" \"<branch>\" \"<base>\" --title-file \"<bodyPath>.title\" --body-file \"<bodyPath>\" --merge-check`"]);
 
-    // any shell interpreter before the script path, quoted or not, brings the bug back
     expect(read(`${AGENTS}/shipper.md`)).not.toMatch(/\b(ba)?sh\s+"?<resolved/);
 
     expectHas(`${BT_WF}/ship.md`, ["`node \"<PLUGIN_ROOT>/bin/ship-pr.mjs\"`"]);
@@ -953,7 +820,6 @@ describe("ship merge-state remediation wiring", () => {
   test("build-task captures the plugin root via bare substitution, never a load-time shell injection", () => {
     expectHas(`${SKILL}/SKILL.md`, ["Plugin root: ${CLAUDE_PLUGIN_ROOT}"]);
 
-    // the load-time preprocessor ignores markdown code spans: the two-char sequence must be absent from both bodies
     expectLacks(`${SKILL}/SKILL.md`, ["!`"]);
 
     expectLacks(`${DISPATCH}/SKILL.md`, ["!`"]);
@@ -984,7 +850,6 @@ describe("PR/MR body handoff (pr-author → shipper)", () => {
   test("PR_TEXT schema hands off bodyPath, not an inline body", () => {
     expectHas(SHIP, ["bodyPath: { type: \"string\" }", "required: [\"title\", \"bodyPath\"]"]);
 
-    // word boundary: a plain "prText.body" would match the surviving prText.bodyPath
     expect(read(SHIP)).not.toMatch(/prText\.body\b/);
 
     expectLacks(SHIP, ["<<<BODY"]);
@@ -1189,7 +1054,6 @@ describe("build-task delivery scripts", () => {
     }
 
     expect(read(F).toLowerCase()).toContain("bash redirection");
-    // one definition plus one use in each of the implementer, reviewer, fixer, gate and gate fixer prompts
     expect(countLines(F, "BASH_SHAPE_HINT")).toBe(6);
     expect(countLines(F, "${BASH_SHAPE_HINT}")).toBe(5);
 
@@ -1197,7 +1061,6 @@ describe("build-task delivery scripts", () => {
 
     expectLacks(F, ["TASKFLOW_JSON_EOF", "<<'", "WRITE_VIA_BASH_NOT_WRITE_EDIT", "NEVER the Write or Edit tool", "retryPrompt", "classify", "PINNED_OPUS", "difficulty", "agent definition", "stage: \"done\"", "even for wave size 1", "tasks.length > 4", "SPEC_PATH", "BASE_BRANCH", "\"worktreePath\", \"testEvidence\", \"deviations\"", "testEvidence: { type: \"string\" }"]);
 
-    // every return after the args check carries tasks, waves and minorFindings
     expect(read(F).split("\n").filter((l) => l.includes("stage: \"Implement\"") && !/tasks: .*waves.*minorFindings/.test(l))).toEqual([]);
   });
 
@@ -1222,9 +1085,7 @@ describe("build-task delivery scripts", () => {
 
     expectLacks(F, ["agent definition", "per your agent", "pipelineSummary", "SCRATCH_DIR", "if (SHIP)", "status: \"skipped\"", "stage: \"done\"", "classify", "PINNED_OPUS", "<<<BODY", "stage: \"Ship\"", "<<'EOF'", "WRITE_VIA_BASH_NOT_WRITE_EDIT", "NEVER the Write or Edit tool"]);
 
-    // word boundary: a plain "prText.body" would match prText.bodyPath
     expect(read(F)).not.toMatch(/prText\.body\b/);
-    // four role agents (pr-author, shipper, ci-monitor, ci-fixer), each dispatched through its agentType
     expect(countLines(F, "agentType: \"taskflow:")).toBe(4);
   });
 
@@ -1398,7 +1259,6 @@ describe("spec-task and plan-task documentation", () => {
 describe("review-task stage script", () => {
   const F = `${WORKFLOWS}/review-task-stages.workflow.js`;
   const REF = `${REVIEW_TASK}/workflows/review.md`;
-  /** The head of every prompt definition; each is followed by `${NO_NARRATION}`. */
   const PROMPTS = ["simplifyPrompt = () =>", "codeReviewPrompt = () =>", "ponytailPrompt = () =>", "chislePrompt = () =>", "coderabbitPrompt = () =>", "organizePrompt = (raw) =>", "specCheckPrompt = (batch, simplifyCommit) =>", "fixerPrompt = (findings) =>", "rereviewPrompt = (findings, pre) =>"];
 
   test("parses as an async function body; meta, args guards, MODELS aliases, the four phases and the jobs", () => {
@@ -1411,7 +1271,6 @@ describe("review-task stage script", () => {
       expect(followedBy(p, "`${NO_NARRATION}", F)).toBe(true);
     }
 
-    // the only plugin agentType is branch-reviewer: every taskflow:<name> in a workflow needs an agents/<name>.md
     expect([...new Set([...read(F).matchAll(/taskflow:([a-z-]+)/g)].map((m) => m[1]))]).toEqual(["branch-reviewer"]);
 
     expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "Date.now()", "Math.random()", "new Date()", "scriptPath", "git reset", "git stash"]);
@@ -1449,9 +1308,7 @@ describe("review-task stage script", () => {
     expect(fn).toBeGreaterThan(-1);
     expect(fn).toBeLessThan(org);
     expect(call).toBeGreaterThan(org);
-    // a dirty tree is reported with its paths first: the organize job may stop before it reads branch/head/tip
     expect(call).toBeGreaterThan(src.indexOf("if (!r.treeClean)", org));
-    // `git switch`: once in the header exception comment, twice in the fixer prompt, nowhere else
     expect(src.match(/git switch/g)).toHaveLength(3);
     expect(src.slice(0, src.indexOf("export const meta")).match(/git switch/g)).toHaveLength(1);
     expect(src.slice(src.indexOf("const fixerPrompt"), src.indexOf("const rereviewPrompt")).match(/git switch/g)).toHaveLength(2);
@@ -1472,9 +1329,7 @@ describe("review-task stage script", () => {
       "Final message: ONE JSON object and nothing else",
     ]);
 
-    // the completion-only rule sits in the simplify, ponytail, chisle and code-review prompts
     expect([...read(F).matchAll(/Skill execution completed/g)].length).toBeGreaterThanOrEqual(4);
-    // the job's call carries no schema: only codeReviewOpts builds its options
     expect(read(F)).not.toMatch(/codeReviewOpts[^\n]*schema/);
   });
 
@@ -1545,24 +1400,19 @@ describe("review-task stage script", () => {
 
     const B = "feature/x";
 
-    // on the branch (also with head != tip: the fixer's commits are not this function's concern)
     expect(organizeBranchError({ branch: B, head: "a1", tip: "a1" }, B)).toBe("");
     expect(organizeBranchError({ branch: B, head: "b2", tip: "a1" }, B)).toBe("");
-    // detached at exactly the tip: the one lossless state
     expect(organizeBranchError({ branch: "", head: "a1", tip: "a1" }, B)).toBe("");
 
-    // another branch
     const other = organizeBranchError({ branch: "other", head: "a1", tip: "a1" }, B);
 
     expect(other).toContain(B);
     expect(other).toContain("other");
 
-    // detached at another commit
     const away = organizeBranchError({ branch: "", head: "b2", tip: "a1" }, B);
 
     expect(away).toContain(B);
     expect(away).toContain("b2");
-    // a failed rev-parse yields empty strings, which never count as a match
     expect(organizeBranchError({ branch: "", head: "", tip: "" }, B)).not.toBe("");
     expect(organizeBranchError({ branch: "", head: "a1", tip: "" }, B)).not.toBe("");
   });
@@ -1582,11 +1432,9 @@ describe("review-task stage script", () => {
       simplifyOf: (s: Simplify) => Simplify;
     };
 
-    // copied into this realm, so toEqual compares plain objects
     const commitOf = (v: unknown) => ({ ...fns.commitOf(v) });
     const simplifyOf = (s: Simplify) => ({ ...fns.simplifyOf(s) });
 
-    // the two-character string "" and the word placeholder: both seen live from a fixer
     expect(commitOf("\"\"")).toEqual({ kind: "bad", commit: "" });
     expect(commitOf("placeholder")).toEqual({ kind: "bad", commit: "" });
 
@@ -1597,7 +1445,6 @@ describe("review-task stage script", () => {
     expect(commitOf("abc1234 subject")).toEqual({ kind: "ok", commit: "abc1234 subject" });
     expect(commitOf(" abc1234 Fix x \n")).toEqual({ kind: "ok", commit: "abc1234 Fix x" });
 
-    // 6 hex digits, uppercase hex, no subject
     for (const v of ["abc123 short", "ABC1234 upper", "abc1234"]) {
       expect(commitOf(v).kind).toBe("bad");
     }
@@ -1779,7 +1626,6 @@ describe("jev-api hints: CI (taskflow 3.5.9)", () => {
 
     expectLacks(F, ["base-broken", "confidence >= 0.6", "jevAsk", "jevHintMonitor", "jevHintFixer"]);
 
-    // the definition and the ci-monitor use, nothing else (the ci-fixer prompt carries no jev hint)
     expect(read(F).split("jevHint").length - 1).toBe(2);
     expect(countLines(F, "agentType: \"taskflow:")).toBe(4);
   });
@@ -1794,11 +1640,9 @@ describe("jev-api hints: CI (taskflow 3.5.9)", () => {
 
     const body = src.slice(start, end);
 
-    // pure: the slice dispatches nothing
     expect(body).not.toContain("agent(");
 
     const fns = runInNewContext(`${body}; ({ rerunSignal })`, {}) as { rerunSignal: (jobs: unknown, tried: unknown) => boolean };
-    // wrapped, so toBe compares booleans of this realm
     const signal = (jobs: unknown, tried: unknown): boolean => Boolean(fns.rerunSignal(jobs, tried));
     const job = (cause: unknown, causeProbability: unknown) => ({ name: "j", cause, causeProbability });
     const flaky = (p: unknown) => job("flaky-infra", p);
@@ -1858,12 +1702,9 @@ describe("jev-api hints: agents and ship usage doc (taskflow 3.5.9)", () => {
   });
 });
 
-/** The agent sources the LSP change is made in (the build copies them byte for byte into `plugin/agents`). */
 const LSP_AGENTS_DIR = "taskflow/assets/agents";
-/** The four graphmind tools every LSP agent's `tools` line lists after `"LSP"`. */
 const LSP_GRAPHMIND = "\"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"";
 
-/** The four code-reading agents that get LSP, each with its exact `tools` frontmatter line. */
 const LSP_AGENT_ROWS: Array<[string, string]> = [
   ["designer", `tools: ["Read", "Write", "Grep", "Glob", "ToolSearch", "LSP", ${LSP_GRAPHMIND}]`],
   ["design-reviewer", `tools: ["Read", "Grep", "Glob", "Bash", "ToolSearch", "LSP", ${LSP_GRAPHMIND}]`],
@@ -1871,9 +1712,7 @@ const LSP_AGENT_ROWS: Array<[string, string]> = [
   ["branch-reviewer", `tools: ["Read", "Grep", "Glob", "Bash", "Skill", "ToolSearch", "LSP", ${LSP_GRAPHMIND}]`],
 ];
 
-/** The static LSP hint paragraph, byte-identical in the four agent bodies. */
 const LSP_HINT = "When the LSP tool is available (`ToolSearch(query: \"select:LSP\")` returns its schema) and a language server covers the file, prefer it for go-to-definition, find-references and hover types over broad Grep; fall back to Grep/Read when it errors or returns nothing.";
-/** The no-narration paragraph (with the English final-message sentence) the hint must directly follow. */
 const LSP_NO_NARRATION = "No narrative text between tool calls — call tools silently and speak only in\nyour final message (the report or structured output).\nWrite that final message in English, whatever the language of the task or its inputs; commit messages are not covered.";
 
 describe("LSP for the four code-reading agents (taskflow 3.5.10)", () => {

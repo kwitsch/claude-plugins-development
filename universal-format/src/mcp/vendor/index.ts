@@ -1,6 +1,3 @@
-// Entry of the vendored bundle `plugin/mcp/vendor/index.mjs` (`bundles` in tsdown.config.ts): the one prettier of the
-// server and its three third-party plugins. Sources import it as `./vendor/index.js`; the build keeps that import external.
-
 export * as prettier from "prettier";
 
 /**

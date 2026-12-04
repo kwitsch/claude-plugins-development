@@ -1,7 +1,3 @@
-// The fake environment of taskflow's mod tests (register.test.ts): stubs answer every engine call of the mod (jev-api's
-// tool, the plain model, tool list, session, files, CLIs) and record what it did. Only `claude-code/testing` is imported:
-// `claude plugin test` runs the tests from a temp copy without `src/` or node_modules, so the few constants of `src/` the
-// tests need are copied as literals (tests/world-drift.test.ts keeps them in sync, vitest only).
 import { mock } from "claude-code/testing";
 import type { On, TestApi } from "claude-code/testing";
 
@@ -132,9 +128,7 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
   const jevCalls: Array<Record<string, unknown>> = [];
   const asked: Array<Record<string, unknown>> = [];
   const runs: Array<Array<string>> = [];
-  /** The `init` of every `process.run`, in call order (same index as `runs`). */
   const inits: Array<unknown> = [];
-  /** Every `fs.*` call as `<op> <path>`, in call order. */
   const fsCalls: Array<string> = [];
   const w = opts.world ?? {};
   const env: Record<string, string> = { PATH: "/usr/bin", HOME: "/home/u", ...w.env };
@@ -159,7 +153,6 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
     return opts.jev ?? { deny: "request: not installed" };
   });
 
-  // allow, not ask: a test's own $.tool.call passes tool.check first, and ask denies it (no user to ask)
   on("tool.check", () => ({ decision: "allow" }));
 
   on("model.complete", (_$, e) => {

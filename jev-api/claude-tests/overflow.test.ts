@@ -1,5 +1,3 @@
-// Mod tests for F21 of jev-api: the oversized-state handling (preflight bounds, the 400 oracle, the overflow modes, the
-// learned characters per token), run on src/hooks/register.ts under vitest and on the built plugin under `claude plugin test`.
 import { expect, mock, test } from "claude-code/testing";
 import { call, one, QUESTION, START, TOOL } from "./kit.js";
 import type { On, Result } from "./kit.js";
@@ -8,37 +6,22 @@ type Reply = { value: { status: number; ok: boolean; headers: Record<string, str
 
 type Fetched = { url: string; body: { model: string; state: string; questions: Record<string, Record<string, unknown>> } };
 
-/**
- * Whether two numbers agree to 6 digits (the portable stand-in for `toBeCloseTo(b, 6)`).
- *
- * @param a - The measured value.
- * @param b - The expected value.
- * @returns True when they differ by less than 5e-7.
- */
 const near = (a: number, b: number) => Math.abs(a - b) < 5e-7;
 
 const JEV = { JEV_URL: "https://jev.example/v1/systemone", TYPESAFE_API_KEY: "sk-test-key-123456" };
 
 const httpReply = (status: number, text: string): Reply => ({ value: { status, ok: status < 300, headers: {}, text } });
 
-/** A System One answer for one noul question; `tokens` is the usage the server reports. */
 const okReply = (tokens?: number): Reply => httpReply(200, JSON.stringify({ model: "d1-3b", answers: { q0: { type: "noul", noul: 0.9 } }, usage: tokens === undefined ? {} : { input_tokens: tokens, output_tokens: 0 } }));
 
-/** The server's rejection of a prompt over its context window, as measured live on 2026-11-14. */
 const tooBig = (tokens: number, nctx = 32_768): Reply => httpReply(400, JSON.stringify({ error: { code: 400, message: `request (${tokens} tokens) exceeds the available context size (${nctx} tokens), try increasing it`, type: "exceed_context_size_error", n_prompt_tokens: tokens, n_ctx: nctx } }));
 
-/** The `$.store` of a test: records every set and can be primed or made to fail. */
 type Store = { data: Map<string, unknown>; sets: Array<[string, unknown]>; gets: Array<string>; failGet: boolean; failSet: boolean; late?: Promise<unknown> };
 
-/**
- * Stubs every `$` op the module uses: env (explicit), the clock, tool registration, `http.fetch` (answers come from
- * `replies`, in order, the last one repeating), `store.*` and `session.start`.
- */
 function setup(on: On, opts: { env?: Record<string, string>; replies?: Array<Reply>; store?: Record<string, unknown> } = {}) {
   const fetched: Array<Fetched> = [];
   const specs: Array<Record<string, unknown>> = [];
   const store: Store = { data: new Map(Object.entries(opts.store ?? {})), sets: [], gets: [], failGet: false, failSet: false };
-  // The env is read at call time (a test switches a variable between calls); `mock.env` takes a copy under `claude plugin test`.
   const env = opts.env ?? JEV;
 
   on("env.get", (_$, e) => ({ value: Object.hasOwn(env, String(e.name)) ? env[String(e.name)] : undefined }));
@@ -92,8 +75,6 @@ function setup(on: On, opts: { env?: Record<string, string>; replies?: Array<Rep
   return { fetched, specs, store, clock };
 }
 
-// --- Phase 2: the overflow input and option -------------------------------------------------------------------------
-
 test("the request input schema offers the overflow modes and does not require them", async ($, on) => {
   const { specs } = setup(on);
 
@@ -130,12 +111,8 @@ test("a request accepts each valid overflow value and answers normally for a sma
   expect(fetched.length).toBe(3);
 });
 
-// --- Phase 3: what ask() learns and reports ----------------------------------------------------------------------------
-
-/** The characters of the prompt the module counts: the state plus the questions JSON of the request body. */
 const promptChars = (f: Fetched) => f.body.state.length + JSON.stringify(f.body.questions).length;
 
-/** The next learned density after one sample: 80 % old, 20 % new, the sample clamped to 1..8. */
 const smoothed = (old: number, sample: number) => 0.8 * old + 0.2 * Math.min(8, Math.max(1, sample));
 
 const SMALL = { state: "a".repeat(20_000), timeout: 30 };
@@ -155,7 +132,6 @@ test("a successful answer teaches the density, and a large move is stored as { v
 });
 
 test("a move of 10 % or less is not stored", async ($, on) => {
-  // 20066 chars / 4974 tokens = 4.03: 3.0 -> 3.21 (+6.9 %): stays in memory only.
   const { store } = setup(on, { replies: [okReply(5000)] });
 
   await call($, "noul", SMALL);
@@ -164,7 +140,6 @@ test("a move of 10 % or less is not stored", async ($, on) => {
 });
 
 test("a move just over 10 % is stored", async ($, on) => {
-  // Sample 4.7 moves 3.0 to 3.34 (+11.3 %).
   const { store, fetched } = setup(on, { replies: [okReply(4300)] });
 
   await call($, "noul", SMALL);
@@ -248,7 +223,6 @@ test("a store read that outlasts the wait is never overwritten by a density lear
 
   expect(store.sets.length).toBe(0);
 
-  // the late answer replaces the one-sample density: the next sample is folded into the stored 500
   release({ v: 2, n: 500 });
 
   await call($, "noul", SMALL);
@@ -272,7 +246,6 @@ test("a store read that fails is never overwritten by a density learned from one
 });
 
 test("a failed store read is read again by the next call, which then stores a large move", async ($, on) => {
-  // sample 20066 / 1974 is about 10, clamped to 8: the stored 3.0 (10 samples) moves to 4.0
   const { store } = setup(on, { replies: [okReply(2000)], store: { density: { v: 3, n: 10 } } });
 
   store.failGet = true;
@@ -377,7 +350,6 @@ test("a call with no System One access (Haiku) never touches the store", async (
   expect(store.sets.length).toBe(0);
 });
 
-/** The state characters the translated error allows: the limit minus overhead and margin, scaled, minus the questions, in hundreds. */
 const allowedState = (f: Fetched, tokens: number, limit: number) => {
   const prompt = Math.floor((limit - 26 - 64) * (promptChars(f) / (tokens - 26)));
 
@@ -391,7 +363,6 @@ test("the server's context rejection becomes a clear refusal with the numbers an
 
   const r = await call($, "noul", BIG);
 
-  // The 30 s timeout allows fewer tokens than the limit, so the aim is sized to the timeout.
   const aim = allowedState(fetched[0], 40_025, Math.min(budgetTokens(30), 32_767));
 
   expect(r.deny).toBe(`request: state too large for System One: the request has 40025 tokens, the limit is 32767; shorten the state to about ${aim} characters`);
@@ -439,9 +410,6 @@ test("a learned context window does not outlive a model switch", async ($, on) =
   expect(fetched.map((f) => f.body.model)).toEqual(["small-ctx", "big-ctx"]);
 });
 
-// --- Phase 4: the preflight and the overflow modes ---------------------------------------------------------------------
-
-/** The tokens a timeout in seconds allows: the positive root of 1.3 * (0.7 t + 1.8e-5 t^2) = ms, as the plugin computes it. */
 const budgetTokens = (seconds: number) => {
   const a = 0.7 * 1.3;
   const b = 1.8e-5 * 1.3;
@@ -449,10 +417,8 @@ const budgetTokens = (seconds: number) => {
   return Math.floor((-a + Math.sqrt(a * a + 4 * b * seconds * 1000)) / (2 * b));
 };
 
-/** The characters of the one noul question in the request body (`{"q0":{...}}`). */
 const NOUL_QUESTION_CHARS = JSON.stringify({ q0: QUESTION["noul"] }).length;
 
-/** The longest state whose optimistic estimate (state + question) still fits `tokens` at `density` characters per token. */
 const edgeState = (tokens: number, density: number) => (tokens - 26) * density - NOUL_QUESTION_CHARS;
 
 for (const seconds of [4, 20, 30]) {
@@ -495,7 +461,6 @@ test("a timeout below the smallest budget never refuses a small state (the call 
 });
 
 test("below the smallest budget a state at the 1000-token floor is sent and one character more is refused", async ($, on) => {
-  // At 0.05 s the time budget alone is about 55 tokens: only the floor lets this state through.
   const edge = Math.floor(edgeState(1000, 6));
   const { fetched } = setup(on);
 
@@ -509,7 +474,6 @@ test("below the smallest budget a state at the 1000-token floor is sent and one 
 });
 
 test("the questions count towards the preflight", async ($, on) => {
-  // 100 options of 100 characters add about 11 KB to the prompt: a state that fits alone no longer does.
   const criteria = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`option-${i}`, "d".repeat(100)]));
   const state = "a".repeat(Math.floor(edgeState(budgetTokens(4), 6)) - 100);
   const { fetched } = setup(on);
@@ -525,7 +489,6 @@ test("the questions count towards the preflight", async ($, on) => {
 });
 
 test("a learned dense density does not tighten the edge below the default's optimistic 6", async ($, on) => {
-  // Live: emoji and hex calls lowered the stored density, then a 70000-character prose state (12692 real tokens) was refused at 20 s.
   const { fetched } = setup(on, { store: { density: { v: 1, n: 9 } } });
 
   expect((await call($, "noul", { state: "a".repeat(70_000), timeout: 20, overflow: "error" })).deny).toBeUndefined();
@@ -560,12 +523,10 @@ test("a learned sparse density widens the edge up to 8 characters per token", as
 test("the context window the server reported replaces 32768 in the next preflight", async ($, on) => {
   const { fetched } = setup(on, { replies: [tooBig(5000, 4096), okReply()] });
 
-  // 14922 prompt characters over 5000 - 26 tokens is exactly 3.0 per token: the refusal leaves the learned density where it was.
   const first = await call($, "noul", { state: "a".repeat(14_922 - NOUL_QUESTION_CHARS), timeout: 30, overflow: "error" });
 
   expect(first.deny).toContain("the limit is 4095;");
 
-  // 4095 tokens at the optimistic 6 characters per token is the edge now; the time budget at 30 s (21 k) no longer decides.
   const edge = Math.floor(edgeState(4095, 6));
 
   const inside = await call($, "noul", { state: "a".repeat(edge), timeout: 30, overflow: "error" });
@@ -606,7 +567,6 @@ test("the overflow option is used when the call names none, and the call's own v
   expect(fetched.length).toBe(1);
 });
 
-// Another type than a string never reaches the mod: the engine checks an option against userConfig (tests/direct.test.ts holds those rows).
 for (const bad of ["fail"]) {
   test(`an invalid overflow option ${JSON.stringify(bad)} counts as haiku`, { options: { overflow: bad } }, async ($, on) => {
     const t = setup(on);
@@ -663,7 +623,6 @@ test("haiku mode passes Haiku's own failure on", async ($, on) => {
   expect(r.deny).toBe("request: fallback: overloaded");
 });
 
-/** The cut a state of `total` characters gets when `keep` of them stay: 60 % head, 40 % tail and the marker between. */
 const cut = (state: string, keep: number) => {
   const head = Math.round(keep * 0.6);
 
@@ -679,7 +638,6 @@ test("truncate mode cuts the middle of an oversized state to what the time budge
   expect(r.deny).toBeUndefined();
   expect(fetched.length).toBe(1);
 
-  // The characters kept: the budget minus overhead and margin at the learned 3.0 per token, minus the question.
   const keep = Math.floor((budgetTokens(20) - 26 - 64) * 3) - NOUL_QUESTION_CHARS;
 
   expect(fetched[0].body.state).toBe(cut(state, keep));
@@ -703,7 +661,6 @@ test("truncate mode sends a state that fits unchanged", async ($, on) => {
 });
 
 test("truncate mode never leaves half of a surrogate pair at a cut", async ($, on) => {
-  // A leading character shifts the pairs by one unit: whatever the cut offsets, one of the two states is cut inside a pair.
   const pairs = "\u{1F600}".repeat(60_000);
   const { fetched } = setup(on);
 
@@ -720,7 +677,6 @@ test("truncate mode never leaves half of a surrogate pair at a cut", async ($, o
 });
 
 test("truncate mode with a state that cannot keep a character refuses and sends nothing", async ($, on) => {
-  // 1 s time budget of about 1069 tokens: the 255 long options leave no room for any state at all.
   const criteria = Object.fromEntries(Array.from({ length: 255 }, (_, i) => [`option-${i}`, "d".repeat(200)]));
   const { fetched } = setup(on, { replies: [okReply()] });
 
@@ -745,7 +701,6 @@ test("after the server's refusal truncate retries once with the exact cut and an
 });
 
 test("after a refusal the cut also respects the timeout, sized with the exact density the refusal gave", async ($, on) => {
-  // 80066 prompt characters over 47000 - 26 tokens: 1.70 characters per token, far denser than the learned 3.0.
   const state = "a".repeat(80_000);
   const { fetched } = setup(on, { replies: [tooBig(47_000), okReply()] });
 
@@ -822,7 +777,6 @@ for (const [name, text] of [["another error type", JSON.stringify({ error: { cod
 }
 
 test("a cut sent after the preflight said no, then refused, is cut once more at the exact density and answers", async ($, on) => {
-  // 150000 dense characters: the preflight rejects (no first request), the first cut at the learned density is refused, the second cut fits.
   const { fetched } = setup(on, { replies: [tooBig(46_000), okReply()] });
 
   const r = await call($, "noul", { state: "x".repeat(150_000), timeout: 20, overflow: "truncate" });

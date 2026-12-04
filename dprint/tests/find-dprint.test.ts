@@ -1,5 +1,3 @@
-// Tests for src/skills/dprint/find-dprint.ts: a failed npx probe is cached for NPX_RETRY_MS, and a wall
-// clock stepped back must not keep it cached. Date.now is mocked; the npx stub counts its runs in a file.
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -59,14 +57,12 @@ test("a failed npx probe is cached for NPX_RETRY_MS, and a wall clock stepped ba
 
   assert.equal(probes(), 1);
 
-  // the wall clock steps back an hour: the failure is in the future, so it must not count as fresh
   clock.mockReturnValue(T0 - 3_600_000);
 
   assert.equal(await findDprint(), null);
 
   assert.equal(probes(), 2);
 
-  // 31 s later the cached failure of the new stamp has expired, so it probes again
   clock.mockReturnValue(T0 - 3_600_000 + RETRY_MS + 1000);
 
   assert.equal(await findDprint(), null);

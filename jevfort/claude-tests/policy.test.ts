@@ -1,14 +1,9 @@
-// The policy rules of jevfort (the effort estimate, the next-action question), through
-// src/hooks/register.ts: step 0 runs as Claude Code runs it, its debug effort line and the questions Jev gets are read back.
 import { expect, test } from "claude-code/testing";
 import { byId, claudeBeneath, CWD, drain, effortOf, mech, scored, sessionStubs, setup, START, step, user } from "./kit.js";
 
-/** The messages of every estimate: step 0 asks nothing without a user message. */
 const PROMPT = [user("add a retry to the HTTP client")];
-/** The criteria of a question as a map from option to description (empty when it has none). */
 const criteriaOf = (q: { criteria?: unknown } | undefined): Record<string, string> => (q?.criteria ?? {}) as Record<string, string>;
 
-// Step 0 cannot reach the "fallback" source: a NaN score fails the request's answer check (jev unavailable), which keeps the session effort.
 test("without a usable score the session effort stays, unclamped", async ($, on) => {
   setup(on, { messages: PROMPT, jev: byId({ effort: scored(Number.NaN), mechanical: mech(0.1) }) });
 
@@ -16,7 +11,6 @@ test("without a usable score the session effort stays, unclamped", async ($, on)
 
   expect((await run($)).effort).toBe("unchanged");
 
-  // Above maxEffort (xhigh): the session effort is kept, not clamped.
   expect((await run($, { effort: "max" })).effort).toBe("unchanged");
 });
 
@@ -126,7 +120,6 @@ test("the same score gives every model the same level", async ($, on) => {
   const run = effortOf(on);
 
   for (const model of ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5"]) {
-    // A new session clears the first-turn hold, so Haiku/Fable estimate again.
     await $.session.start(START);
 
     score = 1.6;
@@ -152,9 +145,6 @@ test("Jev's estimate stays within a raised minEffort", { options: { minEffort: "
 
   expect(await effortOf(on)($, { model: "claude-fable-5" })).toEqual({ effort: "medium", source: "jev" });
 });
-
-// The estimate tool's input check ("keeps a valid call and names the first invalid field") is gone with the tool: step 0's
-// bounds come from the plugin options and the engine's step, which no model input can make invalid.
 
 test("a turn's next-action question has string instructions and one string criterion per option", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   const { sent } = setup(on, { messages: [user("what does src/app.ts export?")], files: [`${CWD}/src/app.ts`], jev: () => undefined });

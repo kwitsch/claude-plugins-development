@@ -1,11 +1,3 @@
-/**
- * TypeSafe System One question and answer shapes, answer readers and the name of the jev-api tool jevfort needs. All
- * questions of one decision go to jev-api's `request` tool in one call (one System One request). Pure: the call itself
- * (`askJev`) lives in `register.ts`, the only module that may use the engine API.
- *
- * @packageDocumentation
- */
-
 /** The first pause after a timeout of Jev, in ms; it doubles with every further timeout up to {@link MAX_PAUSE_MS}. */
 export const PAUSE_MS = 30_000;
 
@@ -71,12 +63,6 @@ export function missingJevTools(names: ReadonlyArray<string>): Array<string> {
   return JEV_TOOLS.filter((t) => !names.includes(t));
 }
 
-/**
- * Whether a number is finite.
- *
- * @param v - Any value.
- * @returns True for a finite number.
- */
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 /**

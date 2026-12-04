@@ -1,16 +1,3 @@
-/**
- * Claude Code function-hooks module of statusbar: every hook and every `$` use. It keeps the line of the user's
- * `statusline-command.sh` current: `refresh` recomputes it at `session.start`, every `turn.complete`, every
- * `session.measure` and every 10 s, and the StatusLine render hook hands it to the site in place of the status line
- * command's output.
- *
- * @remarks
- * EARLY ACCESS API. No engine type import: the used `$` members and events are typed structurally below. The pure
- * formatter and git lookup live in `line.ts`, inlined into `plugin/hooks/register.js` by the build. The render hook
- * makes no `$` call; `$.fs` is handed to `gitBranch` as closures (the engine rejects a bare `$.<noun>` value).
- *
- * @packageDocumentation
- */
 import { gitBranch, statusLine } from "./line.js";
 import type { GitFs } from "./line.js";
 
@@ -83,16 +70,11 @@ type On = {
   (event: "ui.render", matcher: { component: "StatusLine" }, hook: ($: Engine, e: RenderEvent, next: (e: RenderEvent) => unknown) => unknown): void;
 };
 
-/** The line last handed to the StatusLine site; undefined until the first successful refresh. */
 let shown: string | undefined;
-/** This session's 10 s refresh timer. */
 let timer: { cancel(): void } | undefined;
-/** A refresh is running; an overlapping trigger returns at once (`$.clock.every` does not wait for its callback). */
 let busy = false;
-/** Counts session resets; a refresh that began before a reset commits nothing. */
 let generation = 0;
 
-/** Forgets the session's state at `session.start` and `session.end`: stops the timer, drops the line and any running refresh. */
 function reset(): void {
   generation++;
 
@@ -105,12 +87,6 @@ function reset(): void {
   busy = false;
 }
 
-/**
- * Recomputes the line from the cwd, the git HEAD and the usage, and redraws the StatusLine site when it changed.
- * Never throws: a failure keeps the last line and the next trigger retries.
- *
- * @param $ - Engine interface.
- */
 async function refresh($: Engine): Promise<void> {
   if (busy) {
     return;
@@ -136,7 +112,6 @@ async function refresh($: Engine): Promise<void> {
       $.ui.invalidate("ui.render");
     }
   } catch {
-    // keep the last line; the next trigger retries
   } finally {
     if (gen === generation) {
       busy = false;
@@ -144,15 +119,6 @@ async function refresh($: Engine): Promise<void> {
   }
 }
 
-/**
- * The `turn.complete` and `session.measure` hook: redraws after the chain ran. `refresh` is the catch for every `$`
- * call after `next`: it never throws.
- *
- * @param $ - Engine interface.
- * @param e - The event.
- * @param next - Continues the hook chain.
- * @returns The chain's result.
- */
 const redraw: Hook<unknown, unknown> = async ($, e, next) => {
   const r = await next(e);
 
@@ -175,7 +141,6 @@ export const register = (on: On): void => {
     try {
       timer = $.clock.every(10_000, () => void refresh($));
     } catch {
-      // the hook never throws after next; the next trigger redraws
     }
 
     await refresh($);

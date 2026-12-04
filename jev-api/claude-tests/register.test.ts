@@ -1,7 +1,3 @@
-// Mod tests of jev-api's src/hooks/register.ts: the System One tool request (noul, choice and score questions). One set:
-// it runs under vitest on src/ (`pnpm test`) and under `claude plugin test` on the built plugin (`pnpm test:plugin`),
-// with identical names. Hooks driven directly with a hand-made `$` (abandoned calls, registration back-off, redaction) are
-// in tests/direct.test.ts.
 import { expect, mock, test } from "claude-code/testing";
 import { call, one, QUESTION, START, TOOL } from "./kit.js";
 import type { On, Runner } from "./kit.js";
@@ -10,42 +6,26 @@ type Reply = { value: { status: number; ok: boolean; headers: Record<string, str
 
 type Fetched = { url: string; method: string; headers: Record<string, string>; body: { model: string; state: string; questions: Record<string, Record<string, unknown>> } };
 
-// The API's answer object per type (shapes as the live server answers: score is the expected level, legend and probabilities are keyed by level index).
 const ANSWERS: Record<string, unknown> = {
   noul: { type: "noul", noul: 0.9 },
   choice: { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.8, question: 0.2 } },
   score: { type: "score", score: 1.6, confidence: 0.4, legend: { 0: "negative", 1: "neutral", 2: "positive" }, probabilities: { 0: 0.04, 1: 0.31, 2: 0.65 } },
 };
 
-// A stubbed http.fetch answer with this status and body.
 const httpReply = (status: number, text: string) => (): Reply => ({ value: { status, ok: status < 300, headers: {}, text } });
 
 const answerReply = (type: string): Reply => httpReply(200, JSON.stringify({ model: "jev-1", answers: { q0: ANSWERS[type] }, usage: {} }))();
 
-/**
- * The tool result of a request: its answers as a JSON array in question order.
- *
- * @param answers - The answers, in question order.
- * @returns The `{ result }` the hook answers with.
- */
 const result = (...answers: Array<unknown>) => ({ result: JSON.stringify(answers) });
 
-/** What `setup` stubs. */
 type Setup = {
-  /** The env variables; unlisted names are unset. */
   env: Record<string, string>;
-  /** Answers `http.fetch` for the question type of the request (default: the type's answer). */
   reply?: (type: string) => Reply;
-  /** The full tool name a registration answers with (default: `mcp__jev-api__<name>`). */
   toolName?: (name: string) => string;
-  /** Answers `env.get` itself instead of the fixed `env` (the engine takes one hook per event, so the test cannot add a second). */
   envGet?: () => unknown;
-  /** Leaves `clock.*` to the test (the engine takes one hook per event, so the test cannot add a second). */
   noClock?: boolean;
 };
 
-// Stubs every `$` op the module uses. `env` is explicit (unlisted names are unset); `reply` answers http.fetch. The engine
-// takes one hook per event for a test, so a test that needs its own `env.get`, `clock.*` or `tool.register` says so here.
 function setup(on: On, opts: Setup) {
   const specs: Array<Record<string, unknown>> = [];
   const fetched: Array<Fetched> = [];
@@ -73,22 +53,13 @@ function setup(on: On, opts: Setup) {
     return (opts.reply ?? answerReply)(String(body.questions.q0?.type));
   });
 
-  // The engine refuses a session.start answer without { cwd }.
   on("session.start", async (_$, e) => ({ cwd: e.cwd }));
 
   return { specs, fetched, clock: clock as NonNullable<typeof clock> };
 }
 
-// The request goes through the bundled MCP server: `$.mcp.connect` and `$.mcp.call` are stubs (no live server).
-/** The transport server's name, as `$.mcp.connect` answers it. */
 const SERVER = "plugin:jev-api:http";
 
-/**
- * Stubs the transport server: connected, and answering every `request` with System One's noul answer.
- *
- * @param on - The test's `on`.
- * @returns The tools of the server that were called.
- */
 function transport(on: On) {
   const outcome = { kind: "ok", status: 200, text: JSON.stringify({ answers: { q0: ANSWERS.noul }, usage: {} }) };
   const called: Array<string> = [];
@@ -121,7 +92,6 @@ test("the model is kept off the transport server's tools; other tools keep Claud
 
   transport(on);
 
-  // allow, not ask: a test's own $.tool.check passes this hook last, and ask denies it (no user to ask)
   on("tool.check", () => ({ decision: "allow" }));
 
   await $.session.start(START);
@@ -136,13 +106,10 @@ test("the model is kept off the transport server's tools; other tools keep Claud
   expect(other.decision).toBe("allow");
 });
 
-// Errors are a `deny`: the model reads it as an error result (core drops a hook's own isError).
-// Without any env var (blank counts as unset) Haiku, through `$.model.complete`, answers instead of System One.
 type Completion = { value: { isAnswered: true; text: string; usage: Record<string, number> } } | { value: { isAnswered: false; reason: string } };
 
 const said = (text: string): Completion => ({ value: { isAnswered: true, text, usage: { input_tokens: 1, output_tokens: 1 } } });
 
-/** Stubs model.complete with `reply`, recording each request. */
 function haiku(on: On, reply: () => Completion) {
   const asked: Array<Record<string, unknown>> = [];
 
@@ -158,11 +125,9 @@ function haiku(on: On, reply: () => Completion) {
 const HAIKU_ANSWERS: Record<string, unknown> = {
   noul: { type: "noul", noul: 0.9 },
   choice: { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.8, question: 0.2 } },
-  // Haiku's own `score` is ignored: the score is derived from the probabilities (here 0.2 + 2 * 0.7 = 1.6).
   score: { type: "score", score: 3, confidence: 0.4, probabilities: { 0: 0.1, 1: 0.2, 2: 0.7 } },
 };
 
-// What the tool returns for those answers: noul stretched away from 0.5 (logit x 2.5: 0.9 -> 0.9959), score derived.
 const CALIBRATED: Record<string, unknown> = {
   noul: { type: "noul", noul: 0.9959 },
   choice: HAIKU_ANSWERS["choice"],
@@ -171,44 +136,16 @@ const CALIBRATED: Record<string, unknown> = {
 
 const SYSTEMONE = "https://api.typesafe.ai/v1/systemone";
 
-// An invalid set URL is an error naming the variable and sends nothing.
 const URL_RULE: Record<string, string> = { JEV_URL: "an http(s) URL", TYPESAFE_BASE_URL: "an http(s) URL without query or fragment" };
-// Several questions in one request, keyed q0, q1, ... by index; the answers come back as an array in question order.
-/** The default questions of a several-question request: one valid question per type. */
 const QUESTIONS = (["noul", "choice", "score"] as const).map((type) => QUESTION[type]);
-/**
- * Calls request with the default questions.
- *
- * @param $ - The test's engine.
- * @param input - Call fields merged over the default input (a `questions` array replaces the default questions).
- * @returns The tool result.
- */
 const many = ($: Runner, input: Record<string, unknown> = {}) => call($, "noul", { questions: QUESTIONS, ...input });
-/**
- * A stubbed 200 http.fetch answer carrying these answers.
- *
- * @param answers - The answers by question key (`q0`, `q1`, ...).
- * @returns The reply function for `setup`.
- */
 const answersReply = (answers: Record<string, unknown>) => httpReply(200, JSON.stringify({ model: "jev-1", answers, usage: {} }));
 
-// Case 1: the tool is always registered, whatever the env.
-// Case 12: the timeout is the call's `timeout` in seconds, else the `timeout` option, else 20 s; invalid values fall through.
-/**
- * Calls a tool against a request that never answers and checks that the call times out after exactly `ms`.
- *
- * @param $ - The test's engine.
- * @param on - The test's hook registrar.
- * @param ms - The expected timeout in milliseconds.
- * @param input - Input fields merged over the tool's default input.
- * @param type - The question type.
- */
 async function timesOutAfter($: Runner, on: On, ms: number, input: Record<string, unknown> = {}, type = "noul") {
   const { clock, fetched } = setup(on, { env: { TYPESAFE_API_KEY: "k" }, reply: () => new Promise<never>(() => {}) });
   let settled = false;
   const pending = call($, type, input).finally(() => (settled = true));
 
-  // The module loads by dynamic import (file I/O), which one settle does not wait for: flush until the request is out.
   while (fetched.length === 0) {
     await clock.advance(0);
   }
@@ -305,7 +242,6 @@ test("Haiku's noul is stretched away from 0.5 and its score is the mean of its n
 
   expect(Number((await ask("noul", { type: "noul", noul: 0.8 }))["noul"]) > 0.95).toBe(true);
 
-  // Probabilities that sum to 2 are normalized: mean (0.5 + 2 * 1) / 2 = 1.25; Haiku's own score of 4 is ignored.
   expect(await ask("score", { type: "score", score: 4, confidence: 0.5, probabilities: { 0: 0.5, 1: 0.5, 2: 1 } })).toMatchObject({ score: 1.25, probabilities: { 0: 0.25, 1: 0.25, 2: 0.5 } });
 });
 
@@ -375,7 +311,6 @@ test("a tool call before session.start registers the tool once", async ($, on) =
   expect(specs.map((s) => s.name)).toEqual(["request"]);
 });
 
-// Case 10: invalid input, exact messages, no request.
 test("invalid input is rejected without a request", async ($, on) => {
   const { fetched } = setup(on, { env: { JEV_URL: "https://jev.example/v1/systemone" } });
   const bad = (type: string, input: Record<string, unknown>, message: string) => call($, type, input).then((r) => expect(r).toEqual({ deny: `request: ${message}` }));
@@ -419,13 +354,11 @@ test("invalid input is rejected without a request", async ($, on) => {
   expect(fetched.length).toBe(0);
 });
 
-// Case 14: other tools pass through to the next hook untouched.
 test("a call to another tool reaches the next hook unchanged", async ($, on) => {
   setup(on, { env: {} });
 
   on("tool.call", async (_$, e) => ({ result: e }));
 
-  // the engine adds a tool_use_id to a call's input: the rest must arrive unchanged
   const r = (await $.tool.call({ tool: "Read", file_path: "/x" })) as { result: Record<string, unknown> };
 
   const { tool_use_id: _id, ...rest } = r.result;
@@ -433,7 +366,6 @@ test("a call to another tool reaches the next hook unchanged", async ($, on) => 
   expect(rest).toEqual({ tool: "Read", file_path: "/x" });
 });
 
-// Case 4: any one of the three variables opens the gate.
 for (const env of [{ TYPESAFE_API_KEY: "k" }, { TYPESAFE_BASE_URL: "https://proxy.example" }, { JEV_URL: "https://jev.example/x" }] as Array<Record<string, string>>) {
   test(`noul sends one request with only ${Object.keys(env)[0]} set`, async ($, on) => {
     const { fetched } = setup(on, { env });
@@ -444,7 +376,6 @@ for (const env of [{ TYPESAFE_API_KEY: "k" }, { TYPESAFE_BASE_URL: "https://prox
   });
 }
 
-// Case 5
 test("noul posts to the default endpoint with the bearer key", async ($, on) => {
   const { fetched } = setup(on, { env: { TYPESAFE_API_KEY: "test-key" } });
 
@@ -462,7 +393,6 @@ test("noul posts to the default endpoint with the bearer key", async ($, on) => 
   expect(res).toEqual(result({ type: "noul", noul: 0.9 }));
 });
 
-// The key never goes out over plain http: same request, no Authorization header.
 test("an http JEV_URL gets the request without the bearer key", async ($, on) => {
   const { fetched } = setup(on, { env: { TYPESAFE_API_KEY: "test-key", JEV_URL: "http://jev.test/v1/systemone" } });
 
@@ -471,7 +401,6 @@ test("an http JEV_URL gets the request without the bearer key", async ($, on) =>
   expect(fetched.map((f) => f.headers)).toEqual([{ "Content-Type": "application/json" }]);
 });
 
-// tool.call follows the name the engine gave each registration, not only the default prefix.
 test("tool.call answers the tool names the engine returned", async ($, on) => {
   const { fetched } = setup(on, { env: { JEV_URL: "https://jev.test/v1/systemone" }, toolName: (n) => `mcp__other__${n}` });
 
@@ -484,7 +413,6 @@ test("tool.call answers the tool names the engine returned", async ($, on) => {
   expect(fetched.map((f) => [f.url, f.body.questions.q0.type])).toEqual(["noul", "choice", "score"].map((type) => ["https://jev.test/v1/systemone", type]));
 });
 
-// Only an mcp__<plugin>__request answer is followed: anything else must not make the hook claim (or crash on) another tool.
 for (
   const [label, name, owned] of [
     ["lacks the mcp__ prefix", "x__request", false],
@@ -505,7 +433,6 @@ for (
   });
 }
 
-// A failed registration is logged.
 test("a failing tool.register is logged", async ($, on) => {
   const logs: Array<string> = [];
 
@@ -519,12 +446,10 @@ test("a failing tool.register is logged", async ($, on) => {
 
   await $.session.start(START);
 
-  // The engine itself starts the line with the plugin's name.
   expect(logs.length).toBe(1);
   expect(logs[0]).toMatch(/^registering request failed: /);
 });
 
-// Case 6
 for (const type of ["choice", "score"]) {
   test(`a ${type} question sends its criteria and returns the answer object`, async ($, on) => {
     const { fetched } = setup(on, { env: { TYPESAFE_API_KEY: "k" } });
@@ -537,7 +462,6 @@ for (const type of ["choice", "score"]) {
   });
 }
 
-// Case 7: endpoint precedence and validation.
 test("JEV_URL wins over TYPESAFE_BASE_URL", async ($, on) => {
   const { fetched } = setup(on, { env: { JEV_URL: " https://jev.example/route ", TYPESAFE_BASE_URL: "https://proxy.example" } });
 
@@ -581,7 +505,6 @@ test("a 2xx non-JSON body is reported as invalid JSON", async ($, on) => {
   expect(await call($, "noul")).toEqual({ deny: "request: HTTP 200 response was not valid JSON" });
 });
 
-// Case 8
 test("TYPESAFE_DEFAULT_MODEL overrides the model", async ($, on) => {
   const { fetched } = setup(on, { env: { TYPESAFE_API_KEY: "k", TYPESAFE_DEFAULT_MODEL: " jev-test " } });
 
@@ -590,7 +513,6 @@ test("TYPESAFE_DEFAULT_MODEL overrides the model", async ($, on) => {
   expect(fetched[0]?.body.model).toBe("jev-test");
 });
 
-// Case 9
 test("no TYPESAFE_API_KEY means no Authorization header", async ($, on) => {
   const { fetched } = setup(on, { env: { JEV_URL: "https://jev.example/x" } });
 
@@ -599,7 +521,6 @@ test("no TYPESAFE_API_KEY means no Authorization header", async ($, on) => {
   expect(fetched[0]?.headers).toEqual({ "Content-Type": "application/json" });
 });
 
-// Case 11: HTTP errors with the API's detail.
 test("HTTP 400 returns the detail string", async ($, on) => {
   setup(on, { env: { TYPESAFE_API_KEY: "k" }, reply: httpReply(400, JSON.stringify({ detail: "bad" })) });
 
@@ -614,7 +535,6 @@ test("HTTP 422 returns the stringified detail array", async ($, on) => {
   expect(await call($, "noul")).toEqual({ deny: `request: HTTP 422: ${JSON.stringify(detail)}` });
 });
 
-// The live System One server answers errors as { error: { code, message, type } }.
 test("HTTP 400 returns the message of an error object", async ($, on) => {
   const error = { code: 400, message: "model 'no-such-model' not found", type: "invalid_request_error" };
 
@@ -629,7 +549,6 @@ test("HTTP 500 with a non-JSON body returns only the status", async ($, on) => {
   expect(await call($, "noul")).toEqual({ deny: "request: HTTP 500" });
 });
 
-// The engine's fetch errors quote the URL, which may carry a private host or token: the result names the variable instead.
 for (
   const [name, value, quoted, shown] of [
     ["JEV_URL", "https://jev.example/x?token=secret", "https://jev.example/x?token=secret", "<JEV_URL>"],
@@ -640,7 +559,6 @@ for (
   test(`a failed request does not quote ${name}=${value}`, async ($, on) => {
     setup(on, { env: { [name]: value }, reply: () => ({ deny: `$.http.fetch(${quoted}) failed: ECONNREFUSED` }) });
 
-    // the engine puts its own prefix before a refused fetch's text
     expect(await call($, "noul")).toEqual({ deny: `request: jev-api: $.http.fetch: $.http.fetch(${shown}) failed: ECONNREFUSED` });
   });
 }
@@ -671,14 +589,12 @@ for (const timeout of ["5", 0, -2, true, null]) {
   });
 }
 
-// A string never reaches the mod: the engine checks an option against userConfig (tests/direct.test.ts holds that row).
 for (const timeout of [0, -1]) {
   test(`an invalid timeout option ${JSON.stringify(timeout)} falls back to 20 s`, { options: { timeout } }, async ($, on) => {
     await timesOutAfter($, on, 20_000);
   });
 }
 
-// Above 30 s (the engine's own fetch cap) a timeout counts as 30 s: in ms past 2^31-1 a setTimeout would fire at once.
 test("a call's timeout above 30 s counts as 30 s", async ($, on) => {
   await timesOutAfter($, on, 30_000, { timeout: 3_600_000 });
 });
@@ -690,7 +606,6 @@ test("a timeout option above 30 s counts as 30 s", { options: { timeout: 9_999_9
 test("a settled request cancels its timeout timer", async ($, on) => {
   const signals: Array<AbortSignal> = [];
 
-  // The test's own clock: a wait only ends when its dispatch is cancelled; its signal is what `cancel()` aborts.
   on("clock.after", (_$, _e, next) => {
     signals.push(next.signal);
 
@@ -705,12 +620,10 @@ test("a settled request cancels its timeout timer", async ($, on) => {
 
   expect(await call($, "noul")).toEqual(result(ANSWERS.noul));
 
-  // the lazy registration waits behind a timer of its own: every timer, that one too, is cancelled when its wait ends
   expect(signals.length > 0).toBe(true);
   expect(signals.every((s) => s.aborted)).toBe(true);
 });
 
-// Case 13: missing or wrong-type answer.
 test("a wrong-type or missing answer is an error", async ($, on) => {
   setup(on, { env: { TYPESAFE_API_KEY: "k" }, reply: httpReply(200, JSON.stringify({ answers: { q0: ANSWERS.score } })) });
 
@@ -794,7 +707,6 @@ test("request: invalid input names the question and sends nothing", async ($, on
   expect(fetched.length).toBe(0);
 });
 
-// A registered tool that no hook answers fails, so a throw before the answer must still answer.
 test("a refused env read still answers the tool", async ($, on) => {
   const { fetched } = setup(on, { env: {}, envGet: async () => ({ deny: "env reads blocked" }) });
 
@@ -803,7 +715,6 @@ test("a refused env read still answers the tool", async ($, on) => {
   expect(fetched.length).toBe(0);
 });
 
-// A Haiku choice answer is normalized like a score: the probabilities sum to 1.
 test("Haiku choice probabilities are normalized", async ($, on) => {
   haiku(on, () => said(JSON.stringify({ answers: { q0: { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.97, question: 0.195 } } } })));
 
@@ -817,7 +728,6 @@ test("Haiku choice probabilities are normalized", async ($, on) => {
   expect(Math.abs(answer.probabilities["greeting"] + answer.probabilities["question"] - 1) < 0.0005).toBe(true);
 });
 
-// D3: $.model.complete refuses a timeoutMs that is not a positive whole number; 2.01 s * 1000 is 2009.9999999999998.
 test("the Haiku timeout is a whole number of milliseconds", async ($, on) => {
   const asked = haiku(on, () => said("{}"));
 
@@ -830,10 +740,6 @@ test("the Haiku timeout is a whole number of milliseconds", async ($, on) => {
   expect(asked.map((r) => r["timeoutMs"])).toEqual([2010, 1]);
 });
 
-// The Haiku reply cleanup must not take quadratic time on a long whitespace run: no wall-clock threshold, the run is long
-// enough (3*10^5 characters, about 10^11 steps if quadratic) that a quadratic cleanup stalls the run for minutes. A
-// synchronous regex cannot be cut off by `timeoutMs` (probed: a quadratic `\s+$` hung vitest for over 200 s), so a
-// regression shows as a stalled job, not as a fast failure; the linear cleanup finishes in milliseconds.
 test("a Haiku reply with a long whitespace run is cleaned in linear time", { timeoutMs: 5000 }, async ($, on) => {
   const pad = " ".repeat(300_000);
 
@@ -846,7 +752,6 @@ test("a Haiku reply with a long whitespace run is cleaned in linear time", { tim
   expect(r.result).toBeDefined();
 });
 
-// F04: the Haiku output budget grows with the options a choice answer has to list.
 test("the Haiku output budget covers a choice with many options", async ($, on) => {
   const asked = haiku(on, () => said("{}"));
 
@@ -859,10 +764,9 @@ test("the Haiku output budget covers a choice with many options", async ($, on) 
   await call($, "noul");
 
   expect(Number(asked[0]["maxTokens"]) > 4096).toBe(true);
-  expect(Number(asked[1]["maxTokens"])).toBe(512); // unchanged for a noul question
+  expect(Number(asked[1]["maxTokens"])).toBe(512);
 });
 
-// haikuTokens: 256 + 256 (one question) + per option (ceil(len/3) + 12) + the longest option once more (an echoed name).
 test("the Haiku output budget counts the longest option name a second time", async ($, on) => {
   const asked = haiku(on, () => said("{}"));
 

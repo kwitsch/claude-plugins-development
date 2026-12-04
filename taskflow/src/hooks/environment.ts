@@ -1,11 +1,3 @@
-/**
- * Pure rules of taskflow's `get-environment` tool: which optional review helpers a session can use and when its cached
- * answer is stale. No `$` here (the engine rejects the mods API outside `register.ts`); `register.ts` reads the tool
- * list, the settings files, the CodeRabbit CLI, `graphmind which` and the transcript and passes the values in.
- *
- * @packageDocumentation
- */
-
 import type { SessionMessage } from "./types.js";
 
 /** Which optional helpers the session can use; the result of `get-environment`, in this key order. */
@@ -59,7 +51,7 @@ export function pluginEnabled(settingsTexts: Array<string | undefined>, plugin: 
     try {
       enabled = (JSON.parse(text) as { enabledPlugins?: unknown } | null)?.enabledPlugins;
     } catch {
-      continue; // malformed: next scope
+      continue;
     }
 
     if (typeof enabled !== "object" || enabled === null) {
@@ -97,7 +89,7 @@ export function advisorConfigured(settingsTexts: Array<string | undefined>): boo
         return true;
       }
     } catch {
-      continue; // malformed: next scope
+      continue;
     }
   }
 
@@ -139,7 +131,6 @@ export function compactionMark(rows: ReadonlyArray<SessionMessage>): string {
   let last = "";
 
   for (const r of rows) {
-    // The engine's rows are not validated at runtime: a row without a string text is skipped.
     const text: unknown = r.text;
 
     if (r.role !== "user" || typeof text !== "string" || !text.startsWith(COMPACTION_PREFIX)) {
@@ -154,22 +145,10 @@ export function compactionMark(rows: ReadonlyArray<SessionMessage>): string {
   return `${count}:${last}`;
 }
 
-/**
- * Whether a value is a plain object.
- *
- * @param v - The value.
- * @returns True for a non-null, non-array object.
- */
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-/**
- * The JSON values of a CLI output: the whole text as one value, else every line that parses (NDJSON).
- *
- * @param stdout - The output.
- * @returns The parsed values; empty when nothing parses.
- */
 function jsonValues(stdout: string): Array<unknown> {
   try {
     return [JSON.parse(stdout.trim())];
@@ -186,7 +165,6 @@ function jsonValues(stdout: string): Array<unknown> {
       try {
         out.push(JSON.parse(t));
       } catch {
-        // not JSON: skip the line
       }
     }
 
@@ -205,32 +183,14 @@ export function coderabbitAuthenticated(stdout: string): boolean {
   return jsonValues(stdout).some((v) => isRecord(v) && v["authenticated"] === true);
 }
 
-/** A remaining review count's key. */
 const REMAINING_KEY = /remaining|left|available/i;
-/** A used review count's key. */
 const USED_KEY = /used/i;
-/** A review limit's key. */
 const LIMIT_KEY = /limit|cap|max|quota|total|allowance/i;
 
-/**
- * Whether a key belongs to the review allowance: inside an object reached through a review key, or naming reviews
- * itself, and never a credit key (credits are never spent).
- *
- * @param key - The key.
- * @param scope - Whether an enclosing key mentioned reviews.
- * @returns True when it counts.
- */
 function reviewKey(key: string, scope: boolean): boolean {
   return (scope || /review/i.test(key)) && !/credit/i.test(key);
 }
 
-/**
- * Whether a parsed usage value shows the review allowance used up: a remaining count <= 0, or used >= a limit above 0.
- *
- * @param value - The parsed value.
- * @param scope - Whether an enclosing key mentioned reviews.
- * @returns True when nothing is left.
- */
 function exhausted(value: unknown, scope: boolean): boolean {
   if (Array.isArray(value)) {
     return value.some((v) => exhausted(v, scope));
@@ -256,15 +216,6 @@ function exhausted(value: unknown, scope: boolean): boolean {
   return Object.entries(value).some(([k, v]) => exhausted(v, reviewKey(k, scope)));
 }
 
-/**
- * Whether `coderabbit usage --agent` leaves review allowance: false exactly when its allowance field shows nothing
- * left. A missing field or output that does not parse means unknown, which counts as available (CodeRabbit's docs:
- * missing credit/cap fields mean unknown, not zero).
- *
- * @param stdout - The command's output.
- * @returns False only for a used-up allowance.
- */
-// shortcut: unknown allowance counts as available; the review job reports a refusal as skipped
 export function coderabbitAllowanceLeft(stdout: string): boolean {
   return !jsonValues(stdout).some((v) => exhausted(v, false));
 }

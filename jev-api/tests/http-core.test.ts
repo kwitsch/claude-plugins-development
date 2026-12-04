@@ -1,4 +1,3 @@
-// Tests of the shared HTTP core of jev-api (src/shared/http.ts): the pure helpers and sendRequest with a fake doFetch.
 import { describe, expect, it } from "vitest";
 import { contextRefusal, detail, endpoint, hide, hideHost, sendRequest } from "../src/shared/http.ts";
 
@@ -10,7 +9,6 @@ type Init = { method: string; headers: Record<string, string>; body: string };
 
 type Reply = { status: number; text: string };
 
-/** A fake doFetch that records its calls and answers (or throws) what it is told. */
 const fake = (answer: Reply | Error) => {
   const calls: Array<{ url: string; init: Init }> = [];
 
@@ -27,7 +25,6 @@ const fake = (answer: Reply | Error) => {
   return { calls, doFetch };
 };
 
-/** An Error named as the engine-side callers name theirs. */
 const named = (name: string, message: string) => Object.assign(new Error(message), { name });
 
 describe("endpoint", () => {

@@ -1,17 +1,13 @@
-// Shared harness for the universal-lint tests (not a test file: vitest only runs *.test.ts).
-// Hermetic: PATH holds only bash, node, git plus the linter stubs a test adds; HOME and CLAUDE_PLUGIN_DATA are per-test.
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll } from "vitest";
 
-/** One scratch root for the whole test file, removed when it finishes. */
 const ROOT = mkdtempSync(path.join(tmpdir(), "universal-lint-test-"));
 
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
 
-/** Counter giving every `makeEnv` its own directory. */
 let counter = 0;
 
 /** A fresh isolated environment. */

@@ -1,9 +1,3 @@
-/**
- * Questions and the rules that turn Jev's answers into actions. Pure, so tests can check every threshold without
- * the engine or the network.
- *
- * @packageDocumentation
- */
 import type { Candidate } from "./candidates.js";
 import type { ChoiceAnswer, Question, ScoreAnswer } from "./jev.js";
 
@@ -124,10 +118,8 @@ export const STEP_EFFORT_CUTS = [0.45, 1.2, 1.95, 3.1] as const;
  */
 export function effortLevel(score: number, cuts: ReadonlyArray<number> = EFFORT_CUTS): number {
   const x = [0, ...cuts, 4];
-  // The level-scale ends of the segments: 0, then each cut on the middle of a level (0.5, 1.5, ...), then 4.
   const y = [0, ...cuts.map((_, i) => i + 0.5), 4];
   const s = Math.min(Math.max(score, 0), 4);
-  // The segment's upper end; s <= 4 always finds one, and a score of 0 uses the first segment.
   const i = Math.max(1, x.findIndex((v) => s <= v));
 
   return y[i - 1] + ((s - x[i - 1]) / (x[i] - x[i - 1])) * (y[i] - y[i - 1]);
@@ -266,7 +258,6 @@ export const mechanicalQuestion: Question = {
  * @returns Whether the path is a file below the session's scratchpad; any `..` segment rejects it.
  */
 export function inScratchpad(file: string, sessionId: string, roots: ReadonlyArray<string>): boolean {
-  // A backslash is a separator and a leading `//` a network path to Win32: both could leave the scratchpad after the lexical check.
   if (!file.startsWith("/") || file.startsWith("//") || file.includes("\\") || !sessionId) {
     return false;
   }
@@ -279,7 +270,6 @@ export function inScratchpad(file: string, sessionId: string, roots: ReadonlyArr
 
   const path = `/${segs.filter((seg) => seg !== "" && seg !== ".").join("/")}`;
 
-  // shortcut: lexical containment only. A symlink inside the scratchpad, or a pre-made `claude-<digits>` dir under a shared /tmp, can point elsewhere; upgrade when $.fs offers realpath/lstat.
   for (const root of roots) {
     const prefix = `${root.replace(/\/+$/, "")}/`;
 

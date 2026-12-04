@@ -1,4 +1,3 @@
-// Shared helpers of the cc-knowledge tests: paths, file reads, frontmatter, throwaway directories.
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -51,7 +50,6 @@ export function frontmatter(text: string): { data: Record<string, string>; raw: 
   return { data, raw: m[1] ?? "", body: m[2] ?? "" };
 }
 
-/** Throwaway directories created by {@link tmpDir}, removed after each test. */
 const made: Array<string> = [];
 
 afterEach(() => {

@@ -1,4 +1,3 @@
-// Unit tests for the pure helpers of src/mcp/format.ts (no dprint, no spawn).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -10,7 +9,6 @@ import { applyTextEdits } from "../src/mcp/lsp.ts";
 
 const h = (aStart, aEnd, bStart, bEnd) => ({ aStart, aEnd, bStart, bEnd });
 
-/** trimToEdit + the invariants every non-null result must satisfy. allKept: every diff hunk is expected to be kept. */
 function trim(O, F, editLines, allKept) {
   const r = trimToEdit(O, F, editLines);
 
@@ -21,7 +19,6 @@ function trim(O, F, editLines, allKept) {
 
     assert.equal(O.indexOf(r.oldString), O.lastIndexOf(r.oldString));
 
-    // function replacer: a "$" in newString must not be read as a replacement pattern
     if (allKept) {
       assert.equal(
         O.replace(r.oldString, () => r.newString),
@@ -321,7 +318,6 @@ test(String.raw`applyTextEdits: a position past the end of a CRLF line clamps be
   );
 });
 
-// Needs a real dprint on PATH with its json plugin in the cache or reachable (CI has neither): skipped there, run locally.
 const realDprint = spawnSync("dprint", ["--version"], { encoding: "utf8" }).status === 0;
 
 test.skipIf(!realDprint)("format_pre: more concurrent roots than the client cap all format (a busy client is not evicted)", async () => {
@@ -350,7 +346,6 @@ test.skipIf(!realDprint)("format_pre: more concurrent roots than the client cap 
 });
 
 test("trimToEdit: a highly repetitive file jumps to the widest span after the step cap instead of blocking", () => {
-  // 10 identical 2000-line blocks: no span under ~18000 lines is unique
   const block = Array.from({ length: 2000 }, (_, i) => `l${i}\n`).join("");
   const O = block.repeat(10);
   const L = O.split("\n");
@@ -392,9 +387,9 @@ test("watch list: an empty read (dprint missing) is retried after 5 minutes, not
   process.env.PATH = bin;
   process.env.HOME = tmp;
 
-  delete process.env.DPRINT_INSTALL; // the installer's directory is looked at before npx
+  delete process.env.DPRINT_INSTALL;
 
-  vi.useFakeTimers({ toFake: ["Date"] }); // only the clock: the spawned processes keep real timers
+  vi.useFakeTimers({ toFake: ["Date"] });
 
   const args = { cwd: repo, agent_id: "", session_id: "retry", scratchpad_dir: "" };
 
@@ -407,7 +402,7 @@ test("watch list: an empty read (dprint missing) is retried after 5 minutes, not
   const listings = () => (existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean).length : 0);
 
   try {
-    await cycle("a"); // no dprint anywhere: the list is empty
+    await cycle("a");
 
     assert.equal(listings(), 0);
 
@@ -455,7 +450,6 @@ test("format_pre Edit: a file that grows over the cap while git check-ignore run
 
   const realGit = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
 
-  // the fake git sleeps 2 s on check-ignore, so the Edit is still waiting for git when the file grows
   writeFileSync(path.join(bin, "git"), `#!/bin/sh\ncase "$*" in *check-ignore*) sleep 2;; esac\nexec "${realGit}" "$@"\n`);
 
   chmodSync(path.join(bin, "git"), 0o755);
@@ -489,7 +483,7 @@ test("format_pre Edit: a file that grows over the cap while git check-ignore run
     // oxlint-disable-next-line landmines/no-fixed-sleep -- real git/dprint child processes are in flight; nothing observable signals that they are still running
     await new Promise((r) => {
       setTimeout(r, 300);
-    }); // git check-ignore is still running
+    });
 
     writeFileSync(file, "{\"x\":[" + Array.from({ length: 150_000 }, (_, i) => `${i}  `).join(",") + "]}\n");
 
@@ -525,7 +519,6 @@ test("file_changed: a file that grows over the cap while it waits for a slot is 
 
   writeFileSync(path.join(repo, "dprint.json"), "{}");
 
-  // the fake git sleeps 2 s, so the ninth event waits for one of the eight slots
   const realGit = spawnSync("sh", ["-c", "command -v git"], { encoding: "utf8" }).stdout.trim();
 
   writeFileSync(path.join(bin, "git"), `#!/bin/sh\ncase "$*" in *status*|*check-ignore*) sleep 2;; esac\nexec "${realGit}" "$@"\n`);
@@ -567,7 +560,7 @@ test("file_changed: a file that grows over the cap while it waits for a slot is 
     // oxlint-disable-next-line landmines/no-fixed-sleep -- real git/dprint child processes are in flight; nothing observable signals that they are still running
     await new Promise((r) => {
       setTimeout(r, 300);
-    }); // the ninth event is now waiting for a slot
+    });
 
     writeFileSync(path.join(repo, "f9.json"), "{\"x\":[" + Array.from({ length: 150_000 }, (_, i) => `${i}  `).join(",") + "]}\n");
 
@@ -598,7 +591,6 @@ test("inScope: a lexical scratchpad hit is out of scope before any real-path cal
 
     writeFileSync(path.join(repo, "a.json"), "{}\n");
 
-    // real path a.json lies outside the scratchpad: only the lexical test rejects this spelling
     symlinkSync(path.join(repo, "a.json"), path.join(repo, "scratch", "link.json"));
 
     const sc = scopeOf({ cwd: repo, scratchpad_dir: path.join(repo, "scratch") });

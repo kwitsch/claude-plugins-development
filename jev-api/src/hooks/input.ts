@@ -1,9 +1,3 @@
-/**
- * Validation of the model-supplied tool input into the state, the System One questions and the call's overflow mode.
- *
- * @packageDocumentation
- */
-
 import { MAX_LEVELS, MAX_OPTIONS, MIN_LEVELS } from "./tools.js";
 import { OVERFLOWS, TYPES } from "./types.js";
 import type { Overflow, Question, QuestionType, ToolCall } from "./types.js";
@@ -39,7 +33,7 @@ export function parseQuestion(type: QuestionType, instructions: unknown, criteri
       return msg;
     }
 
-    return { type, instructions, criteria: { true: yes, false: no } }; // JSON drops undefined fields
+    return { type, instructions, criteria: { true: yes, false: no } };
   }
 
   if (type === "choice") {

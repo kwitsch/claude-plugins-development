@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * Driver of the `universal-format` skill: applies the plugin's on-write formatting to a list of files through the
- * hook handler itself, so there is no second formatting logic.
- *
- * @remarks
- * Usage: `format-files.mjs <listfile>`; the list file holds one path per line, resolved against the cwd. Each file is
- * read, passed to `formatPre` as a Write would be, and the returned content written back. Fails open per file and
- * always exits 0 on a real run (2 without a readable list file): the printed summary is the signal.
- *
- * @packageDocumentation
- */
 import { readFileSync, writeFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import process from "node:process";
@@ -37,7 +26,6 @@ try {
 
 const paths = list.split("\n").map((line) => line.trim()).filter((line) => line.length > 0);
 
-/** Files per outcome. */
 const count = { formatted: 0, unchanged: 0, skipped: 0 };
 
 for (const p of paths) {
