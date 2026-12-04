@@ -54,7 +54,7 @@ export async function registerOne($: Engine, st: RegState): Promise<void> {
     if (typeof tool === "string" && tool.startsWith("mcp__") && tool.endsWith(`__${TOOL}`)) st.names.add(tool);
 
     st.registered = true;
-  } catch (err) {
+  } catch (error) {
     if (g !== st.gen) return; // stale pre-bind attempt: session.start already started a fresh one
 
     const n = ++st.failures;
@@ -66,7 +66,7 @@ export async function registerOne($: Engine, st: RegState): Promise<void> {
     if (n === 1) {
       try {
         // not awaited: a log call that never settles must not keep the tool pending (and so never retried)
-        void Promise.resolve($.ui.log(`registering ${TOOL} failed: ${message(err)}`)).catch(() => undefined);
+        void Promise.resolve($.ui.log(`registering ${TOOL} failed: ${message(error)}`)).catch(() => undefined);
       } catch {
         // best effort: this function never rejects
       }

@@ -249,8 +249,8 @@ export async function askHaiku($: Engine, state: string, questions: Question[], 
     }
 
     return { result: JSON.stringify(list) };
-  } catch (err) {
-    return fail(`fallback: ${message(err)}`);
+  } catch (error) {
+    return fail(`fallback: ${message(error)}`);
   } finally {
     if (onAbort) signal.removeEventListener("abort", onAbort); // a signal shared by many calls must not collect listeners
   }

@@ -38,10 +38,10 @@ if (ARGV.length !== 4 || !PLATFORM || !BRANCH || !BASE || !PR_ID) {
 } else {
   try {
     process.stdout.write(`mergeState=${ensureMergeable(PLATFORM, BRANCH, BASE, PR_ID)}\n`);
-  } catch (e) {
-    if (!(e instanceof ShipError)) throw e;
+  } catch (error) {
+    if (!(error instanceof ShipError)) throw error;
 
-    process.stderr.write(`ship-ensure-mergeable: ${e.message}\n`);
+    process.stderr.write(`ship-ensure-mergeable: ${error.message}\n`);
 
     process.exitCode = 1;
   }

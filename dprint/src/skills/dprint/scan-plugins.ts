@@ -150,8 +150,8 @@ function scan(args: string[]): ScanResult {
         `scan-plugins: ${config} uses "extends"; plugins of extended configs are not checked\n`,
       );
     }
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
 
     process.stderr.write(`scan-plugins: cannot read ${config}: ${msg}\n`);
 
@@ -174,8 +174,8 @@ function scan(args: string[]): ScanResult {
     );
 
     files = out.split("\0").filter((f) => f !== "");
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
 
     process.stderr.write(`scan-plugins: 'git ls-files' failed: ${msg}\n`);
 
@@ -191,8 +191,8 @@ function scan(args: string[]): ScanResult {
         readFileSync(new URL("./dprint-plugins.json", import.meta.url), "utf8"),
       ) as { plugins: RefPlugin[] }
     ).plugins;
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
 
     process.stderr.write(
       `scan-plugins: cannot read dprint-plugins.json: ${msg}\n`,

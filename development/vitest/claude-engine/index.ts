@@ -544,18 +544,18 @@ class Engine {
 
       try {
         return yield* h.fn($, frozen(e), nextFor(i, called)) as AsyncGenerator<unknown, unknown>;
-      } catch (err) {
+      } catch (error) {
         if (h.catcher) {
           try {
-            return yield* h.catcher($, frozen(e), Object.assign(nextFor(i, called), { error: { kind: "throw", message: message(err) }, called: called.value })) as AsyncGenerator<unknown, unknown>;
+            return yield* h.catcher($, frozen(e), Object.assign(nextFor(i, called), { error: { kind: "throw", message: message(error) }, called: called.value })) as AsyncGenerator<unknown, unknown>;
           } catch {
             // the handler failed too: skip the hook as without one
           }
         }
 
-        this.report(h, err);
+        this.report(h, error);
 
-        if (called.value) throw err;
+        if (called.value) throw error;
 
         return yield* stream.call(this, i + 1, e);
       } finally {
@@ -595,10 +595,10 @@ class Engine {
           if (pending && !settled) own.abort();
 
           return r;
-        } catch (err) {
+        } catch (error) {
           if (h.catcher) {
             try {
-              const r = await h.catcher($, frozen(e), Object.assign(tracked, { error: { kind: "throw", message: message(err) }, called: called.value }));
+              const r = await h.catcher($, frozen(e), Object.assign(tracked, { error: { kind: "throw", message: message(error) }, called: called.value }));
 
               if (pending && !settled) own.abort();
 
@@ -608,7 +608,7 @@ class Engine {
             }
           }
 
-          this.report(h, err);
+          this.report(h, error);
 
           if (pending) return pending; // the rest of the chain already ran: its outcome stands
 
@@ -712,7 +712,7 @@ class Engine {
 
           fn();
         } while (repeat);
-      })().catch((err) => ctl.signal.aborted || this.report(hook, err));
+      })().catch((error) => ctl.signal.aborted || this.report(hook, error));
 
       return { cancel: () => ctl.abort() };
     };
@@ -732,14 +732,14 @@ class Engine {
 
             // Like the real engine, these return undefined: a `.catch` on them throws.
             if (event === "ui.invalidate" || event === "ui.log") {
-              return (...args: unknown[]) => void call(event, input(event, args)).catch((err) => this.report(hook, err));
+              return (...args: unknown[]) => void call(event, input(event, args)).catch((error) => this.report(hook, error));
             }
 
             return (...args: unknown[]) => {
               const p = call(event, input(event, args));
 
               // A call the mod never awaits (a void $.ui.log) rejects into the engine report, not as an unhandled rejection.
-              p.catch((err) => this.reported.push(`in ${hook.plugin}'s ${hook.event} hook: $.${event} rejected: ${message(err)}`));
+              p.catch((error) => this.reported.push(`in ${hook.plugin}'s ${hook.event} hook: $.${event} rejected: ${message(error)}`));
 
               return p;
             };
@@ -768,7 +768,7 @@ class Engine {
       this.activity++;
     };
 
-    site.redraw = () => (site.drawing = site.drawing.then(render).catch((err) => this.reported.push(`ui.render: ${message(err)}`)));
+    site.redraw = () => (site.drawing = site.drawing.then(render).catch((error) => this.reported.push(`ui.render: ${message(error)}`)));
 
     this.mounts.add(site);
 
@@ -877,12 +877,12 @@ export function createKit(cfg: EngineConfig) {
         await body(engine.engine(), engine.stubOn);
 
         if (engine.fatal.length) throw engine.fatal[0];
-      } catch (err) {
-        if (engine.reported.length && err && typeof err === "object") {
-          (err as Error).message = `${(err as Error).message}\n\nthe engine reported:\n${engine.reported.map((l) => `  ${l}`).join("\n")}`;
+      } catch (error) {
+        if (engine.reported.length && error && typeof error === "object") {
+          (error as Error).message = `${(error as Error).message}\n\nthe engine reported:\n${engine.reported.map((l) => `  ${l}`).join("\n")}`;
         }
 
-        throw err;
+        throw error;
       }
     });
   }

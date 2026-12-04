@@ -213,16 +213,16 @@ function tscLabel(dir: string): string {
 
   try {
     version = execFileSync("tsc", ["--version"], { encoding: "utf8" }).trim();
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return "tsc absent";
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "tsc absent";
 
-    throw new Error("tsc --version failed", { cause: e });
+    throw new Error("tsc --version failed", { cause: error });
   }
 
   try {
     execFileSync("tsc", ["--noEmit", "-p", join(dir, "tsconfig.json")], { cwd: dir, encoding: "utf8" });
-  } catch (e) {
-    throw new Error(`fixture tsconfig.json rejected by tsc: ${(e as { stdout?: string }).stdout ?? ""}`, { cause: e });
+  } catch (error) {
+    throw new Error(`fixture tsconfig.json rejected by tsc: ${(error as { stdout?: string }).stdout ?? ""}`, { cause: error });
   }
 
   return `tsc ${version.replace(/^Version /, "")}`;
@@ -363,12 +363,12 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
 
   try {
     key = String((await call("next_report", { session_id: SESSION, wait_ms: 0 }))["key"]);
-  } catch (e) {
+  } catch (error) {
     child.kill("SIGKILL");
 
     await closed;
 
-    throw e;
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -569,8 +569,8 @@ async function main(): Promise<void> {
   }
 }
 
-await main().catch((e: unknown) => {
-  console.error(e); // 1 means "a case failed"; a setup or spawn error exits 2 (the fixture directory is already removed by main's finally)
+await main().catch((error: unknown) => {
+  console.error(error); // 1 means "a case failed"; a setup or spawn error exits 2 (the fixture directory is already removed by main's finally)
 
   process.exitCode = 2;
 });

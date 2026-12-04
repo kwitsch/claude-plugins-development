@@ -333,10 +333,10 @@ function remediateConflict(ctx: Ctx): void {
     merged = true;
 
     if (!run("git", ["push", "origin", ctx.branch]).ok) throw new ShipError(`git push origin ${ctx.branch} rejected (remote moved); not force-pushing`);
-  } catch (e) {
-    if (e instanceof DeadlineError) leaveCleanTree(e, ctx, merged);
+  } catch (error) {
+    if (error instanceof DeadlineError) leaveCleanTree(error, ctx, merged);
 
-    throw e;
+    throw error;
   }
 
   if (classify(ctx) === "conflict") throw new ShipError("merge-state still conflicting after -X ours resolution and push");

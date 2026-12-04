@@ -124,8 +124,8 @@ function readTitle(path: string): string {
 
   try {
     raw = readFileSync(path, "utf8");
-  } catch (e) {
-    throw new UsageError(`title file ${path}: unreadable`, { cause: e });
+  } catch (error) {
+    throw new UsageError(`title file ${path}: unreadable`, { cause: error });
   }
 
   const title = raw.replace(/\r?\n$/, "");
@@ -149,8 +149,8 @@ function readBody(path: string): string {
 
   try {
     raw = readFileSync(path, "utf8");
-  } catch (e) {
-    throw new UsageError(`body file ${path}: unreadable`, { cause: e });
+  } catch (error) {
+    throw new UsageError(`body file ${path}: unreadable`, { cause: error });
   }
 
   if (raw === "") throw new ShipError(`body file ${path} is empty`);
@@ -509,21 +509,21 @@ try {
   result.status = main(process.argv.slice(2));
 
   exitCode = 0;
-} catch (e) {
+} catch (error) {
   let msg: string;
 
-  if (e instanceof UsageError) {
-    msg = e.message;
+  if (error instanceof UsageError) {
+    msg = error.message;
 
     exitCode = 64;
 
     process.stderr.write(`${msg}\n`);
-  } else if (e instanceof DeadlineError) {
-    msg = `ship-pr deadline of ${DEADLINE_MS / 1000} s reached; last finished step: ${lastStep}${e.note === undefined ? "" : `; ${e.note}`}`;
-  } else if (e instanceof ShipError) {
-    msg = e.message;
+  } else if (error instanceof DeadlineError) {
+    msg = `ship-pr deadline of ${DEADLINE_MS / 1000} s reached; last finished step: ${lastStep}${error.note === undefined ? "" : `; ${error.note}`}`;
+  } else if (error instanceof ShipError) {
+    msg = error.message;
   } else {
-    msg = `internal error: ${e instanceof Error ? e.message : String(e)}`;
+    msg = `internal error: ${error instanceof Error ? error.message : String(error)}`;
   }
 
   result.status = "blocked";

@@ -210,10 +210,10 @@ export class DprintLsp {
 
     try {
       await this.start();
-    } catch (e) {
-      this.noteTimeout(uri, e, now); // an initialize timeout starts the cooldown too
+    } catch (error) {
+      this.noteTimeout(uri, error, now); // an initialize timeout starts the cooldown too
 
-      throw e;
+      throw error;
     }
 
     this.notify("textDocument/didOpen", {
@@ -227,10 +227,10 @@ export class DprintLsp {
       );
 
       return edits && edits.length > 0 ? applyTextEdits(text, edits) : null;
-    } catch (e) {
-      this.noteTimeout(uri, e, now);
+    } catch (error) {
+      this.noteTimeout(uri, error, now);
 
-      throw e;
+      throw error;
     } finally {
       this.notify("textDocument/didClose", { textDocument: { uri } });
     }
@@ -308,10 +308,10 @@ export class DprintLsp {
       capabilities: {},
     }).then(
       () => this.notify("initialized", {}),
-      (e: unknown) => {
+      (error: unknown) => {
         if (this.child === child) this.dispose();
 
-        throw e;
+        throw error;
       },
     );
 

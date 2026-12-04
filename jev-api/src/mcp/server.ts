@@ -275,17 +275,17 @@ function startServer(): void {
           const res = await fetch(url, { ...init, signal });
 
           return { status: res.status, text: await readBody(res) };
-        } catch (e) {
+        } catch (error) {
           // the caller's two ends first (a cancel wins over a timeout that fires at the same time), anything else as it is
           if (flight.controller.signal.aborted) throw named("AbortError", "the call was abandoned");
 
           if (timeout.aborted) throw named("TimeoutError", `timeout after ${timeoutMs}ms`);
 
           // Node's fetch hides the reason in `cause` and says only `fetch failed`: add its code (ECONNREFUSED, ENOTFOUND, a certificate error), which names neither host nor port
-          const cause: unknown = e instanceof Error ? e.cause : undefined;
+          const cause: unknown = error instanceof Error ? error.cause : undefined;
           const code = typeof cause === "object" && cause !== null ? (cause as { code?: unknown }).code : undefined;
 
-          throw typeof code === "string" && /^[A-Z0-9_]{1,64}$/.test(code) ? new Error(`${messageOf(e)} (${code})`) : e;
+          throw typeof code === "string" && /^[A-Z0-9_]{1,64}$/.test(code) ? new Error(`${messageOf(error)} (${code})`) : error;
         }
       });
 
@@ -437,11 +437,11 @@ function startServer(): void {
 
     const req: RpcRequest = msg;
 
-    handle(req).catch((e: unknown) => {
-      process.stderr.write(`[${SERVER_NAME}] handler crash: ${e instanceof Error ? e.stack : String(e)}\n`);
+    handle(req).catch((error: unknown) => {
+      process.stderr.write(`[${SERVER_NAME}] handler crash: ${error instanceof Error ? error.stack : String(error)}\n`);
 
       // a request (has an id) must always get a response, or the client hangs
-      if (req.id !== undefined) fail(req.id, -32_603, `internal error: ${messageOf(e)}`);
+      if (req.id !== undefined) fail(req.id, -32_603, `internal error: ${messageOf(error)}`);
     });
   };
 

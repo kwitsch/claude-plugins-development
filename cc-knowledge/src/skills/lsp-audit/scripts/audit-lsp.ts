@@ -166,8 +166,8 @@ function readLspJson(file: string): LspFile {
     }
 
     return { exists: true, config: parsed as LspConfig, raw };
-  } catch (err) {
-    return fail(`Malformed .lsp.json at ${file}: ${(err as Error).message}`);
+  } catch (error) {
+    return fail(`Malformed .lsp.json at ${file}: ${(error as Error).message}`);
   }
 }
 
@@ -463,8 +463,8 @@ function main(): void {
 
   try {
     catalog = loadCatalog();
-  } catch (err) {
-    return fail(`Malformed bundled lsp-map.json catalog: ${(err as Error).message}`);
+  } catch (error) {
+    return fail(`Malformed bundled lsp-map.json catalog: ${(error as Error).message}`);
   }
 
   const { proposals, unknown } = buildPlan(counts, covered, base, catalog);
@@ -512,8 +512,8 @@ function main(): void {
 
     try {
       back = JSON.parse(readFileSync(pluginLsp, "utf8")) as LspConfig;
-    } catch (err) {
-      return fail(`Readback parse failed after write: ${(err as Error).message}`);
+    } catch (error) {
+      return fail(`Readback parse failed after write: ${(error as Error).message}`);
     }
 
     const backCovered = coverage(back).covered;
@@ -526,8 +526,8 @@ function main(): void {
     if (legacy.exists) {
       try {
         unlinkSync(legacyLsp); // final action: only reached after the verified plugin write
-      } catch (err) {
-        return fail(`Wrote ${pluginLsp} but could not delete ${legacyLsp}: ${(err as Error).message} — its config is already in the plugin; delete the root file manually`);
+      } catch (error) {
+        return fail(`Wrote ${pluginLsp} but could not delete ${legacyLsp}: ${(error as Error).message} — its config is already in the plugin; delete the root file manually`);
       }
     }
   }

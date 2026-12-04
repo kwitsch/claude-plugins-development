@@ -78,8 +78,8 @@ async function check(args: string[]): Promise<CheckResult> {
         stdio: ["ignore", "pipe", "pipe"],
       }),
     );
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
 
     process.stderr.write(`check-dprint: '${cmd.join(" ")} --version' failed: ${msg}\n`);
 

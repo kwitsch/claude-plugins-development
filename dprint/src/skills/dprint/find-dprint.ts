@@ -80,9 +80,9 @@ async function runProbe(npx: string): Promise<boolean> {
     if (/^dprint \d/.test(out)) return true;
 
     why = `unexpected output ${JSON.stringify(out)}`;
-  } catch (e) {
+  } catch (error) {
     // the message spans lines (command, then npm's stderr); the diagnostic stays one line
-    why = (e instanceof Error ? e.message : String(e)).replaceAll(/\s+/g, " ").trim();
+    why = (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, " ").trim();
   }
 
   process.stderr.write(

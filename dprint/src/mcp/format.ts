@@ -662,9 +662,9 @@ export function fileWritten(args: HookInput<"file_written"> = {}): HookResult {
     if (sc && s && findConfig(sc.root) !== null) {
       written.set(s.real, digest(readFileSync(s.fp, "utf8")));
     }
-  } catch (e) {
+  } catch (error) {
     process.stderr.write(
-      `[dprint-hooks] file_written failed open: ${errText(e)}\n`,
+      `[dprint-hooks] file_written failed open: ${errText(error)}\n`,
     );
   }
 
@@ -808,9 +808,9 @@ async function formatOnDisk(sc: Scope, s: { fp: string; real: string }, signal?:
     } finally {
       releaseChangeSlot();
     }
-  } catch (e) {
+  } catch (error) {
     process.stderr.write(
-      `[dprint-hooks] format_on_disk failed open: ${errText(e)}\n`,
+      `[dprint-hooks] format_on_disk failed open: ${errText(error)}\n`,
     );
 
     return false;
@@ -882,9 +882,9 @@ export async function fileChanged(
 
       queueNotice(k, s.fp);
     }
-  } catch (e) {
+  } catch (error) {
     process.stderr.write(
-      `[dprint-hooks] file_changed failed open: ${errText(e)}\n`,
+      `[dprint-hooks] file_changed failed open: ${errText(error)}\n`,
     );
   }
 
@@ -956,10 +956,10 @@ async function cachedWatchList(sc: Scope): Promise<Array<{ fp: string; real: str
       }
 
       if (list.length === 0) entry.retryMs = WATCH_EMPTY_RETRY_MS; // dprint missing, no files or above the limit: look again later
-    } catch (e) {
+    } catch (error) {
       entry.retryMs = WATCH_RETRY_MS; // an empty list for a minute, so a failing dprint cannot stall every Bash call
 
-      process.stderr.write(`[dprint-hooks] watch list failed: ${errText(e)}\n`);
+      process.stderr.write(`[dprint-hooks] watch list failed: ${errText(error)}\n`);
     }
 
     return list;
@@ -1143,9 +1143,9 @@ export async function bashFinished(args: HookInput<"bash_finished"> = {}, signal
 
     // PostToolUseFailure too: a Bash call that exits non-zero fires that event, not PostToolUse
     return formatted.size ? notice(args, args.hook_event_name === "PostToolUseFailure" ? "PostToolUseFailure" : "PostToolUse", [...formatted].sort()) : {};
-  } catch (e) {
+  } catch (error) {
     process.stderr.write(
-      `[dprint-hooks] bash_finished failed open: ${errText(e)}\n`,
+      `[dprint-hooks] bash_finished failed open: ${errText(error)}\n`,
     );
 
     return {};
@@ -1361,9 +1361,9 @@ export async function formatPre(
     }
 
     return {};
-  } catch (e) {
+  } catch (error) {
     process.stderr.write(
-      `[dprint-hooks] format_pre failed open: ${errText(e)}\n`,
+      `[dprint-hooks] format_pre failed open: ${errText(error)}\n`,
     );
 
     return {};

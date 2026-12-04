@@ -49,9 +49,9 @@ export async function dprintFilePaths(cwd: string): Promise<string[]> {
 
   try {
     out = await run("file-paths");
-  } catch (e) {
+  } catch (error) {
     // dprint 0.50-0.54 call it output-file-paths (renamed in 0.55.0)
-    if (!/unrecognized subcommand/.test((e as { stderr?: string }).stderr ?? "")) throw e;
+    if (!/unrecognized subcommand/.test((error as { stderr?: string }).stderr ?? "")) throw error;
 
     out = await run("output-file-paths");
   }

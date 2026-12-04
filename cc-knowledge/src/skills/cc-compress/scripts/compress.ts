@@ -606,8 +606,8 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
 
   try {
     compressedBody = callClaude(buildCompressPrompt(body));
-  } catch (err) {
-    const e = err as ProcessError;
+  } catch (error) {
+    const e = error as ProcessError;
 
     if (e.code === "ENOENT") {
       console.log("claude CLI not found on PATH. Original file is untouched.");
@@ -654,8 +654,8 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
 
     try {
       fixed = callClaude(buildFixPrompt(originalText, compressed, result.errors));
-    } catch (err) {
-      const e = err as ProcessError;
+    } catch (error) {
+      const e = error as ProcessError;
 
       console.log(`claude --print failed during fix: ${e.stderr || e.message}`);
 
@@ -706,8 +706,8 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
   // run's backup.
   try {
     writeFileSync(backupPath, originalText, { flag: "wx" });
-  } catch (err) {
-    const e = err as ProcessError;
+  } catch (error) {
+    const e = error as ProcessError;
 
     if (e.code === "EEXIST") {
       console.log(`Backup file already exists: ${backupPath}`);
@@ -719,7 +719,7 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
       return 1;
     }
 
-    throw err;
+    throw error;
   }
 
   const backupReadback = readFileSync(backupPath, "utf8");
@@ -763,8 +763,8 @@ function main(): void {
 
   try {
     process.exit(compressFile(filepath, backupRoot, confirmed));
-  } catch (err) {
-    console.log(`Error: ${(err as Error).message}`);
+  } catch (error) {
+    console.log(`Error: ${(error as Error).message}`);
 
     process.exit(1);
   }

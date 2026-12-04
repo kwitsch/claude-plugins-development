@@ -342,8 +342,8 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
     jevPause.until = 0;
 
     return done({ ok: true, answers });
-  } catch (err) {
-    const error = err instanceof Error ? err.message : String(err);
+  } catch (error_) {
+    const error = error_ instanceof Error ? error_.message : String(error_);
     // jev-api's own timeout, answered before jevfort's clock ran out, is a timeout too.
     const timedOut = API_TIMEOUT.exec(error);
 
@@ -883,7 +883,7 @@ async function summarizeResult($: Engine, request: string, action: string, outpu
     maxTokens: 600,
     timeoutMs: 20_000,
     // A refused or failing request is no summary (the caller then asks Claude), never a failed step.
-  }).catch((err: unknown): Completion => ({ isAnswered: false, reason: String(err).slice(0, 80) }));
+  }).catch((error: unknown): Completion => ({ isAnswered: false, reason: String(error).slice(0, 80) }));
 
   if (!r.isAnswered) return { ok: false, reason: r.reason };
 
@@ -1195,7 +1195,7 @@ export const register = (on: On, options: Options): void => {
       prompt: `${transcript}\n\n---\nWrite the summary now.${focus ? `\nThe summary should keep or stress: ${focus}` : ""}`,
       maxTokens: COMPACT_MAX_TOKENS,
       timeoutMs: 240_000,
-    }).catch((err: unknown): Completion => ({ isAnswered: false, reason: String(err).slice(0, 80) }));
+    }).catch((error: unknown): Completion => ({ isAnswered: false, reason: String(error).slice(0, 80) }));
 
     const text = r.isAnswered ? r.text.trim() : "";
     // A usable summary: shorter ones are an empty reply, one that used all its tokens was cut off.

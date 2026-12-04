@@ -9,8 +9,8 @@ export function register(on: On, options?: unknown) {
   on("command.run", { command: "store" }, async ($) => {
     try {
       return { text: String(await $.store.get("k")) };
-    } catch (err) {
-      return { text: `rejected: ${(err as Error).message}` };
+    } catch (error) {
+      return { text: `rejected: ${(error as Error).message}` };
     }
   });
 

@@ -108,8 +108,8 @@ export function register(on: On, options?: Options): void {
       if (next.signal.aborted) return fail("the call was abandoned");
 
       return await answerJev($, input, input.overflow ?? defaultOverflow, { key, base, jevUrl, model }, timeoutMs, next.signal, know, link);
-    } catch (err) {
-      return fail(message(err));
+    } catch (error) {
+      return fail(message(error));
     }
   });
 

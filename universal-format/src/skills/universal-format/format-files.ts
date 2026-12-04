@@ -29,8 +29,8 @@ let list = "";
 
 try {
   list = readFileSync(listFile, "utf8");
-} catch (err) {
-  console.error(`cannot read the list file ${listFile}: ${err instanceof Error ? err.message : String(err)}`);
+} catch (error) {
+  console.error(`cannot read the list file ${listFile}: ${error instanceof Error ? error.message : String(error)}`);
 
   process.exit(2);
 }
@@ -67,10 +67,10 @@ for (const p of paths) {
 
       console.log(`unchanged: ${p}`);
     }
-  } catch (err) {
+  } catch (error) {
     count.skipped++;
 
-    console.log(`skipped (error: ${err instanceof Error ? err.message : String(err)}): ${p}`);
+    console.log(`skipped (error: ${error instanceof Error ? error.message : String(error)}): ${p}`);
   }
 }
 

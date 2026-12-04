@@ -61,9 +61,9 @@ async function main(): Promise<void> {
         JSON.stringify({ hookSpecificOutput: { hookEventName: ev, watchPaths } }),
       );
     }
-  } catch (e) {
+  } catch (error) {
     process.stderr.write(
-      `[dprint-hooks] watch-paths failed open: ${e instanceof Error ? e.message : String(e)}\n`,
+      `[dprint-hooks] watch-paths failed open: ${error instanceof Error ? error.message : String(error)}\n`,
     );
   }
 }

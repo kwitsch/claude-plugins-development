@@ -95,8 +95,8 @@ function loadCatalog(): Catalog {
     }
 
     return { fileIndex, commandIndex, rootFiles, ids };
-  } catch (err) {
-    throw new Error(`Malformed bundled tool-map.json catalog: ${(err as Error).message}`, { cause: err });
+  } catch (error) {
+    throw new Error(`Malformed bundled tool-map.json catalog: ${(error as Error).message}`, { cause: error });
   }
 }
 
@@ -173,8 +173,8 @@ function readJsonObject(path: string): JsonObject | null {
 
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
-  } catch (err) {
-    throw new Error(`Malformed ${path}: ${(err as Error).message}`, { cause: err });
+  } catch (error) {
+    throw new Error(`Malformed ${path}: ${(error as Error).message}`, { cause: error });
   }
 
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -369,7 +369,7 @@ function writeSkill(root: string, ids: string[], manual: { command: string }[], 
 
       renameSync(tmp, skillDir);
     }
-  } catch (err) {
+  } catch (error) {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
 
     // Undo the skills dir this call created, so a retry still reports
@@ -382,7 +382,7 @@ function writeSkill(root: string, ids: string[], manual: { command: string }[], 
       }
     }
 
-    throw err;
+    throw error;
   }
 
   return skillsDirCreated;
@@ -433,8 +433,8 @@ function main(): void {
 
   try {
     found = detect(root);
-  } catch (err) {
-    return fail((err as Error).message);
+  } catch (error) {
+    return fail((error as Error).message);
   }
 
   const skillExists = existsSync(skillDir);
@@ -454,8 +454,8 @@ function main(): void {
           found.manual,
           false,
         );
-      } catch (err) {
-        return fail(`Failed to write ${skillDir}: ${(err as Error).message}`);
+      } catch (error) {
+        return fail(`Failed to write ${skillDir}: ${(error as Error).message}`);
       }
     }
 
@@ -477,8 +477,8 @@ function main(): void {
           found.manual,
           true,
         );
-      } catch (err) {
-        return fail(`Failed to update ${skillDir}: ${(err as Error).message}`);
+      } catch (error) {
+        return fail(`Failed to update ${skillDir}: ${(error as Error).message}`);
       }
     }
 

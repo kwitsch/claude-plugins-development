@@ -74,8 +74,8 @@ export function relativeIfContains(dir: string, resolved: string): string | null
 export function realish(p: string): string {
   try {
     return realpathSync.native(p);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 
     try {
       lstatSync(p);
@@ -85,7 +85,7 @@ export function realish(p: string): string {
       return dir === p ? p : path.join(realish(dir), path.basename(p));
     }
 
-    throw e; // p itself exists: a dangling symlink
+    throw error; // p itself exists: a dangling symlink
   }
 }
 

@@ -18,7 +18,6 @@ const debt = {
   "no-promise-executor-return": "off", // 87
   "no-console": "off", // 85
   "unicorn/consistent-function-scoping": "off", // 77
-  "unicorn/catch-error-name": "off", // 71
   "landmines/no-fixed-sleep": "off", // 48
   "landmines/test-dir-only-cross-functional": "off", // 43
   "landmines/colocated-tests": "off", // 37

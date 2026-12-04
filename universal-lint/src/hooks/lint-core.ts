@@ -603,8 +603,8 @@ export function spawnGroup(cmd: string, argv: readonly string[], opts: SpawnSync
 
     try {
       child = spawn(cmd, [...argv], { cwd: opts.cwd, env: opts.env, stdio: ["ignore", "pipe", "pipe"], detached: true });
-    } catch (e) {
-      error = e instanceof Error ? e : new Error(String(e));
+    } catch (error_) {
+      error = error_ instanceof Error ? error_ : new Error(String(error_));
 
       resolve({ pid: 0, output: [null, "", ""] as unknown as string[], stdout: "", stderr: "", status: null, signal: null, error });
 

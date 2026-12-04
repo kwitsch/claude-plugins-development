@@ -395,11 +395,11 @@ export async function sendRequest(env: HttpEnv, state: string, questionsObject: 
     }
 
     return { kind: "http", status: res.status, ...(reason === "" ? {} : { reason }), ...(refusal ? { refusal } : {}) };
-  } catch (err) {
-    const name = err instanceof Error ? err.name : "";
+  } catch (error) {
+    const name = error instanceof Error ? error.name : "";
     // The caller's own texts (`timeout after <ms>ms`, `the call was abandoned`) carry no URL; any other error quotes it.
     const code = name === "TimeoutError" ? "timeout" : name === "AbortError" ? "aborted" : "network";
 
-    return { kind: "error", code, message: redact(messageOf(err)) };
+    return { kind: "error", code, message: redact(messageOf(error)) };
   }
 }

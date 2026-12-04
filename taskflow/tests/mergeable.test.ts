@@ -166,8 +166,8 @@ describe("a deadline during the conflict merge", () => {
 
     try {
       ensureMergeable("github", "feature", "main", "7");
-    } catch (e) {
-      err = e;
+    } catch (error) {
+      err = error;
     }
 
     return { err, calls: calls() };

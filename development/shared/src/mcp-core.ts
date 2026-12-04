@@ -195,8 +195,8 @@ export function serveMcp(opts: ServeOptions): void {
             TOOLS[toolName].handler(args as never, call.signal),
             new Promise<undefined>((resolve) => call.signal.addEventListener("abort", () => resolve(undefined), { once: true })),
           ]);
-        } catch (e) {
-          if (!call.signal.aborted) return fail(id, -32_603, `tool error: ${errMsg(e)}`);
+        } catch (error) {
+          if (!call.signal.aborted) return fail(id, -32_603, `tool error: ${errMsg(error)}`);
         } finally {
           if (id !== undefined) inflight.delete(id);
         }
@@ -244,11 +244,11 @@ export function serveMcp(opts: ServeOptions): void {
 
     const req: RpcRequest = msg;
 
-    handle(req).catch((e: unknown) => {
-      process.stderr.write(`[${SERVER_NAME}] handler crash: ${e instanceof Error ? e.stack : String(e)}\n`);
+    handle(req).catch((error: unknown) => {
+      process.stderr.write(`[${SERVER_NAME}] handler crash: ${error instanceof Error ? error.stack : String(error)}\n`);
 
       // a request (has an id) must always get a response, or the client hangs
-      if (req.id !== undefined) fail(req.id, -32_603, `internal error: ${errMsg(e)}`);
+      if (req.id !== undefined) fail(req.id, -32_603, `internal error: ${errMsg(error)}`);
     });
   };
 

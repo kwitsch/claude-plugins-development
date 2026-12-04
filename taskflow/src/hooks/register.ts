@@ -194,7 +194,7 @@ async function ensureTool($: Engine, st: RegState, spec: ToolSpec, ms: number): 
           st.registered = true;
           st.failures = 0;
         })
-        .catch((err: unknown) => {
+        .catch((error: unknown) => {
           const n = ++st.failures;
 
           st.retryAt = Date.now() + (n === 1 ? 0 : Math.min(MAX_RETRY_MS, RETRY_BASE_MS * 2 ** (n - 2)));
@@ -203,7 +203,7 @@ async function ensureTool($: Engine, st: RegState, spec: ToolSpec, ms: number): 
 
           st.logged = true;
 
-          void Promise.resolve($.ui.log(`registering ${spec.name} failed: ${err instanceof Error ? err.message : String(err)}`)).catch(() => undefined);
+          void Promise.resolve($.ui.log(`registering ${spec.name} failed: ${error instanceof Error ? error.message : String(error)}`)).catch(() => undefined);
         })
         .finally(() => {
           st.pending = undefined;
@@ -521,7 +521,7 @@ async function answerCheckFile($: Engine, input: Record<string, unknown>, next: 
     if (size > MAX_READ_BYTES) return { error: OVER_CAP };
 
     return { exists: true, bytes: size, ...lensLines(await $.fs.read(path)) };
-  })().catch((err: unknown) => ({ error: err instanceof Error ? err.message : String(err) }));
+  })().catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
 
   const r = await within($, PROBE_MS, probe, undefined);
 
@@ -560,8 +560,8 @@ export function register(on: On): void {
         if (!envSt.registered) await ensureTool($, envSt, ENV_SPEC, REGISTER_WAIT_MS);
 
         return await answerEnvironment($, next, envCache);
-      } catch (err) {
-        return { deny: `${ENV_TOOL}: ${err instanceof Error ? err.message : String(err)}` };
+      } catch (error) {
+        return { deny: `${ENV_TOOL}: ${error instanceof Error ? error.message : String(error)}` };
       }
     }
 
@@ -571,8 +571,8 @@ export function register(on: On): void {
         if (!checkSt.registered) await ensureTool($, checkSt, CHECK_SPEC, REGISTER_WAIT_MS);
 
         return await answerCheckFile($, e, next);
-      } catch (err) {
-        return { deny: `${CHECK_TOOL}: ${err instanceof Error ? err.message : String(err)}` };
+      } catch (error) {
+        return { deny: `${CHECK_TOOL}: ${error instanceof Error ? error.message : String(error)}` };
       }
     }
 
@@ -605,8 +605,8 @@ export function register(on: On): void {
       if (jevText) return { result: `${jevText} below ${MIN_PROBABILITY}; the model call failed)` };
 
       return { deny: `${TOOL}: neither jev-api nor the model gave a size` };
-    } catch (err) {
-      return { deny: `${TOOL}: ${err instanceof Error ? err.message : String(err)}` };
+    } catch (error) {
+      return { deny: `${TOOL}: ${error instanceof Error ? error.message : String(error)}` };
     }
   });
 }
