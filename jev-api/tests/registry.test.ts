@@ -73,7 +73,13 @@ describe("registerOne", () => {
 
   it("does not record the failure of an attempt begun under an older generation", async () => {
     let reject: (err: Error) => void = () => {};
-    const f = fake(() => new Promise((_resolve, rej) => (reject = rej)));
+
+    const f = fake(() =>
+      new Promise((_resolve, rej) => {
+        reject = rej;
+      })
+    );
+
     const st = fresh();
     const attempt = registerOne(f.$, st);
 

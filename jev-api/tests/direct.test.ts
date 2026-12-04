@@ -6,7 +6,10 @@ import { register } from "../src/hooks/register.ts";
 import { one, TOOL } from "./support/questions.js";
 
 /** Lets pending promise callbacks and queued I/O callbacks run once. */
-const flush = (): Promise<void> => new Promise<void>((resolve) => setImmediate(resolve));
+const flush = (): Promise<void> =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 
 // The API's answer object per type (shapes as the live server answers: score is the expected level, legend and probabilities are keyed by level index).
 const ANSWERS: Record<string, unknown> = {
@@ -42,7 +45,9 @@ it("an abandoned call answers at once instead of waiting for the request", async
   const pending = hooks.get("tool.call")?.($, one("noul"), Object.assign(async () => ({}), { signal: ctl.signal }));
 
   while (!sent) {
-    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => {
+      setImmediate(r);
+    });
   }
 
   ctl.abort();
@@ -203,7 +208,9 @@ it("session.start retries tools whose pre-bind attempt fails during its wait", a
 
         tries.push(b);
 
-        await new Promise((r) => setTimeout(r, 50));
+        await new Promise((r) => {
+          setTimeout(r, 50);
+        });
 
         if (!b) {
           throw new Error("session not bound");
@@ -242,7 +249,9 @@ it("session.start retries a pre-bind attempt that was the tool's second refusal"
         tries.push(b);
 
         if (slow) {
-          await new Promise((r) => setTimeout(r, 50));
+          await new Promise((r) => {
+            setTimeout(r, 50);
+          });
         }
 
         if (!b) {
@@ -282,7 +291,9 @@ it("session.start retries tools whose pre-bind attempt outlasts the call's wait"
       register: async (spec: { name: string }) => {
         const b = bound;
 
-        await new Promise((r) => setTimeout(r, 50));
+        await new Promise((r) => {
+          setTimeout(r, 50);
+        });
 
         if (!b) {
           throw new Error("session not bound");
@@ -652,7 +663,12 @@ it("a Haiku call that rejects after it was abandoned raises no unhandled rejecti
 
   const { run } = await direct({
     env: { get: async () => undefined },
-    model: { complete: () => new Promise((_, rej) => (rejectIt = rej)) },
+    model: {
+      complete: () =>
+        new Promise((_, rej) => {
+          rejectIt = rej;
+        }),
+    },
     tool: { register: async (s: { name: string }) => ({ tool: TOOL(s.name) }) },
   });
 
@@ -660,7 +676,9 @@ it("a Haiku call that rejects after it was abandoned raises no unhandled rejecti
   const pending = run("noul", ctl.signal);
 
   while (!rejectIt) {
-    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => {
+      setImmediate(r);
+    });
   }
 
   ctl.abort();
@@ -924,7 +942,11 @@ it("a tool that hung once is waited for again at its next retry", async () => {
       register: () => {
         tries++;
 
-        return tries === 1 ? new Promise((_, rej) => (rejectFirst = () => rej(new Error("late")))) : new Promise(() => {});
+        return tries === 1
+          ? new Promise((_, rej) => {
+            rejectFirst = () => rej(new Error("late"));
+          })
+          : new Promise(() => {});
       },
     },
     ui: { log: async () => undefined },
@@ -958,7 +980,13 @@ it("a registration that fails as its wait ends is not marked stuck", async () =>
   let tries = 0;
 
   const { run } = await direct({
-    tool: { register: () => (++tries === 1 ? new Promise((_, rej) => (refuse = () => rej(new Error("late")))) : new Promise(() => {})) },
+    tool: {
+      register: () => (++tries === 1
+        ? new Promise((_, rej) => {
+          refuse = () => rej(new Error("late"));
+        })
+        : new Promise(() => {})),
+    },
     ui: { log: async () => undefined },
     clock: {
       after: (ms: number, fn: () => void) => {
@@ -990,7 +1018,12 @@ it("a late wait of a stale attempt does not mark the fresh registration stuck", 
 
   const next = () => Object.assign(async (e: unknown) => e, { signal: new AbortController().signal });
   const call = () => hooks.get("tool.call")?.($, one("noul"), next());
-  const tick = () => new Promise((r) => setImmediate(r));
+
+  const tick = () =>
+    new Promise((r) => {
+      setImmediate(r);
+    });
+
   const a = call(); // an attempt of generation 0, waited for 1 s
 
   await tick();
@@ -1014,7 +1047,12 @@ it("a late wait of a stale attempt does not mark the fresh registration stuck", 
     x.fn();
   }
 
-  await Promise.race([Promise.all([a, started, b]), new Promise((r) => setTimeout(r, 200))]);
+  await Promise.race([
+    Promise.all([a, started, b]),
+    new Promise((r) => {
+      setTimeout(r, 200);
+    }),
+  ]);
 });
 
 // A hook above refusing $.clock must not stop the session.start chain.
@@ -1206,7 +1244,11 @@ it("a JEV_URL without a host is an error, not a request", async () => {
 it("session.start registers after the bind although a pre-bind attempt fails after its waits", async () => {
   let bound = false;
   let release: () => void = () => undefined;
-  const stale = new Promise<void>((r) => (release = r));
+
+  const stale = new Promise<void>((r) => {
+    release = r;
+  });
+
   const tries: Array<string> = [];
   const logs: Array<string> = [];
 
@@ -1258,7 +1300,11 @@ it("session.start registers after the bind although a pre-bind attempt fails aft
 it("a stale attempt settling does not start a duplicate registration of a hanging tool", async () => {
   let bound = false;
   let release: () => void = () => undefined;
-  const stale = new Promise<void>((r) => (release = r));
+
+  const stale = new Promise<void>((r) => {
+    release = r;
+  });
+
   const post: Array<string> = [];
 
   const { run, hooks, $ } = await direct({

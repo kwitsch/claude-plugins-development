@@ -308,7 +308,10 @@ function runOnce(c: Case, payloadFile: string, env: NodeJS.ProcessEnv): Promise<
  */
 async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server> {
   const child = spawn(SERVER, [], { env, cwd, stdio: ["pipe", "pipe", "pipe"] });
-  const closed = new Promise<void>((resolve) => child.on("close", () => resolve()));
+
+  const closed = new Promise<void>((resolve) => {
+    child.on("close", () => resolve());
+  });
 
   child.stderr.resume();
 

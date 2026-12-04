@@ -3817,7 +3817,9 @@ const gitWaiting: Array<() => void> = [];
  */
 export async function admitGit(): Promise<() => void> {
   if (gitActive >= GIT_GATE_MAX) {
-    await new Promise<void>((resolve) => gitWaiting.push(resolve));
+    await new Promise<void>((resolve) => {
+      gitWaiting.push(resolve);
+    });
   } else {
     gitActive++;
   }

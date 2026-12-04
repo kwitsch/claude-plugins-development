@@ -736,7 +736,9 @@ async function acquireChangeSlot(fp: string): Promise<boolean> {
 
     return false;
   } else {
-    await new Promise<void>((wake) => waitingChanges.push(wake));
+    await new Promise<void>((wake) => {
+      waitingChanges.push(wake);
+    });
   } // the slot is handed over, not re-counted
 
   return true;

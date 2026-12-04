@@ -472,7 +472,11 @@ function chatSetup(testOn: Parameters<typeof mock.clock>[0], percent: number, ru
   on("session.usage", () => {
     const answer = { value: { context: { tokens: 1, window: 100, percent } } };
 
-    return state.hold ? new Promise((resolve) => state.held.push(() => resolve(answer))) : answer;
+    return state.hold
+      ? new Promise((resolve) => {
+        state.held.push(() => resolve(answer));
+      })
+      : answer;
   });
 
   on("command.run", (_$, e, next) => {

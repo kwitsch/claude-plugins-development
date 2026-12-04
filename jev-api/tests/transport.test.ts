@@ -99,7 +99,9 @@ async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) 
   /** Waits until n calls of a tool were made. */
   const until = async (tool: string, n: number) => {
     for (let i = 0; i < 200 && mcpCalls.filter((c) => c.tool === tool).length < n; i++) {
-      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => {
+        setImmediate(r);
+      });
     }
   };
 
@@ -156,7 +158,9 @@ describe("the request goes through the server", () => {
     const pending = t.run("noul", { timeout: 1 });
 
     for (let i = 0; i < 50; i++) {
-      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => {
+        setImmediate(r);
+      });
     }
 
     t.clock.now += 1000;
@@ -308,7 +312,9 @@ describe("timeout guard and abandonment", () => {
 
     t.fire(21_500);
 
-    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => {
+      setImmediate(r);
+    });
 
     expect(t.cancels()).toHaveLength(1);
     expect(t.fetched).toHaveLength(0);
@@ -322,13 +328,19 @@ describe("timeout guard and abandonment", () => {
     let release: (n: number) => void = () => undefined;
     let reads = 0; // the first read is the call's start time, the second the call id's
 
-    (t.$.clock as { now: () => Promise<number> }).now = () => (++reads === 2 ? new Promise<number>((resolve) => (release = resolve)) : Promise.resolve(1_000_000));
+    (t.$.clock as { now: () => Promise<number> }).now = () => (++reads === 2
+      ? new Promise<number>((resolve) => {
+        release = resolve;
+      })
+      : Promise.resolve(1_000_000));
 
     const ctl = new AbortController();
     const pending = t.run("noul", {}, ctl.signal);
 
     for (let i = 0; i < 50; i++) {
-      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => {
+        setImmediate(r);
+      });
     }
 
     ctl.abort();
@@ -368,7 +380,9 @@ describe("timeout guard and abandonment", () => {
 
     t.fire(21_500);
 
-    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => {
+      setImmediate(r);
+    });
 
     expect(t.cancels()).toHaveLength(0);
     expect(t.timers.filter((x) => x.ms === 21_500).every((x) => x.cancelled)).toBe(true);
@@ -551,7 +565,9 @@ describe("fallback to $.http.fetch", () => {
     const pending = t.run();
 
     for (let i = 0; i < 100 && !t.timers.some((x) => x.ms === 3000); i++) {
-      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => {
+        setImmediate(r);
+      });
     }
 
     t.fire(3000);
@@ -568,7 +584,9 @@ describe("fallback to $.http.fetch", () => {
     const pending = t.run("noul", {}, ac.signal);
 
     for (let i = 0; i < 100 && !t.timers.some((x) => x.ms === 3000); i++) {
-      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => {
+        setImmediate(r);
+      });
     }
 
     ac.abort();
@@ -577,7 +595,9 @@ describe("fallback to $.http.fetch", () => {
 
     t.fire(3000);
 
-    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => {
+      setImmediate(r);
+    });
 
     expect(t.fetched).toHaveLength(0);
   });
@@ -593,7 +613,9 @@ describe("fallback to $.http.fetch", () => {
       const pending = t.run("noul", {}, ac.signal);
 
       for (let i = 0; i < 100 && !reached; i++) {
-        await new Promise((r) => setImmediate(r));
+        await new Promise((r) => {
+          setImmediate(r);
+        });
       }
 
       expect(reached).toBe(true);

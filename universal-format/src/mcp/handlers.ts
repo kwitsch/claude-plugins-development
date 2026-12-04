@@ -429,7 +429,9 @@ function refreshLandedConfigWrites(): void {
 function runStdinFormatter(tool: FormatTool, argv: Array<string>, cwd: string, src: string, signal?: AbortSignal): Promise<string | null> {
   return new Promise((resolve) => {
     if (signal?.aborted) {
-      return resolve(null);
+      resolve(null);
+
+      return;
     }
 
     let out = "";

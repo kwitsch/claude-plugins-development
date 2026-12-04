@@ -36,11 +36,15 @@ function start() {
 
   child.stderr.on("data", (d: Buffer) => (stderr += d.toString()));
 
-  const exited = new Promise<number | null>((resolve) => child.on("close", resolve));
+  const exited = new Promise<number | null>((resolve) => {
+    child.on("close", resolve);
+  });
 
   const until = async (ok: () => boolean, what: string): Promise<void> => {
     for (let i = 0; i < 400 && !ok(); i++) {
-      await new Promise((r) => setTimeout(r, 25));
+      await new Promise((r) => {
+        setTimeout(r, 25);
+      });
     }
 
     assert.ok(ok(), `timed out waiting for ${what}; stderr: ${stderr}`);
@@ -397,7 +401,10 @@ test("a cancel that arrives after the call finished is ignored: the finished cal
 test("tools/list: a tool with modelVisible and inputSchema lists them; a tool without keeps the two literals", async () => {
   const child = spawn(process.execPath, [path.join(import.meta.dirname, "fixtures", "visible-server.ts")], { stdio: ["pipe", "pipe", "ignore"], env: process.env });
   let buf = "";
-  const line = new Promise<string>((resolve) => child.stdout.on("data", (d: Buffer) => ((buf += d.toString()), buf.includes("\n") && resolve(buf.slice(0, buf.indexOf("\n"))))));
+
+  const line = new Promise<string>((resolve) => {
+    child.stdout.on("data", (d: Buffer) => ((buf += d.toString()), buf.includes("\n") && resolve(buf.slice(0, buf.indexOf("\n")))));
+  });
 
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) + "\n");
 

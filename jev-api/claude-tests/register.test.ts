@@ -694,7 +694,9 @@ test("a settled request cancels its timeout timer", async ($, on) => {
   on("clock.after", (_$, _e, next) => {
     signals.push(next.signal);
 
-    return new Promise((resolve) => next.signal.addEventListener("abort", () => resolve({ value: undefined })));
+    return new Promise((resolve) => {
+      next.signal.addEventListener("abort", () => resolve({ value: undefined }));
+    });
   });
 
   on("clock.now", () => ({ value: 0 }));

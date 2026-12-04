@@ -114,7 +114,11 @@ test("after session.start the StatusLine site shows the mod's line in place of t
 
 test("before the first usage answer the site passes the command's output through", async ($, on) => {
   let release = (): void => undefined;
-  const hold = new Promise<void>((r) => (release = r));
+
+  const hold = new Promise<void>((r) => {
+    release = r;
+  });
+
   const w = world(on, { context: { percent: 42 }, five: 85, hold });
   const started = $.session.start(START);
 
@@ -289,7 +293,11 @@ test("session.end stops the timer and drops the line", async ($, on) => {
 
 test("a refresh that began before session.end commits nothing", async ($, on) => {
   let release!: () => void;
-  const hold = new Promise<void>((resolve) => (release = resolve));
+
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
   const w = world(on, { context: { percent: 42 }, five: 85, hold });
   const started = $.session.start(START);
 

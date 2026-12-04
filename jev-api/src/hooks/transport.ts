@@ -346,7 +346,9 @@ async function callServer($: Engine, server: string, callId: string, state: stri
   };
 
   try {
-    const call = new Promise<McpResult>((resolve) => resolve($.mcp.call(server, "request", { callId, state, questions: questionsObject, timeoutMs }))).then(
+    const call = new Promise<McpResult>((resolve) => {
+      resolve($.mcp.call(server, "request", { callId, state, questions: questionsObject, timeoutMs }));
+    }).then(
       (value) => ({ value }),
       (error: unknown) => ({ error }),
     );

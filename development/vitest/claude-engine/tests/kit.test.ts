@@ -3,7 +3,10 @@ import { expect, test as vitest } from "vitest";
 import { createKit } from "../index.ts";
 
 /** Lets pending promise callbacks and queued I/O callbacks run once. */
-const flush = (): Promise<void> => new Promise<void>((resolve) => setImmediate(resolve));
+const flush = (): Promise<void> =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 
 const { test } = createKit({ module: new URL("./mods/probe.ts", import.meta.url), plugin: "probe", options: { a: 1, b: 1 } });
 
@@ -105,7 +108,10 @@ test("a hook that settles before its next abandons the rest of the chain: next.s
 }, async ($, on) => {
   let release = () => {};
 
-  on("prompt.submit", (_$, _e, next) => (seen.below = next.signal, new Promise((r) => (release = () => r({})))));
+  on("prompt.submit", (_$, _e, next) => (seen.below = next.signal,
+    new Promise((r) => {
+      release = () => r({});
+    })));
 
   expect(await $.prompt.submit({ text: "x" })).toEqual({});
 
@@ -130,7 +136,10 @@ test("a hook dispatched after its chain was abandoned passes the abort on", {
   }, {
     name: "mid",
     register(on) {
-      on("prompt.submit", async (_$, e, next) => (await new Promise<void>((r) => (open = r)), next(e)));
+      on("prompt.submit", async (_$, e, next) => (await new Promise<void>((r) => {
+        open = r;
+      }),
+        next(e)));
     },
   }, {
     name: "low",

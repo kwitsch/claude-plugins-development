@@ -12,7 +12,6 @@ const debt = {
   "quality/no-unknown-returns": "off", // 113
   "landmines/test-file-names": "off", // 97
   "quality/no-known-value-widening": "off", // 94
-  "no-promise-executor-return": "off", // 87
   "no-console": "off", // 85
   "unicorn/consistent-function-scoping": "off", // 77
   "landmines/test-dir-only-cross-functional": "off", // 43

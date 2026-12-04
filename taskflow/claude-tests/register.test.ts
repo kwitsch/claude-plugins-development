@@ -210,7 +210,11 @@ test("get-environment runs graphmind which in the session cwd, bounded by 4000 m
 
 test("a probe that outlives its 4000 ms bound spawns no CLI once the answer is out", async ($, on) => {
   let release = () => {};
-  const binGate = new Promise<void>((r) => (release = r));
+
+  const binGate = new Promise<void>((r) => {
+    release = r;
+  });
+
   const { clock, runs } = setup(on, { world: { tools: [GM_SEARCH], bins: [BIN, GM_BIN], auth: AUTH_OK, which: WHICH_OK, binGate } });
 
   await $.session.start(START);
@@ -475,7 +479,13 @@ test("get-environment: a refused session id means no caching, both calls probe",
 /** Calls get-environment while the key read settles after `ms` ms, then calls it again with the read instant; returns the second call's `fs` calls. */
 async function keyReadAfter($: Runner, on: On, ms: number): Promise<Array<string>> {
   let open!: () => void;
-  const world: World = { messagesGate: new Promise<void>((r) => (open = r)) };
+
+  const world: World = {
+    messagesGate: new Promise<void>((r) => {
+      open = r;
+    }),
+  };
+
   const { clock, fsCalls } = setup(on, { world });
 
   await $.session.start(START);

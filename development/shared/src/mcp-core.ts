@@ -218,7 +218,9 @@ export function serveMcp(opts: ServeOptions): void {
           result = await Promise.race([
             // trust boundary: the object's shape is the hooks.json template that typed this tool's input; the handler checks every field
             TOOLS[toolName].handler(args as never, call.signal),
-            new Promise<undefined>((resolve) => call.signal.addEventListener("abort", () => resolve(undefined), { once: true })),
+            new Promise<undefined>((resolve) => {
+              call.signal.addEventListener("abort", () => resolve(undefined), { once: true });
+            }),
           ]);
         } catch (error) {
           if (!call.signal.aborted) {

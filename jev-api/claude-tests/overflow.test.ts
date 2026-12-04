@@ -234,7 +234,9 @@ test("a store read that outlasts the wait is never overwritten by a density lear
   const { store, clock, fetched } = setup(on, { replies: [okReply(3000)] });
   let release = (_v: unknown) => {};
 
-  store.late = new Promise((r) => (release = r));
+  store.late = new Promise((r) => {
+    release = r;
+  });
 
   const first = call($, "noul", SMALL);
 
@@ -292,7 +294,9 @@ test("a store read that times out and is then refused is read again by the next 
   const { store, clock } = setup(on, { replies: [okReply(2000)], store: { density: { v: 3, n: 10 } } });
   let refuse = (_e: unknown) => {};
 
-  store.late = new Promise((_, rej) => (refuse = rej));
+  store.late = new Promise((_, rej) => {
+    refuse = rej;
+  });
 
   const first = call($, "noul", SMALL);
 
@@ -318,7 +322,9 @@ test("a store read that answers after the wait still counts: a missing key lets 
   const { store, clock } = setup(on, { replies: [okReply(2000)] });
   let release = (_v: unknown) => {};
 
-  store.late = new Promise((r) => (release = r));
+  store.late = new Promise((r) => {
+    release = r;
+  });
 
   const first = call($, "noul", SMALL);
 

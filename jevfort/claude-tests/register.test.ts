@@ -2827,7 +2827,10 @@ test("The Auto button turns the effort choice off until pressed again", async ($
 test("Auto pressed off while step 0 waits for Jev keeps the session effort", async ($, on) => {
   const seen: Array<{ effort?: string }> = [];
   let release!: () => void;
-  const gate = new Promise<void>((r) => (release = r));
+
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
 
   const { sent, clock } = setup(on, { messages: [user("what does this project do?")], jev: (async (q: Asked) => (await gate, q.id === "effort" ? easy : undefined)) as never });
 
@@ -2873,7 +2876,10 @@ test("Auto pressed off while a held Haiku turn waits for Jev drops the held effo
   const seen: Array<{ effort?: string }> = [];
   let waiting = false;
   let release!: () => void;
-  const gate = new Promise<void>((r) => (release = r));
+
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
 
   const jev = (async (q: Asked) => {
     if (waiting) {

@@ -895,7 +895,9 @@ class Engine {
 
       const before = this.activity;
 
-      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => {
+        setImmediate(r);
+      });
 
       await Promise.all([...this.mounts].map((s) => s.drawing));
 

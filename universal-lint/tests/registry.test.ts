@@ -10,7 +10,10 @@ import { acquireSlot, admitGit, buildArgv, classifyCheckstyleOutput, classifyExi
 import { makeEnv } from "./support/lint-hook.ts";
 
 /** Lets pending promise callbacks and queued I/O callbacks run once. */
-const flush = (): Promise<void> => new Promise<void>((resolve) => setImmediate(resolve));
+const flush = (): Promise<void> =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 
 /** The hook input type; the tests pass partial payloads on purpose (a Write, a missing patch). */
 type HookInput = Parameters<typeof writtenContent>[0];
@@ -736,7 +739,11 @@ test("coalesceProjectCheck: a second caller waits while the first runs and is th
   const file = await oldFile();
 
   let open = (): void => {};
-  const gate = new Promise<void>((r) => (open = r));
+
+  const gate = new Promise<void>((r) => {
+    open = r;
+  });
+
   const { run, calls } = stubRun({}, () => gate);
   const first = coalesceProjectCheck("m6", file, 45_000, run);
   const second = coalesceProjectCheck("m6", file, 45_000, run);
@@ -756,7 +763,11 @@ test("coalesceProjectCheck: past the lock-wait deadline it runs unlocked", async
   const file = await oldFile();
 
   let open = (): void => {};
-  const gate = new Promise<void>((r) => (open = r));
+
+  const gate = new Promise<void>((r) => {
+    open = r;
+  });
+
   const { run, calls } = stubRun({}, () => gate);
   const first = coalesceProjectCheck("m7", file, 45_000, run);
   // reserveMs 1e9: FILE_CHANGED_BUDGET_MS - reserveMs is already past, so no wait for the held lock
