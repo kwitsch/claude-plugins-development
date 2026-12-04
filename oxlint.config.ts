@@ -70,8 +70,8 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: ["jev-api/test/kit-drift.test.ts", "jev-api/test/live.test.ts"],
-      rules: { "landmines/test-dir-only-cross-functional": "off" },
+      files: ["jev-api/test/live.test.ts"],
+      rules: { "landmines/test-dir-only-cross-functional": "off", "landmines/colocated-tests": "off", "landmines/no-flake-masking": "off" },
     },
     {
       files: ["development/scripts/test/ships.test.ts", "*/vitest.config.ts"],

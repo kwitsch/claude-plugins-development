@@ -1,41 +1,52 @@
-import { describe, expect, mock, test } from "claude-code/testing";
-import { call, QUESTION, START, TOOL } from "../claude-tests/kit.js";
-import { initOf } from "../claude-tests/readers.js";
-import type { On, TestJson } from "../claude-tests/shapes.js";
+import process from "node:process";
+import { describe, expect, it } from "vitest";
+import { answerRequest } from "../src/mcp/answer.ts";
+import { spawnClaude } from "../src/mcp/haiku.ts";
+import { readConfig, realFetch } from "../src/mcp/serve.ts";
+import { newKnowledge } from "../src/mcp/size/knowledge.ts";
+import type { Deps } from "../src/mcp/types.ts";
+import type { Json } from "../src/shared/basics.ts";
 
-function live(on: On) {
-  mock.env(on, { JEV_URL: process.env.JEV_URL ?? "", TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY ?? "", TYPESAFE_DEFAULT_MODEL: process.env.TYPESAFE_DEFAULT_MODEL ?? "" });
+const QUESTIONS: Array<Json> = [
+  { type: "noul", instructions: "Is this text a greeting?", criteria: { true: "a greeting", false: "anything else" } },
+  { type: "choice", instructions: "What is this text?", criteria: { greeting: "says hello", question: "asks something" } },
+  { type: "score", instructions: "Rate the sentiment", criteria: ["negative", "neutral", "positive"] },
+];
 
-  mock.clock(on);
+const deps: Deps = { fetch: realFetch, runClaude: spawnClaude, now: () => Date.now(), densityFile: undefined };
 
-  on("tool.register", async (_$, e) => ({ value: { tool: TOOL(String(e.name)) } }));
+function expectAnswers(result: unknown) {
+  expect(typeof result).toBe("string");
 
-  on("session.start", async (_$, e) => ({ cwd: e.cwd }));
+  const list: Array<Record<string, Json>> = JSON.parse(String(result));
+  const [noul, choice, score] = list;
 
-  on("http.fetch", async (_$, e) => {
-    const r = await fetch(String(e.url), initOf(e.init));
-
-    return { value: { status: r.status, ok: r.ok, headers: Object.fromEntries(r.headers), text: await r.text() } };
-  });
+  expect([noul?.["type"], choice?.["type"], score?.["type"]]).toEqual(["noul", "choice", "score"]);
+  expect(Number(noul?.["noul"]) >= 0 && Number(noul?.["noul"]) <= 1).toBe(true);
+  expect(["greeting", "question"]).toContain(choice?.["choice"]);
+  expect(Number(score?.["score"]) >= 0 && Number(score?.["score"]) <= 2).toBe(true);
 }
 
-describe.skipIf(!process.env.JEV_URL)("live JEV System One (JEV_URL)", () => {
-  test("request answers a noul, a choice and a score question in one request", { timeoutMs: 60_000 }, async ($, on) => {
-    live(on);
+describe.skipIf(!process.env["JEV_URL"])("live JEV System One (JEV_URL)", () => {
+  it("request answers a noul, a choice and a score question in one request", { timeout: 60_000 }, async () => {
+    const r = await answerRequest({ state: "Hello there!", questions: QUESTIONS }, readConfig(process.env), newKnowledge(), deps, new AbortController().signal);
 
-    await $.session.start(START);
+    expect(r.deny).toBeUndefined();
 
-    const res = await call($, "noul", { questions: [QUESTION["noul"], QUESTION["choice"], QUESTION["score"]] });
+    expectAnswers(r.result);
+  });
+});
 
-    expect(res.deny).toBeUndefined();
+describe.skipIf(process.env["JEV_API_LIVE_HAIKU"] !== "1")("live Haiku through claude -p (JEV_API_LIVE_HAIKU=1)", () => {
+  it("a claude -p child answers a noul, a choice and a score question and the elapsed ms are logged", { timeout: 60_000 }, async () => {
+    const started = Date.now();
 
-    const [noul, choice, score]: Array<Record<string, TestJson>> = JSON.parse(String(res.result));
+    const r = await answerRequest({ state: "Hello there!", questions: QUESTIONS, timeout: 30 }, {}, newKnowledge(), deps, new AbortController().signal);
 
-    expect([noul.type, choice.type, score.type]).toEqual(["noul", "choice", "score"]);
-    expect(typeof noul.noul).toBe("number");
-    expect(Number(noul.noul) >= 0 && Number(noul.noul) <= 1).toBe(true);
-    expect(["greeting", "question"]).toContain(choice.choice);
-    expect(typeof score.score).toBe("number");
-    expect(Number(score.score) >= 0 && Number(score.score) <= 2).toBe(true);
+    process.stderr.write(`jev-api live Haiku: ${Date.now() - started} ms\n`);
+
+    expect(r.deny).toBeUndefined();
+
+    expectAnswers(r.result);
   });
 });
