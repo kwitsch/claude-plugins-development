@@ -12,12 +12,13 @@ permissions:
 
 jobs:
   wiki-check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      # only the runtime (devEngines.runtime): no dependency install
+      - uses: pnpm/setup@v3
         with:
-          node-version: 24
+          install: false
       # builtins only, no install needed; exits 1 on any problem
       - name: Wiki check
         run: node development/scripts/wiki-check.ts
