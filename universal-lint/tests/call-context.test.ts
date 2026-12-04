@@ -7,7 +7,7 @@ import { afterEach, test, vi } from "vitest";
 import { callCancelled, CANCELLED, capSet, configExists, editedHandler, markBlocked, ownerOf, recordEdit, runInCall, settleFindings, settleWaitMs, spawnGroup, STATE_CAP, stopAlreadyBlocked } from "../src/hooks/lint-core.ts";
 
 afterEach(() => {
-  vi.restoreAllMocks();
+  vi.useRealTimers();
 
   delete process.env.UNIVERSAL_LINT_SETTLE_MS;
 });
@@ -65,15 +65,22 @@ test("capSet: re-setting an existing key makes it the newest (it survives the ne
 test("runInCall: deadlines count from the call's start, not from process start", async () => {
   process.env.UNIVERSAL_LINT_SETTLE_MS = "1000000000";
 
-  vi.spyOn(process, "uptime").mockReturnValue(50);
+  const before = process.uptime() * 1000;
+  const noCall = settleWaitMs();
+  const after = process.uptime() * 1000;
 
-  assert.equal(settleWaitMs(), 89_000 - 50_000, "no call context: process uptime");
+  assert.ok(noCall <= 89_000 - before && noCall >= 89_000 - after, "no call context: process uptime");
 
-  const now = vi.spyOn(performance, "now").mockReturnValueOnce(1_000_000).mockReturnValue(1_000_500);
+  vi.useFakeTimers({ toFake: ["performance"] });
 
-  assert.equal(await runInCall(new AbortController().signal, async () => settleWaitMs()), 89_000 - 500);
+  assert.equal(
+    await runInCall(new AbortController().signal, async () => {
+      vi.advanceTimersByTime(500);
 
-  now.mockRestore();
+      return settleWaitMs();
+    }),
+    89_000 - 500,
+  );
 });
 
 test("runInCall: an aborted signal makes spawnGroup spawn nothing (pre-spawn error shape)", async () => {
@@ -150,7 +157,9 @@ test("two records in the same millisecond sort in append order", async () => {
   const owner = ownerOf({ cwd: "", session_id: "cc-seq" });
   const f = { tool: "shellcheck", target: "a.sh", base: dir, text: "a.sh:1:1: note: m [SC2086]" };
 
-  vi.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+  vi.useFakeTimers({ toFake: ["Date"] });
+
+  vi.setSystemTime(1_800_000_000_000);
 
   const a = recordEdit(fp, fp, null, null, null, owner);
   const b = recordEdit(fp, fp, null, null, null, owner);

@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { register } from "../src/hooks/register.ts";
 import type { Engine, Json } from "../src/hooks/types.ts";
 
@@ -32,7 +32,13 @@ function toolCallHook() {
 
 it("an abandoned get-environment call answers a refusal and caches nothing: the next call probes again", async () => {
   const call = toolCallHook();
-  const exists = vi.fn<() => Promise<boolean>>(async () => false);
+  let existsCalls = 0;
+
+  const exists = async () => {
+    existsCalls += 1;
+
+    return false;
+  };
 
   const $ = fakeEngine({
     exists,
@@ -48,13 +54,13 @@ it("an abandoned get-environment call answers a refusal and caches nothing: the 
 
   expect(await call($, { tool: GET_ENVIRONMENT }, ctl.signal)).toEqual({ deny: "get-environment: the call was abandoned" });
 
-  const before = exists.mock.calls.length;
+  const before = existsCalls;
 
   expect(before).toBeGreaterThan(0);
 
   expect(await call($, { tool: GET_ENVIRONMENT }, new AbortController().signal)).toEqual({ result: JSON.stringify(ALL_FALSE) });
 
-  expect(exists.mock.calls.length).toBeGreaterThan(before);
+  expect(existsCalls).toBeGreaterThan(before);
 });
 
 it("an abandoned check-file call answers a refusal", async () => {
@@ -72,13 +78,20 @@ it("without a numeric stat size nothing is read and the call is refused", async 
   const stats = [async () => ({ kind: "file" }), async () => ({ kind: "file", size: "9" })] as unknown as Array<Engine["fs"]["stat"]>;
 
   for (const stat of stats) {
-    const read = vi.fn<() => Promise<string>>(async () => "x");
+    let reads = 0;
+
+    const read = async () => {
+      reads += 1;
+
+      return "x";
+    };
+
     const $ = fakeEngine({ exists: async () => true, read, stat });
 
     for (const lenses of [true, false]) {
       expect(await toolCallHook()($, { tool: CHECK_FILE, path: "/s/a.md", lenses }, live)).toEqual({ deny: "check-file: file size unknown" });
     }
 
-    expect(read).not.toHaveBeenCalled();
+    expect(reads).toBe(0);
   }
 });

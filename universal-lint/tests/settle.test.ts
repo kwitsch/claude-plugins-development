@@ -186,7 +186,11 @@ afterAll(() => {
   rmSync(SCRATCH, { recursive: true, force: true });
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+
+  vi.useRealTimers();
+});
 
 let worlds = 0;
 const SIX = "l1\nl2\nl3\nl4\nl5\nl6\n";
@@ -280,15 +284,18 @@ test("recordEdit keeps pending records for a day and prunes older ones", async (
 
   const t = Date.now();
   const day = 24 * 60 * 60 * 1000;
-  const now = vi.spyOn(Date, "now").mockReturnValue(t);
+
+  vi.useFakeTimers({ toFake: ["Date"] });
+
+  vi.setSystemTime(t);
 
   assert.ok(recordEdit(w.file, w.real, null, null, null, w.agent, null, w.proj));
 
-  now.mockReturnValue(t + 120_000);
+  vi.setSystemTime(t + 120_000);
 
   assert.ok(recordEdit(w.file, w.real, null, null, null, w.main, null, w.proj));
 
-  now.mockReturnValue(t + day + 60_000);
+  vi.setSystemTime(t + day + 60_000);
 
   const other = path.join(w.proj, "b.txt");
 
@@ -296,7 +303,7 @@ test("recordEdit keeps pending records for a day and prunes older ones", async (
 
   assert.ok(recordEdit(other, realpathSync(other), null, null, null, w.main, null, w.proj));
 
-  now.mockRestore();
+  vi.useRealTimers();
 
   assert.deepEqual(await sweep(w, true), {}, "the day-old record was pruned");
 
@@ -309,17 +316,20 @@ test("a record dated far ahead (clock stepped back) does not read as a later edi
   writeFileSync(w.file, SIX);
 
   const t = Date.now();
-  const now = vi.spyOn(Date, "now").mockReturnValue(t + 3_600_000);
+
+  vi.useFakeTimers({ toFake: ["Date"] });
+
+  vi.setSystemTime(t + 3_600_000);
 
   assert.ok(recordEdit(w.file, w.real, null, null, null, w.main, null, w.proj));
 
-  now.mockReturnValue(t);
+  vi.setSystemTime(t);
 
   const own = recordEdit(w.file, w.real, null, null, null, w.main, null, w.proj);
 
   assert.ok(own);
 
-  now.mockRestore();
+  vi.useRealTimers();
 
   const f = [found(w.proj, [3])];
 
@@ -332,14 +342,18 @@ test("a clock stepped back between two edits of a file does not reorder them: th
   writeFileSync(w.file, SIX);
 
   const t = Date.now();
-  const now = vi.spyOn(Date, "now").mockReturnValue(t);
+
+  vi.useFakeTimers({ toFake: ["Date"] });
+
+  vi.setSystemTime(t);
+
   const first = recordEdit(w.file, w.real, null, null, null, w.main, null, w.proj);
 
-  now.mockReturnValue(t - 5000);
+  vi.setSystemTime(t - 5000);
 
   const second = recordEdit(w.file, w.real, null, null, null, w.main, null, w.proj);
 
-  now.mockRestore();
+  vi.useRealTimers();
 
   assert.ok(first && second);
 

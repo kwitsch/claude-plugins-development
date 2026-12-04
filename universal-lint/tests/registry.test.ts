@@ -494,34 +494,37 @@ test("onPath: a miss is trusted for PROBE_MISS_TTL_MS, a miss dated in the futur
 
   const probe = (): Promise<boolean> => runInCall(new AbortController().signal, () => Promise.resolve(onPath("ttl-probe-tool")));
   const t = Date.now();
-  const now = vi.spyOn(Date, "now").mockReturnValue(t);
+
+  vi.useFakeTimers({ toFake: ["Date"] });
+
+  vi.setSystemTime(t);
 
   try {
     assert.equal(await probe(), false, "absent: a miss is stored");
 
     install();
 
-    now.mockReturnValue(t + 9 * 60_000);
+    vi.setSystemTime(t + 9 * 60_000);
 
     assert.equal(await probe(), false, "9 min later the miss is still trusted: no PATH scan");
 
-    now.mockReturnValue(t + 11 * 60_000);
+    vi.setSystemTime(t + 11 * 60_000);
 
     assert.equal(await probe(), true, "past the TTL PATH is scanned again");
 
     rmSync(bin);
 
-    now.mockReturnValue(t + 60 * 60_000);
+    vi.setSystemTime(t + 60 * 60_000);
 
     assert.equal(await probe(), false, "the stored hit is gone: a miss, dated an hour ahead");
 
     install();
 
-    now.mockReturnValue(t);
+    vi.setSystemTime(t);
 
     assert.equal(await probe(), true, "the clock stepped back: a miss dated in the future counts as expired");
   } finally {
-    now.mockRestore();
+    vi.useRealTimers();
 
     process.env.PATH = oldPath;
 

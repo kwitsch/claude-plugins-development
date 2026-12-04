@@ -8,7 +8,6 @@ const debt = {
   "landmines/test-file-names": "off",
   "landmines/test-dir-only-cross-functional": "off",
   "landmines/colocated-tests": "off",
-  "landmines/no-test-doubles": "off",
   "landmines/max-exports-per-module": "off",
   "landmines/max-file-lines": "off",
   "landmines/declared-test-inputs": "off",

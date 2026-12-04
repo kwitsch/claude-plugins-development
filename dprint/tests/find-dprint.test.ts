@@ -23,6 +23,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
 
+  vi.useRealTimers();
+
   process.env.PATH = oldPath;
 
   if (oldInstall === undefined) {
@@ -48,24 +50,29 @@ test("a failed npx probe is cached for NPX_RETRY_MS, and a wall clock stepped ba
   process.env.PATH = bin;
   process.env.DPRINT_INSTALL = path.join(tmp, "none");
 
-  vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  const stderr = vi.spyOn(process.stderr, "write");
 
   const probes = () => (existsSync(runs) ? readFileSync(runs, "utf8").split("\n").filter(Boolean).length : 0);
-  const clock = vi.spyOn(Date, "now").mockReturnValue(T0);
+
+  vi.useFakeTimers({ toFake: ["Date"] });
+
+  vi.setSystemTime(T0);
 
   assert.equal(await findDprint(), null);
 
   assert.equal(probes(), 1);
 
-  clock.mockReturnValue(T0 - 3_600_000);
+  vi.setSystemTime(T0 - 3_600_000);
 
   assert.equal(await findDprint(), null);
 
   assert.equal(probes(), 2);
 
-  clock.mockReturnValue(T0 - 3_600_000 + RETRY_MS + 1000);
+  vi.setSystemTime(T0 - 3_600_000 + RETRY_MS + 1000);
 
   assert.equal(await findDprint(), null);
 
   assert.equal(probes(), 3);
+
+  assert.ok(stderr.mock.calls.some(([chunk]) => String(chunk).startsWith("find-dprint: no dprint")));
 });

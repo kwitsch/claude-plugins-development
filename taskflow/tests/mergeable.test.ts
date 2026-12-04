@@ -196,21 +196,14 @@ describe("ship-pr.ts with an already-passed deadline", () => {
 
     writeFileSync(body, "B\n");
 
-    const spy = vi.spyOn(Date, "now");
-
-    spy.mockReturnValueOnce(0).mockReturnValue(1e12);
+    // oxlint-disable-next-line landmines/no-test-doubles -- ship-pr.ts sets a 540 s deadline from the global clock at import and no seam passes time; fake timers cannot advance inside its synchronous run
+    vi.spyOn(Date, "now").mockReturnValueOnce(0).mockReturnValue(1e12);
 
     const argv = process.argv;
 
     process.argv = ["node", "ship-pr", "feature", "main", "--title-file", title, "--body-file", body];
 
-    const written: Array<string> = [];
-
-    vi.spyOn(process.stdout, "write").mockImplementation((c: string | Uint8Array) => {
-      written.push(String(c));
-
-      return true;
-    });
+    const stdout = vi.spyOn(process.stdout, "write");
 
     try {
       // oxlint-disable-next-line landmines/no-cold-import-in-test -- the import itself is the test: ship-pr.ts must start no work at import
@@ -219,6 +212,8 @@ describe("ship-pr.ts with an already-passed deadline", () => {
       process.argv = argv;
       process.exitCode = undefined;
     }
+
+    const written = stdout.mock.calls.map(([c]) => String(c)).filter((c) => c.includes("\"status\""));
 
     expect(written).toHaveLength(1);
 

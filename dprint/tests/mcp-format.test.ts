@@ -468,7 +468,7 @@ test("format_pre Edit: a file that grows over the cap while git check-ignore run
   process.env.PATH = bin;
   process.env.HOME = tmp;
 
-  const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  const stderr = vi.spyOn(process.stderr, "write");
 
   try {
     const call = formatPre({
@@ -539,7 +539,7 @@ test("file_changed: a file that grows over the cap while it waits for a slot is 
   process.env.PATH = bin;
   process.env.HOME = tmp;
 
-  const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  const stderr = vi.spyOn(process.stderr, "write");
 
   const args = (i: number) => ({
     cwd: repo,
