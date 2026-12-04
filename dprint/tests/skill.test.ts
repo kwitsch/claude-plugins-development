@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import { CONFIG_NAMES } from "../src/skills/dprint/config-names.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -66,8 +67,6 @@ test("README documents the format_pre hook and its dprint lsp requirement", () =
 
 test("README documents the config gate, the 15 s toast module and all six config names; line 3 mirrors package.json", async () => {
   const readme = readFileSync(path.join(ROOT, "assets/README.md"), "utf8");
-
-  const { CONFIG_NAMES } = await import("../src/skills/dprint/config-names.ts");
 
   assert.match(readme, /hooks\/register\.js/);
 

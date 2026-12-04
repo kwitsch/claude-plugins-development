@@ -1,5 +1,6 @@
 // Tests of the MCP transport of the jev-api mod: the hooks driven directly with a hand-made `$` (the kit cannot abandon a dispatch).
 import { describe, expect, it } from "vitest";
+import { register } from "../src/hooks/register.ts";
 import { TOOL } from "./support/questions.js";
 
 const SERVER = "plugin:jev-api:http";
@@ -25,8 +26,6 @@ type Rig = Awaited<ReturnType<typeof rig>>;
  * @param opts - `connect` answers `$.mcp.connect` (default: connected); `onCall` answers `$.mcp.call` (default: an ok outcome for `request`, `{cancelled:true}` for `cancel`); `noMcp` leaves `$.mcp` out like the older tests' world; `options` is the plugin's userConfig; `env` the env values.
  */
 async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) => unknown; noMcp?: boolean; complete?: (r: Args) => unknown; store?: () => Promise<unknown>; register?: () => Promise<unknown>; options?: Record<string, unknown>; env?: Record<string, string> } = {}) {
-  const { register } = await import("../src/hooks/register.ts");
-
   const hooks = new Map<string, (...a: Array<unknown>) => Promise<unknown>>();
 
   register(((event: string, hook: (...a: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0], opts.options);

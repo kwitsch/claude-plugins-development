@@ -234,6 +234,7 @@ describe("ship-pr.ts with an already-passed deadline", () => {
     });
 
     try {
+      // oxlint-disable-next-line landmines/no-cold-import-in-test -- the import itself is the test: ship-pr.ts must start no work at import
       await import("../src/bin/ship-pr.ts");
     } finally {
       process.argv = argv;

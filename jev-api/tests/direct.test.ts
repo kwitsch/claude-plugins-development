@@ -2,6 +2,7 @@
 // count listeners, leave a registration pending, step the wall clock). Vitest only, no kit; the mod's kit-based tests are in
 // claude-tests/register.test.ts.
 import { expect, it, vi } from "vitest";
+import { register } from "../src/hooks/register.ts";
 import { one, TOOL } from "./support/questions.js";
 
 // The API's answer object per type (shapes as the live server answers: score is the expected level, legend and probabilities are keyed by level index).
@@ -21,8 +22,6 @@ const result = (...answers: Array<unknown>) => ({ result: JSON.stringify(answers
 
 // The kit cannot abandon a dispatch, so this drives the hook directly: an abort answers at once although the request hangs.
 it("an abandoned call answers at once instead of waiting for the request", async () => {
-  const { register } = await import("../src/hooks/register.ts");
-
   const hooks = new Map<string, (...args: Array<unknown>) => Promise<unknown>>();
 
   register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
@@ -49,8 +48,6 @@ it("an abandoned call answers at once instead of waiting for the request", async
 
 /** The module's hooks driven directly (the kit cannot abandon a dispatch, count listeners or leave a registration pending). */
 async function direct(overrides: Record<string, unknown>, options?: Record<string, unknown>) {
-  const { register } = await import("../src/hooks/register.ts");
-
   const hooks = new Map<string, (...args: Array<unknown>) => Promise<unknown>>();
 
   register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0], options);
