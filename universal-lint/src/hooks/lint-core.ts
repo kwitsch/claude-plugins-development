@@ -2027,7 +2027,7 @@ async function runChainLint(lang: LangEntry, resolved: string, cwd: string, rel:
 const TSC_SOURCE_DIAGNOSTIC_RE = /\.(?:ts|tsx|mts|cts)[:(]\d+/;
 /** ANSI SGR escape sequences (colour codes), stripped before matching tool output. */
 // eslint-disable-next-line no-control-regex -- stripping ANSI SGR sequences from colorized tool output
-const ANSI_SGR_RE = /\x1b\[[0-9;]*m/g;
+const ANSI_SGR_RE = /\u001b\[[0-9;]*m/g;
 
 /**
  * Whether tsc's output holds a diagnostic anchored to a real source file (see TSC_SOURCE_DIAGNOSTIC_RE).

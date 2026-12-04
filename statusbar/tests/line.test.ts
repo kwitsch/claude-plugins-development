@@ -4,13 +4,13 @@ import { expect, test } from "vitest";
 import { gitBranch, type GitFs, type LineInput, statusLine } from "../src/hooks/line.ts";
 
 /** Red, `\033[0;31m`. */
-const R = "\x1b[0;31m";
+const R = "\u001b[0;31m";
 /** Green, `\033[0;32m`. */
-const G = "\x1b[0;32m";
+const G = "\u001b[0;32m";
 /** Yellow, `\033[0;33m`. */
-const Y = "\x1b[0;33m";
+const Y = "\u001b[0;33m";
 /** Reset, `\033[0m`. */
-const X = "\x1b[0m";
+const X = "\u001b[0m";
 /** Folder glyph, U+1F4C2. */
 const DIR = "\u{1F4C2}";
 /** Branch glyph, U+2387. */

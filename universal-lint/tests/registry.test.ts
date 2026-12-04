@@ -265,7 +265,7 @@ test("tscOutputHasSourceDiagnostic: true when a config failure and a real diagno
 });
 
 test("tscOutputHasSourceDiagnostic: matches through ANSI color codes (real tsc output is colorized even when piped)", () => {
-  const colorized = "\x1b[96ma.ts\x1b[0m:\x1b[93m1\x1b[0m:\x1b[93m7\x1b[0m - \x1b[91merror\x1b[0m TS2322: bad";
+  const colorized = "\u001b[96ma.ts\u001b[0m:\u001b[93m1\u001b[0m:\u001b[93m7\u001b[0m - \u001b[91merror\u001b[0m TS2322: bad";
 
   assert.equal(tscOutputHasSourceDiagnostic(colorized), true);
 });

@@ -30,13 +30,13 @@ export type GitFs = {
 };
 
 /** Red,`\033[0;31m`. */
-const RED = "\x1b[0;31m";
+const RED = "\u001b[0;31m";
 /** Green, `\033[0;32m`. */
-const GREEN = "\x1b[0;32m";
+const GREEN = "\u001b[0;32m";
 /** Yellow, `\033[0;33m`. */
-const YELLOW = "\x1b[0;33m";
+const YELLOW = "\u001b[0;33m";
 /** Reset, `\033[0m`. */
-const RESET = "\x1b[0m";
+const RESET = "\u001b[0m";
 /** Folder glyph, U+1F4C2. */
 const FOLDER = "\u{1F4C2}";
 /** Branch glyph, U+2387. */

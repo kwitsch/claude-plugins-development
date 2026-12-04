@@ -7,13 +7,13 @@ import { expect, mock, test } from "claude-code/testing";
 type On = Parameters<typeof mock.clock>[0];
 
 /** Red. */
-const R = "\x1b[0;31m";
+const R = "\u001b[0;31m";
 /** Green. */
-const G = "\x1b[0;32m";
+const G = "\u001b[0;32m";
 /** Yellow. */
-const Y = "\x1b[0;33m";
+const Y = "\u001b[0;33m";
 /** Reset. */
-const X = "\x1b[0m";
+const X = "\u001b[0m";
 /** The StatusLine site as the terminal raises it, carrying the command's output. */
 const SITE = { plugin: "statusbar", component: "StatusLine", props: { text: "cmd" }, surface: "terminal" };
 /** The session start input. */
