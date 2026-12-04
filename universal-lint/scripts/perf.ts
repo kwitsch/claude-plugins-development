@@ -39,7 +39,7 @@ interface Case {
   /** Spawn cwd, and the cwd of the payload. */
   cwd: string;
   /** Hook payload; null = the floor case (`node -e 0`, no hook). */
-  payload: object | null;
+  payload: Record<string, unknown> | null;
   /** Expected exit status: 0 = no finding or skip, 2 = finding. */
   expect: number;
   /** The server tool the row calls, from the payload's event; null = a spawned process (watch-paths or the floor). */
