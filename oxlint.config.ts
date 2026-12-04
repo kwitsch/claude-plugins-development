@@ -4,7 +4,7 @@ import { defineConfig } from "oxlint";
 import type { OxlintConfig } from "oxlint";
 
 const debt = {
-  "landmines/no-comments": "off", // 3279 — contradicts .claude/rules/tsdoc.md (TSDoc on every symbol)
+  "landmines/no-comments": "off", // 3279
   "landmines/no-explicit-return-types": "off", // 782
   "typescript/no-unsafe-type-assertion": "off", // 279
   "quality/no-unsafe-dictionary-type": "off", // 195
