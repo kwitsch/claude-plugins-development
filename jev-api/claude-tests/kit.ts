@@ -1,7 +1,7 @@
 // Shared helpers of jev-api's mod tests (claude-tests/*.test.ts): the default `request` call with one valid question per
 // type. The tests run under vitest on src/ and under `claude plugin test` on the built plugin, so this file imports only
 // `claude-code/testing`; its constants are copies, kept in step with tests/support/questions.ts by tests/kit-drift.test.ts.
-import { mock } from "claude-code/testing";
+import type { mock } from "claude-code/testing";
 import type { TestApi } from "claude-code/testing";
 
 /** The test's `on`, taken from the kit's own types. */

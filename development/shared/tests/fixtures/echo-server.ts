@@ -1,5 +1,7 @@
 // Fixture MCP server for mcp-core.test.ts: three tools on top of serveMcp. `MCP_CORE` names the module to load (a mutated copy in the mutation check).
-const core = (await import(process.env["MCP_CORE"] ?? new URL("../../src/mcp-core.ts", import.meta.url).href)) as typeof import("../../src/mcp-core.ts");
+import type * as McpCore from "../../src/mcp-core.ts";
+
+const core = (await import(process.env["MCP_CORE"] ?? new URL("../../src/mcp-core.ts", import.meta.url).href)) as typeof McpCore;
 
 core.serveMcp({
   name: "fixture-hooks",

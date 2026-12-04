@@ -1,8 +1,8 @@
 // Mod tests of the claude-code-guide reroute (src/hooks/register.ts) on the vitest plugin (vitest.config.ts) and,
 // unchanged, under `claude plugin test` on the built plugin. The built register.js registers one event, tool.call with
 // the matcher { tool: ["Agent", "Task"] }.
-import { expect, mock, test } from "claude-code/testing";
-import type { TestApi } from "claude-code/testing";
+import { expect, test } from "claude-code/testing";
+import type { mock, TestApi } from "claude-code/testing";
 
 /** The test's `$`, taken from the kit's own types. */
 type Runner = TestApi;

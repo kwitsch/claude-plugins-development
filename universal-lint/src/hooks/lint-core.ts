@@ -26,6 +26,7 @@ import { isExcludedPath, outside, realish, walkToRoot } from "@shared/scope.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import type { ChildProcess, SpawnSyncOptionsWithStringEncoding, SpawnSyncReturns } from "node:child_process";
+import type * as NodeCrypto from "node:crypto";
 import type { Hash } from "node:crypto";
 import { accessSync, constants as fsConstants, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -45,7 +46,7 @@ import { promisify } from "node:util";
  * @returns A fresh hash object.
  */
 function createHash(algorithm: string): Hash {
-  return (process.getBuiltinModule?.("node:crypto") ?? (createRequire(import.meta.url)("node:crypto") as typeof import("node:crypto"))).createHash(algorithm);
+  return (process.getBuiltinModule?.("node:crypto") ?? (createRequire(import.meta.url)("node:crypto") as typeof NodeCrypto)).createHash(algorithm);
 }
 
 /** Inner linter timeout: kills the child's whole process group (SIGTERM, SIGKILL after `KILL_GRACE_MS`); the call's own deadline (`HOOK_TIMEOUT_MS`, 90 s) is the backstop. */
