@@ -60,14 +60,12 @@ jobs:
           done
           exit $rc
 
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      # pnpm from packageManager, Node from devEngines.runtime, cached store, frozen install
+      - name: Setup pnpm
+        uses: pnpm/setup@v3
         with:
-          node-version: 26
-          cache: pnpm
-
-      - name: Install
-        run: pnpm install --frozen-lockfile
+          cache: true
+          require-lockfile: true
 
       # one workspace-wide oxlint run (root .oxlintrc.json): lint + type check of every hand-written .mts
       - name: Lint

@@ -5,6 +5,8 @@ paths:
 
 # Rule: CI workflows
 
+Setup (all workflows): `pnpm/setup@v3` with `cache: true` and `require-lockfile: true` (pnpm from `packageManager`, Node from `devEngines.runtime` in the root `package.json`, cached store, frozen install; sync uses `install: false` and its own filtered install). Jobs that only run git, jq and gh (release `tag`, dependabot-automerge) or builtin-only Node (wiki) use `runs-on: ubuntu-slim`; `changed-plugins` and sync build and test and stay on `ubuntu-latest`. Pattern taken from kwitsch/claude-code-plugin-tooling.
+
 PR (`.github/workflows/pr.yml`), on every PR (no `paths-ignore`: a `development/**` change gets the `changed-plugins` status too and is tested):
 
 - Plugin dirs: one whose `package.json` has a `claudePlugin` key, checked by `.github/scripts/is-plugin.sh` (also used by release.yml and sync.yml), so detection does not depend on the git-ignored `plugin/`. `.github/scripts/changed-plugins.sh <from> <to>` lists the changed ones (pr.yml and release.yml), plus every `@shared` plugin when `development/shared/src/` changed.
