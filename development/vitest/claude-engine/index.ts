@@ -612,7 +612,7 @@ class Engine {
 
           if (pending) return pending; // the rest of the chain already ran: its outcome stands
 
-          return step(i + 1, e, sig);
+          return await step(i + 1, e, sig);
         } finally {
           end();
 

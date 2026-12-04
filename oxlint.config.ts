@@ -60,7 +60,6 @@ const debt = {
   "unicorn/no-useless-promise-resolve-reject": "off", // 1
   "unicorn/prefer-set-has": "off", // 1
   "unicorn/prefer-native-coercion-functions": "off", // 1
-  "typescript/return-await": "off", // 1
 } as const;
 
 const relaxedInTests = {
