@@ -46,7 +46,7 @@ function toolCallHook() {
 
 it("an abandoned get-environment call answers a refusal and caches nothing: the next call probes again", async () => {
   const call = toolCallHook();
-  const exists = vi.fn(async () => false);
+  const exists = vi.fn<() => Promise<boolean>>(async () => false);
 
   const $ = fakeEngine({
     exists,
@@ -86,7 +86,7 @@ it("without a numeric stat size nothing is read and the call is refused", async 
   const stats = [async () => ({ kind: "file" }), async () => ({ kind: "file", size: "9" })] as unknown as Array<Engine["fs"]["stat"]>;
 
   for (const stat of stats) {
-    const read = vi.fn(async () => "x");
+    const read = vi.fn<() => Promise<string>>(async () => "x");
     const $ = fakeEngine({ exists: async () => true, read, stat });
 
     for (const lenses of [true, false]) {

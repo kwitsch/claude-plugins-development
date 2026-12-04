@@ -37,7 +37,6 @@ const debt = {
   "quality/no-array-filter-map": "off", // 8
   "landmines/max-file-lines": "off", // 6
   "no-useless-assignment": "off", // 3
-  "vitest/require-mock-type-parameters": "off", // 2
   "landmines/no-elapsed-time-bound": "off", // 2
   "landmines/no-github-scripts": "off", // 1
   "landmines/no-prefix-cluster": "off", // 1
