@@ -87,6 +87,7 @@ export default defineConfig({
         "development/scripts/test/ships.test.ts",
         "development/shared/test/mcp-core.test.ts",
         "dprint/src/mcp/mcp-format.test.ts",
+        "jev-api/src/mcp/haiku.test.ts",
       ],
       rules: { "landmines/no-cold-start-in-test": "off" },
     },
