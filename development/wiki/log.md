@@ -454,7 +454,7 @@ Source: taskflow 3.7.0, branch feature/env-cache-chisle, user remark that the ad
 
 ## [2026-12-03] ingest | universal-lint 0.19.1 moved to @kwitsch/vitest-plugin-claude-code-mod 0.23.0
 
-- `universal-lint`: `claude-engine-vitest` replaced by the vitest plugin (own `vitest.config.ts`, `portable: "error"`); `tests/register.test.ts` moved to `claude-tests/` and replaces the 5 binary-only duplicates there: 33 mod tests with identical names in both runners, 542 under vitest as before (509 in `tests/`). `node:assert` calls became `expect`, `WAKE_TEXT` is a literal in the test (a built plugin has no `src/` beside it), the 5000-key test takes `timeoutMs: 30_000` (the engine's default is 5 s).
+- `universal-lint`: `claude-engine-vitest` replaced by the vitest plugin (own `vitest.config.ts`, `portable: "error"`); `tests/register.test.ts` moved to `claude-tests/` and replaces the 5 binary-only duplicates there: 34 mod tests with identical names in both runners (the session.end pending-poll test restored), 542 under vitest as before (509 in `tests/`). `node:assert` calls became `expect`, `WAKE_TEXT` is a literal in the test (a built plugin has no `src/` beside it), the 5000-key test takes `timeoutMs: 30_000` (the engine's default is 5 s).
 - Test-side fixes the engine required: `cwd` in the `session.start` input and answer, `session.end` answering `{ sessionId }`, a full `turn.complete` input.
 - Was blocked by kwitsch/claude-code-plugin-tooling#202 (stub shape of the mod's own `$.prompt.submit` differed between the engine and the vitest plugin); fixed in the plugin, bumped to 0.23.0, all 33 mod tests pass in both runners.
 

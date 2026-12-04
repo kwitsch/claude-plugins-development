@@ -362,6 +362,21 @@ test("a session.start during a pending poll stops the old loop", async ($, on) =
   expect(w.submitted).toEqual([]);
 });
 
+test("session.end during a pending poll stops the loop: its late ready submits nothing and starts no new poll", async ($, on) => {
+  let release: (v: unknown) => void = () => undefined;
+  const held = new Promise((resolve) => (release = resolve));
+  const w = world(on, { answer: (c) => (c.args.key === undefined ? { key: "K1", headless: false } : c.tool === "next_report" && c.args.wait_ms === undefined ? held : { state: "busy" }) });
+  await $.session.start(START);
+  await $.turn.complete(DONE);
+  await w.clock.settle();
+  expect(polls(w.calls).length).toBe(1);
+  await $.session.end({ reason: "clear" });
+  release({ state: "ready" });
+  await w.clock.settle();
+  expect(w.submitted).toEqual([]);
+  expect(polls(w.calls).length).toBe(1);
+});
+
 test("a rejecting mcp.call never throws out of a hook", async ($, on) => {
   const w = world(on, { answer: () => new Error("down") });
   await $.session.start(START);
