@@ -48,7 +48,7 @@ const MAX_TOMBSTONES = 256;
 /** How long a remembered cancel lives (ms); `JEV_API_TOMBSTONE_MS` overrides it, for tests only. */
 const TOMBSTONE_MS = ((): number => {
   const raw = process.env["JEV_API_TOMBSTONE_MS"]?.trim();
-  const v = raw ? Number(raw) : NaN; // blank is unset: Number("") would be 0 and make every cancel expire at once
+  const v = raw ? Number(raw) : Number.NaN; // blank is unset: Number("") would be 0 and make every cancel expire at once
 
   return Number.isInteger(v) && v >= 0 ? v : 60_000;
 })();
