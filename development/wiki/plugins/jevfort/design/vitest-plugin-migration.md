@@ -19,11 +19,11 @@ Counts: 381 tests under vitest before (373 mod tests, 8 manifest); 376 after (36
 - `clock.sleep` of a stub: `mock.clock`'s own `clock.sleep`, not `$.clock`. An inline plugin's `register` is a method (`register(on) { ... }`) with no outer variable (a refused store or clock is one: `plugins: [{ name, tier: "prepend", register(on) { ... } }]`).
 - The default test timeout is 5 s; the 120-row calibration tests fit in it.
 
-## Blocked under vitest (draft PR)
+## Under vitest (plugin 0.26.1)
 
-- Fixed in plugin 0.23.0 (tooling#208, #209): the sandbox size rule (`register.ts` is 73874 characters, the limit 65536, the built `register.js` 42477) is a warning through `strictSandbox: { size: false }` in `vitest.config.ts`, and `mock.clock`/`mock.store` accept a wrapper around `on`.
-- One test still fails under vitest, all 361 pass under `claude plugin test`: "An answered Jev call leaves no budget timer pending" (`over("clock.after")` via `setup(..., { wrapMocks: true })`). The vitest `mock.clock` registers `clock.sleep`/`clock.after`/`clock.every` with `engine.addStub` directly, not through the `on` it was given, so a wrapper never sees them (only `clock.now` goes through it); the engine's mock does. Filed as a tooling issue (see the log entry). The other five `over(...)` tests (`clock.now`, `store.get`) pass.
-- The vitest plugin is also laxer than the engine in four ways that were checked and avoided here (a second stub, an option of the wrong type, `clock.set` backwards, `mock.env` read live).
+- The sandbox size rule (`register.ts` is 73874 characters, the limit 65536, the built `register.js` 42477) is a warning through `strictSandbox: { size: false }` in `vitest.config.ts` (tooling#208).
+- `mock.clock`/`mock.store` accept a wrapper around `on` (tooling#209) and the wrapper sees the `clock.sleep`/`after`/`every` stubs (tooling#232), so the six `over(...)` tests run in both runners.
+- All 361 mod tests pass under `claude plugin test` and vitest. The plugin is also laxer than the engine in four ways that were checked and avoided here (a second stub, an option of the wrong type, `clock.set` backwards, `mock.env` read live).
 
 ## Time
 
