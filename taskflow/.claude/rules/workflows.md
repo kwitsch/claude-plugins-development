@@ -5,7 +5,7 @@ paths:
 
 # Rule: taskflow workflow scripts
 
-`*.workflow.js` files — build-task's five `build-task-*.workflow.js` scripts and review-task's `review-task-stages.workflow.js` in `assets/workflows/` — are excluded from the root `.oxlintrc.json` (`ignorePatterns`, `**/*.workflow.js`): Workflow-tool scripts run inside an implicit async wrapper, so top-level `await`/`return` are valid there but not parseable as a standalone ES module. They ship byte for byte; each one is listed in `pluginBuild.assets` of `package.json`. Reasons for everything below: [workflows.md](../../../development/wiki/plugins/taskflow/design/workflows.md).
+`*.workflow.js` files — build-task's five `build-task-*.workflow.js` scripts and review-task's `review-task-stages.workflow.js` in `assets/workflows/` — are excluded from the root `oxlint.config.ts` (`ignorePatterns`, `**/*.workflow.js`): Workflow-tool scripts run inside an implicit async wrapper, so top-level `await`/`return` are valid there but not parseable as a standalone ES module. They ship byte for byte; each one is listed in `pluginBuild.assets` of `package.json`. Reasons for everything below: [workflows.md](../../../development/wiki/plugins/taskflow/design/workflows.md).
 
 ## Model assignment
 

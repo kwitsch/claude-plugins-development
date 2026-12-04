@@ -1,5 +1,5 @@
 // Structural checks of the built taskflow plugin: manifest, the seven skills, the six workflow scripts, the twelve
-// agents, the docs, plus the developer notes (taskflow/CLAUDE.md, taskflow/.claude/rules/) and .oxlintrc.json from
+// agents, the docs, plus the developer notes (taskflow/CLAUDE.md, taskflow/.claude/rules/) and oxlint.config.ts from
 // their source paths. Ported from the old bats suite; grep line matches become `m`-flag regexes over the whole text,
 // `[[:space:]]` becomes `[ \t]`. Shipped files are read from the built plugin/, so build before testing.
 import { spawnSync } from "node:child_process";
@@ -415,8 +415,8 @@ describe("build-task scripts", () => {
     }
   });
 
-  test(".oxlintrc.json ignores *.workflow.js (top-level await/return, not a standalone module)", () => {
-    expectHas(".oxlintrc.json", ["*.workflow.js"]);
+  test("oxlint.config.ts ignores *.workflow.js (top-level await/return, not a standalone module)", () => {
+    expectHas("oxlint.config.ts", ["*.workflow.js"]);
   });
 
   test("designer and planner role files require English output regardless of input language", () => {

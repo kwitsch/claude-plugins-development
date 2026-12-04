@@ -13,9 +13,9 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@kwitsch/tsdown-preset-claude-code": "0.5.1",
+    "@kwitsch/tsdown-preset-claude-code": "catalog:",
     "@kwitsch/vitest-plugin-claude-code-mod": "0.18.0",
-    "tsdown": "0.23.7"
+    "tsdown": "catalog:"
   },
   "claudePlugin": {},
   "pluginBuild": {
