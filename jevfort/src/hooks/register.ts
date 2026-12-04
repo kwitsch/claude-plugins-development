@@ -233,6 +233,7 @@ const REFUSED = /^(The user doesn't want to proceed with this tool use|Permissio
  * @param v - The field.
  * @returns Its string form.
  */
+// oxlint-disable-next-line unicorn/prefer-native-coercion-functions -- String(unknown) trips typescript/no-base-to-string; this wrapper is the one place
 const asText = (v: unknown): string => String(v);
 
 /**
