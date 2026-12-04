@@ -57,7 +57,11 @@ process.stdin.on("end", () => {
     // An unreadable payload never blocks: the hook fails open.
   }
 
-  if (input.stop_hook_active === true || input.agent_id !== undefined || typeof input.last_assistant_message !== "string") return;
+  if (input.stop_hook_active === true || input.agent_id !== undefined || typeof input.last_assistant_message !== "string") {
+    return;
+  }
 
-  if (endsInQuestion(input.last_assistant_message)) process.stdout.write(JSON.stringify({ decision: "block", reason: REASON }));
+  if (endsInQuestion(input.last_assistant_message)) {
+    process.stdout.write(JSON.stringify({ decision: "block", reason: REASON }));
+  }
 });

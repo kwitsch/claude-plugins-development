@@ -94,11 +94,15 @@ function git(cwd: string, ...args: string[]): void {
  * @returns The tool name, or null when the row spawns a process.
  */
 function toolOf(payload: object | null): Case["tool"] {
-  if (payload === null) return null;
+  if (payload === null) {
+    return null;
+  }
 
   const ev = (payload as { hook_event_name?: unknown }).hook_event_name;
 
-  if (ev === "SessionStart") return null;
+  if (ev === "SessionStart") {
+    return null;
+  }
 
   return ev === "FileChanged" ? "file_changed" : "file_edited";
 }
@@ -127,7 +131,9 @@ function makeFixtures(dir: string): Case[] {
     "ign.sh": sh,
   };
 
-  for (const [name, content] of Object.entries(files)) writeFileSync(join(dir, name), content);
+  for (const [name, content] of Object.entries(files)) {
+    writeFileSync(join(dir, name), content);
+  }
 
   mkdirSync(join(dir, "data"));
 
@@ -182,22 +188,30 @@ function stylelintConfigVisible(dir: string): string | null {
   const home = homedir();
   const user = [process.env.XDG_CONFIG_HOME || join(home, ".config"), join(home, "Library", "Preferences")].map((d) => join(d, "stylelint")).find((p) => existsSync(p));
 
-  if (user) return user;
+  if (user) {
+    return user;
+  }
 
   for (let d = dir;; d = dirname(d)) {
     for (const x of [d, join(d, ".config")]) {
       try {
         const hit = readdirSync(x).find((n) => /^\.?stylelint(rc|\.config)(\.\w+)?$/.test(n));
 
-        if (hit) return join(x, hit);
+        if (hit) {
+          return join(x, hit);
+        }
       } catch { /* unreadable or absent: no config there */ }
     }
 
     try {
-      if ((JSON.parse(readFileSync(join(d, "package.json"), "utf8")) as { stylelint?: unknown } | null)?.stylelint != null) return join(d, "package.json");
+      if ((JSON.parse(readFileSync(join(d, "package.json"), "utf8")) as { stylelint?: unknown } | null)?.stylelint != null) {
+        return join(d, "package.json");
+      }
     } catch { /* no package.json or invalid: no key */ }
 
-    if (dirname(d) === d) return null;
+    if (dirname(d) === d) {
+      return null;
+    }
   }
 }
 
@@ -214,7 +228,9 @@ function tscLabel(dir: string): string {
   try {
     version = execFileSync("tsc", ["--version"], { encoding: "utf8" }).trim();
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "tsc absent";
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return "tsc absent";
+    }
 
     throw new Error("tsc --version failed", { cause: error });
   }
@@ -308,7 +324,9 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
   const failAll = (e: Error): void => {
     gone ??= e;
 
-    for (const w of waiting.values()) w.reject(e);
+    for (const w of waiting.values()) {
+      w.reject(e);
+    }
 
     waiting.clear();
   };
@@ -330,8 +348,11 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
 
       if (m.id !== undefined) {
         // a JSON-RPC error fails the call (no empty answer that a row would score as a clean run); an empty structuredContent stays a valid answer
-        if (m.error) waiting.get(m.id)?.reject(new Error(`the server answered an error: ${m.error.message ?? JSON.stringify(m.error)}`));
-        else waiting.get(m.id)?.resolve(m.result?.structuredContent ?? {});
+        if (m.error) {
+          waiting.get(m.id)?.reject(new Error(`the server answered an error: ${m.error.message ?? JSON.stringify(m.error)}`));
+        } else {
+          waiting.get(m.id)?.resolve(m.result?.structuredContent ?? {});
+        }
 
         waiting.delete(m.id);
       }
@@ -346,7 +367,9 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
    * @returns The answer.
    */
   const call = (tool: string, args: object): Promise<Answer> => {
-    if (gone) return Promise.reject(gone);
+    if (gone) {
+      return Promise.reject(gone);
+    }
 
     const n = ++id;
 
@@ -400,7 +423,9 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
  * @returns The run; a server row's status is 2 when its answer carries a finding (`context`), else 0.
  */
 async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: Server): Promise<Run> {
-  if (c.tool === null) return runOnce(c, payloadFile, env);
+  if (c.tool === null) {
+    return runOnce(c, payloadFile, env);
+  }
 
   const args = c.payload !== null && Object.keys(c.payload).length > 0 ? { ...c.payload, session_id: SESSION, key: s.key } : {};
   const t0 = process.hrtime.bigint();
@@ -414,7 +439,9 @@ async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: 
     // a FileChanged report is queued: drain it outside the timing and let it decide the row's status
     const drained = (await s.call("prompt_submitted", { cwd: c.cwd, session_id: SESSION }))["hookSpecificOutput"] as { additionalContext?: unknown } | undefined;
 
-    if (typeof drained?.additionalContext === "string") context = drained.additionalContext;
+    if (typeof drained?.additionalContext === "string") {
+      context = drained.additionalContext;
+    }
   }
 
   return { ms, status: context === "" ? 0 : 2, stdout: "", stderr: context };
@@ -480,7 +507,9 @@ async function main(): Promise<void> {
   try {
     const seen = stylelintConfigVisible(dir);
 
-    if (seen) console.error(`skipping the .css row: a stylelint config is visible from the fixture dir (${seen}), so it would not measure the no-config skip`);
+    if (seen) {
+      console.error(`skipping the .css row: a stylelint config is visible from the fixture dir (${seen}), so it would not measure the no-config skip`);
+    }
 
     const cases = makeFixtures(dir).filter((c) => !(seen && c.name.startsWith(".css Write")));
     const tsc = tscLabel(dir);
@@ -495,7 +524,9 @@ async function main(): Promise<void> {
 
     const envs = paths.map((PATH) => ({ ...base, PATH }));
 
-    for (const env of envs) servers.push(await startServer(env, dir));
+    for (const env of envs) {
+      servers.push(await startServer(env, dir));
+    }
 
     const times = cases.map(() => envs.map((): number[] => []));
     const fails = cases.map(() => new Map<string, number>());
@@ -509,20 +540,33 @@ async function main(): Promise<void> {
 
           process.stderr.write(".");
 
-          if (round > 0) times[i][v].push(r.ms);
+          if (round > 0) {
+            times[i][v].push(r.ms);
+          }
 
           const labels: string[] = [];
 
-          if (r.status === null) labels.push("killed");
-          else if (r.status !== c.expect) labels.push(`expected ${c.expect}, got ${r.status}`);
+          if (r.status === null) {
+            labels.push("killed");
+          } else if (r.status !== c.expect) {
+            labels.push(`expected ${c.expect}, got ${r.status}`);
+          }
 
-          if (c.observable === "watchPaths" && !r.stdout.includes("\"watchPaths\"")) labels.push("no watchPaths");
+          if (c.observable === "watchPaths" && !r.stdout.includes("\"watchPaths\"")) {
+            labels.push("no watchPaths");
+          }
 
-          if (c.observable === "skipped" && !(await skipped(servers[v], dir))) labels.push("a.sh FileChanged after Write not skipped");
+          if (c.observable === "skipped" && !(await skipped(servers[v], dir))) {
+            labels.push("a.sh FileChanged after Write not skipped");
+          }
 
-          for (const l of labels) fails[i].set(l, (fails[i].get(l) ?? 0) + 1);
+          for (const l of labels) {
+            fails[i].set(l, (fails[i].get(l) ?? 0) + 1);
+          }
 
-          if (labels.length > 0 && firstErr[i] === null) firstErr[i] = r.stderr;
+          if (labels.length > 0 && firstErr[i] === null) {
+            firstErr[i] = r.stderr;
+          }
         }
       }
     }
@@ -537,7 +581,9 @@ async function main(): Promise<void> {
 
     /** One table cell: `med (min-max)`, or `-` for a variant that did not run. */
     const cell = (xs: number[] | undefined): string => {
-      if (!xs) return "-";
+      if (!xs) {
+        return "-";
+      }
 
       const s = stats(xs);
 
@@ -557,7 +603,11 @@ async function main(): Promise<void> {
       out.push(`| ${c.name} | ${cell(times[i][0])} | ${cell(times[i][1])} | ${status} |`);
     }
 
-    for (const [i, c] of cases.entries()) if (firstErr[i] !== null) out.push("", `${c.name} stderr:`, firstErr[i] ?? "");
+    for (const [i, c] of cases.entries()) {
+      if (firstErr[i] !== null) {
+        out.push("", `${c.name} stderr:`, firstErr[i] ?? "");
+      }
+    }
 
     console.log(out.join("\n"));
 

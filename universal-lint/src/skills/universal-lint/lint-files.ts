@@ -38,7 +38,9 @@ let cwd = process.cwd();
 try {
   const pwd = process.env.PWD;
 
-  if (pwd && isAbsolute(pwd) && realpathSync(pwd) === cwd) cwd = pwd;
+  if (pwd && isAbsolute(pwd) && realpathSync(pwd) === cwd) {
+    cwd = pwd;
+  }
 } catch {
   // stale or unreadable PWD: keep the real cwd
 }

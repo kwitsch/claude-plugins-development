@@ -40,7 +40,9 @@ export function compactItems(messages: readonly SessionMessage[]): Item[] {
   const items: Item[] = [];
 
   for (const m of messages) {
-    if (m.role !== "assistant") continue;
+    if (m.role !== "assistant") {
+      continue;
+    }
 
     for (const u of m.toolUses) {
       const target = typeof u.input.file_path === "string" ? u.input.file_path : typeof u.input.command === "string" ? clip(u.input.command, 80) : clip(JSON.stringify(u.input), 80);
@@ -63,13 +65,19 @@ export function compactInstructions(items: readonly Item[], scores: readonly (nu
   const keep = items.filter((_, i) => (scores[i] ?? 0) >= 2.2).map((i) => i.label);
   const drop = items.filter((_, i) => scores[i] !== undefined && scores[i] < 0.8).map((i) => i.label);
 
-  if (!keep.length && !drop.length) return undefined;
+  if (!keep.length && !drop.length) {
+    return undefined;
+  }
 
   const lines = ["Relevance ranking from Jev:"];
 
-  if (keep.length) lines.push(`Keep exact details (paths, errors, decisions, values) from: ${keep.join("; ")}.`);
+  if (keep.length) {
+    lines.push(`Keep exact details (paths, errors, decisions, values) from: ${keep.join("; ")}.`);
+  }
 
-  if (drop.length) lines.push(`These are no longer relevant and can be reduced to a word or dropped: ${drop.join("; ")}.`);
+  if (drop.length) {
+    lines.push(`These are no longer relevant and can be reduced to a word or dropped: ${drop.join("; ")}.`);
+  }
 
   return lines.join("\n");
 }
@@ -128,10 +136,16 @@ export function compactTranscript(messages: readonly SessionMessage[], toolChars
       for (const t of m.toolUses) {
         lines.push(`  [${t.tool} ${clip(JSON.stringify(t.input), tail ? tailChars : 400)}]`);
 
-        if (t.text && !carried.has(t.tool_use_id)) lines.push(`  → ${clip(t.text, resultChars)}`);
+        if (t.text && !carried.has(t.tool_use_id)) {
+          lines.push(`  → ${clip(t.text, resultChars)}`);
+        }
       }
 
-      for (const r of m.toolResults ?? []) if (r.text) lines.push(`  → ${clip(r.text, resultChars)}`);
+      for (const r of m.toolResults ?? []) {
+        if (r.text) {
+          lines.push(`  → ${clip(r.text, resultChars)}`);
+        }
+      }
 
       return lines.join("\n");
     })
@@ -147,7 +161,9 @@ export function compactTranscript(messages: readonly SessionMessage[], toolChars
 export function haikuTranscript(messages: readonly SessionMessage[]): string | undefined {
   let t = compactTranscript(messages);
 
-  if (t.length > COMPACT_MAX_CHARS) t = compactTranscript(messages, 300, 4000);
+  if (t.length > COMPACT_MAX_CHARS) {
+    t = compactTranscript(messages, 300, 4000);
+  }
 
   return t.length > COMPACT_MAX_CHARS ? undefined : t;
 }

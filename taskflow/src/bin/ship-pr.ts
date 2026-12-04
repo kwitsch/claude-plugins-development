@@ -82,7 +82,9 @@ function parseArgs(argv: string[]): Args {
     const a = argv[i];
 
     if (a === "--title-file" || a === "--body-file" || a === "--merge-check") {
-      if (seen.has(a)) throw new UsageError(USAGE);
+      if (seen.has(a)) {
+        throw new UsageError(USAGE);
+      }
 
       seen.add(a);
 
@@ -92,12 +94,17 @@ function parseArgs(argv: string[]): Args {
         continue;
       }
 
-      if (i + 1 >= argv.length || argv[i + 1] === "") throw new UsageError(USAGE);
+      if (i + 1 >= argv.length || argv[i + 1] === "") {
+        throw new UsageError(USAGE);
+      }
 
       i++;
 
-      if (a === "--title-file") titleFile = argv[i];
-      else bodyFile = argv[i];
+      if (a === "--title-file") {
+        titleFile = argv[i];
+      } else {
+        bodyFile = argv[i];
+      }
     } else if (a.startsWith("-")) {
       throw new UsageError(USAGE);
     } else {
@@ -107,7 +114,9 @@ function parseArgs(argv: string[]): Args {
 
   const [branch = "", base = ""] = positionals;
 
-  if (positionals.length !== 2 || branch === "" || base === "" || branch === base || titleFile === "" || bodyFile === "") throw new UsageError(USAGE);
+  if (positionals.length !== 2 || branch === "" || base === "" || branch === base || titleFile === "" || bodyFile === "") {
+    throw new UsageError(USAGE);
+  }
 
   return { branch, base, titleFile, bodyFile, mergeCheck };
 }
@@ -130,9 +139,13 @@ function readTitle(path: string): string {
 
   const title = raw.replace(/\r?\n$/, "");
 
-  if (title === "") throw new UsageError("title is empty");
+  if (title === "") {
+    throw new UsageError("title is empty");
+  }
 
-  if (/[\r\n]/.test(title)) throw new UsageError("title must be one line");
+  if (/[\r\n]/.test(title)) {
+    throw new UsageError("title must be one line");
+  }
 
   return title;
 }
@@ -153,7 +166,9 @@ function readBody(path: string): string {
     throw new UsageError(`body file ${path}: unreadable`, { cause: error });
   }
 
-  if (raw === "") throw new ShipError(`body file ${path} is empty`);
+  if (raw === "") {
+    throw new ShipError(`body file ${path} is empty`);
+  }
 
   return raw;
 }
@@ -174,20 +189,30 @@ function why(r: RunResult): string {
  * @param branch - The work branch.
  */
 function preflight(branch: string): void {
-  if (/^[0-9]+$/.test(branch)) throw new ShipError(`branch name ${branch} is all digits; gh pr view would read it as a PR number`);
+  if (/^[0-9]+$/.test(branch)) {
+    throw new ShipError(`branch name ${branch} is all digits; gh pr view would read it as a PR number`);
+  }
 
   const st = run("git", ["status", "--porcelain"]);
 
-  if (!st.ok) throw new ShipError(`git status failed: ${why(st)}`);
+  if (!st.ok) {
+    throw new ShipError(`git status failed: ${why(st)}`);
+  }
 
-  if (st.out !== "") throw new ShipError("working tree not clean; commit or stash first");
+  if (st.out !== "") {
+    throw new ShipError("working tree not clean; commit or stash first");
+  }
 
   // the full ref: --short prints heads/<branch> when a tag has the same name
   const head = run("git", ["symbolic-ref", "-q", "HEAD"]);
 
-  if (!head.ok) throw new ShipError(`HEAD is detached, expected ${branch}`);
+  if (!head.ok) {
+    throw new ShipError(`HEAD is detached, expected ${branch}`);
+  }
 
-  if (head.out !== `refs/heads/${branch}`) throw new ShipError(`HEAD is on ${head.out.replace(/^refs\/heads\//, "")}, expected ${branch}`);
+  if (head.out !== `refs/heads/${branch}`) {
+    throw new ShipError(`HEAD is on ${head.out.replace(/^refs\/heads\//, "")}, expected ${branch}`);
+  }
 }
 
 /**
@@ -199,7 +224,9 @@ function push(branch: string): void {
   // full refspec: a bare name is ambiguous when a tag has the same name
   const p = run("git", ["push", "-u", "origin", `refs/heads/${branch}:refs/heads/${branch}`]);
 
-  if (!p.ok) throw new ShipError(`git push failed: ${why(p)}; not force-pushing`);
+  if (!p.ok) {
+    throw new ShipError(`git push failed: ${why(p)}; not force-pushing`);
+  }
 }
 
 /**
@@ -230,7 +257,9 @@ function originHost(url: string): string {
     ssh = true;
   }
 
-  if (host === "") throw new ShipError(`cannot tell the host of origin URL ${url}`);
+  if (host === "") {
+    throw new ShipError(`cannot tell the host of origin URL ${url}`);
+  }
 
   host = host.toLowerCase();
 
@@ -238,7 +267,9 @@ function originHost(url: string): string {
 
   host = web(host);
 
-  if (!ssh || host === "github.com" || host === "gitlab.com") return host;
+  if (!ssh || host === "github.com" || host === "gitlab.com") {
+    return host;
+  }
 
   const g = run("ssh", ["-G", "--", host]);
   const resolved = g.ok ? /^hostname (\S+)$/m.exec(g.out)?.[1] : undefined;
@@ -268,7 +299,9 @@ function detectPlatform(host: string): Platform {
     if (c.cli === "gh" && !r.ok && r.code === undefined) {
       const active = run("gh", ["auth", "status", "--active", "--hostname", host]);
 
-      if (active.ok) return { ...c, r: active };
+      if (active.ok) {
+        return { ...c, r: active };
+      }
     }
 
     return { ...c, r };
@@ -279,11 +312,17 @@ function detectPlatform(host: string): Platform {
   if (named) {
     const p = probe(named);
 
-    if (p.r.code === "ENOENT") throw new ShipError(`${p.cli} not found: install the ${p.name}, then run ${p.login}`);
+    if (p.r.code === "ENOENT") {
+      throw new ShipError(`${p.cli} not found: install the ${p.name}, then run ${p.login}`);
+    }
 
-    if (p.r.code === "ETIMEDOUT") throw new ShipError(`${p.cli} auth status timed out`);
+    if (p.r.code === "ETIMEDOUT") {
+      throw new ShipError(`${p.cli} auth status timed out`);
+    }
 
-    if (!p.r.ok) throw new ShipError(`${p.cli} is not authenticated: run ${p.login}`);
+    if (!p.r.ok) {
+      throw new ShipError(`${p.cli} is not authenticated: run ${p.login}`);
+    }
 
     return p.platform;
   }
@@ -291,9 +330,13 @@ function detectPlatform(host: string): Platform {
   const probes = CLIS.map(probe);
   const ok = probes.filter((p) => p.r.ok);
 
-  if (ok.length > 1) throw new ShipError(`origin host ${host} is authenticated with both gh and glab; cannot tell the platform`);
+  if (ok.length > 1) {
+    throw new ShipError(`origin host ${host} is authenticated with both gh and glab; cannot tell the platform`);
+  }
 
-  if (ok[0]) return ok[0].platform;
+  if (ok[0]) {
+    return ok[0].platform;
+  }
 
   const why = probes.map((p) => `${p.cli} ${p.r.code === "ENOENT" ? "not found" : p.r.code === "ETIMEDOUT" ? "timed out" : "is not authenticated"}`).join(", ");
 
@@ -326,7 +369,9 @@ let keptBase: string | undefined;
  * @param passed - The base passed on the command line.
  */
 function keepBase(existing: unknown, passed: string): void {
-  if (typeof existing !== "string" || existing === "" || existing === passed) return;
+  if (typeof existing !== "string" || existing === "" || existing === passed) {
+    return;
+  }
 
   keptBase = existing;
 
@@ -353,7 +398,9 @@ function githubCreateOrUpdate(host: string, a: Args, title: string): "created" |
       const n = doc.number;
       const url = doc.url;
 
-      if (typeof n !== "number" || typeof url !== "string") throw new ShipError(`gh pr view ${a.branch} printed no PR number or url`);
+      if (typeof n !== "number" || typeof url !== "string") {
+        throw new ShipError(`gh pr view ${a.branch} printed no PR number or url`);
+      }
 
       result.url = url;
       result.prId = String(n);
@@ -362,19 +409,25 @@ function githubCreateOrUpdate(host: string, a: Args, title: string): "created" |
 
       const patch = run("gh", ["api", "--hostname", host, "-X", "PATCH", `repos/{owner}/{repo}/pulls/${n}`, "-f", `title=${title}`, "-F", `body=@${a.bodyFile}`]);
 
-      if (!patch.ok) throw new ShipError(`gh api PATCH pulls/${n} failed: ${why(patch)}`);
+      if (!patch.ok) {
+        throw new ShipError(`gh api PATCH pulls/${n} failed: ${why(patch)}`);
+      }
 
       return "updated";
     }
 
-    if (state !== "MERGED" && state !== "CLOSED") throw new ShipError(`gh pr view ${a.branch} failed: unexpected state ${String(state)}`);
+    if (state !== "MERGED" && state !== "CLOSED") {
+      throw new ShipError(`gh pr view ${a.branch} failed: unexpected state ${String(state)}`);
+    }
   } else if (!/no (open )?pull requests? found/i.test(view.err)) {
     throw new ShipError(`gh pr view ${a.branch} failed: ${why(view)}`);
   }
 
   const create = run("gh", ["pr", "create", `--base=${a.base}`, `--title=${title}`, `--body-file=${a.bodyFile}`]);
 
-  if (!create.ok) throw new ShipError(`gh pr create failed: ${why(create)}`);
+  if (!create.ok) {
+    throw new ShipError(`gh pr create failed: ${why(create)}`);
+  }
 
   const m = create.out
     .split("\n")
@@ -383,7 +436,9 @@ function githubCreateOrUpdate(host: string, a: Args, title: string): "created" |
     .map((l) => /^https?:\/\/\S+\/pull\/(\d+)$/.exec(l))
     .find((x) => x !== null);
 
-  if (!m) throw new ShipError("gh pr create printed no PR URL");
+  if (!m) {
+    throw new ShipError("gh pr create printed no PR URL");
+  }
 
   result.url = m[0];
   result.prId = m[1];
@@ -410,7 +465,9 @@ function gitlabCreateOrUpdate(a: Args, title: string, body: string): "created" |
     list = undefined;
   }
 
-  if (!lookup.ok || !Array.isArray(list)) throw new ShipError(`glab api merge_requests lookup failed: ${lookup.err || lookup.code || "output is not a JSON array"}`);
+  if (!lookup.ok || !Array.isArray(list)) {
+    throw new ShipError(`glab api merge_requests lookup failed: ${lookup.err || lookup.code || "output is not a JSON array"}`);
+  }
 
   const description = body.replace(/\n+$/, "");
 
@@ -430,25 +487,33 @@ function gitlabCreateOrUpdate(a: Args, title: string, body: string): "created" |
     const iid = mr.iid;
     const url = mr.web_url;
 
-    if (typeof iid !== "number" || typeof url !== "string") throw new ShipError("glab api merge_requests lookup printed no iid or web_url");
+    if (typeof iid !== "number" || typeof url !== "string") {
+      throw new ShipError("glab api merge_requests lookup printed no iid or web_url");
+    }
 
     result.url = url;
     result.prId = String(iid);
 
     const update = run("glab", ["mr", "update", String(iid), `--title=${title}`, `--description=${description}`]);
 
-    if (!update.ok) throw new ShipError(`glab mr update ${iid} failed: ${why(update)}`);
+    if (!update.ok) {
+      throw new ShipError(`glab mr update ${iid} failed: ${why(update)}`);
+    }
 
     return "updated";
   }
 
   const create = run("glab", ["mr", "create", `--target-branch=${a.base}`, `--title=${title}`, `--description=${description}`, "--yes"]);
 
-  if (!create.ok) throw new ShipError(`glab mr create failed: ${why(create)}`);
+  if (!create.ok) {
+    throw new ShipError(`glab mr create failed: ${why(create)}`);
+  }
 
   const m = /https?:\/\/\S+\/-\/merge_requests\/(\d+)/.exec(create.out);
 
-  if (!m) throw new ShipError("glab mr create printed no MR URL");
+  if (!m) {
+    throw new ShipError("glab mr create printed no MR URL");
+  }
 
   result.url = m[0];
   result.prId = m[1];
@@ -479,7 +544,9 @@ function main(argv: string[]): "created" | "updated" {
 
   const origin = run("git", ["remote", "get-url", "origin"]);
 
-  if (!origin.ok || origin.out === "") throw new ShipError("no origin remote");
+  if (!origin.ok || origin.out === "") {
+    throw new ShipError("no origin remote");
+  }
 
   const host = originHost(origin.out);
   const platform = detectPlatform(host);

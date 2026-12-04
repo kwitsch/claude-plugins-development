@@ -80,13 +80,19 @@ export function mentionedPaths(texts: readonly string[], seen: Set<string> = new
       // not a path of its own; a quote whose first word is a path head without extension (`"docs/my new notes.md"`) is one name, one whose first word is a full path (`"src/a.ts and src/b.ts"`) is not; a longer quote (`"fix the bug in src/app.ts"`) still names its path.
       // shortcut: `"fix src/app.ts"` (one word, then a path) is skipped too, an ambiguous case; refine if users quote that.
       // Matches come in ascending order and spans do not overlap, so a moving index finds the one candidate span.
-      while (si < spans.length && spans[si][1] <= start) si++;
+      while (si < spans.length && spans[si][1] <= start) {
+        si++;
+      }
 
       const [a, b] = spans[si] ?? [0, 0];
 
-      if (start > a && start < b && /^(\S+\s+|\S*\/[^\s.]*\s.*\s)$/.test(text.slice(a + 1, start))) continue;
+      if (start > a && start < b && /^(\S+\s+|\S*\/[^\s.]*\s.*\s)$/.test(text.slice(a + 1, start))) {
+        continue;
+      }
 
-      if (/^\d/.test(p) || /^https?:/.test(p) || p.includes("..")) continue;
+      if (/^\d/.test(p) || /^https?:/.test(p) || p.includes("..")) {
+        continue;
+      }
 
       seen.add(p);
     }
@@ -107,7 +113,9 @@ export function quotedTerms(text: string): string[] {
   for (const m of text.matchAll(QUOTED)) {
     const term = (m[1] ?? m[2] ?? "").trim();
 
-    if (term.length >= 3 && !term.includes("'") && !/^[\w./@~-]+\.[A-Za-z]{1,8}$/.test(term)) seen.add(term);
+    if (term.length >= 3 && !term.includes("'") && !/^[\w./@~-]+\.[A-Za-z]{1,8}$/.test(term)) {
+      seen.add(term);
+    }
   }
 
   return [...seen].slice(0, MAX_SEARCHES);
@@ -160,15 +168,25 @@ type Call = { tool: string; input: Record<string, unknown> };
  * @returns Whether they are the same.
  */
 export function sameCall(a: Call, b: Call): boolean {
-  if (a.tool !== b.tool) return false;
+  if (a.tool !== b.tool) {
+    return false;
+  }
 
-  if (a.tool === "Read") return a.input.file_path === b.input.file_path;
+  if (a.tool === "Read") {
+    return a.input.file_path === b.input.file_path;
+  }
 
-  if (a.tool === "Bash") return String(a.input.command).trim() === String(b.input.command).trim();
+  if (a.tool === "Bash") {
+    return String(a.input.command).trim() === String(b.input.command).trim();
+  }
 
-  if (a.tool === "Skill") return a.input.skill === b.input.skill;
+  if (a.tool === "Skill") {
+    return a.input.skill === b.input.skill;
+  }
 
-  if (a.tool === "ToolSearch") return a.input.query === b.input.query;
+  if (a.tool === "ToolSearch") {
+    return a.input.query === b.input.query;
+  }
 
   return false;
 }
@@ -213,7 +231,9 @@ export function words(text: string): Set<string> {
   const out = new Set<string>();
 
   for (const w of text.normalize("NFC").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u)) {
-    if (w.length < 3 || STOPWORDS.has(w) || /^\d+$/.test(w)) continue;
+    if (w.length < 3 || STOPWORDS.has(w) || /^\d+$/.test(w)) {
+      continue;
+    }
 
     const stem = w.replace(/(ing|ed|es|e|s)$/, "");
 
@@ -235,7 +255,9 @@ export function words(text: string): Set<string> {
 export function relevant<T extends { name: string; description: string }>(prompt: string, items: readonly T[]): T[] {
   const want = words(prompt);
 
-  if (!want.size) return [];
+  if (!want.size) {
+    return [];
+  }
 
   const scored = items.map((item) => {
     const name = words(item.name.replace(/^mcp__/, "").replaceAll(/[_:]+/g, " "));
@@ -243,9 +265,17 @@ export function relevant<T extends { name: string; description: string }>(prompt
     let score = 0;
 
     // The item's few words, not the prompt's: a pasted log has 100k distinct words (prompt x items took 1.7 s at 2 MB). A word in both name and description counts once, as 2.
-    for (const w of name) if (want.has(w)) score += 2;
+    for (const w of name) {
+      if (want.has(w)) {
+        score += 2;
+      }
+    }
 
-    for (const w of desc) if (want.has(w) && !name.has(w)) score += 1;
+    for (const w of desc) {
+      if (want.has(w) && !name.has(w)) {
+        score += 1;
+      }
+    }
 
     return { item, score };
   });
@@ -281,7 +311,9 @@ export function dedupeSkills<T extends { name: string }>(skills: readonly T[]): 
   for (const s of skills) {
     const kept = byBase.get(base(s.name));
 
-    if (!kept || (kept.name.includes(":") && !s.name.includes(":"))) byBase.set(base(s.name), s);
+    if (!kept || (kept.name.includes(":") && !s.name.includes(":"))) {
+      byBase.set(base(s.name), s);
+    }
   }
 
   return skills.filter((s) => byBase.get(base(s.name)) === s);

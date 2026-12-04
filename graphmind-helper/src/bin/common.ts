@@ -83,13 +83,17 @@ export function setupMcpPresent(configDir: string = process.env.CLAUDE_CONFIG_DI
     const text = readFileSync(join(configDir, ".claude.json"), "utf8");
 
     // The file can be several MB: parse it only when the name occurs at all.
-    if (!text.includes("\"graphmind\"")) return false;
+    if (!text.includes("\"graphmind\"")) {
+      return false;
+    }
 
     const json = JSON.parse(text) as { mcpServers?: Record<string, unknown>; projects?: Record<string, { mcpServers?: Record<string, unknown>; disabledMcpServers?: unknown }> };
     const p = json.projects?.[claudeProjectKey(cwd)];
 
     // Disabled via /mcp for this project: Claude Code does not start it, so it cannot stand in for ours.
-    if (Array.isArray(p?.disabledMcpServers) && p.disabledMcpServers.includes("graphmind")) return false;
+    if (Array.isArray(p?.disabledMcpServers) && p.disabledMcpServers.includes("graphmind")) {
+      return false;
+    }
 
     return Boolean(json.mcpServers?.graphmind ?? p?.mcpServers?.graphmind);
   } catch {

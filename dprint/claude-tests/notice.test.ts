@@ -105,7 +105,9 @@ function setup($: TestApi, on: On, { cwd = "", exists, run = () => OK, home = HO
   on("env.get", (_$, e) => {
     envGets.push(String(e.name));
 
-    if (typeof home === "object" && home) return home;
+    if (typeof home === "object" && home) {
+      return home;
+    }
 
     const value = e.name === "HOME" ? (home ?? undefined) : e.name === "PATH" ? (pathVar ?? undefined) : e.name === "DPRINT_INSTALL" ? install : undefined;
 

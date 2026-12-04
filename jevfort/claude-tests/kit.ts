@@ -77,7 +77,9 @@ export function overridable(testOn: On, wrapMocks = false) {
     const fn = rest.at(-1) as Hook;
 
     // A streaming hook (turn.step, process.spawn) must stay an async generator: it takes no override.
-    if (fn.constructor.name === "AsyncGeneratorFunction") return testOn(event, ...(rest as [never]));
+    if (fn.constructor.name === "AsyncGeneratorFunction") {
+      return testOn(event, ...(rest as [never]));
+    }
 
     const wrapped: Hook = (a, e, next) => {
       const over = overrides.get(event);
@@ -90,7 +92,9 @@ export function overridable(testOn: On, wrapMocks = false) {
   }) as On;
 
   const over = (event: string, fn: Hook) => {
-    if (!wrapMocks && /^(clock|store)\./.test(event)) throw new Error(`over("${event}") needs the wrapMocks option: that stub belongs to a kit mock`);
+    if (!wrapMocks && /^(clock|store)\./.test(event)) {
+      throw new Error(`over("${event}") needs the wrapMocks option: that stub belongs to a kit mock`);
+    }
 
     overrides.set(event, fn);
   };
@@ -138,7 +142,9 @@ export function setup(testOn: On, opts: SetupOpts) {
   on("fs.stat", (_$, e) => {
     statted.push(String(e.path));
 
-    if (opts.statHangs) return new Promise<never>(() => {});
+    if (opts.statHangs) {
+      return new Promise<never>(() => {});
+    }
 
     const isLink = (opts.links ?? []).includes(String(e.path));
 
@@ -146,7 +152,9 @@ export function setup(testOn: On, opts: SetupOpts) {
   });
 
   on("fs.read", (_$, e) => {
-    if (opts.makefile !== undefined && e.path === `${CWD}/Makefile`) return { value: opts.makefile };
+    if (opts.makefile !== undefined && e.path === `${CWD}/Makefile`) {
+      return { value: opts.makefile };
+    }
 
     return opts.packageJson && e.path === `${CWD}/package.json` ? { value: typeof opts.packageJson === "string" ? opts.packageJson : JSON.stringify(opts.packageJson) } : { deny: "ENOENT" };
   });
@@ -157,13 +165,17 @@ export function setup(testOn: On, opts: SetupOpts) {
   on("tool.list", () => (opts.tools === null ? { deny: "tool.list failed" } : { value: opts.tools ?? JEV_TOOLS }));
 
   on("tool.call", async (_$, e) => {
-    if (e.tool !== REQUEST_TOOL) return { result: "tool output" };
+    if (e.tool !== REQUEST_TOOL) {
+      return { result: "tool output" };
+    }
 
     // Counted before the deny: a call at an unlisted tool records no question in `sent`, so `calls()` is the only trace that the mod asked.
     const call = requestCalls++;
 
     // As the engine: a tool that is not listed is unknown, so the mod's call rejects.
-    if (opts.tools === null || (opts.tools !== undefined && !opts.tools.some((t) => t.name === REQUEST_TOOL))) throw new Error(`unknown tool ${REQUEST_TOOL}`);
+    if (opts.tools === null || (opts.tools !== undefined && !opts.tools.some((t) => t.name === REQUEST_TOOL))) {
+      throw new Error(`unknown tool ${REQUEST_TOOL}`);
+    }
 
     const asked = (e.questions as { type: string; instructions: string; criteria?: unknown }[]).map((b): Asked => ({ ...b, id: questionId(b.instructions) ?? b.instructions, state: String(e.state), timeout: e.timeout, call }));
 
@@ -174,11 +186,15 @@ export function setup(testOn: On, opts: SetupOpts) {
     // `{ __deny: text }` makes the request deny with that text (an error body of any size).
     const denied = answers.find((a) => typeof a === "object" && a !== null && "__deny" in a) as { __deny: string } | undefined;
 
-    if (denied) return { deny: denied.__deny };
+    if (denied) {
+      return { deny: denied.__deny };
+    }
 
     const status = answers.find((a) => typeof a === "number");
 
-    if (status !== undefined) return { deny: `request: HTTP ${status}` };
+    if (status !== undefined) {
+      return { deny: `request: HTTP ${status}` };
+    }
 
     const raw = answers.find((a) => typeof a === "string");
 
@@ -257,7 +273,9 @@ export async function drain(stream: AsyncGenerator<unknown, unknown>) {
   for (;;) {
     const n = await stream.next();
 
-    if (n.done) return { chunks, result: n.value };
+    if (n.done) {
+      return { chunks, result: n.value };
+    }
 
     chunks.push(n.value as Chunk);
   }
@@ -301,7 +319,9 @@ export function effortOf(on: On) {
     // Only what this step logged: an earlier step's line must not answer for a step that logged none.
     let m: RegExpExecArray | null = null;
 
-    for (const line of logged.slice(before)) m = /→ (\S+) · (\w+)/.exec(line) ?? m;
+    for (const line of logged.slice(before)) {
+      m = /→ (\S+) · (\w+)/.exec(line) ?? m;
+    }
 
     return { effort: m?.[1], source: m?.[2] };
   };

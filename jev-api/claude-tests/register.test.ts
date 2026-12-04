@@ -50,8 +50,11 @@ function setup(on: On, opts: Setup) {
   const specs: Record<string, unknown>[] = [];
   const fetched: Fetched[] = [];
 
-  if (opts.envGet) on("env.get", opts.envGet);
-  else mock.env(on, opts.env);
+  if (opts.envGet) {
+    on("env.get", opts.envGet);
+  } else {
+    mock.env(on, opts.env);
+  }
 
   const clock = opts.noClock ? undefined : mock.clock(on);
 
@@ -206,7 +209,9 @@ async function timesOutAfter($: Runner, on: On, ms: number, input: Record<string
   const pending = call($, type, input).finally(() => (settled = true));
 
   // The module loads by dynamic import (file I/O), which one settle does not wait for: flush until the request is out.
-  while (fetched.length === 0) await clock.advance(0);
+  while (fetched.length === 0) {
+    await clock.advance(0);
+  }
 
   await clock.advance(ms - 1);
 
@@ -472,7 +477,9 @@ test("tool.call answers the tool names the engine returned", async ($, on) => {
 
   await $.session.start(START);
 
-  for (const type of ["noul", "choice", "score"]) expect(await $.tool.call({ ...one(type), tool: "mcp__other__request" })).toEqual(result(ANSWERS[type]));
+  for (const type of ["noul", "choice", "score"]) {
+    expect(await $.tool.call({ ...one(type), tool: "mcp__other__request" })).toEqual(result(ANSWERS[type]));
+  }
 
   expect(fetched.map((f) => [f.url, f.body.questions.q0.type])).toEqual(["noul", "choice", "score"].map((type) => ["https://jev.test/v1/systemone", type]));
 });

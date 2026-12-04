@@ -39,7 +39,9 @@ function start() {
   const exited = new Promise<number | null>((resolve) => child.on("close", resolve));
 
   const until = async (ok: () => boolean, what: string): Promise<void> => {
-    for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 25));
+    for (let i = 0; i < 400 && !ok(); i++) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
 
     assert.ok(ok(), `timed out waiting for ${what}; stderr: ${stderr}`);
   };
@@ -184,7 +186,9 @@ test("tools/call rejects an unknown tool (also an inherited name) and non-object
 
   s.send({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: 7 } });
 
-  for (const id of [1, 2, 3, 5]) assert.equal((await s.answer(id)).error?.code, -32_602, `id ${id}`);
+  for (const id of [1, 2, 3, 5]) {
+    assert.equal((await s.answer(id)).error?.code, -32_602, `id ${id}`);
+  }
 
   assert.deepEqual((await s.answer(4)).result?.structuredContent, { echo: {} }, "null arguments count as missing (`??`), like the old servers");
 

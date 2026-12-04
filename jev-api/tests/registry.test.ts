@@ -134,7 +134,9 @@ describe("ensureTools", () => {
     const st = fresh();
     const first = ensureTools(f.$, st, 1000);
 
-    while (f.timers.length === 0) await Promise.resolve();
+    while (f.timers.length === 0) {
+      await Promise.resolve();
+    }
 
     f.timers[0]?.fn();
 

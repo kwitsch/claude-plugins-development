@@ -20,7 +20,9 @@ function fakeEngine(mode: "throw" | "reject", stored: unknown) {
         if (first) {
           first = false;
 
-          if (mode === "throw") throw new Error("store exploded");
+          if (mode === "throw") {
+            throw new Error("store exploded");
+          }
 
           return Promise.reject(new Error("store exploded"));
         }

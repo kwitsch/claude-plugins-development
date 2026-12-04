@@ -28,7 +28,9 @@ function base(on: On, jev: (q: Asked) => Record<string, unknown>, messages: Msg[
   on("tool.list", () => ({ value: JEV_TOOLS }));
 
   on("tool.call", (_$, e) => {
-    if (e.tool !== REQUEST_TOOL) return beneath(e);
+    if (e.tool !== REQUEST_TOOL) {
+      return beneath(e);
+    }
 
     const asked = (e.questions as { type: string; instructions: string; criteria?: unknown }[]).map((b): Asked => ({ ...b, state: String(e.state) }));
 
@@ -323,7 +325,9 @@ test("session.compact waits longer for Jev than an interactive call, and tells j
   let apiTimeout: unknown;
 
   on("tool.call", async (_$, e) => {
-    if (e.tool !== REQUEST_TOOL) return { result: undefined };
+    if (e.tool !== REQUEST_TOOL) {
+      return { result: undefined };
+    }
 
     apiTimeout = e.timeout;
 
@@ -344,7 +348,9 @@ test("session.compact waits longer for Jev than an interactive call, and tells j
 
   const done = $.session.compact({ trigger: "manual", messages });
 
-  while (apiTimeout === undefined) await clock.advance(0); // until the request call is under way
+  while (apiTimeout === undefined) {
+    await clock.advance(0);
+  } // until the request call is under way
 
   await clock.advance(4600);
 
@@ -379,7 +385,9 @@ for (const [label, env, ms, s] of [["Jev", { TYPESAFE_API_KEY: "k" }, 9000, 9], 
     let apiTimeout: unknown;
 
     on("tool.call", (_$, e) => {
-      if (e.tool !== REQUEST_TOOL) return { result: undefined };
+      if (e.tool !== REQUEST_TOOL) {
+        return { result: undefined };
+      }
 
       apiTimeout = e.timeout;
 
@@ -396,7 +404,9 @@ for (const [label, env, ms, s] of [["Jev", { TYPESAFE_API_KEY: "k" }, 9000, 9], 
 
     const done = $.session.compact({ trigger: "manual", messages });
 
-    while (apiTimeout === undefined) await clock.advance(0);
+    while (apiTimeout === undefined) {
+      await clock.advance(0);
+    }
 
     await clock.advance(ms - 1);
 

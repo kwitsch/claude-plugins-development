@@ -60,11 +60,17 @@ export function hasProbabilities(v: unknown, keys: string[]): v is Record<string
  * @returns True when the answer fits the question.
  */
 export function hasAnswerShape(q: Question, a: Record<string, unknown>): boolean {
-  if (a["type"] !== q.type) return false;
+  if (a["type"] !== q.type) {
+    return false;
+  }
 
-  if (q.type === "noul") return isUnit(a["noul"]);
+  if (q.type === "noul") {
+    return isUnit(a["noul"]);
+  }
 
-  if (!isUnit(a["confidence"])) return false;
+  if (!isUnit(a["confidence"])) {
+    return false;
+  }
 
   if (q.type === "choice") {
     const options = Object.keys(q.criteria);
@@ -110,35 +116,49 @@ export function round4(v: number): number {
  * @returns The answer as System One would give it, or undefined when it does not fit the question.
  */
 export function checkAnswer(q: Question, a: unknown): Record<string, unknown> | undefined {
-  if (!isRecord(a) || a["type"] !== q.type) return undefined;
+  if (!isRecord(a) || a["type"] !== q.type) {
+    return undefined;
+  }
 
-  if (q.type === "noul") return isUnit(a["noul"]) ? { type: "noul", noul: round4(stretch(a["noul"])) } : undefined;
+  if (q.type === "noul") {
+    return isUnit(a["noul"]) ? { type: "noul", noul: round4(stretch(a["noul"])) } : undefined;
+  }
 
   const { confidence, probabilities } = a;
 
-  if (!isUnit(confidence)) return undefined;
+  if (!isUnit(confidence)) {
+    return undefined;
+  }
 
   if (q.type === "choice") {
     const options = Object.keys(q.criteria);
     const picked = a["choice"];
 
-    if (typeof picked !== "string" || !options.includes(picked) || !hasProbabilities(probabilities, options)) return undefined;
+    if (typeof picked !== "string" || !options.includes(picked) || !hasProbabilities(probabilities, options)) {
+      return undefined;
+    }
 
     // Like System One (and like score below) the probabilities sum to 1: jevfort compares probabilities[choice] with a threshold.
     const sum = options.reduce((t, o) => t + probabilities[o], 0);
 
-    if (!(sum > 0)) return undefined;
+    if (!(sum > 0)) {
+      return undefined;
+    }
 
     return { type: "choice", choice: picked, confidence, probabilities: Object.fromEntries(options.map((o) => [o, round4(probabilities[o] / sum)])) };
   }
 
   const levels = q.criteria.map((_, i) => String(i));
 
-  if (!hasProbabilities(probabilities, levels)) return undefined;
+  if (!hasProbabilities(probabilities, levels)) {
+    return undefined;
+  }
 
   const total = levels.reduce((sum, l) => sum + probabilities[l], 0);
 
-  if (!(total > 0)) return undefined;
+  if (!(total > 0)) {
+    return undefined;
+  }
 
   // Like Jev, the score is the mean level index of the (normalized) probabilities; Haiku's own `score` field is ignored
   // (it is rounded toward whole levels and inflated: measured 2026-11-13).
@@ -158,7 +178,11 @@ export function checkAnswer(q: Question, a: unknown): Record<string, unknown> | 
 function nameTokens(key: string): number {
   let other = 0;
 
-  for (let i = 0; i < key.length; i++) if (key.charCodeAt(i) > 0x7f) other++;
+  for (let i = 0; i < key.length; i++) {
+    if (key.charCodeAt(i) > 0x7f) {
+      other++;
+    }
+  }
 
   return Math.ceil((key.length - other) / 3) + other;
 }
@@ -189,7 +213,9 @@ export function haikuTokens(questions: Question[]): number {
       }
 
       n += longest;
-    } else if (q.type === "score") n += 16 * q.criteria.length;
+    } else if (q.type === "score") {
+      n += 16 * q.criteria.length;
+    }
   }
 
   return Math.min(HAIKU_MAX_TOKENS, n);
@@ -217,8 +243,9 @@ export async function askHaiku($: Engine, state: string, questions: Question[], 
     reply.catch(() => undefined); // a late rejection after an abort must not go unhandled
 
     const aborted = new Promise<"aborted">((resolve) => {
-      if (signal.aborted) resolve("aborted");
-      else {
+      if (signal.aborted) {
+        resolve("aborted");
+      } else {
         onAbort = () => resolve("aborted");
 
         signal.addEventListener("abort", onAbort, { once: true });
@@ -227,10 +254,14 @@ export async function askHaiku($: Engine, state: string, questions: Question[], 
 
     const r = await Promise.race([reply, aborted]);
 
-    if (r === "aborted") return fail("the call was abandoned");
+    if (r === "aborted") {
+      return fail("the call was abandoned");
+    }
 
     if (!r.isAnswered) {
-      if (r.reason !== "aborted") return fail(`fallback: ${r.reason}`);
+      if (r.reason !== "aborted") {
+        return fail(`fallback: ${r.reason}`);
+      }
 
       // `aborted` is also how the engine reports its own timeout; the signal tells the two apart (whichever abort path won the race)
       return fail(signal.aborted ? "the call was abandoned" : `fallback: timeout after ${timeoutMs}ms`);
@@ -243,7 +274,9 @@ export async function askHaiku($: Engine, state: string, questions: Question[], 
     for (const [i, q] of questions.entries()) {
       const answer = checkAnswer(q, isRecord(answers) ? answers[ids[i]] : undefined);
 
-      if (answer === undefined) return fail(`fallback: Haiku's reply had no valid ${q.type} answer for questions[${i}]`);
+      if (answer === undefined) {
+        return fail(`fallback: Haiku's reply had no valid ${q.type} answer for questions[${i}]`);
+      }
 
       list.push(answer);
     }
@@ -252,6 +285,8 @@ export async function askHaiku($: Engine, state: string, questions: Question[], 
   } catch (error) {
     return fail(`fallback: ${message(error)}`);
   } finally {
-    if (onAbort) signal.removeEventListener("abort", onAbort); // a signal shared by many calls must not collect listeners
+    if (onAbort) {
+      signal.removeEventListener("abort", onAbort);
+    } // a signal shared by many calls must not collect listeners
   }
 }

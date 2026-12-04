@@ -38,11 +38,15 @@ async function scoreOnce(d: Delta): Promise<number> {
     return { status: res.status, text: await res.text() };
   });
 
-  if (out.kind !== "ok") throw new Error(`delta ${d.id}: ${out.kind === "http" ? `HTTP ${out.status} ${out.reason ?? ""}` : out.message}`);
+  if (out.kind !== "ok") {
+    throw new Error(`delta ${d.id}: ${out.kind === "http" ? `HTTP ${out.status} ${out.reason ?? ""}` : out.message}`);
+  }
 
   const answer = (JSON.parse(out.text) as { answers?: Record<string, { score?: number }> }).answers?.["q0"];
 
-  if (typeof answer?.score !== "number") throw new Error(`delta ${d.id}: no score in the answer`);
+  if (typeof answer?.score !== "number") {
+    throw new Error(`delta ${d.id}: no score in the answer`);
+  }
 
   return answer.score;
 }
@@ -87,7 +91,9 @@ const cutBetween = (lo: number, hi: number): { cut: number; accuracy: number } =
   for (let c = 0; c <= 4; c += 0.05) {
     const accuracy = (a.filter((x) => x < c).length + b.filter((x) => x >= c).length) / (a.length + b.length);
 
-    if (accuracy > best.accuracy + 1e-9) best = { cut: Math.round(c * 100) / 100, accuracy };
+    if (accuracy > best.accuracy + 1e-9) {
+      best = { cut: Math.round(c * 100) / 100, accuracy };
+    }
   }
 
   return best;

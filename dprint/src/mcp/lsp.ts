@@ -7,8 +7,8 @@
  *
  * @packageDocumentation
  */
-import { spawn } from 'node:child_process';
-import type { ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawn } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { dprintArgv, findDprint } from "../skills/dprint/find-dprint.js";
 
@@ -137,7 +137,9 @@ export class DprintLsp {
     const tail = run.catch(() => {}).then(() => { // a failed call must not block the next one
       this.active--;
 
-      if (this.queue === tail) this.idle = setTimeout(() => this.dispose(), this.idleMs).unref();
+      if (this.queue === tail) {
+        this.idle = setTimeout(() => this.dispose(), this.idleMs).unref();
+      }
     });
 
     this.queue = tail;
@@ -200,7 +202,9 @@ export class DprintLsp {
    * not affected.
    */
   private async formatNow(uri: string, text: string): Promise<string | null> {
-    if (this.closed) throw new Error("dprint lsp: client closed");
+    if (this.closed) {
+      throw new Error("dprint lsp: client closed");
+    }
 
     const now = Date.now();
 
@@ -244,9 +248,15 @@ export class DprintLsp {
    * @param now - `Date.now()` at the start of the format, for pruning expired entries.
    */
   private noteTimeout(uri: string, e: unknown, now: number): void {
-    if (!(e instanceof TimeoutError)) return;
+    if (!(e instanceof TimeoutError)) {
+      return;
+    }
 
-    for (const [u, t] of this.failedAt) if (now - t >= COOLDOWN_MS) this.failedAt.delete(u);
+    for (const [u, t] of this.failedAt) {
+      if (now - t >= COOLDOWN_MS) {
+        this.failedAt.delete(u);
+      }
+    }
 
     this.failedAt.set(uri, Date.now());
   }
@@ -258,15 +268,23 @@ export class DprintLsp {
    * for 30 s after a miss) or fails to start.
    */
   private async start(): Promise<void> {
-    if (this.ready) return this.ready;
+    if (this.ready) {
+      return this.ready;
+    }
 
-    if (Date.now() < this.noDprintUntil) throw new Error("dprint not found");
+    if (Date.now() < this.noDprintUntil) {
+      throw new Error("dprint not found");
+    }
 
     const cmd = await findDprint();
 
-    if (this.closed) throw new Error("dprint lsp: client closed"); // closed while the lookup (an npx probe) ran
+    if (this.closed) {
+      throw new Error("dprint lsp: client closed");
+    } // closed while the lookup (an npx probe) ran
 
-    if (this.ready) return this.ready; // another caller started the child while the lookup (an npx probe) ran
+    if (this.ready) {
+      return this.ready;
+    } // another caller started the child while the lookup (an npx probe) ran
 
     if (!cmd) {
       this.noDprintUntil = Date.now() + NOT_FOUND_RETRY_MS;
@@ -286,11 +304,15 @@ export class DprintLsp {
     child.stderr.on("data", (d: Buffer) => process.stderr.write(d));
 
     child.stdout.on("data", (d: Buffer) => {
-      if (this.child === child) this.onData(d); // a replaced child's late bytes must not corrupt the new buffer
+      if (this.child === child) {
+        this.onData(d);
+      } // a replaced child's late bytes must not corrupt the new buffer
     });
 
     const dead = (err: Error) => {
-      if (this.child !== child) return;
+      if (this.child !== child) {
+        return;
+      }
 
       this.child = null;
       this.ready = null;
@@ -309,7 +331,9 @@ export class DprintLsp {
     }).then(
       () => this.notify("initialized", {}),
       (error: unknown) => {
-        if (this.child === child) this.dispose();
+        if (this.child === child) {
+          this.dispose();
+        }
 
         throw error;
       },
@@ -330,7 +354,9 @@ export class DprintLsp {
 
     this.pendingLen += chunk.length;
 
-    if (this.pendingLen < this.need) return; // a big body arrives in many chunks: join once, not per chunk
+    if (this.pendingLen < this.need) {
+      return;
+    } // a big body arrives in many chunks: join once, not per chunk
 
     this.buf = Buffer.concat([this.buf, ...this.chunks]);
     this.chunks = [];
@@ -340,7 +366,9 @@ export class DprintLsp {
     for (;;) {
       const sep = this.buf.indexOf("\r\n\r\n");
 
-      if (sep === -1) return;
+      if (sep === -1) {
+        return;
+      }
 
       const len = /content-length:\s*(\d+)/i.exec(
         this.buf.subarray(0, sep).toString("ascii"),
@@ -375,7 +403,9 @@ export class DprintLsp {
         return;
       }
 
-      if (typeof msg === "object" && msg !== null) this.onMessage(msg);
+      if (typeof msg === "object" && msg !== null) {
+        this.onMessage(msg);
+      }
     }
   }
 
@@ -404,7 +434,9 @@ export class DprintLsp {
    * answered with `null`, a notification is ignored.
    */
   private onMessage(msg: RpcMessage): void {
-    if (msg.id === undefined || msg.id === null) return; // server notification
+    if (msg.id === undefined || msg.id === null) {
+      return;
+    } // server notification
 
     if (msg.method !== undefined) {
       this.send({ jsonrpc: "2.0", id: msg.id, result: null }); // server->client request
@@ -412,11 +444,15 @@ export class DprintLsp {
       return;
     }
 
-    if (typeof msg.id !== "number") return; // not one of ours: this client only sends numeric ids
+    if (typeof msg.id !== "number") {
+      return;
+    } // not one of ours: this client only sends numeric ids
 
     const p = this.pending.get(msg.id);
 
-    if (!p) return;
+    if (!p) {
+      return;
+    }
 
     this.pending.delete(msg.id);
 
@@ -430,7 +466,9 @@ export class DprintLsp {
             : "JSON-RPC error",
         ),
       );
-    } else p.resolve(msg.result);
+    } else {
+      p.resolve(msg.result);
+    }
   }
 
   /**
@@ -514,11 +552,15 @@ export function applyTextEdits(text: string, edits: TextEdit[]): string {
   }
 
   const offset = (p: { line: number; character: number }) => {
-    if (p.line >= starts.length) return text.length;
+    if (p.line >= starts.length) {
+      return text.length;
+    }
 
     let lineEnd = p.line + 1 < starts.length ? starts[p.line + 1] - 1 : text.length;
 
-    if (p.line + 1 < starts.length && text[lineEnd - 1] === "\r") lineEnd--; // CRLF: the line ends before the "\r"
+    if (p.line + 1 < starts.length && text[lineEnd - 1] === "\r") {
+      lineEnd--;
+    } // CRLF: the line ends before the "\r"
 
     return Math.min(starts[p.line] + p.character, lineEnd); // LSP: past the line end means the line end
   };

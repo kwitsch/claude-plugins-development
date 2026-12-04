@@ -20,13 +20,17 @@ let pathExtended = false;
  * the same PATH.
  */
 function extendPath(): void {
-  if (pathExtended) return;
+  if (pathExtended) {
+    return;
+  }
 
   pathExtended = true;
 
   const home = os.homedir();
 
-  if (home) process.env.PATH = [process.env.PATH, path.join(home, ".local", "bin")].filter(Boolean).join(path.delimiter);
+  if (home) {
+    process.env.PATH = [process.env.PATH, path.join(home, ".local", "bin")].filter(Boolean).join(path.delimiter);
+  }
 }
 
 /**
@@ -38,14 +42,18 @@ function extendPath(): void {
 export function onPath(tool: string): boolean {
   const cached = probeCache.get(tool);
 
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
 
   extendPath();
 
   let found = false;
 
   for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
-    if (!dir) continue;
+    if (!dir) {
+      continue;
+    }
 
     try {
       accessSync(path.join(dir, tool), fsConstants.X_OK);

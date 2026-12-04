@@ -169,7 +169,9 @@ function section(rel: string, heading: string): string {
   const lines = read(rel).split("\n");
   const start = lines.indexOf(heading);
 
-  if (start < 0) return "";
+  if (start < 0) {
+    return "";
+  }
 
   const end = lines.findIndex((l, i) => i > start && l.startsWith("## "));
 
@@ -183,7 +185,9 @@ function section(rel: string, heading: string): string {
  * @param literals - The literals.
  */
 function expectHas(rel: string, literals: string[]): void {
-  for (const s of literals) expect(has(rel, s), `${rel} should contain ${s}`).toBe(true);
+  for (const s of literals) {
+    expect(has(rel, s), `${rel} should contain ${s}`).toBe(true);
+  }
 }
 
 /**
@@ -193,7 +197,9 @@ function expectHas(rel: string, literals: string[]): void {
  * @param literals - The literals.
  */
 function expectLacks(rel: string, literals: string[]): void {
-  for (const s of literals) expect(has(rel, s), `${rel} should not contain ${s}`).toBe(false);
+  for (const s of literals) {
+    expect(has(rel, s), `${rel} should not contain ${s}`).toBe(false);
+  }
 }
 
 /**
@@ -243,7 +249,9 @@ describe("build-task skill", () => {
   });
 
   test("both build-task usage reference files exist and are non-empty; the references/ directory is gone", () => {
-    for (const f of USAGE_DOCS) expect(nonEmpty(`${SKILL}/${f}`), f).toBe(true);
+    for (const f of USAGE_DOCS) {
+      expect(nonEmpty(`${SKILL}/${f}`), f).toBe(true);
+    }
 
     expect(existsSync(abs(`${SKILL}/references`))).toBe(false);
   });
@@ -307,7 +315,9 @@ describe("build-task skill", () => {
     expectLacks(F, ["User decisions go through `AskUserQuestion`", "separate, mandatory", "\"id\": \"intent\"", "\"id\": \"changes\"", "(step 3's Keypoints are shown by its decide call)", "headless design did not converge after 3 resumes", "reversal-"]);
 
     // AskUserQuestion survives only in allowed-tools, the description and the never-call sentence
-    for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) expect(l).toMatch(/^allowed-tools:|decide skill \(AskUserQuestion|never call `AskUserQuestion` directly/);
+    for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
+      expect(l).toMatch(/^allowed-tools:|decide skill \(AskUserQuestion|never call `AskUserQuestion` directly/);
+    }
   });
 
   test("build-task takes the task text from $ARGUMENTS, not a named argument", () => {
@@ -324,13 +334,17 @@ describe("build-task skill", () => {
 
     expectLacks(`${SKILL}/SKILL.md`, ["script-authoring", "Fixed 2026-08-22"]);
 
-    for (const n of ["design", "plan", "implement", "ship"]) expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["script-authoring", "Fixed 2026-08-22"]);
+    for (const n of ["design", "plan", "implement", "ship"]) {
+      expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["script-authoring", "Fixed 2026-08-22"]);
+    }
   });
 });
 
 describe("workflows/", () => {
   test("every workflow script declares export const meta; spec-driven-delivery is gone", () => {
-    for (const n of ls(WORKFLOWS, ".workflow.js")) expectHas(`${WORKFLOWS}/${n}`, ["export const meta = {"]);
+    for (const n of ls(WORKFLOWS, ".workflow.js")) {
+      expectHas(`${WORKFLOWS}/${n}`, ["export const meta = {"]);
+    }
 
     expect(existsSync(abs(`${WORKFLOWS}/spec-driven-delivery.workflow.js`))).toBe(false);
   });
@@ -339,7 +353,9 @@ describe("workflows/", () => {
     for (const f of ls(WORKFLOWS, ".workflow.js").map((n) => `${WORKFLOWS}/${n}`)) {
       const names = new Set([...read(f).matchAll(/taskflow:([a-z-]+)/g)].map((m) => m[1]));
 
-      for (const n of names) expect(existsSync(abs(`${AGENTS}/${n}.md`)), n).toBe(true);
+      for (const n of names) {
+        expect(existsSync(abs(`${AGENTS}/${n}.md`)), n).toBe(true);
+      }
     }
   });
 });
@@ -415,7 +431,9 @@ describe("build-task scripts", () => {
 
       expectLacks(f, ["Date.now()", "Math.random()", "new Date()"]);
 
-      if (n === "spec") expectLacks(f, ["agentType: AGENTS."]);
+      if (n === "spec") {
+        expectLacks(f, ["agentType: AGENTS."]);
+      }
 
       expect(read(f)).not.toMatch(/^import /m);
 
@@ -438,25 +456,35 @@ describe("agents", () => {
   const allAgents = (): string[] => ls(AGENTS, ".md").map((f) => f.replace(/\.md$/, ""));
 
   test("every agent file has a matching name frontmatter", () => {
-    for (const a of allAgents()) expect(read(`${AGENTS}/${a}.md`)).toMatch(new RegExp(`^name:[ \\t]*${lit(a)}$`, "m"));
+    for (const a of allAgents()) {
+      expect(read(`${AGENTS}/${a}.md`)).toMatch(new RegExp(`^name:[ \\t]*${lit(a)}$`, "m"));
+    }
   });
 
   test("all agent files declare a bare model alias", () => {
-    for (const a of allAgents()) expect(read(`${AGENTS}/${a}.md`)).toMatch(/^model: (haiku|sonnet|opus)$/m);
+    for (const a of allAgents()) {
+      expect(read(`${AGENTS}/${a}.md`)).toMatch(/^model: (haiku|sonnet|opus)$/m);
+    }
   });
 
   test("all agent descriptions are INTERNAL ONLY (no model auto-selection)", () => {
-    for (const a of allAgents()) expectHas(`${AGENTS}/${a}.md`, ["description: INTERNAL ONLY"]);
+    for (const a of allAgents()) {
+      expectHas(`${AGENTS}/${a}.md`, ["description: INTERNAL ONLY"]);
+    }
   });
 
   test("all agent files forbid narrative text between tool calls", () => {
-    for (const a of allAgents()) expectHas(`${AGENTS}/${a}.md`, ["No narrative text between tool calls"]);
+    for (const a of allAgents()) {
+      expectHas(`${AGENTS}/${a}.md`, ["No narrative text between tool calls"]);
+    }
   });
 
   test("every role file except pr-author requires an English final message", () => {
     const others = ls(AGENTS, ".md").filter((f) => f !== "pr-author.md");
 
-    for (const f of others) expectHas(`${AGENTS}/${f}`, ["Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered."]);
+    for (const f of others) {
+      expectHas(`${AGENTS}/${f}`, ["Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered."]);
+    }
 
     expect(others).toHaveLength(11);
   });
@@ -481,7 +509,9 @@ describe("agents", () => {
 
     const D = `${PLUGIN}/skills/decide/SKILL.md`;
 
-    for (const t of ["AskUserQuestion", "Agent", "ToolSearch", "mcp__taskflow__get-environment"]) expect(read(D)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    for (const t of ["AskUserQuestion", "Agent", "ToolSearch", "mcp__taskflow__get-environment"]) {
+      expect(read(D)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    }
 
     expectHas(D, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "\"graphmind\": true", "never stops the decision"]);
 
@@ -532,7 +562,9 @@ describe("agents", () => {
   });
 
   test("ci-monitor collects a rerunId per failed job; ci-fixer consumes it", () => {
-    for (const f of [`${AGENTS}/ci-monitor.md`, `${AGENTS}/ci-fixer.md`, `${WORKFLOWS}/build-task-ship.workflow.js`]) expectHas(f, ["rerunId"]);
+    for (const f of [`${AGENTS}/ci-monitor.md`, `${AGENTS}/ci-fixer.md`, `${WORKFLOWS}/build-task-ship.workflow.js`]) {
+      expectHas(f, ["rerunId"]);
+    }
   });
 
   test("the designer prompt and role file both disambiguate openQuestions as its own structured-output field", () => {
@@ -558,7 +590,9 @@ describe("model assignment", () => {
   });
 
   test("no design, spec or plan script mentions fable; each resolves model and effort from the one size table", () => {
-    for (const n of ["design", "spec", "plan"]) expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["fable"]);
+    for (const n of ["design", "spec", "plan"]) {
+      expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["fable"]);
+    }
   });
 
   test("sonnet and haiku workflow assignments stay bare aliases", () => {
@@ -582,9 +616,13 @@ describe("model assignment", () => {
   });
 
   test("README and the design/delivery usage references carry no pinned model ID and no fable", () => {
-    for (const f of [`${PLUGIN}/README.md`, DESIGN_REF, PLAN_REF, `${BT_WF}/implement.md`, `${BT_WF}/ship.md`]) expectLacks(f, ["claude-opus-4-8"]);
+    for (const f of [`${PLUGIN}/README.md`, DESIGN_REF, PLAN_REF, `${BT_WF}/implement.md`, `${BT_WF}/ship.md`]) {
+      expectLacks(f, ["claude-opus-4-8"]);
+    }
 
-    for (const f of [`${PLUGIN}/README.md`, DESIGN_REF, PLAN_REF]) expectLacks(f, ["fable"]);
+    for (const f of [`${PLUGIN}/README.md`, DESIGN_REF, PLAN_REF]) {
+      expectLacks(f, ["fable"]);
+    }
   });
 
   test("no claude-opus-4-8 pin survives anywhere in the plugin or its developer notes", () => {
@@ -604,9 +642,13 @@ describe("dispatch-task skill", () => {
 
     expect(fm.length).toBeGreaterThan(0);
 
-    for (const p of ["name: dispatch-task", "\"Bash\"", "\"AskUserQuestion\""]) expect(fm, p).toContain(p);
+    for (const p of ["name: dispatch-task", "\"Bash\"", "\"AskUserQuestion\""]) {
+      expect(fm, p).toContain(p);
+    }
 
-    for (const p of ["\"Agent\"", "\"Skill\"", "\"Bash(git:*)\"", "TaskCreate"]) expect(fm, p).not.toContain(p);
+    for (const p of ["\"Agent\"", "\"Skill\"", "\"Bash(git:*)\"", "TaskCreate"]) {
+      expect(fm, p).not.toContain(p);
+    }
   });
 
   test("dispatch-task takes the task text from $ARGUMENTS, not a named argument", () => {
@@ -693,7 +735,9 @@ describe("review-task skill", () => {
   });
 
   test("review-task allowed-tools includes Bash, Skill, ToolSearch, Workflow and get-environment", () => {
-    for (const t of ["Bash", "Skill", "ToolSearch", "Workflow", "mcp__taskflow__get-environment"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    for (const t of ["Bash", "Skill", "ToolSearch", "Workflow", "mcp__taskflow__get-environment"]) {
+      expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    }
   });
 
   test("review-task parses --size and --spec, sizes itself, maps size to level, reads the environment and runs the stage workflow by name", () => {
@@ -720,7 +764,9 @@ describe("review-task skill", () => {
 
     expect(lines.length).toBeGreaterThan(0);
 
-    for (const l of lines) expect(l).toMatch(/\bno\b/i);
+    for (const l of lines) {
+      expect(l).toMatch(/\bno\b/i);
+    }
   });
 
   test("review-task decides spec conflicts through decide and re-enters the workflow in fix mode", () => {
@@ -757,7 +803,9 @@ describe("review-task skill", () => {
   test("review-task takes --headless, strips it before --size and routes decisions through taskflow:decide", () => {
     expect(read(F)).toMatch(/^argument-hint: "\[--headless\] \[--size=S\|M\|L\|XL\] \[--spec=<path>\] \[base ref\]"$/m);
 
-    for (const t of ["AskUserQuestion", "Agent"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    for (const t of ["AskUserQuestion", "Agent"]) {
+      expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    }
 
     expectHas(F, ["## Decisions", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "never call `AskUserQuestion` directly", "`Decided ...`"]);
 
@@ -767,7 +815,9 @@ describe("review-task skill", () => {
     expect(strip).toBeLessThan(read(F).indexOf("then the `--size=<v>` token"));
 
     // AskUserQuestion survives only in allowed-tools and the never-call sentence
-    for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) expect(l).toMatch(/^allowed-tools:|never call `AskUserQuestion` directly/);
+    for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
+      expect(l).toMatch(/^allowed-tools:|never call `AskUserQuestion` directly/);
+    }
   });
 });
 
@@ -777,7 +827,9 @@ describe("decide skill", () => {
   test("decide frontmatter: name, AskUserQuestion and Agent allowed, model-invocable, inline", () => {
     expect(read(F)).toMatch(/^name:[ \t]*decide$/m);
 
-    for (const t of ["AskUserQuestion", "Agent"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    for (const t of ["AskUserQuestion", "Agent"]) {
+      expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    }
 
     expect(read(F)).not.toMatch(/^disable-model-invocation:[ \t]*true/m);
     expect(read(F)).not.toMatch(/^context:[ \t]*fork/m);
@@ -806,7 +858,9 @@ describe("spec-task and plan-task skills", () => {
       expect(read(F)).toMatch(new RegExp(`^name: ${s.name}$`, "m"));
       expect(read(F)).toMatch(new RegExp(`^argument-hint: "\\[--headless\\] \\[--size=S\\|M\\|L\\|XL\\] <${s.input} path>"$`, "m"));
 
-      for (const t of ["Read", "Workflow", "ToolSearch", "Skill", "mcp__taskflow__size-task"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+      for (const t of ["Read", "Workflow", "ToolSearch", "Skill", "mcp__taskflow__size-task"]) {
+        expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+      }
 
       expectHas(F, [`name: ${s.name}`, "[--headless] [--size=S|M|L|XL]", "Invalid --size \"<v>\": use S, M, L or XL.", "taskflow:decide", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "select:mcp__taskflow__size-task", "Size: <SIZE> (from --size)", "own reasoning", "user_input_required", "conflict", "rounds_exhausted", "Run another correction round", "Accept the", "`{id, question, answer}`", "the pipeline files stay out of this conversation", "\"Stop\"", "\"Yes — proceed\", \"No — needs changes\"", "did not converge after 3 resumes", "rejected the", "Print no `RESULT:` line and no JSON", "is not the end of the turn", "Hand-over values:", s.script, "args global is undefined", "Never use `scriptPath`", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "DECISIONS_SO_FAR", "`Decided ...`", `${s.name}: `, "workflows/"]);
 
@@ -815,7 +869,9 @@ describe("spec-task and plan-task skills", () => {
       expectLacks(F, ["!`", "context: fork", "disable-model-invocation"]);
 
       // AskUserQuestion appears only in the never-call sentence
-      for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) expect(l).toMatch(/never call `AskUserQuestion` directly/);
+      for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
+        expect(l).toMatch(/never call `AskUserQuestion` directly/);
+      }
     });
 
     test(`${s.name} ships its usage reference with the resume contract`, () => {
@@ -834,14 +890,18 @@ describe("design-task skill", () => {
     expect(read(F)).toMatch(/^name: design-task$/m);
     expect(read(F)).toMatch(/^argument-hint: "\[--headless\] <task prompt>"$/m);
 
-    for (const t of ["Read", "Bash", "Workflow", "ToolSearch", "Skill", "Agent"]) expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    for (const t of ["Read", "Bash", "Workflow", "ToolSearch", "Skill", "Agent"]) {
+      expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
+    }
 
     expectHas(F, ["taskflow:build-task-design", "args global is undefined", "Never use `scriptPath`", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "context: whyItMatters", "Re-run explore", "Retry the design", "Run another design round", "subagent_type: \"taskflow:designer\"", "There is no StructuredOutput tool in this run", "<openQuestions", "DECISIONS_SO_FAR", "\"id\": \"intent\"", "\"Yes — proceed\", \"No — needs changes\"", "\"id\": \"changes\"", "headless design did not converge after 3 re-runs", "headless intent check rejected the design without corrections", "Print no `RESULT:` line and no JSON", "is not the end of the turn", "Hand-over values:", "design-task: missing task prompt", "Size: <sizeLine>", "`Decided ...`", "workflows/design.md", "select:mcp__taskflow__get-environment", "ENV.graphmind === true", "explore-<slug>.md", "draft-<slug>.md"]);
 
     expectLacks(F, ["!`", "context: fork", "disable-model-invocation", "--size="]);
 
     // AskUserQuestion appears only in the never-call sentence
-    for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) expect(l).toMatch(/never call `AskUserQuestion` directly/);
+    for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
+      expect(l).toMatch(/never call `AskUserQuestion` directly/);
+    }
   });
 
   test("design-task ships the design script's usage reference with the merged contract", () => {
@@ -1069,7 +1129,9 @@ describe("graphmind", () => {
   });
 
   test("reference docs document GRAPHMIND_AVAILABLE and REPO_PATH for the design script and the plan script", () => {
-    for (const f of [DESIGN_REF, PLAN_REF]) expectHas(f, ["`GRAPHMIND_AVAILABLE`", "`REPO_PATH`"]);
+    for (const f of [DESIGN_REF, PLAN_REF]) {
+      expectHas(f, ["`GRAPHMIND_AVAILABLE`", "`REPO_PATH`"]);
+    }
   });
 
   test("the workflow rule documents the conditional graphmind path and README mentions graphmind", () => {
@@ -1079,7 +1141,9 @@ describe("graphmind", () => {
   });
 
   test("taskflow carries no repo-explorer references", () => {
-    for (const p of ["repo-explorer", "EXPLORE_TOOL_AVAILABLE", "explore_repository"]) expect(sweep(TREE, new RegExp(lit(p), "i")), p).toEqual([]);
+    for (const p of ["repo-explorer", "EXPLORE_TOOL_AVAILABLE", "explore_repository"]) {
+      expect(sweep(TREE, new RegExp(lit(p), "i")), p).toEqual([]);
+    }
   });
 });
 
@@ -1121,7 +1185,9 @@ describe("build-task delivery scripts", () => {
 
     expectHas(F, ["name: \"build-task-implement\"", "decodeArgs([\"PLAN_PATH\", \"IMPLEMENT_PATH\", \"BRANCH_NAME\", \"SCRATCH_DIR\"]", "must be an absolute path", "loader: \"haiku\"", "merger: \"haiku\"", "scribe: \"haiku\"", "const implModel = (t) => (t.complexity === \"complex\" ? \"opus\" : \"haiku\");", "complex: \"sonnet\"", "label: \"load-plan\"", "label: \"load-plan:retry\"", "required: [\"constraints\", \"tasks\", \"taskHeadings\"]", "p.tasks.length === p.taskHeadings", "could not load the plan tasks from PLAN_PATH", "agentType: \"taskflow:worktree-merger\"", "protocol, and toplevel self-report per your role definition.", "testEvidencePath: { type: \"string\" }", "\"testEvidencePath\", \"deviations\"", "tevPathFor", "\"test-evidence-\" + BRANCH_SLUG + \"-task-\"", "BRANCH_SLUG = BRANCH_NAME.replace(/[^A-Za-z0-9._-]/g, \"_\")", "named by testEvidencePath", "isolated ? { isolation: \"worktree\" } : {}", "runTask(waveTasks[0], false)", "runTask(t, true)", "if (isolated && approved.length)", "single-task wave: no worktree, no merge step", "async function persist(path, obj)", "w.bytes === expectedBytes || w.bytes === expectedBytes + 1", "label: \"persist:retry\"", "with the Write tool", "agent(prompt, { ...opts, label: \"persist:retry\" })", "could not write IMPLEMENT_PATH — all tasks are committed on ", "return { status: \"complete\", implementPath: IMPLEMENT_PATH, tasks: taskList, waves, minorFindings: minorLedger };", "tasks: [], waves: [], results: [], minorFindings: []"]);
 
-    for (const p of ["implementerPrompt = (t, isolated) =>", "reviewerPrompt = (t, implReport, isolated) =>", "fixerPrompt = (t, findings, worktreePath, branch) =>"]) expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
+    for (const p of ["implementerPrompt = (t, isolated) =>", "reviewerPrompt = (t, implReport, isolated) =>", "fixerPrompt = (t, findings, worktreePath, branch) =>"]) {
+      expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
+    }
 
     expect(read(F).toLowerCase()).toContain("bash redirection");
     // one definition plus one use in each of the implementer, reviewer, fixer, gate and gate fixer prompts
@@ -1210,7 +1276,9 @@ describe("build-task delivery scripts", () => {
 
     expectHas(DESIGN_REF, ["with the Write tool", "`mcp__taskflow__check-file`"]);
 
-    for (const n of ["design", "implement"]) expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["printf", "retryPrompt"]);
+    for (const n of ["design", "implement"]) {
+      expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["printf", "retryPrompt"]);
+    }
 
     expectLacks(DESIGN_REF, ["heredoc"]);
 
@@ -1226,7 +1294,9 @@ describe("build-task delivery scripts", () => {
       expectHas(`${BT_WF}/${n}.md`, ["with the Write tool", "a trailing newline"]);
     }
 
-    for (const d of [WF_RULE, DESIGN_REF, `${BT_WF}/implement.md`]) expectLacks(d, ["that count plus one", "byte count is verified"]);
+    for (const d of [WF_RULE, DESIGN_REF, `${BT_WF}/implement.md`]) {
+      expectLacks(d, ["that count plus one", "byte count is verified"]);
+    }
   });
 
   test("implement persist and ship's result-files check take check-file's answer as final, with the wc -c / test -s fallback", () => {
@@ -1268,7 +1338,9 @@ describe("build-task delivery scripts", () => {
 
     expectHas(`${AGENTS}/planner.md`, ["Write the ENTIRE plan in English"]);
 
-    for (const r of ["planner", "worktree-merger", "pr-author", "shipper", "ci-monitor", "ci-fixer"]) expectLacks(`${AGENTS}/${r}.md`, ["agent definition"]);
+    for (const r of ["planner", "worktree-merger", "pr-author", "shipper", "ci-monitor", "ci-fixer"]) {
+      expectLacks(`${AGENTS}/${r}.md`, ["agent definition"]);
+    }
   });
 
   test("no spec-driven-delivery mention survives in the plugin or its developer notes", () => {
@@ -1286,9 +1358,13 @@ describe("build-task delivery scripts", () => {
   });
 
   test("tool hints: scripts append graphmind/jev-api hints only when the skill detected the tool", () => {
-    for (const n of ["design", "implement", "ship"]) expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["const gmHint = (purpose, project) =>", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH"]);
+    for (const n of ["design", "implement", "ship"]) {
+      expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["const gmHint = (purpose, project) =>", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH"]);
+    }
 
-    for (const n of ["plan", "ship"]) expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["A.JEV_AVAILABLE === true", "mcp__jev-api__request"]);
+    for (const n of ["plan", "ship"]) {
+      expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["A.JEV_AVAILABLE === true", "mcp__jev-api__request"]);
+    }
 
     expectHas(`${SKILL}/SKILL.md`, ["JEV_AVAILABLE = ENV.jevApi === true"]);
   });
@@ -1332,7 +1408,9 @@ describe("review-task stage script", () => {
 
     expectHas(F, ["export const meta = {", "name: \"review-task-stages\"", "function decodeArgs", "args global is ", "decodeArgs([\"MODE\", \"BASE\", \"BRANCH\", \"LEVEL\", \"ENV\", \"REPO_PATH\"], { SPEC_PATH: \"\", FINDINGS: [] })", "stage: \"args\"", NO_NARRATION_CONST, "simplifier: \"sonnet\"", "codeReviewer: \"opus\"", "ponytail: \"sonnet\"", "chisle: \"sonnet\"", "chisle:chisle-review", "coderabbitReviewer: \"haiku\"", "organizer: \"opus\"", "specChecker: \"sonnet\"", "fixer: \"sonnet\"", "rereviewer: \"opus\"", "parallel(", "MODE", "\"simplify\"", "\"code-review\"", "ponytail:ponytail-review", "coderabbit review --agent --committed --base", "agentType: \"taskflow:branch-reviewer\"", "phase(\"Simplify\")", "phase(\"Review\")", "phase(\"Organize\")", "phase(\"Fix\")", "Simplify branch changes", "Apply review fixes", "const MAX_FIX_ROUNDS = 2;", "const SPEC_BATCH = 8;", "report findings only; apply no fix, spend no CodeRabbit credits", "severity: { enum: [\"critical\", \"major\", \"minor\", \"trivial\"] }", "verdict: { enum: [\"fix\", \"dismiss\"] }", "a review job modified the working tree: ", "spec check failed", "simplifySpecConflict", "specFindings", "status: \"complete\""]);
 
-    for (const p of PROMPTS) expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
+    for (const p of PROMPTS) {
+      expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
+    }
 
     // the only plugin agentType is branch-reviewer: every taskflow:<name> in a workflow needs an agents/<name>.md
     expect([...new Set([...read(F).matchAll(/taskflow:([a-z-]+)/g)].map((m) => m[1]))]).toEqual(["branch-reviewer"]);
@@ -1513,13 +1591,17 @@ describe("review-task stage script", () => {
     expect(commitOf("\"\"")).toEqual({ kind: "bad", commit: "" });
     expect(commitOf("placeholder")).toEqual({ kind: "bad", commit: "" });
 
-    for (const v of ["", "  ", undefined]) expect(commitOf(v)).toEqual({ kind: "none", commit: "" });
+    for (const v of ["", "  ", undefined]) {
+      expect(commitOf(v)).toEqual({ kind: "none", commit: "" });
+    }
 
     expect(commitOf("abc1234 subject")).toEqual({ kind: "ok", commit: "abc1234 subject" });
     expect(commitOf(" abc1234 Fix x \n")).toEqual({ kind: "ok", commit: "abc1234 Fix x" });
 
     // 6 hex digits, uppercase hex, no subject
-    for (const v of ["abc123 short", "ABC1234 upper", "abc1234"]) expect(commitOf(v).kind).toBe("bad");
+    for (const v of ["abc123 short", "ABC1234 upper", "abc1234"]) {
+      expect(commitOf(v).kind).toBe("bad");
+    }
 
     const h40 = "a".repeat(40);
 
@@ -1745,7 +1827,9 @@ describe("jev-api hints: CI (taskflow 3.5.9)", () => {
       ["null", null, false, false],
     ];
 
-    for (const [label, jobs, tried, want] of cases) expect(signal(jobs, tried), label).toBe(want);
+    for (const [label, jobs, tried, want] of cases) {
+      expect(signal(jobs, tried), label).toBe(want);
+    }
   });
 });
 
@@ -1900,7 +1984,9 @@ describe("get-environment as the one availability probe (taskflow 3.7.0)", () =>
       expectLacks(f, ["graphmind which", "select:mcp__jev-api__request", "select:mcp__graphmind__gm_search\")"]);
     }
 
-    for (const f of [`${SKILL}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) expectHas(f, ["ENV.jevApi === true"]);
+    for (const f of [`${SKILL}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) {
+      expectHas(f, ["ENV.jevApi === true"]);
+    }
   });
 });
 

@@ -24,7 +24,9 @@ beforeEach(() => {
 
   fakeBin = join(root, "bin");
 
-  for (const d of [home, proj, fakeBin, join(proj, ".git")]) mkdirSync(d, { recursive: true });
+  for (const d of [home, proj, fakeBin, join(proj, ".git")]) {
+    mkdirSync(d, { recursive: true });
+  }
 
   writeFileSync(join(fakeBin, "graphmind"), FAKE);
 

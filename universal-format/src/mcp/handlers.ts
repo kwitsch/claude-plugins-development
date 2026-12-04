@@ -11,8 +11,8 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { clearPrettierConfigCaches, formatInProcess, isPrettierIgnored, PRETTIER_CONFIG_FILENAMES, primePrettierIgnoreCache } from "./prettier.js";
-import { EXT_MAP, PRETTIER_LANGS, REGISTRY, selectFormatter } from './registry.js';
-import type { FormatTool } from './registry.js';
+import { EXT_MAP, PRETTIER_LANGS, REGISTRY, selectFormatter } from "./registry.js";
+import type { FormatTool } from "./registry.js";
 
 /**
  * Input of `format_pre` as the `input` template of `plugin/hooks/hooks.json` builds it. Trust boundary: every field
@@ -71,14 +71,20 @@ const gitRootCache = new Map<string, string>();
 function findGitRoot(fileDir: string, home: string): string {
   const cached = gitRootCache.get(fileDir);
 
-  if (cached !== undefined) return cached;
+  if (cached !== undefined) {
+    return cached;
+  }
 
   let found = "";
 
   walkToRoot(fileDir, (dir) => {
-    if (home && dir === home) return true;
+    if (home && dir === home) {
+      return true;
+    }
 
-    if (!existsSync(path.join(dir, ".git"))) return false;
+    if (!existsSync(path.join(dir, ".git"))) {
+      return false;
+    }
 
     found = dir;
 
@@ -133,12 +139,16 @@ function isDprintPluginEnabled(cwd: string): boolean {
     try {
       const enabled = (JSON.parse(readFileSync(file, "utf8")) as { enabledPlugins?: unknown } | null)?.enabledPlugins;
 
-      if (typeof enabled !== "object" || enabled === null) continue;
+      if (typeof enabled !== "object" || enabled === null) {
+        continue;
+      }
 
       // every marketplace's dprint counts: a disabled copy from one must not hide the enabled one from another
       const entries = Object.entries(enabled).filter(([k]) => k.startsWith("dprint@"));
 
-      if (entries.length > 0) return entries.some(([, v]) => v === true);
+      if (entries.length > 0) {
+        return entries.some(([, v]) => v === true);
+      }
     } catch {
       // missing or malformed: next scope
     }
@@ -173,7 +183,9 @@ function resolveBaseAndRel(cwd: string, resolved: string): { base: string; rel: 
   if (cwd) {
     const rel = relativeIfContains(cwd, resolved);
 
-    if (rel !== null) return { base: cwd, rel };
+    if (rel !== null) {
+      return { base: cwd, rel };
+    }
   }
 
   const fileDir = path.dirname(resolved);
@@ -223,23 +235,33 @@ function resolveTarget(args: FormatPreInput): Target | null {
   const cwd = typeof args.cwd === "string" && args.cwd ? path.resolve(args.cwd) : "";
   const fp = args.tool_input?.file_path;
 
-  if (typeof fp !== "string" || !fp) return null;
+  if (typeof fp !== "string" || !fp) {
+    return null;
+  }
 
-  if (!cwd && !path.isAbsolute(fp)) return null; // nothing to resolve a relative path against
+  if (!cwd && !path.isAbsolute(fp)) {
+    return null;
+  } // nothing to resolve a relative path against
 
   const resolved = path.resolve(cwd, fp);
   // the harness's own scratchpad, decided before the git-root walk
   // shortcut: lexical only (payload paths are physical), a symlinked spelling of the scratchpad is kept, compare real paths if one appears
   const sp = args.scratchpad_dir;
 
-  if (typeof sp === "string" && path.isAbsolute(sp) && relativeIfContains(path.resolve(sp), resolved) !== null) return null;
+  if (typeof sp === "string" && path.isAbsolute(sp) && relativeIfContains(path.resolve(sp), resolved) !== null) {
+    return null;
+  }
 
   const { base, rel } = resolveBaseAndRel(cwd, resolved);
 
-  if (isExcludedPath(rel)) return null;
+  if (isExcludedPath(rel)) {
+    return null;
+  }
 
   // outside the cwd the base can be another agent's worktree root, which hides `.claude/worktrees` from `rel`
-  if (base !== cwd && hasClaudeInternal(resolved.split(path.sep))) return null;
+  if (base !== cwd && hasClaudeInternal(resolved.split(path.sep))) {
+    return null;
+  }
 
   // dprint formats only below its scope root, the cwd: a file elsewhere stays with this plugin
   return { cwd, base, resolved, rel, fp, dprint: base === cwd && dprintGoverns(cwd) };
@@ -255,13 +277,19 @@ function resolveTarget(args: FormatPreInput): Target | null {
  * @returns The edited content, or null when `oldStr` is empty, absent or (without `replaceAll`) not unique.
  */
 export function applyEdit(current: string, oldStr: string, newStr: string, replaceAll: boolean): string | null {
-  if (oldStr === "") return null;
+  if (oldStr === "") {
+    return null;
+  }
 
-  if (replaceAll) return current.includes(oldStr) ? current.split(oldStr).join(newStr) : null;
+  if (replaceAll) {
+    return current.includes(oldStr) ? current.split(oldStr).join(newStr) : null;
+  }
 
   const idx = current.indexOf(oldStr);
 
-  if (idx === -1 || current.indexOf(oldStr, idx + oldStr.length) !== -1) return null;
+  if (idx === -1 || current.indexOf(oldStr, idx + oldStr.length) !== -1) {
+    return null;
+  }
 
   return current.slice(0, idx) + newStr + current.slice(idx + oldStr.length);
 }
@@ -301,16 +329,22 @@ const MAX_WIDENINGS = 32;
  * @returns The Edit strings, or null when the two texts are equal.
  */
 export function shrinkSwap(current: string, formatted: string): { old_string: string; new_string: string } | null {
-  if (current === formatted) return null;
+  if (current === formatted) {
+    return null;
+  }
 
   const max = Math.min(current.length, formatted.length);
   let prefix = 0;
 
-  while (prefix < max && current.charCodeAt(prefix) === formatted.charCodeAt(prefix)) prefix++;
+  while (prefix < max && current.charCodeAt(prefix) === formatted.charCodeAt(prefix)) {
+    prefix++;
+  }
 
   let suffix = 0;
 
-  while (suffix < max - prefix && current.charCodeAt(current.length - 1 - suffix) === formatted.charCodeAt(formatted.length - 1 - suffix)) suffix++;
+  while (suffix < max - prefix && current.charCodeAt(current.length - 1 - suffix) === formatted.charCodeAt(formatted.length - 1 - suffix)) {
+    suffix++;
+  }
 
   // the changed run of `current` is [prefix, length - suffix); a pure insertion takes the line of the insertion point
   let start = lineStart(current, prefix);
@@ -319,10 +353,15 @@ export function shrinkSwap(current: string, formatted: string): { old_string: st
   for (let i = 0; i < MAX_WIDENINGS && (start > 0 || end < current.length); i++) {
     const swap = { old_string: current.slice(start, end), new_string: formatted.slice(start, formatted.length - (current.length - end)) };
 
-    if (applyEdit(current, swap.old_string, swap.new_string, false) === formatted) return swap;
+    if (applyEdit(current, swap.old_string, swap.new_string, false) === formatted) {
+      return swap;
+    }
 
-    if (start > 0) start = lineStart(current, start - 1);
-    else end = lineEnd(current, end);
+    if (start > 0) {
+      start = lineStart(current, start - 1);
+    } else {
+      end = lineEnd(current, end);
+    }
   }
 
   return { old_string: current, new_string: formatted };
@@ -362,13 +401,17 @@ const pendingRefreshes = new Map<string, string>();
  */
 function refreshLandedConfigWrites(): void {
   for (const [file, stamp] of pendingRefreshes) {
-    if (fileStamp(file) === stamp) continue;
+    if (fileStamp(file) === stamp) {
+      continue;
+    }
 
     pendingRefreshes.delete(file);
 
     clearPrettierConfigCaches();
 
-    if (PRETTIER_IGNORE_BASENAMES.has(path.basename(file))) primePrettierIgnoreCache(path.dirname(file));
+    if (PRETTIER_IGNORE_BASENAMES.has(path.basename(file))) {
+      primePrettierIgnoreCache(path.dirname(file));
+    }
   }
 }
 
@@ -385,7 +428,9 @@ function refreshLandedConfigWrites(): void {
  */
 function runStdinFormatter(tool: FormatTool, argv: string[], cwd: string, src: string, signal?: AbortSignal): Promise<string | null> {
   return new Promise((resolve) => {
-    if (signal?.aborted) return resolve(null);
+    if (signal?.aborted) {
+      return resolve(null);
+    }
 
     let out = "";
 
@@ -433,19 +478,27 @@ function runStdinFormatter(tool: FormatTool, argv: string[], cwd: string, src: s
  * @returns The formatted text and the formatter's name, or null when no formatter could run.
  */
 async function formatContent(src: string, resolved: string, base: string, lang: string, signal?: AbortSignal): Promise<{ formatted: string; tool: string } | null> {
-  if (PRETTIER_LANGS.has(lang)) return { formatted: await formatInProcess(src, resolved, base, lang), tool: "prettier" };
+  if (PRETTIER_LANGS.has(lang)) {
+    return { formatted: await formatInProcess(src, resolved, base, lang), tool: "prettier" };
+  }
 
-  if (!Object.hasOwn(REGISTRY, lang)) return null;
+  if (!Object.hasOwn(REGISTRY, lang)) {
+    return null;
+  }
 
   const selection = selectFormatter(REGISTRY[lang].chain, resolved, base);
 
-  if (!selection) return null;
+  if (!selection) {
+    return null;
+  }
 
   // a Write may create the file's directory: spawn in the nearest existing one (a missing cwd fails the spawn)
   let cwd = base;
 
   walkToRoot(selection.tool.spawnCwd === "fileDir" ? path.dirname(resolved) : base, (dir) => {
-    if (!existsSync(dir)) return false;
+    if (!existsSync(dir)) {
+      return false;
+    }
 
     cwd = dir;
 
@@ -472,24 +525,34 @@ export async function formatPre(args: FormatPreInput, signal?: AbortSignal): Pro
 
     const target = resolveTarget(args);
 
-    if (!target) return {};
+    if (!target) {
+      return {};
+    }
 
     const { cwd, base, resolved, rel, fp } = target;
 
     // before the language guard (most of these names have no extension) and before the dprint gate (a config written
     // while dprint formats the project counts once dprint is disabled)
-    if (CACHE_INVALIDATING_BASENAMES.has(path.basename(resolved))) pendingRefreshes.set(resolved, fileStamp(resolved));
+    if (CACHE_INVALIDATING_BASENAMES.has(path.basename(resolved))) {
+      pendingRefreshes.set(resolved, fileStamp(resolved));
+    }
 
-    if (target.dprint) return {};
+    if (target.dprint) {
+      return {};
+    }
 
     const ext = path.extname(resolved).toLowerCase();
 
-    if (!Object.hasOwn(EXT_MAP, ext)) return {};
+    if (!Object.hasOwn(EXT_MAP, ext)) {
+      return {};
+    }
 
     const lang = EXT_MAP[ext];
 
     // `.prettierignore` opts out of the prettier languages only; for a CLI language the opt-out is not installing the tool
-    if (PRETTIER_LANGS.has(lang) && (await isPrettierIgnored(resolved, base))) return {};
+    if (PRETTIER_LANGS.has(lang) && (await isPrettierIgnored(resolved, base))) {
+      return {};
+    }
 
     // a file outside the cwd is named absolutely: a relative path is ambiguous across projects
     const display = base === cwd ? rel : resolved;
@@ -499,17 +562,23 @@ export async function formatPre(args: FormatPreInput, signal?: AbortSignal): Pro
     if (args.tool_name === "Write") {
       const content = input.content;
 
-      if (typeof content !== "string") return {};
+      if (typeof content !== "string") {
+        return {};
+      }
 
       const result = await formatContent(content, resolved, base, lang, signal);
 
-      if (result === null || result.formatted === content) return {};
+      if (result === null || result.formatted === content) {
+        return {};
+      }
 
       return { hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput: { file_path: fp, content: result.formatted }, additionalContext: noticeFor(result.tool) } };
     }
 
     if (args.tool_name === "Edit") {
-      if (!existsSync(resolved)) return {};
+      if (!existsSync(resolved)) {
+        return {};
+      }
 
       // the Edit tool matches `old_string` against LF-normalised content and writes CRLF back itself, so a CRLF file
       // is handled in LF throughout: a `\r\n` in the swap could never match
@@ -520,21 +589,29 @@ export async function formatPre(args: FormatPreInput, signal?: AbortSignal): Pro
       const oldStr = input.old_string;
       const newStr = input.new_string;
 
-      if (typeof oldStr !== "string" || typeof newStr !== "string") return {};
+      if (typeof oldStr !== "string" || typeof newStr !== "string") {
+        return {};
+      }
 
       // both forms: the hooks.json template substitutes text, so the boolean arrives as a string
       const replaceAll = input.replace_all === true || input.replace_all === "true";
       const merged = applyEdit(current, oldStr, newStr, replaceAll);
 
-      if (merged === null) return {}; // absent or not unique: the original Edit proceeds and reports it
+      if (merged === null) {
+        return {};
+      } // absent or not unique: the original Edit proceeds and reports it
 
       const result = await formatContent(merged, resolved, base, lang, signal);
 
-      if (result === null) return {};
+      if (result === null) {
+        return {};
+      }
 
       const formatted = toLf(result.formatted);
 
-      if (formatted === merged) return {};
+      if (formatted === merged) {
+        return {};
+      }
 
       const swap = shrinkSwap(current, formatted);
 

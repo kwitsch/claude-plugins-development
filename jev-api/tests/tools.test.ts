@@ -16,7 +16,9 @@ describe("SPEC", () => {
 
     const criteria = question?.properties["criteria"]?.description ?? "";
 
-    for (const type of TYPES) expect(criteria).toContain(`${type}:`);
+    for (const type of TYPES) {
+      expect(criteria).toContain(`${type}:`);
+    }
 
     expect(criteria).toContain(`1 to ${MAX_OPTIONS} option names`);
     expect(criteria).toContain(`${MIN_LEVELS} to ${MAX_LEVELS} levels`);

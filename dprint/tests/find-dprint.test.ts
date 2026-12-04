@@ -27,8 +27,11 @@ afterEach(() => {
 
   process.env.PATH = oldPath;
 
-  if (oldInstall === undefined) delete process.env.DPRINT_INSTALL;
-  else process.env.DPRINT_INSTALL = oldInstall;
+  if (oldInstall === undefined) {
+    delete process.env.DPRINT_INSTALL;
+  } else {
+    process.env.DPRINT_INSTALL = oldInstall;
+  }
 
   rmSync(tmp, { recursive: true, force: true });
 });

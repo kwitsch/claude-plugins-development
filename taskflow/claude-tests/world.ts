@@ -150,7 +150,9 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
   });
 
   on("tool.call", (_$, e) => {
-    if (e.tool !== JEV_REQUEST) return { result: "other" };
+    if (e.tool !== JEV_REQUEST) {
+      return { result: "other" };
+    }
 
     jevCalls.push(e);
 
@@ -197,7 +199,9 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
 
     fsCalls.push(`read ${p}`);
 
-    if (w.hangRead) return new Promise(() => {});
+    if (w.hangRead) {
+      return new Promise(() => {});
+    }
 
     return !w.refuse && Object.hasOwn(files, p) ? { value: files[p] } : { deny: "ENOENT" };
   });
@@ -207,7 +211,9 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
 
     fsCalls.push(`stat ${p}`);
 
-    if (w.refuse) return { deny: "ENOENT" };
+    if (w.refuse) {
+      return { deny: "ENOENT" };
+    }
 
     if ((w.bins ?? []).includes(p)) {
       await w.binGate;
@@ -215,9 +221,13 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
       return { value: { kind: "file", size: 1 } };
     }
 
-    if (dirs.includes(p)) return { value: { kind: "dir", size: 0 } };
+    if (dirs.includes(p)) {
+      return { value: { kind: "dir", size: 0 } };
+    }
 
-    if (Object.hasOwn(files, p)) return { value: { kind: "file", size: w.sizes?.[p] ?? new TextEncoder().encode(files[p]).length } };
+    if (Object.hasOwn(files, p)) {
+      return { value: { kind: "file", size: w.sizes?.[p] ?? new TextEncoder().encode(files[p]).length } };
+    }
 
     return { deny: "ENOENT" };
   });
@@ -229,11 +239,17 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
 
     inits.push(e.init);
 
-    if (w.refuse) return refused;
+    if (w.refuse) {
+      return refused;
+    }
 
-    if (argv[1] === "which") return w.which === "hang" ? new Promise(() => {}) : { value: { ...(w.which ?? { exitCode: 1, stdout: "" }), stderr: "" } };
+    if (argv[1] === "which") {
+      return w.which === "hang" ? new Promise(() => {}) : { value: { ...(w.which ?? { exitCode: 1, stdout: "" }), stderr: "" } };
+    }
 
-    if (argv[1] === "auth") return w.auth === "hang" ? new Promise(() => {}) : { value: { ...(w.auth ?? { exitCode: 1, stdout: "" }), stderr: "" } };
+    if (argv[1] === "auth") {
+      return w.auth === "hang" ? new Promise(() => {}) : { value: { ...(w.auth ?? { exitCode: 1, stdout: "" }), stderr: "" } };
+    }
 
     return { value: { ...(w.usage ?? { exitCode: 0, stdout: "{}" }), stderr: "" } };
   });

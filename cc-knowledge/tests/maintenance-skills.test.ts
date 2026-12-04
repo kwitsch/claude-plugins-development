@@ -20,7 +20,9 @@ test("update-cc-references is user-only (disable-model-invocation: true)", () =>
 test("update-cc-references allowed-tools include fetch + edit + release tools, runs refresh.ts and ships its reference", () => {
   const tools = MAINT_FM.data["allowed-tools"] ?? "";
 
-  for (const tool of ["Workflow", "Read", "Edit", "Write", "Glob", "Bash"]) expect(tools, tool).toContain(tool);
+  for (const tool of ["Workflow", "Read", "Edit", "Write", "Glob", "Bash"]) {
+    expect(tools, tool).toContain(tool);
+  }
 
   expect(tools).not.toMatch(/Skill|WebSearch/);
   expect(MAINT.split("\n").length - 1).toBeLessThan(150);
@@ -44,9 +46,13 @@ test("cc-reference-validator is local-path-only, no WebFetch fallback", () => {
 test("update-cc-references covers the new targets and files", () => {
   const hint = MAINT_FM.data["argument-hint"] ?? "";
 
-  for (const tok of ["commands", "mcp", "plugins", "memory", "settings"]) expect(hint, tok).toContain(tok);
+  for (const tok of ["commands", "mcp", "plugins", "memory", "settings"]) {
+    expect(hint, tok).toContain(tok);
+  }
 
-  for (const f of ["commands", "mcp", "mcp-managed", "plugins", "memory", "settings"]) expect(SOURCES_TEXT, f).toContain(`claude-code-${f}.reference.md`);
+  for (const f of ["commands", "mcp", "mcp-managed", "plugins", "memory", "settings"]) {
+    expect(SOURCES_TEXT, f).toContain(`claude-code-${f}.reference.md`);
+  }
 });
 
 test("update-cc-references release does a patch bump of package.json and rebuilds (no description date stamp)", () => {
@@ -119,7 +125,9 @@ test("dispatch-cc-references-update heredoc is single-quoted with the fixed deli
 });
 
 test("dispatch-cc-references-update argument-hint lists all 9 targets", () => {
-  for (const tok of ["skills", "agents", "hooks", "commands", "mcp", "plugins", "memory", "settings", "all"]) expect(DISPATCH_FM.data["argument-hint"], tok).toContain(tok);
+  for (const tok of ["skills", "agents", "hooks", "commands", "mcp", "plugins", "memory", "settings", "all"]) {
+    expect(DISPATCH_FM.data["argument-hint"], tok).toContain(tok);
+  }
 });
 
 test("dispatch-cc-references-update states the worktree.baseRef conditional", () => {
@@ -145,7 +153,9 @@ test("cc-reference-validator agent exists and is read-only", () => {
 test("cc-reference-validator encodes the adversarial verdict discipline", () => {
   expect(VALIDATOR).toMatch(/verbatim/i);
 
-  for (const verdict of ["CONFIRMED", "REJECTED", "UNVERIFIABLE"]) expect(VALIDATOR).toContain(verdict);
+  for (const verdict of ["CONFIRMED", "REJECTED", "UNVERIFIABLE"]) {
+    expect(VALIDATOR).toContain(verdict);
+  }
 });
 
 test("cc-reference-validator consults the advisor on difficult decisions when one is available", () => {

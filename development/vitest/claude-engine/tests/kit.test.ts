@@ -68,7 +68,9 @@ vitest("a failing test lists the skipped hooks under the engine reported", async
     expect(1).toBe(2);
   });
 
-  if (!body) throw new Error("runner not called");
+  if (!body) {
+    throw new Error("runner not called");
+  }
 
   await expect(body()).rejects.toThrow(/the engine reported:\n {2}in probe's tool\.call hook: probe broke/);
 });

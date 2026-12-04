@@ -100,7 +100,9 @@ export function readManifestVersion(from: string): string {
 function requestedVersion(params: RpcRequest["params"]): unknown {
   const meta = params?._meta;
 
-  if (typeof meta !== "object" || meta === null) return undefined;
+  if (typeof meta !== "object" || meta === null) {
+    return undefined;
+  }
 
   return (meta as Record<string, unknown>)[VERSION_META_KEY];
 }
@@ -157,7 +159,9 @@ export function serveMcp(opts: ServeOptions): void {
         // an unknown or finished request id is ignored (the spec allows a cancel to race the answer)
         const target = params?.requestId;
 
-        if (typeof target === "string" || typeof target === "number") inflight.get(target)?.abort();
+        if (typeof target === "string" || typeof target === "number") {
+          inflight.get(target)?.abort();
+        }
 
         return;
       }
@@ -185,7 +189,9 @@ export function serveMcp(opts: ServeOptions): void {
         // abort check finishes in the background, its result is dropped
         const call = new AbortController();
 
-        if (id !== undefined) inflight.set(id, call);
+        if (id !== undefined) {
+          inflight.set(id, call);
+        }
 
         let result: Record<string, unknown> | undefined;
 
@@ -196,9 +202,13 @@ export function serveMcp(opts: ServeOptions): void {
             new Promise<undefined>((resolve) => call.signal.addEventListener("abort", () => resolve(undefined), { once: true })),
           ]);
         } catch (error) {
-          if (!call.signal.aborted) return fail(id, -32_603, `tool error: ${errMsg(error)}`);
+          if (!call.signal.aborted) {
+            return fail(id, -32_603, `tool error: ${errMsg(error)}`);
+          }
         } finally {
-          if (id !== undefined) inflight.delete(id);
+          if (id !== undefined) {
+            inflight.delete(id);
+          }
         }
 
         if (call.signal.aborted || result === undefined) {
@@ -224,7 +234,9 @@ export function serveMcp(opts: ServeOptions): void {
   const onLine = (line: string): void => {
     const trimmed = line.trim();
 
-    if (!trimmed) return;
+    if (!trimmed) {
+      return;
+    }
 
     let msg: unknown;
 
@@ -248,7 +260,9 @@ export function serveMcp(opts: ServeOptions): void {
       process.stderr.write(`[${SERVER_NAME}] handler crash: ${error instanceof Error ? error.stack : String(error)}\n`);
 
       // a request (has an id) must always get a response, or the client hangs
-      if (req.id !== undefined) fail(req.id, -32_603, `internal error: ${errMsg(error)}`);
+      if (req.id !== undefined) {
+        fail(req.id, -32_603, `internal error: ${errMsg(error)}`);
+      }
     });
   };
 
@@ -272,7 +286,9 @@ export function serveMcp(opts: ServeOptions): void {
       onLine(line.endsWith("\r") ? line.slice(0, -1) : line);
     }
 
-    if (rest) parts.push(rest);
+    if (rest) {
+      parts.push(rest);
+    }
   });
 
   process.stdin.on("end", () => {
@@ -280,7 +296,9 @@ export function serveMcp(opts: ServeOptions): void {
 
     parts = [];
 
-    if (tail) onLine(tail);
+    if (tail) {
+      onLine(tail);
+    }
 
     opts.onClose?.();
 

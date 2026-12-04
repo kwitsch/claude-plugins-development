@@ -18,7 +18,9 @@ try {
 
   const r = spawnSync("claude", ["plugin", "test", tmp], { stdio: ["ignore", "inherit", "inherit"] });
 
-  if (r.error) process.stderr.write(`plugin-test: cannot run claude: ${r.error.message}\n`);
+  if (r.error) {
+    process.stderr.write(`plugin-test: cannot run claude: ${r.error.message}\n`);
+  }
 
   process.exitCode = r.status ?? 1;
 } finally {

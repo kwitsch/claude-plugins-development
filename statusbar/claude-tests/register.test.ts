@@ -66,7 +66,9 @@ function world(on: On, state: State) {
 
     await state.hold;
 
-    if (state.fail) return { deny: "refused" };
+    if (state.fail) {
+      return { deny: "refused" };
+    }
 
     return { value: { context: state.context, rateLimits: state.five === undefined ? [] : [{ kind: "five_hour", percentUsed: state.five }] } };
   });

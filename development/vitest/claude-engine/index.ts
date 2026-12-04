@@ -273,7 +273,9 @@ const freeze = (o: unknown): void => {
   if (isData(o) && !Object.isFrozen(o)) {
     Object.freeze(o);
 
-    for (const k of Object.keys(o)) freeze(o[k]);
+    for (const k of Object.keys(o)) {
+      freeze(o[k]);
+    }
   }
 };
 
@@ -297,7 +299,9 @@ const fits = (matcher: Data | undefined, e: unknown): boolean =>
   matcher === undefined || Object.entries(matcher).every(([k, m]) => {
     const v = isData(e) ? e[k] : undefined;
 
-    if (Array.isArray(m)) return m.includes(v);
+    if (Array.isArray(m)) {
+      return m.includes(v);
+    }
 
     return isData(m) ? isData(v) && fits(m, v) : v === m;
   });
@@ -316,7 +320,9 @@ const selects = (pattern: string, event: string): boolean => pattern === event |
 const parseOn = (event: string, a: HookFn | Data, b?: HookFn): { fn: HookFn; matcher: Data | undefined } => {
   const fn = b ?? a;
 
-  if (typeof fn !== "function") throw new TypeError(`on("${event}"): no hook function`);
+  if (typeof fn !== "function") {
+    throw new TypeError(`on("${event}"): no hook function`);
+  }
 
   return { fn, matcher: b === undefined || typeof a === "function" ? undefined : a };
 };
@@ -340,7 +346,9 @@ const isElement = (n: unknown): n is UiElement => isData(n) && typeof n.type ===
 /** Every element of a tree, depth first. */
 const nodes = (n: unknown, out: UiElement[] = []): UiElement[] => {
   if (Array.isArray(n)) {
-    for (const c of n) nodes(c, out);
+    for (const c of n) {
+      nodes(c, out);
+    }
   } else if (isElement(n)) {
     out.push(n);
 
@@ -411,7 +419,9 @@ class Engine {
 
   /** The test's `on`: registers a stub beneath every plugin, before the first call on `$`. */
   stubOn = (event: string, a: HookFn | Data, b?: HookFn): Registration => {
-    if (this.started) throw new Error(`on("${event}") after the test first called $`);
+    if (this.started) {
+      throw new Error(`on("${event}") after the test first called $`);
+    }
 
     const { fn, matcher } = parseOn(event, a, b);
     const hook: Hook = { plugin: "test", tier: "core", idx: Infinity, event, matcher, fn };
@@ -432,7 +442,9 @@ class Engine {
 
       const register = isData(mod) ? mod.register : undefined;
 
-      if (!isCallable(register)) throw new Error(`${href}: exports no register function`);
+      if (!isCallable(register)) {
+        throw new Error(`${href}: exports no register function`);
+      }
 
       const list: { name: string; tier: string; register: Plugin["register"]; options: unknown }[] = [
         { name: this.cfg.plugin, tier: this.cfg.tier ?? "user", register, options: this.cfg.options },
@@ -448,7 +460,9 @@ class Engine {
           const { fn, matcher } = parseOn(event, a, b);
 
           if (matcher === undefined) {
-            if (bare.has(event)) throw new Error(`${p.name}: ${event} registered twice without a matcher`);
+            if (bare.has(event)) {
+              throw new Error(`${p.name}: ${event} registered twice without a matcher`);
+            }
 
             bare.add(event);
           }
@@ -476,7 +490,9 @@ class Engine {
 
     this.reported.push(`in ${where}: ${message(err)}`);
 
-    if (isAssertion(err)) this.fatal.push(err);
+    if (isAssertion(err)) {
+      this.fatal.push(err);
+    }
   }
 
   /**
@@ -489,11 +505,17 @@ class Engine {
    */
   chain(event: string, e: Data, caller?: Caller): Hook[] {
     const plugins = this.hooks.filter((h) => {
-      if (!selects(h.event, event) || !fits(h.matcher, e)) return false;
+      if (!selects(h.event, event) || !fits(h.matcher, e)) {
+        return false;
+      }
 
-      if (!caller) return true;
+      if (!caller) {
+        return true;
+      }
 
-      if (h.idx > caller.idx) return false;
+      if (h.idx > caller.idx) {
+        return false;
+      }
 
       return h.plugin !== caller.plugin || (caller.hook !== undefined && caller.hook !== h && caller.active());
     });
@@ -509,12 +531,18 @@ class Engine {
    */
   bottom(event: string, e: Data): unknown {
     if (event === "ui.invalidate") {
-      for (const m of this.mounts) if (e.event === "ui.render") m.redraw();
+      for (const m of this.mounts) {
+        if (e.event === "ui.render") {
+          m.redraw();
+        }
+      }
 
       return { value: undefined };
     }
 
-    if (event === "session.append") return { message: e.message, uuid: e.uuid };
+    if (event === "session.append") {
+      return { message: e.message, uuid: e.uuid };
+    }
 
     throw new Error(`no implementation for ${event}`);
   }
@@ -536,7 +564,9 @@ class Engine {
     const stream = async function*(this: Engine, i: number, e: Data, _sig?: AbortSignal): AsyncGenerator<unknown, unknown> {
       this.activity++;
 
-      if (i === hooks.length) return await bottom(e);
+      if (i === hooks.length) {
+        return await bottom(e);
+      }
 
       const h = hooks[i];
       const called = { value: false };
@@ -555,7 +585,9 @@ class Engine {
 
         this.report(h, error);
 
-        if (called.value) throw error;
+        if (called.value) {
+          throw error;
+        }
 
         return yield* stream.call(this, i + 1, e);
       } finally {
@@ -568,7 +600,9 @@ class Engine {
       : async (i: number, e: Data, sig = signal): Promise<unknown> => {
         this.activity++;
 
-        if (i === hooks.length) return bottom(e);
+        if (i === hooks.length) {
+          return bottom(e);
+        }
 
         const h = hooks[i];
         const called = { value: false };
@@ -592,7 +626,9 @@ class Engine {
         try {
           const r = await h.fn($, frozen(e), tracked);
 
-          if (pending && !settled) own.abort();
+          if (pending && !settled) {
+            own.abort();
+          }
 
           return r;
         } catch (error) {
@@ -600,7 +636,9 @@ class Engine {
             try {
               const r = await h.catcher($, frozen(e), Object.assign(tracked, { error: { kind: "throw", message: message(error) }, called: called.value }));
 
-              if (pending && !settled) own.abort();
+              if (pending && !settled) {
+                own.abort();
+              }
 
               return r;
             } catch {
@@ -610,7 +648,9 @@ class Engine {
 
           this.report(h, error);
 
-          if (pending) return pending; // the rest of the chain already ran: its outcome stands
+          if (pending) {
+            return pending;
+          } // the rest of the chain already ran: its outcome stands
 
           return await step(i + 1, e, sig);
         } finally {
@@ -626,7 +666,9 @@ class Engine {
   /** The test's own `$`: each call fires its event, as Claude Code, over every plugin; `ui.mount` and `ui.press` draw and press. */
   engine(): TestApi {
     const fire = (event: string, input: Data): Promise<unknown> | AsyncGenerator<unknown, unknown> => {
-      if (OPS.has(event)) throw new Error(`$.${event} is a mods API call: a test cannot fire it, trigger it through a mod`);
+      if (OPS.has(event)) {
+        throw new Error(`$.${event} is a mods API call: a test cannot fire it, trigger it through a mod`);
+      }
 
       if (STREAMING.has(event)) {
         return async function*(this: Engine) {
@@ -644,7 +686,9 @@ class Engine {
       get: (_, ns) =>
         new Proxy({}, {
           get: (_2, v) => {
-            if (ns === "ui" && v === "mount") return (e: Data) => this.load().then(() => this.mount(e));
+            if (ns === "ui" && v === "mount") {
+              return (e: Data) => this.load().then(() => this.mount(e));
+            }
 
             if (ns === "ui" && v === "press") {
               return (t: { plugin: string; requestId?: string; key: string }) => this.load().then(() => this.control("ui.press", t, "Button", (b) => handle(b, "onPress")));
@@ -673,9 +717,13 @@ class Engine {
 
       const r: unknown = await this.dispatch(event, input, { origin, caller, signal });
 
-      if (r && typeof r === "object" && "deny" in r && r.deny !== undefined) throw new Error(message(r.deny));
+      if (r && typeof r === "object" && "deny" in r && r.deny !== undefined) {
+        throw new Error(message(r.deny));
+      }
 
-      if (r && typeof r === "object" && "value" in r) return r.value;
+      if (r && typeof r === "object" && "value" in r) {
+        return r.value;
+      }
 
       const err = new Error(`${event}: returned neither { value } nor { deny }`);
 
@@ -708,7 +756,9 @@ class Engine {
         do {
           await call(event, { ms }, ctl.signal);
 
-          if (ctl.signal.aborted) return;
+          if (ctl.signal.aborted) {
+            return;
+          }
 
           fn();
         } while (repeat);
@@ -724,11 +774,17 @@ class Engine {
           get: (_2, v) => {
             const event = `${String(ns)}.${String(v)}`;
 
-            if (event === "ui.resolve") return () => elements;
+            if (event === "ui.resolve") {
+              return () => elements;
+            }
 
-            if (event === "clock.every") return (ms: number, fn: () => unknown) => timer(event, ms, fn, true);
+            if (event === "clock.every") {
+              return (ms: number, fn: () => unknown) => timer(event, ms, fn, true);
+            }
 
-            if (event === "clock.after") return (ms: number, fn: () => unknown) => timer(event, ms, fn, false);
+            if (event === "clock.after") {
+              return (ms: number, fn: () => unknown) => timer(event, ms, fn, false);
+            }
 
             // Like the real engine, these return undefined: a `.catch` on them throws.
             if (event === "ui.invalidate" || event === "ui.log") {
@@ -759,7 +815,9 @@ class Engine {
     const site: Site = { e, tree: undefined, drawing: Promise.resolve(), mounted: true, redraw: () => undefined };
 
     const render = async () => {
-      if (!site.mounted) return;
+      if (!site.mounted) {
+        return;
+      }
 
       this.activity++;
 
@@ -814,7 +872,9 @@ class Engine {
 
     const found = sites.flatMap((s) => nodes(s.tree)).filter((n) => n.type === type && n.props?.key === target.key);
 
-    if (found.length !== 1) throw new Error(`${event}: ${found.length ? "several" : "no"} ${type} with key "${target.key}" is drawn`);
+    if (found.length !== 1) {
+      throw new Error(`${event}: ${found.length ? "several" : "no"} ${type} with key "${target.key}" is drawn`);
+    }
 
     const e = { plugin: target.plugin, requestId: target.requestId ?? sites[0]?.e.requestId, key: target.key };
 
@@ -828,7 +888,9 @@ class Engine {
   /** Lets everything under way run as far as it can: until a full event-loop turn moves nothing. */
   async settle() {
     for (let n = 0;; n++) {
-      if (n > 10_000) throw new Error("settle: work never stops (a zero-period timer?)");
+      if (n > 10_000) {
+        throw new Error("settle: work never stops (a zero-period timer?)");
+      }
 
       const before = this.activity;
 
@@ -836,7 +898,9 @@ class Engine {
 
       await Promise.all([...this.mounts].map((s) => s.drawing));
 
-      if (this.activity === before) return;
+      if (this.activity === before) {
+        return;
+      }
     }
   }
 }
@@ -872,11 +936,15 @@ export function createKit(cfg: EngineConfig) {
       engines.set(engine.stubOn, engine);
 
       try {
-        if (!body) throw new TypeError("body is not a function");
+        if (!body) {
+          throw new TypeError("body is not a function");
+        }
 
         await body(engine.engine(), engine.stubOn);
 
-        if (engine.fatal.length) throw engine.fatal[0];
+        if (engine.fatal.length) {
+          throw engine.fatal[0];
+        }
       } catch (error) {
         if (engine.reported.length && error && typeof error === "object") {
           (error as Error).message = `${(error as Error).message}\n\nthe engine reported:\n${engine.reported.map((l) => `  ${l}`).join("\n")}`;
@@ -895,7 +963,9 @@ export function createKit(cfg: EngineConfig) {
   const engineOf = (on: On): Engine => {
     const e = engines.get(on);
 
-    if (!e) throw new Error("mock: pass the test's own on");
+    if (!e) {
+      throw new Error("mock: pass the test's own on");
+    }
 
     return e;
   };
@@ -921,13 +991,17 @@ export function createKit(cfg: EngineConfig) {
           signal?.addEventListener("abort", () => {
             const i = waits.indexOf(w);
 
-            if (i >= 0) waits.splice(i, 1); // a wait that already resolved is gone: never drop another timer's
+            if (i >= 0) {
+              waits.splice(i, 1);
+            } // a wait that already resolved is gone: never drop another timer's
           }, { once: true });
         });
 
       on("clock.now", () => ({ value: now }));
 
-      for (const ev of ["clock.sleep", "clock.after", "clock.every"]) on(ev, async (_$, e, next) => (await wait(Number(e.ms), next.signal), { value: undefined }));
+      for (const ev of ["clock.sleep", "clock.after", "clock.every"]) {
+        on(ev, async (_$, e, next) => (await wait(Number(e.ms), next.signal), { value: undefined }));
+      }
 
       const advance = async (ms: number) => {
         const end = now + ms;
@@ -937,7 +1011,9 @@ export function createKit(cfg: EngineConfig) {
         for (;;) {
           const due = waits.filter((w) => w.due <= end).sort((a, b) => a.due - b.due || a.seq - b.seq)[0];
 
-          if (!due) break;
+          if (!due) {
+            break;
+          }
 
           waits.splice(waits.indexOf(due), 1);
 
@@ -999,7 +1075,9 @@ export function createKit(cfg: EngineConfig) {
       const rows: unknown[] = [];
 
       on("session.append", (_$, e, next) => {
-        if (next.origin.plugin !== "engine") rows.push(e);
+        if (next.origin.plugin !== "engine") {
+          rows.push(e);
+        }
 
         return next(e);
       });

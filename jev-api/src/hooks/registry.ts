@@ -51,11 +51,15 @@ export async function registerOne($: Engine, st: RegState): Promise<void> {
     // Only a mcp__<plugin>__<tool> name: a hook above answering anything else must not make this hook claim another tool.
     const tool = r?.tool;
 
-    if (typeof tool === "string" && tool.startsWith("mcp__") && tool.endsWith(`__${TOOL}`)) st.names.add(tool);
+    if (typeof tool === "string" && tool.startsWith("mcp__") && tool.endsWith(`__${TOOL}`)) {
+      st.names.add(tool);
+    }
 
     st.registered = true;
   } catch (error) {
-    if (g !== st.gen) return; // stale pre-bind attempt: session.start already started a fresh one
+    if (g !== st.gen) {
+      return;
+    } // stale pre-bind attempt: session.start already started a fresh one
 
     const n = ++st.failures;
 
@@ -87,7 +91,9 @@ export async function ensureTools($: Engine, st: RegState, ms: number): Promise<
   const now = Date.now();
 
   // No back-off is longer than MAX_RETRY_MS: a retry time further ahead means the wall clock stepped back, and the tool is tried again at once.
-  if (st.retryAt - now > MAX_RETRY_MS) st.retryAt = 0;
+  if (st.retryAt - now > MAX_RETRY_MS) {
+    st.retryAt = 0;
+  }
 
   if (!st.registered && st.pending?.gen !== st.gen && st.retryAt <= now) {
     const p = registerOne($, st);
@@ -96,7 +102,9 @@ export async function ensureTools($: Engine, st: RegState, ms: number): Promise<
     st.pending = entry;
 
     void p.then(() => {
-      if (st.pending !== entry) return; // replaced by a fresh attempt
+      if (st.pending !== entry) {
+        return;
+      } // replaced by a fresh attempt
 
       st.pending = undefined;
       st.stuck = false; // a tool that hung once is waited for again when it is retried
@@ -105,7 +113,9 @@ export async function ensureTools($: Engine, st: RegState, ms: number): Promise<
 
   const waiting = st.pending;
 
-  if (waiting === undefined || waiting.gen !== st.gen || st.stuck) return;
+  if (waiting === undefined || waiting.gen !== st.gen || st.stuck) {
+    return;
+  }
 
   let timer: { cancel(): void } | undefined;
 
@@ -118,7 +128,9 @@ export async function ensureTools($: Engine, st: RegState, ms: number): Promise<
     ]);
 
     // Only the attempt this wait was for: one that settled meanwhile (its entry is cleared) or a fresh one that session.start started is not marked.
-    if (late && st.pending === waiting) st.stuck = true;
+    if (late && st.pending === waiting) {
+      st.stuck = true;
+    }
   } finally {
     timer?.cancel();
   }

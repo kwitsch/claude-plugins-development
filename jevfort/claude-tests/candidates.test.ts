@@ -1,8 +1,8 @@
 // What jevfort offers Jev and what it carries (the request, the recent steps), through src/hooks/register.ts:
 // the next-action question's criteria are the offered candidates, the state of any question is the request and recent steps.
 import { expect, test } from "claude-code/testing";
-import { claudeBeneath, CWD, drain, JEV_TOOLS, setup, step, user } from './kit.js';
-import type { Msg, On, Runner, SetupOpts } from './kit.js';
+import { claudeBeneath, CWD, drain, JEV_TOOLS, setup, step, user } from "./kit.js";
+import type { Msg, On, Runner, SetupOpts } from "./kit.js";
 
 // Candidates are offered from the first step of a turn; takeOnlyForBypass off so a Read is offered, not taken.
 const OPTIONS = { takeOnlyForBypass: false };
@@ -617,7 +617,9 @@ test("a never-settling fs.stat does not hold the step: it goes to Claude after 4
   const run = drain($.turn.step(step));
 
   // The module loads by dynamic import: flush until the hung stat is out, so the budget timer is running.
-  while (statted.length < 1) await clock.advance(0);
+  while (statted.length < 1) {
+    await clock.advance(0);
+  }
 
   await clock.advance(3999);
 

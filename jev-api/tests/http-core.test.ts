@@ -17,7 +17,9 @@ const fake = (answer: Reply | Error) => {
   const doFetch = async (url: string, init: Init): Promise<Reply> => {
     calls.push({ url, init });
 
-    if (answer instanceof Error) throw answer;
+    if (answer instanceof Error) {
+      throw answer;
+    }
 
     return answer;
   };
@@ -224,7 +226,9 @@ describe("sendRequest", () => {
       [{ base: "https://h.example/gw/abcdef99zz77/", key: "abcdef99" }, /zz77/],
     ];
 
-    for (const [e, leak] of cases) expect(JSON.stringify(await sendRequest(e, STATE, QUESTIONS, echo))).not.toMatch(leak);
+    for (const [e, leak] of cases) {
+      expect(JSON.stringify(await sendRequest(e, STATE, QUESTIONS, echo))).not.toMatch(leak);
+    }
 
     const dns = await sendRequest({ jevUrl: "https://kq83jd02-acme.proxy.example/run", key: "kq83jd02" }, STATE, QUESTIONS, async () => {
       throw new Error("getaddrinfo ENOTFOUND kq83jd02-acme.proxy.example");

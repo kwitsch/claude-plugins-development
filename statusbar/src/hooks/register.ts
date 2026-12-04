@@ -11,8 +11,8 @@
  *
  * @packageDocumentation
  */
-import { gitBranch, statusLine } from './line.js';
-import type { GitFs } from './line.js';
+import { gitBranch, statusLine } from "./line.js";
+import type { GitFs } from "./line.js";
 
 /** One entry of `$.session.usage().rateLimits`. */
 type RateLimit = {
@@ -112,7 +112,9 @@ function reset(): void {
  * @param $ - Engine interface.
  */
 async function refresh($: Engine): Promise<void> {
-  if (busy) return;
+  if (busy) {
+    return;
+  }
 
   busy = true;
 
@@ -136,7 +138,9 @@ async function refresh($: Engine): Promise<void> {
   } catch {
     // keep the last line; the next trigger retries
   } finally {
-    if (gen === generation) busy = false;
+    if (gen === generation) {
+      busy = false;
+    }
   }
 }
 

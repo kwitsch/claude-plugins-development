@@ -38,7 +38,9 @@ it("an abandoned call answers at once instead of waiting for the request", async
   const ctl = new AbortController();
   const pending = hooks.get("tool.call")?.($, one("noul"), Object.assign(async () => ({}), { signal: ctl.signal }));
 
-  while (!sent) await new Promise((r) => setImmediate(r));
+  while (!sent) {
+    await new Promise((r) => setImmediate(r));
+  }
 
   ctl.abort();
 
@@ -104,7 +106,9 @@ it("a failed registration is retried by the next call, a successful one is not r
       register: async (spec: { name: string }) => {
         tries.push(spec.name);
 
-        if (failRequest) throw new Error("boom");
+        if (failRequest) {
+          throw new Error("boom");
+        }
 
         return { tool: TOOL(spec.name) };
       },
@@ -137,7 +141,9 @@ it("session.start retries tools refused before the session was bound", async () 
       register: async (spec: { name: string }) => {
         tries.push(bound);
 
-        if (!bound) throw new Error("session not bound");
+        if (!bound) {
+          throw new Error("session not bound");
+        }
 
         return { tool: TOOL(spec.name) };
       },
@@ -164,7 +170,9 @@ it("session.start logs a real failure after a pre-bind refusal", async () => {
   const { run, hooks, $ } = await direct({
     tool: {
       register: async () => {
-        if (!bound) throw new Error("session not bound");
+        if (!bound) {
+          throw new Error("session not bound");
+        }
 
         throw new Error("invalid input schema (real failure)");
       },
@@ -195,7 +203,9 @@ it("session.start retries tools whose pre-bind attempt fails during its wait", a
 
         await new Promise((r) => setTimeout(r, 50));
 
-        if (!b) throw new Error("session not bound");
+        if (!b) {
+          throw new Error("session not bound");
+        }
 
         return { tool: TOOL(spec.name) };
       },
@@ -229,9 +239,13 @@ it("session.start retries a pre-bind attempt that was the tool's second refusal"
 
         tries.push(b);
 
-        if (slow) await new Promise((r) => setTimeout(r, 50));
+        if (slow) {
+          await new Promise((r) => setTimeout(r, 50));
+        }
 
-        if (!b) throw new Error("session not bound");
+        if (!b) {
+          throw new Error("session not bound");
+        }
 
         return { tool: TOOL(spec.name) };
       },
@@ -268,7 +282,9 @@ it("session.start retries tools whose pre-bind attempt outlasts the call's wait"
 
         await new Promise((r) => setTimeout(r, 50));
 
-        if (!b) throw new Error("session not bound");
+        if (!b) {
+          throw new Error("session not bound");
+        }
 
         done++;
 
@@ -330,7 +346,9 @@ it("a hanging registration is waited for once, not by every call", async () => {
     },
   });
 
-  for (let i = 0; i < 4; i++) expect(await run("noul")).toEqual(result(ANSWERS["noul"]));
+  for (let i = 0; i < 4; i++) {
+    expect(await run("noul")).toEqual(result(ANSWERS["noul"]));
+  }
 
   // one registration wait, plus the store read's own 1 s bound (read once per instance)
   expect(waits.filter((ms) => ms === 1000)).toHaveLength(2);
@@ -355,7 +373,9 @@ it("a permanently failing registration is retried with back-off and logged once"
   vi.useFakeTimers({ toFake: ["Date"] });
 
   try {
-    for (let i = 0; i < 20; i++) await run("noul");
+    for (let i = 0; i < 20; i++) {
+      await run("noul");
+    }
 
     expect(tries).toHaveLength(2); // the first try and the immediate retry
 
@@ -365,7 +385,9 @@ it("a permanently failing registration is retried with back-off and logged once"
 
     expect(tries).toHaveLength(3); // after 5 s the next try
 
-    for (let i = 0; i < 5; i++) await run("noul");
+    for (let i = 0; i < 5; i++) {
+      await run("noul");
+    }
 
     expect(tries).toHaveLength(3); // the next delay is 10 s
   } finally {
@@ -476,7 +498,9 @@ it("settled Haiku calls leave no abort listeners on a shared signal", async () =
   let listeners = 0;
   const signal = { aborted: false, addEventListener: () => void listeners++, removeEventListener: () => void listeners-- };
 
-  for (let i = 0; i < 5; i++) await run("noul", signal);
+  for (let i = 0; i < 5; i++) {
+    await run("noul", signal);
+  }
 
   expect(listeners).toBe(0);
 });
@@ -545,7 +569,9 @@ it("settled calls leave no abort listeners on a shared signal", async () => {
   let listeners = 0;
   const signal = { aborted: false, addEventListener: () => void listeners++, removeEventListener: () => void listeners-- };
 
-  for (let i = 0; i < 5; i++) await run("noul", signal);
+  for (let i = 0; i < 5; i++) {
+    await run("noul", signal);
+  }
 
   expect(listeners).toBe(0);
 });
@@ -577,7 +603,9 @@ it("a hanging registration is not started again by later calls", async () => {
     },
   });
 
-  for (let i = 0; i < 3; i++) await run("noul");
+  for (let i = 0; i < 3; i++) {
+    await run("noul");
+  }
 
   expect(tries).toHaveLength(1);
 });
@@ -629,7 +657,9 @@ it("a Haiku call that rejects after it was abandoned raises no unhandled rejecti
   const ctl = new AbortController();
   const pending = run("noul", ctl.signal);
 
-  while (!rejectIt) await new Promise((r) => setImmediate(r));
+  while (!rejectIt) {
+    await new Promise((r) => setImmediate(r));
+  }
 
   ctl.abort();
 
@@ -978,7 +1008,9 @@ it("a late wait of a stale attempt does not mark the fresh registration stuck", 
 
   expect(timers.slice(before).map((x) => x.ms)).toEqual([1000]); // the next call still waits for the fresh attempt
 
-  for (const x of timers) x.fn();
+  for (const x of timers) {
+    x.fn();
+  }
 
   await Promise.race([Promise.all([a, started, b]), new Promise((r) => setTimeout(r, 200))]);
 });

@@ -21,7 +21,9 @@ export function nextActionQuestion(candidates: readonly Candidate[]): Question {
     [CLAUDE]: "Something not listed: writing or editing code, composing a different command, answering or explaining to the user, planning, or any step that needs judgment.",
   };
 
-  for (const c of candidates) criteria[c.key] = c.description;
+  for (const c of candidates) {
+    criteria[c.key] = c.description;
+  }
 
   return {
     type: "choice",
@@ -63,9 +65,13 @@ export const taskEndQuestion: Question = {
  * @returns The candidate to take, or `undefined`.
  */
 export function pickCandidate(answer: ChoiceAnswer | undefined, candidates: readonly Candidate[], threshold: number): Candidate | undefined {
-  if (!answer || answer.choice === CLAUDE) return undefined;
+  if (!answer || answer.choice === CLAUDE) {
+    return undefined;
+  }
 
-  if ((answer.probabilities[answer.choice] ?? 0) < threshold) return undefined;
+  if ((answer.probabilities[answer.choice] ?? 0) < threshold) {
+    return undefined;
+  }
 
   return candidates.find((c) => c.key === answer.choice);
 }
@@ -178,7 +184,9 @@ export function inBandRange(level: Effort, range: { minEffort: Effort; maxEffort
  * @returns The bounds, or `undefined` when either is no effort level or they are inverted.
  */
 export function bounds(min: unknown, max: unknown): { minEffort: Effort; maxEffort: Effort } | undefined {
-  if (!isEffort(min) || !isEffort(max) || EFFORT_ORDER.indexOf(min) > EFFORT_ORDER.indexOf(max)) return undefined;
+  if (!isEffort(min) || !isEffort(max) || EFFORT_ORDER.indexOf(min) > EFFORT_ORDER.indexOf(max)) {
+    return undefined;
+  }
 
   return { minEffort: min, maxEffort: max };
 }
@@ -197,9 +205,13 @@ export function bounds(min: unknown, max: unknown): { minEffort: Effort; maxEffo
  * @returns The effort and its source.
  */
 export function estimateEffort(effort: ScoreAnswer | undefined, mechanical: number | undefined, b: EstimateBounds, cuts: readonly number[] = EFFORT_CUTS): Estimate {
-  if (mechanical !== undefined && mechanical >= MECHANICAL_FROM) return { effort: b.minEffort, source: "mechanical" };
+  if (mechanical !== undefined && mechanical >= MECHANICAL_FROM) {
+    return { effort: b.minEffort, source: "mechanical" };
+  }
 
-  if (!effort || !Number.isFinite(effort.score)) return { effort: b.defaultEffort, source: "fallback" };
+  if (!effort || !Number.isFinite(effort.score)) {
+    return { effort: b.defaultEffort, source: "fallback" };
+  }
 
   const i = Math.round(effortLevel(effort.score, cuts));
   const clamped = Math.min(Math.max(i, EFFORT_ORDER.indexOf(b.minEffort)), EFFORT_ORDER.indexOf(b.maxEffort));
@@ -255,11 +267,15 @@ export const mechanicalQuestion: Question = {
  */
 export function inScratchpad(file: string, sessionId: string, roots: readonly string[]): boolean {
   // A backslash is a separator and a leading `//` a network path to Win32: both could leave the scratchpad after the lexical check.
-  if (!file.startsWith("/") || file.startsWith("//") || file.includes("\\") || !sessionId) return false;
+  if (!file.startsWith("/") || file.startsWith("//") || file.includes("\\") || !sessionId) {
+    return false;
+  }
 
   const segs = file.split("/");
 
-  if (segs.includes("..")) return false;
+  if (segs.includes("..")) {
+    return false;
+  }
 
   const path = `/${segs.filter((seg) => seg !== "" && seg !== ".").join("/")}`;
 
@@ -267,11 +283,15 @@ export function inScratchpad(file: string, sessionId: string, roots: readonly st
   for (const root of roots) {
     const prefix = `${root.replace(/\/+$/, "")}/`;
 
-    if (prefix === "/" || !path.startsWith(prefix)) continue;
+    if (prefix === "/" || !path.startsWith(prefix)) {
+      continue;
+    }
 
     const rest = path.slice(prefix.length).split("/");
 
-    if (rest.length >= 5 && /^claude-\d+$/.test(rest[0]) && rest[2] === sessionId && rest[3] === "scratchpad") return true;
+    if (rest.length >= 5 && /^claude-\d+$/.test(rest[0]) && rest[2] === sessionId && rest[3] === "scratchpad") {
+      return true;
+    }
   }
 
   return false;

@@ -30,11 +30,15 @@ export const WATCH_LIMIT = 5000;
  * (binary or npx), or above {@link WATCH_LIMIT}. Rejects when dprint fails.
  */
 export async function dprintFilePaths(cwd: string): Promise<string[]> {
-  if (!cwd || findConfig(cwd) === null) return [];
+  if (!cwd || findConfig(cwd) === null) {
+    return [];
+  }
 
   const cmd = await findDprint();
 
-  if (cmd === null) return [];
+  if (cmd === null) {
+    return [];
+  }
 
   // async: the MCP server must keep answering other hooks while dprint lists the files
   const run = async (sub: string): Promise<string> =>
@@ -51,7 +55,9 @@ export async function dprintFilePaths(cwd: string): Promise<string[]> {
     out = await run("file-paths");
   } catch (error) {
     // dprint 0.50-0.54 call it output-file-paths (renamed in 0.55.0)
-    if (!/unrecognized subcommand/.test((error as { stderr?: string }).stderr ?? "")) throw error;
+    if (!/unrecognized subcommand/.test((error as { stderr?: string }).stderr ?? "")) {
+      throw error;
+    }
 
     out = await run("output-file-paths");
   }
@@ -60,10 +66,15 @@ export async function dprintFilePaths(cwd: string): Promise<string[]> {
   const lines: string[] = [];
 
   for (const l of out.split("\n")) {
-    if (!l) continue;
+    if (!l) {
+      continue;
+    }
 
-    if (path.isAbsolute(l) || lines.length === 0) lines.push(l);
-    else lines[lines.length - 1] += "\n" + l;
+    if (path.isAbsolute(l) || lines.length === 0) {
+      lines.push(l);
+    } else {
+      lines[lines.length - 1] += "\n" + l;
+    }
   }
 
   if (lines.length > WATCH_LIMIT) {
@@ -96,7 +107,9 @@ export function watchDirectories(files: string[]): string[] {
   const out: string[] = [];
 
   for (const d of dirs) {
-    if (!out.some((o) => d === o || d.startsWith(o.endsWith(path.sep) ? o : o + path.sep))) out.push(d);
+    if (!out.some((o) => d === o || d.startsWith(o.endsWith(path.sep) ? o : o + path.sep))) {
+      out.push(d);
+    }
   }
 
   return out;

@@ -121,15 +121,21 @@ function scanExtensions(root: string): Map<string, number> {
       const name = e.name;
 
       if (e.isDirectory()) {
-        if (PRUNE_NAMES.has(name)) continue;
+        if (PRUNE_NAMES.has(name)) {
+          continue;
+        }
 
-        if (parentName === ".claude" && (name === "worktrees" || name === "agent-memory")) continue;
+        if (parentName === ".claude" && (name === "worktrees" || name === "agent-memory")) {
+          continue;
+        }
 
         walk(join(dir, name), name);
       } else if (e.isFile()) {
         const i = name.lastIndexOf(".");
 
-        if (i <= 0) continue; // no dot, or dotfile whose only dot is leading
+        if (i <= 0) {
+          continue;
+        } // no dot, or dotfile whose only dot is leading
 
         const ext = ("." + name.slice(i + 1)).toLowerCase();
 
@@ -151,7 +157,9 @@ function scanExtensions(root: string): Map<string, number> {
  * @returns The file's state.
  */
 function readLspJson(file: string): LspFile {
-  if (!existsSync(file)) return { exists: false, config: {}, raw: "" };
+  if (!existsSync(file)) {
+    return { exists: false, config: {}, raw: "" };
+  }
 
   try {
     const raw = readFileSync(file, "utf8");
@@ -189,7 +197,7 @@ function mergeLegacyRoot(pluginConfig: LspConfig, legacyConfig: LspConfig, legac
   const clone: LspConfig = { ...pluginConfig };
 
   for (const [server, block] of Object.entries(legacyConfig)) {
-    if (! Object.hasOwn(clone, server)) {
+    if (!Object.hasOwn(clone, server)) {
       clone[server] = block;
     } else if (!isDeepStrictEqual(clone[server], block)) {
       fail(`Conflicting "${server}" server in both ${legacyPath} and ${pluginPath} — reconcile manually; nothing written`);
@@ -210,16 +218,22 @@ function coverage(config: LspConfig): { covered: Set<string>; claimedBy: Map<str
   const claimedBy = new Map<string, string>();
 
   for (const [server, block] of Object.entries(config)) {
-    if (!block || typeof block !== "object") continue;
+    if (!block || typeof block !== "object") {
+      continue;
+    }
 
     const map = block.extensionToLanguage as unknown;
 
-    if (!map || typeof map !== "object") continue;
+    if (!map || typeof map !== "object") {
+      continue;
+    }
 
     for (const ext of Object.keys(map)) {
       covered.add(ext);
 
-      if (!claimedBy.has(ext)) claimedBy.set(ext, server);
+      if (!claimedBy.has(ext)) {
+        claimedBy.set(ext, server);
+      }
     }
   }
 
@@ -239,7 +253,9 @@ function loadCatalog(): Map<string, CatalogHit> {
   const byExt = new Map<string, CatalogHit>();
 
   for (const canon of Object.values(catalog)) {
-    if (!canon || typeof canon !== "object" || !canon.extensionToLanguage) continue;
+    if (!canon || typeof canon !== "object" || !canon.extensionToLanguage) {
+      continue;
+    }
 
     for (const [ext, languageId] of Object.entries(canon.extensionToLanguage)) {
       byExt.set(ext, {
@@ -268,7 +284,9 @@ function buildPlan(counts: Map<string, number>, covered: Set<string>, config: Ls
   const unknown: Unknown[] = [];
 
   for (const [ext, fileCount] of counts) {
-    if (covered.has(ext)) continue;
+    if (covered.has(ext)) {
+      continue;
+    }
 
     const hit = catalog.get(ext);
 
@@ -277,7 +295,7 @@ function buildPlan(counts: Map<string, number>, covered: Set<string>, config: Ls
         ext,
         server: hit.server,
         languageId: hit.languageId,
-        newServer: ! Object.hasOwn(config, hit.server),
+        newServer: !Object.hasOwn(config, hit.server),
         note: hit.note,
         fileCount,
       });
@@ -326,7 +344,9 @@ function applyProposals(
   const conflictsSkipped: string[] = [];
 
   for (const p of proposals) {
-    if (!targetSet.has(p.ext)) continue;
+    if (!targetSet.has(p.ext)) {
+      continue;
+    }
 
     // Defensive: a proposal is by definition uncovered, but re-check so a
     // target already claimed is never double-written.
@@ -355,11 +375,13 @@ function applyProposals(
 
       block.extensionToLanguage[p.ext] = p.languageId;
 
-      if (!mergedIntoServers.includes(p.server)) mergedIntoServers.push(p.server);
+      if (!mergedIntoServers.includes(p.server)) {
+        mergedIntoServers.push(p.server);
+      }
 
       applied.push(p.ext);
     } else {
-      if (! Object.hasOwn(result, p.server)) {
+      if (!Object.hasOwn(result, p.server)) {
         const canon = (catalog.get(p.ext) as CatalogHit).canonical;
 
         result[p.server] = {
@@ -422,7 +444,9 @@ function main(): void {
         .map((s) => s.trim())
         .filter(Boolean);
     } else if (!a.startsWith("--")) {
-      if (rootArg === ".") rootArg = a;
+      if (rootArg === ".") {
+        rootArg = a;
+      }
     }
   }
 
@@ -498,7 +522,9 @@ function main(): void {
   if (needsWrite || manifestMissing) {
     mkdirSync(dirname(manifest), { recursive: true });
 
-    if (!existsSync(manifest)) writeFileSync(manifest, JSON.stringify(MANIFEST, null, 2) + "\n");
+    if (!existsSync(manifest)) {
+      writeFileSync(manifest, JSON.stringify(MANIFEST, null, 2) + "\n");
+    }
   }
 
   if (needsWrite) {
@@ -520,7 +546,9 @@ function main(): void {
 
     // `covered` already holds every pre-existing ext (plugin and legacy root).
     for (const ext of [...covered, ...applied]) {
-      if (!backCovered.has(ext)) fail(`Post-write assertion failed: ${ext} not resolvable after write`);
+      if (!backCovered.has(ext)) {
+        fail(`Post-write assertion failed: ${ext} not resolvable after write`);
+      }
     }
 
     if (legacy.exists) {

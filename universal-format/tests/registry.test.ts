@@ -20,7 +20,9 @@ test("native/fixed tools always run bare regardless of editorconfig (and never c
 // config (pyproject.toml, .editorconfig, a Go module) resolves as for the file on disk.
 test("REGISTRY: every chain tool declares stdinArgs, and selectFormatter appends them after the mapped flags", () => {
   for (const entry of Object.values(REGISTRY)) {
-    for (const tool of entry.chain) assert.equal(typeof tool.stdinArgs, "function", `${tool.name} must declare stdinArgs`);
+    for (const tool of entry.chain) {
+      assert.equal(typeof tool.stdinArgs, "function", `${tool.name} must declare stdinArgs`);
+    }
   }
 
   assert.deepEqual(REGISTRY.kotlin.chain[0].okExit, [0, 1], "ktlint exits 1 after a successful format when unfixable violations remain");

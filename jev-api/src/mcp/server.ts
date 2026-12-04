@@ -129,7 +129,9 @@ type Flight = {
 function requestedVersion(params: RpcRequest["params"]): unknown {
   const meta = params?._meta;
 
-  if (typeof meta !== "object" || meta === null) return undefined;
+  if (typeof meta !== "object" || meta === null) {
+    return undefined;
+  }
 
   return (meta as Record<string, unknown>)[VERSION_META_KEY];
 }
@@ -154,7 +156,9 @@ function field(v: unknown): string | undefined {
 async function readBody(res: Response): Promise<string> {
   const reader = res.body?.getReader();
 
-  if (!reader) return "";
+  if (!reader) {
+    return "";
+  }
 
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -162,14 +166,18 @@ async function readBody(res: Response): Promise<string> {
   for (;;) {
     const { done, value } = (await reader.read()) as { done: boolean; value?: Uint8Array };
 
-    if (done || value === undefined) break;
+    if (done || value === undefined) {
+      break;
+    }
 
     total += value.length;
 
     if (total > MAX_BODY_BYTES) {
       await reader.cancel().catch(() => undefined);
 
-      if (res.ok) throw new Error("response too large");
+      if (res.ok) {
+        throw new Error("response too large");
+      }
 
       // an error body is only read for its status and reason: keep the prefix
       chunks.push(value.subarray(0, value.length - (total - MAX_BODY_BYTES)));
@@ -233,7 +241,9 @@ function startServer(): void {
   const cancelledEarly = (callId: string): boolean => {
     const until = tombstones.get(callId);
 
-    if (until === undefined) return false;
+    if (until === undefined) {
+      return false;
+    }
 
     tombstones.delete(callId);
 
@@ -250,19 +260,33 @@ function startServer(): void {
   const runRequest = async (args: Record<string, unknown>, flight: Flight): Promise<CallToolResult> => {
     const { callId, state, questions, timeoutMs } = args;
 
-    if (typeof callId !== "string" || !CALL_ID.test(callId)) return invalid("request", "callId must be 1 to 64 characters of letters, digits, dot, underscore or dash");
+    if (typeof callId !== "string" || !CALL_ID.test(callId)) {
+      return invalid("request", "callId must be 1 to 64 characters of letters, digits, dot, underscore or dash");
+    }
 
-    if (typeof state !== "string" || state === "") return invalid("request", "state must be a non-empty string");
+    if (typeof state !== "string" || state === "") {
+      return invalid("request", "state must be a non-empty string");
+    }
 
-    if (typeof questions !== "object" || questions === null || Array.isArray(questions)) return invalid("request", "questions must be an object");
+    if (typeof questions !== "object" || questions === null || Array.isArray(questions)) {
+      return invalid("request", "questions must be an object");
+    }
 
-    if (typeof timeoutMs !== "number" || !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMEOUT_MS) return invalid("request", `timeoutMs must be a whole number from 1 to ${MAX_TIMEOUT_MS}`);
+    if (typeof timeoutMs !== "number" || !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMEOUT_MS) {
+      return invalid("request", `timeoutMs must be a whole number from 1 to ${MAX_TIMEOUT_MS}`);
+    }
 
-    if (byCall.has(callId)) return invalid("request", "callId is already in use by a running request");
+    if (byCall.has(callId)) {
+      return invalid("request", "callId is already in use by a running request");
+    }
 
-    if (!config.key && !config.base && !config.jevUrl) return outcomeResult({ kind: "error", code: "config", message: "no System One access configured: set TYPESAFE_API_KEY, TYPESAFE_BASE_URL or JEV_URL" });
+    if (!config.key && !config.base && !config.jevUrl) {
+      return outcomeResult({ kind: "error", code: "config", message: "no System One access configured: set TYPESAFE_API_KEY, TYPESAFE_BASE_URL or JEV_URL" });
+    }
 
-    if (cancelledEarly(callId)) return outcomeResult({ kind: "error", code: "aborted", message: "the call was abandoned" });
+    if (cancelledEarly(callId)) {
+      return outcomeResult({ kind: "error", code: "aborted", message: "the call was abandoned" });
+    }
 
     byCall.set(callId, flight);
 
@@ -277,9 +301,13 @@ function startServer(): void {
           return { status: res.status, text: await readBody(res) };
         } catch (error) {
           // the caller's two ends first (a cancel wins over a timeout that fires at the same time), anything else as it is
-          if (flight.controller.signal.aborted) throw named("AbortError", "the call was abandoned");
+          if (flight.controller.signal.aborted) {
+            throw named("AbortError", "the call was abandoned");
+          }
 
-          if (timeout.aborted) throw named("TimeoutError", `timeout after ${timeoutMs}ms`);
+          if (timeout.aborted) {
+            throw named("TimeoutError", `timeout after ${timeoutMs}ms`);
+          }
 
           // Node's fetch hides the reason in `cause` and says only `fetch failed`: add its code (ECONNREFUSED, ENOTFOUND, a certificate error), which names neither host nor port
           const cause: unknown = error instanceof Error ? error.cause : undefined;
@@ -304,7 +332,9 @@ function startServer(): void {
   const runCancel = (args: Record<string, unknown>): CallToolResult => {
     const { callId } = args;
 
-    if (typeof callId !== "string" || !CALL_ID.test(callId)) return invalid("cancel", "callId must be 1 to 64 characters of letters, digits, dot, underscore or dash");
+    if (typeof callId !== "string" || !CALL_ID.test(callId)) {
+      return invalid("cancel", "callId must be 1 to 64 characters of letters, digits, dot, underscore or dash");
+    }
 
     const running = byCall.get(callId);
 
@@ -317,7 +347,9 @@ function startServer(): void {
     // not running (yet): remember it, oldest first out
     tombstones.delete(callId);
 
-    while (tombstones.size >= MAX_TOMBSTONES) tombstones.delete(tombstones.keys().next().value as string);
+    while (tombstones.size >= MAX_TOMBSTONES) {
+      tombstones.delete(tombstones.keys().next().value as string);
+    }
 
     tombstones.set(callId, Date.now() + TOMBSTONE_MS);
 
@@ -375,17 +407,25 @@ function startServer(): void {
       case "tools/call": {
         const name = params?.name;
 
-        if (name !== "request" && name !== "cancel") return fail(id, -32_602, `unknown tool: ${String(name)}`);
+        if (name !== "request" && name !== "cancel") {
+          return fail(id, -32_602, `unknown tool: ${String(name)}`);
+        }
 
         const args = params?.arguments ?? {};
 
-        if (typeof args !== "object" || args === null || Array.isArray(args)) return fail(id, -32_602, "arguments must be an object");
+        if (typeof args !== "object" || args === null || Array.isArray(args)) {
+          return fail(id, -32_602, "arguments must be an object");
+        }
 
-        if (name === "cancel") return reply(runCancel(args as Record<string, unknown>));
+        if (name === "cancel") {
+          return reply(runCancel(args as Record<string, unknown>));
+        }
 
         const flight: Flight = { controller: new AbortController(), silent: false };
 
-        if (id !== undefined) byRpc.set(id, flight);
+        if (id !== undefined) {
+          byRpc.set(id, flight);
+        }
 
         try {
           const result = await runRequest(args as Record<string, unknown>, flight);
@@ -399,7 +439,9 @@ function startServer(): void {
 
           return reply(result);
         } finally {
-          if (id !== undefined) byRpc.delete(id);
+          if (id !== undefined) {
+            byRpc.delete(id);
+          }
         }
       }
       default:
@@ -417,7 +459,9 @@ function startServer(): void {
   const onLine = (line: string): void => {
     const trimmed = line.trim();
 
-    if (!trimmed) return;
+    if (!trimmed) {
+      return;
+    }
 
     let msg: unknown;
 
@@ -441,7 +485,9 @@ function startServer(): void {
       process.stderr.write(`[${SERVER_NAME}] handler crash: ${error instanceof Error ? error.stack : String(error)}\n`);
 
       // a request (has an id) must always get a response, or the client hangs
-      if (req.id !== undefined) fail(req.id, -32_603, `internal error: ${messageOf(error)}`);
+      if (req.id !== undefined) {
+        fail(req.id, -32_603, `internal error: ${messageOf(error)}`);
+      }
     });
   };
 

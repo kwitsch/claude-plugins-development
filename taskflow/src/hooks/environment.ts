@@ -50,7 +50,9 @@ export function listedTools(names: string[]): Pick<Environment, "jevApi" | "grap
  */
 export function pluginEnabled(settingsTexts: (string | undefined)[], plugin: string): boolean {
   for (const text of settingsTexts) {
-    if (text === undefined) continue;
+    if (text === undefined) {
+      continue;
+    }
 
     let enabled: unknown;
 
@@ -60,11 +62,15 @@ export function pluginEnabled(settingsTexts: (string | undefined)[], plugin: str
       continue; // malformed: next scope
     }
 
-    if (typeof enabled !== "object" || enabled === null) continue;
+    if (typeof enabled !== "object" || enabled === null) {
+      continue;
+    }
 
     const entries = Object.entries(enabled).filter(([k]) => k.startsWith(`${plugin}@`));
 
-    if (entries.length > 0) return entries.some(([, v]) => v === true);
+    if (entries.length > 0) {
+      return entries.some(([, v]) => v === true);
+    }
   }
 
   return false;
@@ -80,12 +86,16 @@ export function pluginEnabled(settingsTexts: (string | undefined)[], plugin: str
  */
 export function advisorConfigured(settingsTexts: (string | undefined)[]): boolean {
   for (const text of settingsTexts) {
-    if (text === undefined) continue;
+    if (text === undefined) {
+      continue;
+    }
 
     try {
       const model = (JSON.parse(text) as { advisorModel?: unknown } | null)?.advisorModel;
 
-      if (typeof model === "string" && model !== "") return true;
+      if (typeof model === "string" && model !== "") {
+        return true;
+      }
     } catch {
       continue; // malformed: next scope
     }
@@ -105,7 +115,9 @@ export function advisorConfigured(settingsTexts: (string | undefined)[]): boolea
 export function binaryCandidates(name: string, pathVar: string | undefined, home: string | undefined): string[] {
   const dirs = (pathVar ?? "").split(":").filter((d) => d !== "");
 
-  if (home) dirs.push(`${home}/.local/bin`);
+  if (home) {
+    dirs.push(`${home}/.local/bin`);
+  }
 
   return [...new Set(dirs.map((d) => `${d.replace(/\/+$/, "")}/${name}`))];
 }
@@ -130,7 +142,9 @@ export function compactionMark(rows: readonly SessionMessage[]): string {
     // The engine's rows are not validated at runtime: a row without a string text is skipped.
     const text: unknown = r.text;
 
-    if (r.role !== "user" || typeof text !== "string" || !text.startsWith(COMPACTION_PREFIX)) continue;
+    if (r.role !== "user" || typeof text !== "string" || !text.startsWith(COMPACTION_PREFIX)) {
+      continue;
+    }
 
     count++;
 
@@ -165,7 +179,9 @@ function jsonValues(stdout: string): unknown[] {
     for (const line of stdout.split("\n")) {
       const t = line.trim();
 
-      if (t === "") continue;
+      if (t === "") {
+        continue;
+      }
 
       try {
         out.push(JSON.parse(t));
@@ -216,18 +232,26 @@ function reviewKey(key: string, scope: boolean): boolean {
  * @returns True when nothing is left.
  */
 function exhausted(value: unknown, scope: boolean): boolean {
-  if (Array.isArray(value)) return value.some((v) => exhausted(v, scope));
+  if (Array.isArray(value)) {
+    return value.some((v) => exhausted(v, scope));
+  }
 
-  if (!isRecord(value)) return false;
+  if (!isRecord(value)) {
+    return false;
+  }
 
   const counts = Object.entries(value).filter((e): e is [string, number] => typeof e[1] === "number" && reviewKey(e[0], scope));
 
-  if (counts.some(([k, n]) => REMAINING_KEY.test(k) && n <= 0)) return true;
+  if (counts.some(([k, n]) => REMAINING_KEY.test(k) && n <= 0)) {
+    return true;
+  }
 
   const used = counts.find(([k]) => USED_KEY.test(k));
   const limit = counts.find(([k, n]) => LIMIT_KEY.test(k) && !USED_KEY.test(k) && n > 0);
 
-  if (used !== undefined && limit !== undefined && used[1] >= limit[1]) return true;
+  if (used !== undefined && limit !== undefined && used[1] >= limit[1]) {
+    return true;
+  }
 
   return Object.entries(value).some(([k, v]) => exhausted(v, reviewKey(k, scope)));
 }

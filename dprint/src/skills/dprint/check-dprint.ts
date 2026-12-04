@@ -41,7 +41,9 @@ function compareToMin(version: string): number {
   const b = MIN_VERSION.split(".").map(Number);
 
   for (let i = 0; i < 3; i++) {
-    if (a[i] !== b[i]) return a[i] - b[i];
+    if (a[i] !== b[i]) {
+      return a[i] - b[i];
+    }
   }
 
   return 0;

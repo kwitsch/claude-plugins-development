@@ -33,7 +33,9 @@ const RESULT = { ref: "r", result: { structuredPatch: [{ newStart: 1, lines: ["+
 
 /** The default server: a key issue for an unkeyed call, `busy` for a keyed `next_report`, `{}` for a keyed `file_edited`. */
 function serverAnswer(c: McpCall): unknown {
-  if (c.args.key === undefined) return { key: "K1", headless: false };
+  if (c.args.key === undefined) {
+    return { key: "K1", headless: false };
+  }
 
   return c.tool === "next_report" ? { state: "busy" } : {};
 }
@@ -60,7 +62,9 @@ function gateServer(epoch = ""): (c: McpCall) => unknown {
       return { key, headless: false };
     }
 
-    if (c.args.key !== known) return c.tool === "next_report" ? { state: "busy" } : {};
+    if (c.args.key !== known) {
+      return c.tool === "next_report" ? { state: "busy" } : {};
+    }
 
     return c.tool === "next_report" ? { state: "busy" } : { context: `FINDING ${sid} ${known}` };
   };
@@ -82,7 +86,9 @@ function world(on: On, o: Options = {}) {
 
     const a: unknown = await (o.answer ? o.answer(c, calls.length) : serverAnswer(c));
 
-    if (a instanceof Error) return { deny: a.message };
+    if (a instanceof Error) {
+      return { deny: a.message };
+    }
 
     return { value: { content: [{ type: "text", text: JSON.stringify(a) }] } };
   });
@@ -348,15 +354,21 @@ for (const row of arming) {
 
     expect(polls(w.calls).length).toBe(row.armed ? 1 : 0);
 
-    if (row.armed) expect(polls(w.calls)[0]?.args.key).toBe("K1");
+    if (row.armed) {
+      expect(polls(w.calls)[0]?.args.key).toBe("K1");
+    }
   });
 }
 
 /** A server whose keyed polls answer the given states in order (then `busy`). */
 const pollingServer = (states: string[]) => (c: McpCall): unknown => {
-  if (c.args.key === undefined) return { key: "K1", headless: false };
+  if (c.args.key === undefined) {
+    return { key: "K1", headless: false };
+  }
 
-  if (c.tool !== "next_report" || c.args.wait_ms === 0) return { state: "busy" };
+  if (c.tool !== "next_report" || c.args.wait_ms === 0) {
+    return { state: "busy" };
+  }
 
   return { state: states.shift() ?? "busy" };
 };
@@ -383,7 +395,9 @@ test("a typed prompt while a poll is pending stops the loop after that poll, wit
 
   const w = world(on, {
     answer: (c) => {
-      if (c.args.key === undefined) return { key: "K1", headless: false };
+      if (c.args.key === undefined) {
+        return { key: "K1", headless: false };
+      }
 
       if (c.tool === "next_report" && c.args.wait_ms === undefined && first) {
         first = false;
@@ -477,9 +491,13 @@ test("a session.start during a pending poll stops the old loop", async ($, on) =
 
   const w = world(on, {
     answer: (c) => {
-      if (c.args.key === undefined) return { key: "K1", headless: false };
+      if (c.args.key === undefined) {
+        return { key: "K1", headless: false };
+      }
 
-      if (c.tool === "next_report" && c.args.wait_ms === undefined) return held;
+      if (c.tool === "next_report" && c.args.wait_ms === undefined) {
+        return held;
+      }
 
       return { state: "busy" };
     },

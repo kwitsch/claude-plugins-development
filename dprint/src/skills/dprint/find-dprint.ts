@@ -50,11 +50,15 @@ function isExecutableFile(p: string): boolean {
  */
 function onPath(name: string): string | null {
   for (const dir of (process.env.PATH ?? "").split(":")) {
-    if (!dir) continue;
+    if (!dir) {
+      continue;
+    }
 
     const p = resolve(dir, name);
 
-    if (isExecutableFile(p)) return p;
+    if (isExecutableFile(p)) {
+      return p;
+    }
   }
 
   return null;
@@ -77,7 +81,9 @@ async function runProbe(npx: string): Promise<boolean> {
 
     const out = stdout.trim();
 
-    if (/^dprint \d/.test(out)) return true;
+    if (/^dprint \d/.test(out)) {
+      return true;
+    }
 
     why = `unexpected output ${JSON.stringify(out)}`;
   } catch (error) {
@@ -106,12 +112,16 @@ function probeNpx(npx: string): Promise<boolean> {
   // a failure stamped in the future (the wall clock stepped back) counts as expired
   const age = hit?.failedAt === undefined ? 0 : Date.now() - hit.failedAt;
 
-  if (hit && (hit.failedAt === undefined || (age >= 0 && age < NPX_RETRY_MS))) return hit.ok;
+  if (hit && (hit.failedAt === undefined || (age >= 0 && age < NPX_RETRY_MS))) {
+    return hit.ok;
+  }
 
   const entry: { ok: Promise<boolean>; failedAt?: number } = { ok: runProbe(npx) };
 
   void entry.ok.then((ok) => {
-    if (!ok) entry.failedAt = Date.now();
+    if (!ok) {
+      entry.failedAt = Date.now();
+    }
   });
 
   probes.set(npx, entry);
@@ -147,12 +157,16 @@ export function dprintArgv(cmd: string[], args: string[]): [string, string[]] {
 export async function findDprint(): Promise<string[] | null> {
   const bin = onPath("dprint");
 
-  if (bin) return [bin];
+  if (bin) {
+    return [bin];
+  }
 
   // the official installer puts dprint in ${DPRINT_INSTALL:-$HOME/.dprint}/bin
   const fallback = join(process.env.DPRINT_INSTALL || join(homedir(), ".dprint"), "bin", "dprint");
 
-  if (isExecutableFile(fallback)) return [fallback];
+  if (isExecutableFile(fallback)) {
+    return [fallback];
+  }
 
   const npx = onPath("npx");
 

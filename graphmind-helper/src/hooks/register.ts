@@ -160,14 +160,22 @@ function fresh(): State {
  * @returns The text, `undefined` for a deny, an error or a result without text.
  */
 function textOf(r: ToolResult): string | undefined {
-  if (r.deny !== undefined || r.isError === true) return undefined;
+  if (r.deny !== undefined || r.isError === true) {
+    return undefined;
+  }
 
   // An empty text is no answer either (falls through to the parts).
-  if (typeof r.text === "string" && r.text !== "") return r.text;
+  if (typeof r.text === "string" && r.text !== "") {
+    return r.text;
+  }
 
-  if (typeof r.result === "string") return r.result || undefined;
+  if (typeof r.result === "string") {
+    return r.result || undefined;
+  }
 
-  if (!Array.isArray(r.result)) return undefined;
+  if (!Array.isArray(r.result)) {
+    return undefined;
+  }
 
   const parts = (r.result as unknown[]).map((p) => (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).filter((t) => t !== "");
 
@@ -197,9 +205,13 @@ async function callText($: Engine, tool: string, cwd: string, input: Record<stri
  * @returns The path, `undefined` when there is none.
  */
 async function graphmindBin($: Engine, now: number): Promise<string | undefined> {
-  if (state.bin) return state.bin;
+  if (state.bin) {
+    return state.bin;
+  }
 
-  if (state.binMissAt !== undefined && now - state.binMissAt < NEGATIVE_TTL_MS) return undefined;
+  if (state.binMissAt !== undefined && now - state.binMissAt < NEGATIVE_TTL_MS) {
+    return undefined;
+  }
 
   const [home, pathVar] = await Promise.all([$.env.get("HOME"), $.env.get("PATH")]);
 
@@ -240,7 +252,9 @@ async function cli($: Engine, bin: string, args: string[], cwd: string): Promise
  * @returns True when one of the setup scripts is named in the user settings (`$CLAUDE_CONFIG_DIR/settings.json`, else `~/.claude/settings.json`).
  */
 async function setupWired($: Engine): Promise<boolean> {
-  if (state.wired !== undefined) return state.wired;
+  if (state.wired !== undefined) {
+    return state.wired;
+  }
 
   let wired = false;
 
@@ -270,9 +284,13 @@ async function setupWired($: Engine): Promise<boolean> {
  * @returns The tool names, `undefined` while the server's tools are not listed.
  */
 async function graphmindTools($: Engine, now: number): Promise<GmTools | undefined> {
-  if (state.tools && now - state.tools.at < TOOLS_TTL_MS) return state.tools.tools;
+  if (state.tools && now - state.tools.at < TOOLS_TTL_MS) {
+    return state.tools.tools;
+  }
 
-  if (state.toolsMissAt !== undefined && now - state.toolsMissAt < NEGATIVE_TTL_MS) return undefined;
+  if (state.toolsMissAt !== undefined && now - state.toolsMissAt < NEGATIVE_TTL_MS) {
+    return undefined;
+  }
 
   const tools = resolveTools(await $.tool.list().catch(() => []));
 
@@ -305,22 +323,29 @@ type Usable = {
  * @returns What the hook needs, `undefined` when graphmind is not usable here.
  */
 async function usable($: Engine): Promise<Usable | undefined> {
-  if (await setupWired($)) return undefined;
+  if (await setupWired($)) {
+    return undefined;
+  }
 
   const now = await $.clock.now();
 
   const [bin, tools, cwd] = await Promise.all([graphmindBin($, now), graphmindTools($, now), $.session.cwd()]);
 
-  if (!bin || !tools) return undefined;
+  if (!bin || !tools) {
+    return undefined;
+  }
 
   const known = state.ready.get(cwd);
   let status: string | undefined;
 
-  if (known && (known.status !== undefined || now - known.at < NEGATIVE_TTL_MS)) status = known.status;
-  else {
+  if (known && (known.status !== undefined || now - known.at < NEGATIVE_TTL_MS)) {
+    status = known.status;
+  } else {
     status = await callText($, tools.status, cwd);
 
-    if (state.ready.size > 20) state.ready.clear();
+    if (state.ready.size > 20) {
+      state.ready.clear();
+    }
 
     state.ready.set(cwd, { status, at: now });
   }
@@ -339,11 +364,15 @@ async function usable($: Engine): Promise<Usable | undefined> {
  * @returns The context entries to add, none when graphmind is not usable here.
  */
 async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promise<string[]> {
-  if (!isRecallable(prompt)) return [];
+  if (!isRecallable(prompt)) {
+    return [];
+  }
 
   const use = await usable($);
 
-  if (!use) return [];
+  if (!use) {
+    return [];
+  }
 
   const { bin, tools, cwd, now, status } = use;
 
@@ -362,7 +391,9 @@ async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promi
   ]);
 
   // An abandoned dispatch (interrupt, a hook above settled first, budget) delivers nothing: commit no state, so the next prompt gets what this one lost.
-  if (signal?.aborted) return [];
+  if (signal?.aborted) {
+    return [];
+  }
 
   state.turns++;
 
@@ -371,7 +402,9 @@ async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promi
     : "";
 
   if (search) {
-    if (state.searched.size > 50) state.searched.clear();
+    if (state.searched.size > 50) {
+      state.searched.clear();
+    }
 
     state.searched.set(terms, now);
   }
@@ -414,7 +447,9 @@ async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promi
   for (const l of priority) {
     const id = entryId(l);
 
-    if (id && out.whole.has(l)) state.shown.add(id);
+    if (id && out.whole.has(l)) {
+      state.shown.add(id);
+    }
   }
 
   state.briefed = true;
@@ -437,7 +472,9 @@ async function onSessionStart($: Engine, e: unknown, next: Next<unknown, unknown
   const r = await next(e);
 
   void $.clock.now().then((now) => graphmindBin($, now)).then((bin) => {
-    if (!bin) $.ui.toast("graphmind-helper: the graphmind binary was not found (PATH, ~/.graphmind/bin, ~/.local/bin, /usr/local/bin); the plugin's recall, nudge and MCP server stay off until it is installed (https://github.com/aouicher/graphmind)", { timeoutMs: TOAST_MS });
+    if (!bin) {
+      $.ui.toast("graphmind-helper: the graphmind binary was not found (PATH, ~/.graphmind/bin, ~/.local/bin, /usr/local/bin); the plugin's recall, nudge and MCP server stay off until it is installed (https://github.com/aouicher/graphmind)", { timeoutMs: TOAST_MS });
+    }
   }).catch(() => {});
 
   return r;
@@ -474,7 +511,9 @@ async function onSessionCompact(_$: Engine, e: CompactEvent, next: Next<CompactE
   // A precompute installs nothing, a subagent's compaction is not the main conversation, a skip leaves it as it is.
   const skipped = r !== null && typeof r === "object" && (r as { skip?: unknown }).skip !== undefined;
 
-  if (e.trigger === "precompute" || e.agentId !== undefined || skipped) return r;
+  if (e.trigger === "precompute" || e.agentId !== undefined || skipped) {
+    return r;
+  }
 
   state = { ...fresh(), bin: state.bin, wired: state.wired, tools: state.tools, ready: state.ready };
 
@@ -491,7 +530,9 @@ async function onSessionCompact(_$: Engine, e: CompactEvent, next: Next<CompactE
  * @returns `next`'s result.
  */
 async function onPromptSubmit($: Engine, e: PromptEvent, next: Next<PromptEvent, unknown>): Promise<unknown> {
-  if (e.origin?.kind === "plugin" || e.isMeta || e.command) return next(e);
+  if (e.origin?.kind === "plugin" || e.isMeta || e.command) {
+    return next(e);
+  }
 
   const added = await recallFor($, e.text, next.signal).catch(() => []);
 
@@ -510,14 +551,20 @@ async function onPromptSubmit($: Engine, e: PromptEvent, next: Next<PromptEvent,
 async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResult>): Promise<ToolResult> {
   const r = await next(e);
 
-  if (state.nudged || !shouldNudge(e)) return r;
+  if (state.nudged || !shouldNudge(e)) {
+    return r;
+  }
 
   try {
-    if (!(await usable($))) return r;
+    if (!(await usable($))) {
+      return r;
+    }
 
     // Parallel searches all pass the first check while `usable` is awaited: only the first one nudges.
     // An abandoned dispatch delivers nothing, so it must not spend the nudge.
-    if (next.signal?.aborted || state.nudged) return r;
+    if (next.signal?.aborted || state.nudged) {
+      return r;
+    }
 
     state.nudged = true;
 

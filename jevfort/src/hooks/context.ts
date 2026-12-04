@@ -71,7 +71,9 @@ export const head = (text: string, n: number): string => text.slice(0, n).replac
  * @returns The text, clipped when longer than `max`.
  */
 export const clip = (text: string, max: number): string => {
-  if (text.length <= max) return text;
+  if (text.length <= max) {
+    return text;
+  }
 
   const kept = head(text, max);
 
@@ -95,12 +97,16 @@ const TRANSCRIPT_ONLY = /^\s*<(bash-input|bash-stdout|bash-stderr|local-command-
 function isTranscriptOnly(text: string): boolean {
   const m = TRANSCRIPT_ONLY.exec(text);
 
-  if (!m) return false;
+  if (!m) {
+    return false;
+  }
 
   const close = `</${m[1]}>`;
   const end = text.lastIndexOf(close);
 
-  if (end < 0) return true;
+  if (end < 0) {
+    return true;
+  }
 
   const rest = text.slice(end + close.length).trim();
 
@@ -133,7 +139,9 @@ function typedCommand(text: string): string | undefined {
   const m = COMMAND_ROW.exec(text);
   const name = m?.[1]?.trim();
 
-  if (!name) return undefined;
+  if (!name) {
+    return undefined;
+  }
 
   const args = m?.[2]?.trim();
 
@@ -154,13 +162,17 @@ export function splitTurn(messages: readonly SessionMessage[]): TurnContext | un
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
 
-    if (m.role !== "user" || m.toolResults?.length) continue;
+    if (m.role !== "user" || m.toolResults?.length) {
+      continue;
+    }
 
     const text = m.text.trim();
 
     // No request for this turn: an empty row (an image-only prompt), the user's interrupt marker, a `!` shell command.
     // The walk stops: an older prompt is not what this turn answers.
-    if (text === "" || INTERRUPT.test(text) || (text.startsWith('<bash-input>') && isTranscriptOnly(text))) return undefined;
+    if (text === "" || INTERRUPT.test(text) || (text.startsWith("<bash-input>") && isTranscriptOnly(text))) {
+      return undefined;
+    }
 
     // The summary a compaction leaves is no request; it stands in only when nothing typed is left before it.
     if (text.startsWith(COMPACT_SUMMARY)) {
@@ -171,9 +183,13 @@ export function splitTurn(messages: readonly SessionMessage[]): TurnContext | un
 
     const typed = typedCommand(m.text);
 
-    if (typed) return { request: typed, command: true, steps: messages.slice(i + 1) };
+    if (typed) {
+      return { request: typed, command: true, steps: messages.slice(i + 1) };
+    }
 
-    if (!isTranscriptOnly(m.text)) return { request: m.text, steps: messages.slice(i + 1) };
+    if (!isTranscriptOnly(m.text)) {
+      return { request: m.text, steps: messages.slice(i + 1) };
+    }
   }
 
   return summary === undefined ? undefined : { request: messages[summary].text, steps: messages.slice(summary + 1) };
@@ -203,11 +219,15 @@ export function summarize(steps: readonly SessionMessage[], limit = 8): StepSumm
   for (let i = steps.length - 1; i >= 0 && out.length < limit; i--) {
     const m = steps[i];
 
-    if (m.role !== "assistant") continue;
+    if (m.role !== "assistant") {
+      continue;
+    }
 
     const row: StepSummary[] = [];
 
-    if (m.text.trim()) row.push({ assistant: clip(m.text, 400) });
+    if (m.text.trim()) {
+      row.push({ assistant: clip(m.text, 400) });
+    }
 
     for (const use of m.toolUses) {
       row.push({

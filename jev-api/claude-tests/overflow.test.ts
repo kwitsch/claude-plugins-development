@@ -64,15 +64,21 @@ function setup(on: On, opts: { env?: Record<string, string>; replies?: Reply[]; 
   on("store.get", (_$, e) => {
     store.gets.push(String(e.key));
 
-    if (store.late) return store.late.then((value) => ({ value }));
+    if (store.late) {
+      return store.late.then((value) => ({ value }));
+    }
 
-    if (store.failGet) return { deny: "store unavailable" };
+    if (store.failGet) {
+      return { deny: "store unavailable" };
+    }
 
     return { value: store.data.get(String(e.key)) };
   });
 
   on("store.set", (_$, e) => {
-    if (store.failSet) return { deny: "store full" };
+    if (store.failSet) {
+      return { deny: "store full" };
+    }
 
     store.sets.push([String(e.key), e.value]);
 

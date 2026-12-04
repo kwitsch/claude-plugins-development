@@ -86,7 +86,9 @@ function inConfig(p: RefPlugin, entries: string[]): boolean {
 function fileType(path: string, names: Set<string>): string | null {
   const base = path.slice(path.lastIndexOf("/") + 1);
 
-  if (names.has(base)) return base;
+  if (names.has(base)) {
+    return base;
+  }
 
   const dot = base.lastIndexOf(".");
 
@@ -127,7 +129,9 @@ function scan(args: string[]): ScanResult {
     const raw = readFileSync(configPath, "utf8");
 
     // dprint itself rejects a UTF-8 BOM ("Unexpected token on line 1 column 1"), so a config with one is no config
-    if (raw.startsWith("\uFEFF")) throw new Error("starts with a UTF-8 BOM, which dprint rejects");
+    if (raw.startsWith("\uFEFF")) {
+      throw new Error("starts with a UTF-8 BOM, which dprint rejects");
+    }
 
     // a non-object config (e.g. `null`) throws on the member access below -> reported as unreadable
     const parsed = JSON.parse(stripJsonc(raw)) as {
@@ -207,12 +211,17 @@ function scan(args: string[]): ScanResult {
   const add = (key: string, p: RefPlugin) => {
     const list = candidates.get(key);
 
-    if (list) list.push(p);
-    else candidates.set(key, [p]);
+    if (list) {
+      list.push(p);
+    } else {
+      candidates.set(key, [p]);
+    }
   };
 
   for (const p of ref) {
-    for (const x of p.extensions) add("." + x, p);
+    for (const x of p.extensions) {
+      add("." + x, p);
+    }
 
     for (const n of p.fileNames ?? []) {
       names.add(n);
@@ -226,7 +235,9 @@ function scan(args: string[]): ScanResult {
   for (const f of files) {
     const t = fileType(f, names);
 
-    if (t !== null) counts.set(t, (counts.get(t) ?? 0) + 1);
+    if (t !== null) {
+      counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
   }
 
   const found: { type: string; n: number; ids: string[] }[] = [];
@@ -234,7 +245,9 @@ function scan(args: string[]): ScanResult {
   for (const [type, n] of counts) {
     const c = candidates.get(type);
 
-    if (c === undefined || c.some((p) => inConfig(p, entries))) continue;
+    if (c === undefined || c.some((p) => inConfig(p, entries))) {
+      continue;
+    }
 
     found.push({ type, n, ids: c.map((p) => p.id) });
   }

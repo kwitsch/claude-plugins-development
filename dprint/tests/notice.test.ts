@@ -30,7 +30,9 @@ plainTest("registers exactly session.start and tool.call for Bash, EnterWorktree
     ],
   );
 
-  for (const h of out) assert.equal(typeof h.hook, "function");
+  for (const h of out) {
+    assert.equal(typeof h.hook, "function");
+  }
 });
 
 plainTest("the config names copied into claude-tests/ equal the shared CONFIG_NAMES", () => {

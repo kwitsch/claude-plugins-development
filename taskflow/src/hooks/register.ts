@@ -182,14 +182,18 @@ async function ensureTool($: Engine, st: RegState, spec: ToolSpec, ms: number): 
     const now = Date.now();
 
     // A retry time further ahead than any back-off means the wall clock stepped back: try again at once.
-    if (st.retryAt - now > MAX_RETRY_MS) st.retryAt = 0;
+    if (st.retryAt - now > MAX_RETRY_MS) {
+      st.retryAt = 0;
+    }
 
     if (!st.registered && st.pending === undefined && st.retryAt <= now) {
       st.pending = $.tool
         .register(spec)
         .then((r) => {
           // Only a mcp__<plugin>__<name> name: a hook above answering anything else must not make this hook claim another tool.
-          if (typeof r?.tool === "string" && r.tool.startsWith("mcp__") && r.tool.endsWith(`__${spec.name}`)) st.names.add(r.tool);
+          if (typeof r?.tool === "string" && r.tool.startsWith("mcp__") && r.tool.endsWith(`__${spec.name}`)) {
+            st.names.add(r.tool);
+          }
 
           st.registered = true;
           st.failures = 0;
@@ -199,7 +203,9 @@ async function ensureTool($: Engine, st: RegState, spec: ToolSpec, ms: number): 
 
           st.retryAt = Date.now() + (n === 1 ? 0 : Math.min(MAX_RETRY_MS, RETRY_BASE_MS * 2 ** (n - 2)));
 
-          if (st.logged) return;
+          if (st.logged) {
+            return;
+          }
 
           st.logged = true;
 
@@ -210,7 +216,9 @@ async function ensureTool($: Engine, st: RegState, spec: ToolSpec, ms: number): 
         });
     }
 
-    if (st.pending !== undefined) await within($, ms, st.pending, undefined);
+    if (st.pending !== undefined) {
+      await within($, ms, st.pending, undefined);
+    }
   } catch {
     // best effort: the hook goes on
   }
@@ -329,7 +337,9 @@ async function findBinary($: Engine, name: string): Promise<string | undefined> 
 async function coderabbitReady($: Engine, live: () => boolean): Promise<boolean> {
   const bin = await findBinary($, "coderabbit");
 
-  if (bin === undefined || !live()) return false;
+  if (bin === undefined || !live()) {
+    return false;
+  }
 
   const [auth, usage] = await Promise.all([
     $.process.run([bin, "auth", "status", "--agent"], { timeoutMs: PROBE_MS }),
@@ -353,11 +363,15 @@ async function coderabbitReady($: Engine, live: () => boolean): Promise<boolean>
 async function graphmindRegistered($: Engine, live: () => boolean, knownCwd?: string): Promise<boolean> {
   const bin = await findBinary($, "graphmind");
 
-  if (bin === undefined) return false;
+  if (bin === undefined) {
+    return false;
+  }
 
   const cwd = knownCwd ?? await $.session.cwd();
 
-  if (!live()) return false;
+  if (!live()) {
+    return false;
+  }
 
   return (await $.process.run([bin, "which"], { cwd, timeoutMs: PROBE_MS })).exitCode === 0;
 }
@@ -441,7 +455,9 @@ type EnvCache = {
 async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal }, cache: EnvCache): Promise<{ result: string } | { deny: string }> {
   const k = await cacheKey($);
 
-  if (k !== undefined && k.key === cache.key && cache.json !== undefined) return { result: cache.json };
+  if (k !== undefined && k.key === cache.key && cache.json !== undefined) {
+    return { result: cache.json };
+  }
 
   const none: Listed = { jevApi: false, graphmind: false };
   const off = { ponytail: false, chisle: false, advisor: false };
@@ -464,7 +480,9 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
 
   open = false;
 
-  if (next.signal.aborted) return { deny: `${ENV_TOOL}: the call was abandoned` };
+  if (next.signal.aborted) {
+    return { deny: `${ENV_TOOL}: the call was abandoned` };
+  }
 
   const env: Environment = {
     jevApi: tools.value.jevApi,
@@ -498,38 +516,56 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
 async function answerCheckFile($: Engine, input: Record<string, unknown>, next: { readonly signal: AbortSignal }): Promise<{ result: string } | { deny: string }> {
   const parsed = parseCheckInput(input);
 
-  if ("error" in parsed) return { deny: `${CHECK_TOOL}: ${parsed.error}` };
+  if ("error" in parsed) {
+    return { deny: `${CHECK_TOOL}: ${parsed.error}` };
+  }
 
   const { path, lenses } = parsed;
   const none = { lensHeaders: [], lensFooters: [] };
 
   // The .catch turns a rejection into an error answer, so one that arrives after the timeout is never unhandled.
   const probe = (async (): Promise<FileCheck | { error: string }> => {
-    if (!(await $.fs.exists(path))) return { exists: false, bytes: 0, ...none };
+    if (!(await $.fs.exists(path))) {
+      return { exists: false, bytes: 0, ...none };
+    }
 
     const st = await $.fs.stat(path);
 
-    if (st.kind !== "file") return { error: `${JSON.stringify(path)} is not a file` };
+    if (st.kind !== "file") {
+      return { error: `${JSON.stringify(path)} is not a file` };
+    }
 
     // The engine may omit the size at runtime; without a finite number nothing is read (the cap comes before any read).
     const size: unknown = st.size;
 
-    if (typeof size !== "number" || !Number.isFinite(size)) return { error: "file size unknown" };
+    if (typeof size !== "number" || !Number.isFinite(size)) {
+      return { error: "file size unknown" };
+    }
 
-    if (!lenses) return { exists: true, bytes: size, ...none };
+    if (!lenses) {
+      return { exists: true, bytes: size, ...none };
+    }
 
-    if (size > MAX_READ_BYTES) return { error: OVER_CAP };
+    if (size > MAX_READ_BYTES) {
+      return { error: OVER_CAP };
+    }
 
     return { exists: true, bytes: size, ...lensLines(await $.fs.read(path)) };
   })().catch((error: unknown) => ({ error: error instanceof Error ? error.message : String(error) }));
 
   const r = await within($, PROBE_MS, probe, undefined);
 
-  if (next.signal.aborted) return { deny: `${CHECK_TOOL}: the call was abandoned` };
+  if (next.signal.aborted) {
+    return { deny: `${CHECK_TOOL}: the call was abandoned` };
+  }
 
-  if (r === undefined) return { deny: `${CHECK_TOOL}: the file check timed out` };
+  if (r === undefined) {
+    return { deny: `${CHECK_TOOL}: the file check timed out` };
+  }
 
-  if ("error" in r) return { deny: `${CHECK_TOOL}: ${r.error}` };
+  if ("error" in r) {
+    return { deny: `${CHECK_TOOL}: ${r.error}` };
+  }
 
   return { result: JSON.stringify(r) };
 }
@@ -557,7 +593,9 @@ export function register(on: On): void {
     if (envSt.names.has(e.tool)) {
       // Answered on every path, a throw too: a registered tool that no hook answers fails.
       try {
-        if (!envSt.registered) await ensureTool($, envSt, ENV_SPEC, REGISTER_WAIT_MS);
+        if (!envSt.registered) {
+          await ensureTool($, envSt, ENV_SPEC, REGISTER_WAIT_MS);
+        }
 
         return await answerEnvironment($, next, envCache);
       } catch (error) {
@@ -568,7 +606,9 @@ export function register(on: On): void {
     if (checkSt.names.has(e.tool)) {
       // Answered on every path, a throw too: a registered tool that no hook answers fails.
       try {
-        if (!checkSt.registered) await ensureTool($, checkSt, CHECK_SPEC, REGISTER_WAIT_MS);
+        if (!checkSt.registered) {
+          await ensureTool($, checkSt, CHECK_SPEC, REGISTER_WAIT_MS);
+        }
 
         return await answerCheckFile($, e, next);
       } catch (error) {
@@ -576,33 +616,49 @@ export function register(on: On): void {
       }
     }
 
-    if (!sizeSt.names.has(e.tool)) return next(e);
+    if (!sizeSt.names.has(e.tool)) {
+      return next(e);
+    }
 
     // Answered on every path, a throw too: a registered tool that no hook answers fails.
     try {
-      if (!sizeSt.registered) await ensureTool($, sizeSt, SPEC, REGISTER_WAIT_MS);
+      if (!sizeSt.registered) {
+        await ensureTool($, sizeSt, SPEC, REGISTER_WAIT_MS);
+      }
 
       const state = parseInput(e);
 
-      if (typeof state !== "string") return { deny: `${TOOL}: ${state.error}` };
+      if (typeof state !== "string") {
+        return { deny: `${TOOL}: ${state.error}` };
+      }
 
       const abandoned = { deny: `${TOOL}: the call was abandoned` };
 
-      if (next.signal.aborted) return abandoned;
+      if (next.signal.aborted) {
+        return abandoned;
+      }
 
       const jev = await askJev($, state);
 
       const jevText = jev && `${jev.size} (jev-api, probability ${jev.probability.toFixed(2)}`;
 
-      if (jev && jev.probability >= MIN_PROBABILITY) return { result: `${jevText})` };
+      if (jev && jev.probability >= MIN_PROBABILITY) {
+        return { result: `${jevText})` };
+      }
 
-      if (next.signal.aborted) return abandoned;
+      if (next.signal.aborted) {
+        return abandoned;
+      }
 
       const model = await askModel($, state, next.signal);
 
-      if (model) return { result: `${model} (model ${FALLBACK_MODEL}; ${jev ? `jev-api was unsure: ${jev.size} at probability ${jev.probability.toFixed(2)}` : "jev-api gave no answer"})` };
+      if (model) {
+        return { result: `${model} (model ${FALLBACK_MODEL}; ${jev ? `jev-api was unsure: ${jev.size} at probability ${jev.probability.toFixed(2)}` : "jev-api gave no answer"})` };
+      }
 
-      if (jevText) return { result: `${jevText} below ${MIN_PROBABILITY}; the model call failed)` };
+      if (jevText) {
+        return { result: `${jevText} below ${MIN_PROBABILITY}; the model call failed)` };
+      }
 
       return { deny: `${TOOL}: neither jev-api nor the model gave a size` };
     } catch (error) {

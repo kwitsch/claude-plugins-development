@@ -47,7 +47,15 @@ function toolCallHook() {
 it("an abandoned get-environment call answers a refusal and caches nothing: the next call probes again", async () => {
   const call = toolCallHook();
   const exists = vi.fn(async () => false);
-  const $ = fakeEngine({ exists, read: async () => "", stat: async () => { throw new Error("ENOENT"); } });
+
+  const $ = fakeEngine({
+    exists,
+    read: async () => "",
+    stat: async () => {
+      throw new Error("ENOENT");
+    },
+  });
+
   const ctl = new AbortController();
 
   ctl.abort();
@@ -81,7 +89,9 @@ it("without a numeric stat size nothing is read and the call is refused", async 
     const read = vi.fn(async () => "x");
     const $ = fakeEngine({ exists: async () => true, read, stat });
 
-    for (const lenses of [true, false]) expect(await toolCallHook()($, { tool: CHECK_FILE, path: "/s/a.md", lenses }, live)).toEqual({ deny: "check-file: file size unknown" });
+    for (const lenses of [true, false]) {
+      expect(await toolCallHook()($, { tool: CHECK_FILE, path: "/s/a.md", lenses }, live)).toEqual({ deny: "check-file: file size unknown" });
+    }
 
     expect(read).not.toHaveBeenCalled();
   }

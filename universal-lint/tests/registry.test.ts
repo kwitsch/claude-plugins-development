@@ -397,8 +397,11 @@ test("tsBuildInfoPathFor: respects CLAUDE_PLUGIN_DATA when set", () => {
 
     assert.ok(p.startsWith(dataDir));
   } finally {
-    if (prev === undefined) delete process.env.CLAUDE_PLUGIN_DATA;
-    else process.env.CLAUDE_PLUGIN_DATA = prev;
+    if (prev === undefined) {
+      delete process.env.CLAUDE_PLUGIN_DATA;
+    } else {
+      process.env.CLAUDE_PLUGIN_DATA = prev;
+    }
   }
 });
 
@@ -419,7 +422,9 @@ test("tsBuildInfoPathFor: falls back to the OS temp dir (not cwd/'.') when CLAUD
 
     assert.ok(p.startsWith(tmpdir()));
   } finally {
-    if (prev !== undefined) process.env.CLAUDE_PLUGIN_DATA = prev;
+    if (prev !== undefined) {
+      process.env.CLAUDE_PLUGIN_DATA = prev;
+    }
   }
 });
 
@@ -465,7 +470,9 @@ test("acquireSlot: FILE_CHANGED_SLOTS slots, a waiter gives up at its deadline, 
 
   r2?.();
 
-  for (const r of held.slice(1)) r();
+  for (const r of held.slice(1)) {
+    r();
+  }
 
   const again = await acquireSlot(0);
 
@@ -530,7 +537,9 @@ test("onPath: a miss is trusted for PROBE_MISS_TTL_MS, a miss dated in the futur
 test("admitGit: GIT_GATE_MAX concurrent spawns, further callers wait in arrival order, a double release frees one spawn only", async () => {
   const held: (() => void)[] = [];
 
-  for (let i = 0; i < GIT_GATE_MAX; i++) held.push(await admitGit());
+  for (let i = 0; i < GIT_GATE_MAX; i++) {
+    held.push(await admitGit());
+  }
 
   const order: number[] = [];
   const w1 = admitGit().then((r) => (order.push(1), r));
@@ -560,13 +569,19 @@ test("admitGit: GIT_GATE_MAX concurrent spawns, further callers wait in arrival 
 
   r2();
 
-  for (const r of held.slice(1)) r();
+  for (const r of held.slice(1)) {
+    r();
+  }
 
   const again: (() => void)[] = [];
 
-  for (let i = 0; i < GIT_GATE_MAX; i++) again.push(await admitGit()); // all spawns are free again: none of these waits
+  for (let i = 0; i < GIT_GATE_MAX; i++) {
+    again.push(await admitGit());
+  } // all spawns are free again: none of these waits
 
-  for (const r of again) r();
+  for (const r of again) {
+    r();
+  }
 });
 
 test("acquireSlot: a waiter whose deadline passes gets null and is no longer served", async () => {
@@ -583,7 +598,9 @@ test("acquireSlot: a waiter whose deadline passes gets null and is no longer ser
   // uptime + 50 ms: a short wait that runs out while every slot is held
   assert.equal(await acquireSlot(process.uptime() * 1000 + 50), null);
 
-  for (const r of held) r();
+  for (const r of held) {
+    r();
+  }
 
   const all: (() => void)[] = [];
 
@@ -595,7 +612,9 @@ test("acquireSlot: a waiter whose deadline passes gets null and is no longer ser
     all.push(r);
   }
 
-  for (const r of all) r();
+  for (const r of all) {
+    r();
+  }
 });
 
 /**
@@ -799,8 +818,11 @@ test("hasProjectYamllintConfig: a config in the user's home directory is found (
   try {
     assert.equal(hasProjectYamllintConfig(sub), true);
   } finally {
-    if (prevHome === undefined) delete process.env.HOME;
-    else process.env.HOME = prevHome;
+    if (prevHome === undefined) {
+      delete process.env.HOME;
+    } else {
+      process.env.HOME = prevHome;
+    }
   }
 });
 
@@ -847,8 +869,11 @@ test("buildArgv: yamllint gets -d line-length-disable override when no project .
     assert.deepEqual(buildArgv(yamllint, path.join(dir, "a.yaml"), dir), ["-d", "{extends: default, rules: {line-length: disable}}", "./a.yaml"]);
   } finally {
     keys.forEach((k, i) => {
-      if (prev[i] === undefined) delete process.env[k];
-      else process.env[k] = prev[i];
+      if (prev[i] === undefined) {
+        delete process.env[k];
+      } else {
+        process.env[k] = prev[i];
+      }
     });
   }
 });
@@ -889,8 +914,11 @@ test("buildArgv: markdownlint-cli2 gets --config <MD013-off file in CLAUDE_PLUGI
 
     assert.deepEqual(JSON.parse(readFileSync(cfg, "utf8")), { MD013: false });
   } finally {
-    if (prev === undefined) delete process.env.CLAUDE_PLUGIN_DATA;
-    else process.env.CLAUDE_PLUGIN_DATA = prev;
+    if (prev === undefined) {
+      delete process.env.CLAUDE_PLUGIN_DATA;
+    } else {
+      process.env.CLAUDE_PLUGIN_DATA = prev;
+    }
   }
 });
 
@@ -923,8 +951,11 @@ test("buildArgv: classic markdownlint runs bare with a .markdownlintrc (rc confi
 
     assert.deepEqual(buildArgv(REGISTRY.markdown.chain[0], file, root), ["--no-globs", "--config", path.join(dataDir, "markdownlint-no-line-length.json"), `:${file}`]);
   } finally {
-    if (prev === undefined) delete process.env.CLAUDE_PLUGIN_DATA;
-    else process.env.CLAUDE_PLUGIN_DATA = prev;
+    if (prev === undefined) {
+      delete process.env.CLAUDE_PLUGIN_DATA;
+    } else {
+      process.env.CLAUDE_PLUGIN_DATA = prev;
+    }
   }
 });
 
@@ -960,8 +991,11 @@ test("buildArgv: classic markdownlint keeps the guard for configs it never reads
     assert.deepEqual(buildArgv(classic, file, root), [file]);
   } finally {
     for (const [k, v] of [["CLAUDE_PLUGIN_DATA", prev.data], ["HOME", prev.home], ["markdownlint_config", prev.env]] as const) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+      if (v === undefined) {
+        delete process.env[k];
+      } else {
+        process.env[k] = v;
+      }
     }
   }
 });
@@ -994,8 +1028,11 @@ test("symlinked spawn cwd: classic markdownlint's .markdownlintrc and yamllint's
     assert.equal(hasProjectYamllintConfig(lex), true);
   } finally {
     for (const [k, v] of [["CLAUDE_PLUGIN_DATA", prev.data], ["HOME", prev.home]] as const) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+      if (v === undefined) {
+        delete process.env[k];
+      } else {
+        process.env[k] = v;
+      }
     }
   }
 });
@@ -1230,7 +1267,9 @@ function oxlRoot(files: Record<string, string>): { root: string; sub: string } {
 
   mkdirSync(sub, { recursive: true });
 
-  for (const [rel, content] of Object.entries(files)) writeFileSync(path.join(root, rel), content);
+  for (const [rel, content] of Object.entries(files)) {
+    writeFileSync(path.join(root, rel), content);
+  }
 
   return { root, sub };
 }
@@ -1769,8 +1808,11 @@ test("recordWritten: a matching digest makes fileChangedHandler skip the file (i
     assert.equal(e.lines().length, 1);
   } finally {
     for (const [k, v] of Object.entries(keep)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+      if (v === undefined) {
+        delete process.env[k];
+      } else {
+        process.env[k] = v;
+      }
     }
   }
 });
@@ -1790,7 +1832,9 @@ test("fileChangedHandler: a call that was aborted while it waited for a git perm
   const held: (() => void)[] = [];
 
   try {
-    for (let i = 0; i < GIT_GATE_MAX; i++) held.push(await admitGit());
+    for (let i = 0; i < GIT_GATE_MAX; i++) {
+      held.push(await admitGit());
+    }
 
     const args = { cwd: e.cwd, file_path: fp, event: "change", session_id: "gg1", hook_event_name: "FileChanged" } as unknown as Parameters<typeof fileChangedHandler>[0];
     const ac = new AbortController();
@@ -1806,11 +1850,16 @@ test("fileChangedHandler: a call that was aborted while it waited for a git perm
 
     assert.deepEqual(e.lines(), [], "no git was spawned");
   } finally {
-    for (const r of held.slice(1)) r();
+    for (const r of held.slice(1)) {
+      r();
+    }
 
     for (const [k, v] of Object.entries(keep)) {
-      if (v === undefined) delete process.env[k];
-      else process.env[k] = v;
+      if (v === undefined) {
+        delete process.env[k];
+      } else {
+        process.env[k] = v;
+      }
     }
   }
 });

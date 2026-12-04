@@ -19,9 +19,13 @@ import path from "node:path";
 export function isExcludedPath(rel: string): boolean {
   const segments = rel.split(path.sep);
 
-  if (segments.some((s) => s === "node_modules" || s === "vendor" || s === ".git")) return true;
+  if (segments.some((s) => s === "node_modules" || s === "vendor" || s === ".git")) {
+    return true;
+  }
 
-  if (hasClaudeInternal(segments)) return true;
+  if (hasClaudeInternal(segments)) {
+    return true;
+  }
 
   return segments[segments.length - 1].includes(".local.");
 }
@@ -75,7 +79,9 @@ export function realish(p: string): string {
   try {
     return realpathSync.native(p);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error;
+    }
 
     try {
       lstatSync(p);
@@ -98,11 +104,15 @@ export function realish(p: string): string {
  */
 export function walkToRoot(dir: string, checkDir: (dir: string) => boolean): boolean {
   for (;;) {
-    if (checkDir(dir)) return true;
+    if (checkDir(dir)) {
+      return true;
+    }
 
     const parent = path.dirname(dir);
 
-    if (parent === dir) return false;
+    if (parent === dir) {
+      return false;
+    }
 
     dir = parent;
   }

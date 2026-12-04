@@ -85,6 +85,8 @@ describe("the calibrated question", () => {
 
     expect(prompt.startsWith("Task:\nthe task\n")).toBe(true);
 
-    for (const s of SIZES) expect(prompt).toContain(`${s}: ${OPTIONS[s]}`);
+    for (const s of SIZES) {
+      expect(prompt).toContain(`${s}: ${OPTIONS[s]}`);
+    }
   });
 });

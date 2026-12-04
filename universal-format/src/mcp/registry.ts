@@ -6,8 +6,8 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { buildInvocation, findNativeConfig, resolveEditorconfig } from './editorconfig.js';
-import type { EditorConfigProps, Invocation } from './editorconfig.js';
+import { buildInvocation, findNativeConfig, resolveEditorconfig } from "./editorconfig.js";
+import type { EditorConfigProps, Invocation } from "./editorconfig.js";
 import { onPath } from "./util.js";
 
 /** One formatter of a language's chain: it gets the would-be file content on stdin, its stdout is what gets written. */
@@ -164,14 +164,20 @@ export function cargoEdition(fileDir: string, base: string): string {
 
       const m = /^\s*edition\s*=\s*"(\d{4})"/m.exec(text);
 
-      if (m) return m[1];
+      if (m) {
+        return m[1];
+      }
     }
 
-    if (dir === base) return "";
+    if (dir === base) {
+      return "";
+    }
 
     const parent = path.dirname(dir);
 
-    if (parent === dir) return "";
+    if (parent === dir) {
+      return "";
+    }
 
     dir = parent;
   }
@@ -187,7 +193,9 @@ export function cargoEdition(fileDir: string, base: string): string {
  * @returns The argv, or `skip` for a style the tool cannot honor.
  */
 export function resolveInvocation(tool: FormatTool, file: string, cwd: string): Invocation {
-  if (tool.strategy !== "mapped") return buildInvocation(tool);
+  if (tool.strategy !== "mapped") {
+    return buildInvocation(tool);
+  }
 
   const hasNativeConfig = findNativeConfig(path.dirname(file), cwd, tool.nativeConfig ?? []);
   let editorconfig: EditorConfigProps | null = null;
@@ -195,7 +203,9 @@ export function resolveInvocation(tool: FormatTool, file: string, cwd: string): 
   if (!hasNativeConfig) {
     const ec = resolveEditorconfig(file, cwd);
 
-    if (ec.found) editorconfig = ec.props;
+    if (ec.found) {
+      editorconfig = ec.props;
+    }
   }
 
   return buildInvocation(tool, { hasNativeConfig, editorconfig });
@@ -211,11 +221,15 @@ export function resolveInvocation(tool: FormatTool, file: string, cwd: string): 
  */
 export function selectFormatter(chain: FormatTool[], file: string, cwd: string): { tool: FormatTool; argv: string[] } | null {
   for (const tool of chain) {
-    if (!onPath(tool.name)) continue;
+    if (!onPath(tool.name)) {
+      continue;
+    }
 
     const inv = resolveInvocation(tool, file, cwd);
 
-    if ("skip" in inv) continue;
+    if ("skip" in inv) {
+      continue;
+    }
 
     return { tool, argv: [...inv.argv, ...(tool.extraArgs?.(file, cwd) ?? []), ...tool.stdinArgs(file)] };
   }

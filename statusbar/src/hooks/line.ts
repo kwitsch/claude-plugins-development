@@ -118,7 +118,9 @@ export function statusLine(input: LineInput): string {
   const folder = trimmed.slice(lastSep(trimmed) + 1) || input.cwd;
   const parts = [paint(input.isGit ? undefined : RED, `${FOLDER} ${folder}`)];
 
-  if (input.isGit && input.branch !== "") parts.push(`${BRANCH} ${input.branch}`);
+  if (input.isGit && input.branch !== "") {
+    parts.push(`${BRANCH} ${input.branch}`);
+  }
 
   const context = finite(input.context);
 
@@ -145,7 +147,9 @@ export function statusLine(input: LineInput): string {
   if (seven !== undefined) {
     const p = roundHalfEven(seven);
 
-    if (p >= 80) parts.push(paint(p >= 90 ? RED : YELLOW, `${SEVEN_DAY} ${p}%`));
+    if (p >= 80) {
+      parts.push(paint(p >= 90 ? RED : YELLOW, `${SEVEN_DAY} ${p}%`));
+    }
   }
 
   return parts.join(" | ");
@@ -175,7 +179,9 @@ async function headBranch(fs: GitFs, path: string): Promise<string> {
 
   const head = text.endsWith("\n") ? text.slice(0, -1) : text;
 
-  if (head.startsWith(HEADS)) return head.slice(HEADS.length);
+  if (head.startsWith(HEADS)) {
+    return head.slice(HEADS.length);
+  }
 
   return HASH.test(head) ? head.slice(0, 7) : "";
 }
@@ -202,7 +208,9 @@ export async function gitBranch(cwd: string, fs: GitFs): Promise<{ isGit: boolea
     } else if (await fs.exists(dotGit)) {
       const line = (await fs.read(dotGit)).split("\n").find((l) => l.startsWith("gitdir:"));
 
-      if (line === undefined) return { isGit: false, branch: "" };
+      if (line === undefined) {
+        return { isGit: false, branch: "" };
+      }
 
       const target = stripSep(line.slice("gitdir:".length).trim());
       const absolute = target.startsWith("/") || target.startsWith("\\") || /^[A-Za-z]:[/\\]/.test(target);
@@ -210,11 +218,15 @@ export async function gitBranch(cwd: string, fs: GitFs): Promise<{ isGit: boolea
       head = `${absolute ? target : `${dir}/${target}`}/HEAD`;
     }
 
-    if (head !== undefined) return { isGit: true, branch: await headBranch(fs, head) };
+    if (head !== undefined) {
+      return { isGit: true, branch: await headBranch(fs, head) };
+    }
 
     const i = lastSep(dir);
 
-    if (i < 0) return { isGit: false, branch: "" };
+    if (i < 0) {
+      return { isGit: false, branch: "" };
+    }
 
     dir = dir.slice(0, i);
   }

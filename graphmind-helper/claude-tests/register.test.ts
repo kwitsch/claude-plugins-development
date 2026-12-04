@@ -116,7 +116,9 @@ test("an abandoned first prompt does not cost the conversation its briefing", {
       let abandonNext = true;
 
       on("prompt.submit", (_$, e, next) => {
-        if (!abandonNext) return next(e);
+        if (!abandonNext) {
+          return next(e);
+        }
 
         abandonNext = false;
 
@@ -255,7 +257,9 @@ test("every tenth prompt carries the save reminder", async ($, on) => {
 
   await $.session.start({ source: "startup", cwd: CWD });
 
-  for (let i = 1; i <= 10; i++) await prompt($, `prompt number ${i} with enough characters`);
+  for (let i = 1; i <= 10; i++) {
+    await prompt($, `prompt number ${i} with enough characters`);
+  }
 
   expect((prompts[9].context ?? []).join("\n")).toMatch(/graphmind checkpoint — prompt 10/);
   expect((prompts[8].context ?? []).join("\n")).not.toMatch(/checkpoint/);
@@ -385,7 +389,9 @@ test("an abandoned first search does not cost the conversation its nudge", {
       let abandonNext = true;
 
       on("tool.call", (_$, e, next) => {
-        if (!abandonNext || e.tool !== "Grep") return next(e);
+        if (!abandonNext || e.tool !== "Grep") {
+          return next(e);
+        }
 
         abandonNext = false;
 

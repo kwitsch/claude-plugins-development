@@ -17,7 +17,9 @@ function fakeStore(broken = false) {
   const $ = {
     store: {
       set(key: string, value: unknown): Promise<unknown> {
-        if (broken) throw new Error("store exploded");
+        if (broken) {
+          throw new Error("store exploded");
+        }
 
         sets.push([key, value]);
 

@@ -62,7 +62,9 @@ export function applyEdit(
   newStr: string,
   replaceAll: boolean,
 ): string | null {
-  if (oldStr === "") return null;
+  if (oldStr === "") {
+    return null;
+  }
 
   if (replaceAll) {
     return current.includes(oldStr) ? current.split(oldStr).join(newStr) : null;
@@ -70,9 +72,13 @@ export function applyEdit(
 
   const idx = current.indexOf(oldStr);
 
-  if (idx === -1) return null;
+  if (idx === -1) {
+    return null;
+  }
 
-  if (current.indexOf(oldStr, idx + oldStr.length) !== -1) return null; // non-unique
+  if (current.indexOf(oldStr, idx + oldStr.length) !== -1) {
+    return null;
+  } // non-unique
 
   return current.slice(0, idx) + newStr + current.slice(idx + oldStr.length);
 }
@@ -93,7 +99,9 @@ export function lineDiff(a: string[], b: string[]): Hunk[] {
   // the table only needs the changed middle: strip the common prefix and suffix first
   let pre = 0;
 
-  while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
+  while (pre < a.length && pre < b.length && a[pre] === b[pre]) {
+    pre++;
+  }
 
   let suf = 0;
 
@@ -117,7 +125,9 @@ export function lineDiff(a: string[], b: string[]): Hunk[] {
     }));
   }
 
-  if (a.length * b.length > 25_000_000) throw new Error("diff too large");
+  if (a.length * b.length > 25_000_000) {
+    throw new Error("diff too large");
+  }
 
   const n = a.length;
   const m = b.length;
@@ -139,7 +149,9 @@ export function lineDiff(a: string[], b: string[]): Hunk[] {
 
   while (i < n || j < m) {
     if (i < n && j < m && a[i] === b[j]) {
-      if (cur) hunks.push(cur);
+      if (cur) {
+        hunks.push(cur);
+      }
 
       cur = null;
 
@@ -152,11 +164,16 @@ export function lineDiff(a: string[], b: string[]): Hunk[] {
 
     cur ??= { aStart: i, aEnd: i, bStart: j, bEnd: j };
 
-    if (j < m && (i === n || L[i][j + 1] >= L[i + 1][j])) cur.bEnd = ++j;
-    else cur.aEnd = ++i;
+    if (j < m && (i === n || L[i][j + 1] >= L[i + 1][j])) {
+      cur.bEnd = ++j;
+    } else {
+      cur.aEnd = ++i;
+    }
   }
 
-  if (cur) hunks.push(cur);
+  if (cur) {
+    hunks.push(cur);
+  }
 
   return hunks;
 }
@@ -194,7 +211,9 @@ export function trimToEdit(
     }
   });
 
-  if (kept.length === 0) return null;
+  if (kept.length === 0) {
+    return null;
+  }
 
   const first = kept[0];
   const last = kept[kept.length - 1];
@@ -246,7 +265,9 @@ export function trimToEdit(
       aA--;
 
       bA--;
-    } else return null;
+    } else {
+      return null;
+    }
   }
 }
 
@@ -264,15 +285,21 @@ const clients = new Map<string, DprintLsp>();
 const client = (cwd: string, key = cwd): DprintLsp => {
   let c = clients.get(key);
 
-  if (c) clients.delete(key); // re-insert below: Map order = least recently used first
+  if (c) {
+    clients.delete(key);
+  } // re-insert below: Map order = least recently used first
   else {
     c = new DprintLsp({ cwd });
 
     // evict the idle children of cwds the session left long ago
     for (const [k, old] of clients) {
-      if (clients.size < MAX_CLIENTS) break;
+      if (clients.size < MAX_CLIENTS) {
+        break;
+      }
 
-      if (old.busy) continue; // closing it would fail its in-flight formats; the map may exceed the cap for a while
+      if (old.busy) {
+        continue;
+      } // closing it would fail its in-flight formats; the map may exceed the cap for a while
 
       old.close();
 
@@ -311,7 +338,9 @@ const MAX_CHANGED_BYTES = 1024 * 1024;
  * @returns `true` when `bytes` exceeds {@link MAX_CHANGED_BYTES}.
  */
 function overCap(bytes: number, fp: string): boolean {
-  if (bytes <= MAX_CHANGED_BYTES) return false;
+  if (bytes <= MAX_CHANGED_BYTES) {
+    return false;
+  }
 
   process.stderr.write(`[dprint-hooks] format skipped (over ${MAX_CHANGED_BYTES} bytes): ${fp}\n`);
 
@@ -405,8 +434,11 @@ function setCwd(
   const key = overrideKey(args);
 
   if (key) {
-    if (cwd) cwdOverrides.set(key, cwd);
-    else cwdOverrides.delete(key);
+    if (cwd) {
+      cwdOverrides.set(key, cwd);
+    } else {
+      cwdOverrides.delete(key);
+    }
   }
 
   if (cwd) {
@@ -449,7 +481,9 @@ export const worktreeExited = (args: HookInput<"worktree_exited"> = {}): HookRes
  * Kill every `dprint lsp` child (called when MCP stdin closes).
  */
 export function disposeLsp(): void {
-  for (const c of clients.values()) c.close();
+  for (const c of clients.values()) {
+    c.close();
+  }
 
   clients.clear();
 }
@@ -487,7 +521,9 @@ export function scopeOf(
   const key = overrideKey(args);
   const root = (key && cwdOverrides.get(key)) || args.cwd || "";
 
-  if (!root) return null;
+  if (!root) {
+    return null;
+  }
 
   try {
     return {
@@ -515,11 +551,15 @@ export function inScope(
   sc: Scope,
   file: string,
 ): { fp: string; real: string } | null {
-  if (!file) return null;
+  if (!file) {
+    return null;
+  }
 
   const fp = path.resolve(sc.root, file);
 
-  if (sc.scratch !== null && !outside(path.relative(sc.scratch, fp))) return null;
+  if (sc.scratch !== null && !outside(path.relative(sc.scratch, fp))) {
+    return null;
+  }
 
   let real: string;
 
@@ -531,12 +571,16 @@ export function inScope(
 
   const rel = path.relative(sc.realRoot, real);
 
-  if (rel === "" || outside(rel) || isExcludedPath(rel)) return null;
+  if (rel === "" || outside(rel) || isExcludedPath(rel)) {
+    return null;
+  }
 
   if (sc.realScratch !== null) {
     const sp = path.relative(sc.realScratch, real);
 
-    if (sp === "" || !outside(sp)) return null;
+    if (sp === "" || !outside(sp)) {
+      return null;
+    }
   }
 
   return { fp, real };
@@ -603,12 +647,16 @@ function gitDirOf(dir: string): string | null {
     try {
       isDir = statSync(dotGit).isDirectory();
     } catch {
-      if (d === path.dirname(d)) return null; // filesystem root reached
+      if (d === path.dirname(d)) {
+        return null;
+      } // filesystem root reached
 
       continue;
     }
 
-    if (isDir) return dotGit;
+    if (isDir) {
+      return dotGit;
+    }
 
     try {
       // like git: everything after the prefix, minus the terminal CR/LF (a path may hold spaces or a newline)
@@ -636,7 +684,9 @@ function gitDirOf(dir: string): string | null {
 async function isGitIgnored(fp: string): Promise<boolean> {
   let cwd = path.dirname(fp);
 
-  while (!existsSync(cwd) && cwd !== path.dirname(cwd)) cwd = path.dirname(cwd);
+  while (!existsSync(cwd) && cwd !== path.dirname(cwd)) {
+    cwd = path.dirname(cwd);
+  }
 
   try {
     await execFileAsync("git", ["--no-optional-locks", "check-ignore", "-q", "--", fp], { cwd, timeout: 10_000 });
@@ -679,12 +729,15 @@ export function fileWritten(args: HookInput<"file_written"> = {}): HookResult {
  * @returns `true` when a slot is held (pair with {@link releaseChangeSlot}), `false` when the event was dropped.
  */
 async function acquireChangeSlot(fp: string): Promise<boolean> {
-  if (activeChanges < MAX_ACTIVE_CHANGES) activeChanges++;
-  else if (waitingChanges.length >= MAX_WAITING_CHANGES) {
+  if (activeChanges < MAX_ACTIVE_CHANGES) {
+    activeChanges++;
+  } else if (waitingChanges.length >= MAX_WAITING_CHANGES) {
     process.stderr.write(`[dprint-hooks] file_changed dropped (${MAX_WAITING_CHANGES} waiting): ${fp}\n`);
 
     return false;
-  } else await new Promise<void>((wake) => waitingChanges.push(wake)); // the slot is handed over, not re-counted
+  } else {
+    await new Promise<void>((wake) => waitingChanges.push(wake));
+  } // the slot is handed over, not re-counted
 
   return true;
 }
@@ -693,8 +746,11 @@ async function acquireChangeSlot(fp: string): Promise<boolean> {
 function releaseChangeSlot(): void {
   const next = waitingChanges.shift();
 
-  if (next) next();
-  else activeChanges--;
+  if (next) {
+    next();
+  } else {
+    activeChanges--;
+  }
 }
 
 /**
@@ -720,9 +776,13 @@ function releaseChangeSlot(): void {
  */
 async function formatOnDisk(sc: Scope, s: { fp: string; real: string }, signal?: AbortSignal): Promise<boolean> {
   try {
-    if (signal?.aborted) return false;
+    if (signal?.aborted) {
+      return false;
+    }
 
-    if (overCap(statSync(s.fp).size, s.fp)) return false;
+    if (overCap(statSync(s.fp).size, s.fp)) {
+      return false;
+    }
 
     // a running git operation (pull, checkout, merge) writes the worktree under index.lock before the index is final:
     // wait for it, bounded, so the verdict sees git's end state; a lock that outlives the wait leaves the old verdicts.
@@ -733,30 +793,44 @@ async function formatOnDisk(sc: Scope, s: { fp: string; real: string }, signal?:
     while (gitDir !== null && existsSync(path.join(gitDir, "index.lock")) && Date.now() < lockEnd) {
       await sleep(LOCK_POLL_MS);
 
-      if (signal?.aborted) return false;
+      if (signal?.aborted) {
+        return false;
+      }
     }
 
-    if (!(await acquireChangeSlot(s.fp))) return false;
+    if (!(await acquireChangeSlot(s.fp))) {
+      return false;
+    }
 
     try {
       // cancelled while waiting for the slot: give it back without reading or spawning anything
-      if (signal?.aborted) return false;
+      if (signal?.aborted) {
+        return false;
+      }
 
       // the file may have grown while this event waited for the slot: check the cap again before the read
-      if (overCap(statSync(s.fp).size, s.fp)) return false;
+      if (overCap(statSync(s.fp).size, s.fp)) {
+        return false;
+      }
 
       // read after the slot is held: waiting events must not each keep up to 1 MiB of text alive
       // fatal decoder: a non-UTF-8 file throws (fails open) instead of being rewritten with U+FFFD
       const text = utf8.decode(readFileSync(s.fp));
 
-      if (written.get(s.real) === digest(text)) return false;
+      if (written.get(s.real) === digest(text)) {
+        return false;
+      }
 
       // CRLF files are formatted on their LF view (as formatPre's Edit does) and written back with CRLF; a lone "\r" fails open
       const lf = text.replaceAll("\r\n", "\n");
 
-      if (lf.includes("\r")) return false;
+      if (lf.includes("\r")) {
+        return false;
+      }
 
-      if (text !== lf && /(?<!\r)\n/.test(text)) return false; // mixed line endings: writing all CRLF would change every line
+      if (text !== lf && /(?<!\r)\n/.test(text)) {
+        return false;
+      } // mixed line endings: writing all CRLF would change every line
 
       // user decision: gitignored files (`!!`) and tracked files equal to the index (empty output) are left alone;
       // one spawn answers both. --untracked-files=normal is required: under status.showUntrackedFiles=no git
@@ -769,15 +843,21 @@ async function formatOnDisk(sc: Scope, s: { fp: string; real: string }, signal?:
           { cwd: path.dirname(s.real), encoding: "utf8", timeout: 10_000 },
         );
 
-        if (stdout === "" || stdout.startsWith("!!")) return false;
+        if (stdout === "" || stdout.startsWith("!!")) {
+          return false;
+        }
 
         // a stopped merge/rebase (conflict in pull, merge, rebase): unmerged and staged-only files are git's, not ours
-        if (gitDir !== null && MERGE_STAGED.test(stdout.slice(0, 2)) && MERGE_MARKERS.some((m) => existsSync(path.join(gitDir, m)))) return false;
+        if (gitDir !== null && MERGE_STAGED.test(stdout.slice(0, 2)) && MERGE_MARKERS.some((m) => existsSync(path.join(gitDir, m)))) {
+          return false;
+        }
       } catch {
         // no git, not a repository or timeout: format
       }
 
-      if (signal?.aborted) return false;
+      if (signal?.aborted) {
+        return false;
+      }
 
       // own client: whole-file formats here never queue in front of a Write/Edit format_pre call
       const out = changed(
@@ -786,19 +866,27 @@ async function formatOnDisk(sc: Scope, s: { fp: string; real: string }, signal?:
       );
 
       // a cancelled call writes nothing
-      if (out === null || signal?.aborted) return false;
+      if (out === null || signal?.aborted) {
+        return false;
+      }
 
       const final = text === lf ? out : out.replaceAll("\n", "\r\n");
 
       // the path was validated before the slot wait and the format: a file (or a directory above it) swapped for a
       // symlink since then must not be written through (to a file outside the cwd, under node_modules, ...)
-      if (realish(s.fp) !== s.real) return false;
+      if (realish(s.fp) !== s.real) {
+        return false;
+      }
 
       // a write that landed while dprint was formatting (or while the event waited) wins
-      if (utf8.decode(readFileSync(s.fp)) !== text) return false;
+      if (utf8.decode(readFileSync(s.fp)) !== text) {
+        return false;
+      }
 
       // an Edit/Write record that landed during the awaits wins (keeps trimToEdit's minimal diff)
-      if (written.get(s.real) === digest(text)) return false;
+      if (written.get(s.real) === digest(text)) {
+        return false;
+      }
 
       writeFileSync(s.fp, final);
 
@@ -837,7 +925,9 @@ function notice(args: { cwd?: string; agent_id?: string; session_id?: string }, 
    * @returns The relative name (unquoted).
    */
   const name = (p: string): string => {
-    if (!sc) return p;
+    if (!sc) {
+      return p;
+    }
 
     const under = path.relative(sc.realRoot, p);
 
@@ -870,12 +960,16 @@ export async function fileChanged(
   signal?: AbortSignal,
 ): Promise<HookResult> {
   try {
-    if (args.event === "unlink") return {};
+    if (args.event === "unlink") {
+      return {};
+    }
 
     const sc = scopeOf(args);
     const s = sc && inScope(sc, args.file_path ?? "");
 
-    if (!sc || !s || findConfig(sc.root) === null) return {};
+    if (!sc || !s || findConfig(sc.root) === null) {
+      return {};
+    }
 
     if (await formatOnDisk(sc, s, signal)) {
       const k = overrideKey(args);
@@ -916,13 +1010,19 @@ export function bashStarted(args: HookInput<"bash_started"> = {}): HookResult {
   try {
     const sc = scopeOf(args);
 
-    if (sc && findConfig(sc.root) !== null) void cachedWatchList(sc);
+    if (sc && findConfig(sc.root) !== null) {
+      void cachedWatchList(sc);
+    }
   } catch {
     // fail open
   }
 
   // a call that never finished (interrupted, killed) leaves its entry behind: drop entries older than a day
-  for (const [key, at] of bashStart) if (now - at > BASH_START_TTL_MS) bashStart.delete(key);
+  for (const [key, at] of bashStart) {
+    if (now - at > BASH_START_TTL_MS) {
+      bashStart.delete(key);
+    }
+  }
 
   bashStart.set(bashKey(args), now);
 
@@ -939,7 +1039,9 @@ export function bashStarted(args: HookInput<"bash_started"> = {}): HookResult {
 async function cachedWatchList(sc: Scope): Promise<Array<{ fp: string; real: string }>> {
   const hit = watchCache.get(sc.root);
 
-  if (hit && !(hit.retryMs !== null && Date.now() - hit.at > hit.retryMs)) return hit.list;
+  if (hit && !(hit.retryMs !== null && Date.now() - hit.at > hit.retryMs)) {
+    return hit.list;
+  }
 
   const entry = { at: Date.now(), retryMs: null as number | null, list: Promise.resolve<Array<{ fp: string; real: string }>>([]) };
 
@@ -952,10 +1054,14 @@ async function cachedWatchList(sc: Scope): Promise<Array<{ fp: string; real: str
       for (const p of await dprintFilePaths(sc.root)) {
         const s = inScope(shared, p);
 
-        if (s) list.push(s);
+        if (s) {
+          list.push(s);
+        }
       }
 
-      if (list.length === 0) entry.retryMs = WATCH_EMPTY_RETRY_MS; // dprint missing, no files or above the limit: look again later
+      if (list.length === 0) {
+        entry.retryMs = WATCH_EMPTY_RETRY_MS;
+      } // dprint missing, no files or above the limit: look again later
     } catch (error) {
       entry.retryMs = WATCH_RETRY_MS; // an empty list for a minute, so a failing dprint cannot stall every Bash call
 
@@ -999,11 +1105,15 @@ const MTIME_SLACK_MS = { fast: 1000, slow: 5000 };
  * @returns `true` when the mean stat time of the sample exceeds {@link SLOW_STAT_MS}.
  */
 function statsAreSlow(list: Array<{ fp: string }>): boolean {
-  if (SLOW_STAT_MS < 0) return true;
+  if (SLOW_STAT_MS < 0) {
+    return true;
+  }
 
   const n = Math.min(STAT_SAMPLE, list.length);
 
-  if (n === 0) return false;
+  if (n === 0) {
+    return false;
+  }
 
   const step = Math.floor(list.length / n);
   const t0 = performance.now();
@@ -1044,7 +1154,9 @@ async function gitChanged(root: string): Promise<((real: string) => boolean) | n
 
     const base = top.stdout.trim();
 
-    if (!base) return null;
+    if (!base) {
+      return null;
+    }
 
     // compared case-insensitively: on a Windows drive mounted by 9P git's toplevel keeps the casing of the cwd as
     // entered and the status the casing of the index, while the file system itself ignores case (measured on /mnt/c);
@@ -1052,14 +1164,20 @@ async function gitChanged(root: string): Promise<((real: string) => boolean) | n
     const entries = new Set<string>();
 
     for (const entry of status.stdout.split("\0")) {
-      if (entry.length < 4) continue; // "XY path"
+      if (entry.length < 4) {
+        continue;
+      } // "XY path"
 
       entries.add(path.join(base, entry.slice(3)).replace(/\/+$/, "").toLowerCase()); // an untracked directory ends in a slash
     }
 
     // the file itself, or a directory or submodule above it (up to the toplevel) is listed
     return (real) => {
-      for (let p = real; p.length > base.length; p = path.dirname(p)) if (entries.has(p.toLowerCase())) return true;
+      for (let p = real; p.length > base.length; p = path.dirname(p)) {
+        if (entries.has(p.toLowerCase())) {
+          return true;
+        }
+      }
 
       return false;
     };
@@ -1093,7 +1211,9 @@ export async function bashFinished(args: HookInput<"bash_finished"> = {}, signal
 
     const sc = scopeOf(args);
 
-    if (since === undefined || !sc || findConfig(sc.root) === null) return {};
+    if (since === undefined || !sc || findConfig(sc.root) === null) {
+      return {};
+    }
 
     // the list is cached per root and may have been read by a call with another (or no) scratchpad: apply this call's
     const scratch = sc.realScratch;
@@ -1109,7 +1229,9 @@ export async function bashFinished(args: HookInput<"bash_finished"> = {}, signal
     if (slow === undefined) {
       slow = statsAreSlow(list);
 
-      if (list.length > 0) slowRoots.set(sc.root, slow);
+      if (list.length > 0) {
+        slowRoots.set(sc.root, slow);
+      }
     }
 
     // git only pays off for a long list (a short one is cheap to stat even on 9P); a negative override forces it
@@ -1132,14 +1254,20 @@ export async function bashFinished(args: HookInput<"bash_finished"> = {}, signal
       // the cwd, or under node_modules, vendor, ...), and formatOnDisk reads and writes through the path
       const s = inScope(sc, f.fp);
 
-      if (s && (await formatOnDisk(sc, s, signal))) formatted.add(s.fp);
+      if (s && (await formatOnDisk(sc, s, signal))) {
+        formatted.add(s.fp);
+      }
     }));
 
     // a FileChanged that fired mid-Bash may have formatted a file first (then formatOnDisk above saw nothing to do)
     // and queued its notice: report it here, after the formats
-    if (signal?.aborted) return {}; // cancelled: the queued notices stay for the next hook
+    if (signal?.aborted) {
+      return {};
+    } // cancelled: the queued notices stay for the next hook
 
-    for (const f of takeNotices(k)) formatted.add(f);
+    for (const f of takeNotices(k)) {
+      formatted.add(f);
+    }
 
     // PostToolUseFailure too: a Bash call that exits non-zero fires that event, not PostToolUse
     return formatted.size ? notice(args, args.hook_event_name === "PostToolUseFailure" ? "PostToolUseFailure" : "PostToolUse", [...formatted].sort()) : {};
@@ -1161,7 +1289,9 @@ export async function bashFinished(args: HookInput<"bash_finished"> = {}, signal
 export function drainNotices(args: HookInput<"drain_notices"> = {}): HookResult {
   const k = overrideKey(args);
 
-  if (!args.hook_event_name) return {};
+  if (!args.hook_event_name) {
+    return {};
+  }
 
   const files = takeNotices(k);
 
@@ -1244,27 +1374,41 @@ export async function formatPre(
     const sc = scopeOf(args);
     const s = sc && inScope(sc, ti.file_path ?? "");
 
-    if (!sc || !s) return {};
+    if (!sc || !s) {
+      return {};
+    }
 
     const root = sc.root;
     const fp = s.fp;
 
     // formatting is opt-in: only when the effective cwd, or an ancestor up to the git repo/worktree root, holds a dprint config
-    if (findConfig(root) === null) return {};
+    if (findConfig(root) === null) {
+      return {};
+    }
 
     // oversized documents pass through unformatted (upper bound for an Edit: file plus new_string); no git spawn
-    if (args.tool_name === "Write" && overCap(Buffer.byteLength(ti.content ?? ""), fp)) return {};
+    if (args.tool_name === "Write" && overCap(Buffer.byteLength(ti.content ?? ""), fp)) {
+      return {};
+    }
 
-    if (args.tool_name === "Edit" && overCap(statSync(fp).size + Buffer.byteLength(ti.new_string ?? ""), fp)) return {}; // ENOENT -> catch -> {}
+    if (args.tool_name === "Edit" && overCap(statSync(fp).size + Buffer.byteLength(ti.new_string ?? ""), fp)) {
+      return {};
+    } // ENOENT -> catch -> {}
 
     // user decision: gitignored files are never formatted
-    if (await isGitIgnored(s.real)) return {};
+    if (await isGitIgnored(s.real)) {
+      return {};
+    }
 
     // cancelled meanwhile: spawn and format nothing (checked again before the second Edit format)
-    if (signal?.aborted) return {};
+    if (signal?.aborted) {
+      return {};
+    }
 
     // the file may have grown while git check-ignore ran: check the cap again before the read
-    if (args.tool_name === "Edit" && overCap(statSync(fp).size + Buffer.byteLength(ti.new_string ?? ""), fp)) return {};
+    if (args.tool_name === "Edit" && overCap(statSync(fp).size + Buffer.byteLength(ti.new_string ?? ""), fp)) {
+      return {};
+    }
 
     const uri = pathToFileURL(fp).href;
 
@@ -1275,7 +1419,9 @@ export async function formatPre(
 
       const out = changed(F, content);
 
-      if (out === null) return {};
+      if (out === null) {
+        return {};
+      }
 
       return done({ file_path: fp, content: out }, fp);
     }
@@ -1286,7 +1432,9 @@ export async function formatPre(
       // "\r\n" would be refused as not found. A lone "\r" left after normalizing is not handled: fail open.
       const O = readFileSync(fp, "utf8").replaceAll("\r\n", "\n"); // ENOENT -> catch -> {}
 
-      if (O.includes("\r")) return {};
+      if (O.includes("\r")) {
+        return {};
+      }
 
       let oldStr = ti.old_string ?? "";
       const newStr = ti.new_string ?? "";
@@ -1296,12 +1444,16 @@ export async function formatPre(
         // every occurrence grows by the difference: refuse before the result (up to occurrences x new_string) is built
         const grow = Buffer.byteLength(newStr) - Buffer.byteLength(oldStr);
 
-        if (grow > 0 && overCap(Buffer.byteLength(O) + (O.split(oldStr).length - 1) * grow, fp)) return {};
+        if (grow > 0 && overCap(Buffer.byteLength(O) + (O.split(oldStr).length - 1) * grow, fp)) {
+          return {};
+        }
       }
 
       let M = applyEdit(O, oldStr, newStr, replaceAll);
 
-      if (M === null) return {};
+      if (M === null) {
+        return {};
+      }
 
       // Claude Code's Edit with an empty new_string also deletes the line break after old_string (replace_all: only
       // where one follows), so the intended result is that of the widened old_string (uniqueness was checked above)
@@ -1310,7 +1462,9 @@ export async function formatPre(
 
         M = applyEdit(O, oldStr, newStr, replaceAll);
 
-        if (M === null) return {};
+        if (M === null) {
+          return {};
+        }
       }
 
       // occurrences of old_string in O, non-overlapping left to right (as applyEdit/split replace them)
@@ -1334,20 +1488,28 @@ export async function formatPre(
 
       const out = changed(F, M);
 
-      if (out === null) return {};
+      if (out === null) {
+        return {};
+      }
 
       const r = trimToEdit(O, out, editLines);
 
-      if (!r) return {};
+      if (!r) {
+        return {};
+      }
 
       // the line diff may align part of the edit (or a moved line) into a dropped hunk; a faithful trim formats
       // exactly like the intended edit, anything else would lose or duplicate content
       const R = O.replace(r.oldString, () => r.newString);
 
       // out is format(M) (non-null here); R === out is a lossless trim and needs no extra formats
-      if (signal?.aborted) return {};
+      if (signal?.aborted) {
+        return {};
+      }
 
-      if (R !== out && out !== ((await lsp.format(uri, R)) ?? R)) return {};
+      if (R !== out && out !== ((await lsp.format(uri, R)) ?? R)) {
+        return {};
+      }
 
       return done(
         {

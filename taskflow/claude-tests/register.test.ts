@@ -132,7 +132,9 @@ test("a refused registration is retried once at once, then backs off instead of 
 
   on("session.start", async (_$, e) => ({ cwd: e.cwd }));
 
-  for (let i = 0; i < 4; i++) await size($);
+  for (let i = 0; i < 4; i++) {
+    await size($);
+  }
 
   expect(attempts).toBe(2);
 });

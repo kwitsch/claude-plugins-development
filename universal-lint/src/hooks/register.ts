@@ -143,7 +143,9 @@ async function callOnce($: Engine, st: State, tool: string, args: Record<string,
 
   const text = r?.content?.[0]?.text;
 
-  if (r?.isError || typeof text !== "string") throw new Error("no answer");
+  if (r?.isError || typeof text !== "string") {
+    throw new Error("no answer");
+  }
 
   return JSON.parse(text) as Answer;
 }
@@ -168,7 +170,9 @@ async function callKeyed($: Engine, st: State, tool: string, args: Record<string
 
       if (typeof a?.key !== "string") {
         // a stale key (the server respawned): a parallel call may have fetched the new one meanwhile, this answer is only the neutral rejection
-        if (st.keys.get(sid) !== sent && st.keys.has(sid)) continue;
+        if (st.keys.get(sid) !== sent && st.keys.has(sid)) {
+          continue;
+        }
 
         return a;
       }
@@ -179,14 +183,19 @@ async function callKeyed($: Engine, st: State, tool: string, args: Record<string
       st.keys.set(sid, a.key);
 
       for (const old of st.keys.keys()) {
-        if (st.keys.size <= MAX_KEYS) break;
+        if (st.keys.size <= MAX_KEYS) {
+          break;
+        }
 
         st.keys.delete(old);
       }
 
       // the server's view: `true` always wins, `false` only fills an unknown
-      if (a.headless === true) st.headless = true;
-      else if (st.headless === undefined && a.headless === false) st.headless = false;
+      if (a.headless === true) {
+        st.headless = true;
+      } else if (st.headless === undefined && a.headless === false) {
+        st.headless = false;
+      }
     }
 
     return undefined;
@@ -211,7 +220,9 @@ async function callKeyed($: Engine, st: State, tool: string, args: Record<string
 async function call($: Engine, st: State, tool: string, args: Record<string, unknown>): Promise<Answer | undefined> {
   const sid = String(args.session_id);
 
-  for (let first = st.shakes.get(sid); first && !st.keys.has(sid); first = st.shakes.get(sid)) await first;
+  for (let first = st.shakes.get(sid); first && !st.keys.has(sid); first = st.shakes.get(sid)) {
+    await first;
+  }
 
   const run = callKeyed($, st, tool, args);
 
@@ -245,7 +256,9 @@ export const register = (on: On): void => {
     try {
       const ep = await $.env.get("CLAUDE_CODE_ENTRYPOINT");
 
-      if (typeof ep === "string") st.headless = ep.startsWith("sdk");
+      if (typeof ep === "string") {
+        st.headless = ep.startsWith("sdk");
+      }
     } catch {
       // unknown: the server's key answer is the second source
     }
@@ -280,7 +293,9 @@ export const register = (on: On): void => {
   on("tool.call", { tool: ["Write", "Edit"] }, async function onEdit($, e, next) {
     const r = await next(e);
 
-    if (next.signal?.aborted || !r || r.deny !== undefined || r.isError) return r;
+    if (next.signal?.aborted || !r || r.deny !== undefined || r.isError) {
+      return r;
+    }
 
     try {
       const [cwd, session_id] = await Promise.all([$.session.cwd(), $.session.id()]);
@@ -295,7 +310,9 @@ export const register = (on: On): void => {
         tool_response: { structuredPatch: r.result?.structuredPatch, originalFile: r.result?.originalFile },
       });
 
-      if (typeof a?.context === "string" && a.context !== "" && !next.signal?.aborted) return { ...r, context: [...(r.context ?? []), a.context] };
+      if (typeof a?.context === "string" && a.context !== "" && !next.signal?.aborted) {
+        return { ...r, context: [...(r.context ?? []), a.context] };
+      }
     } catch {
       // fail open: the tool result goes back unchanged
     }
@@ -315,11 +332,15 @@ export const register = (on: On): void => {
       $.clock.after(0, async function wake() {
         try {
           for (;;) {
-            if (gen !== st.gen) return; // a prompt came in before this poll: the idle window is over
+            if (gen !== st.gen) {
+              return;
+            } // a prompt came in before this poll: the idle window is over
 
             const a = await call($, st, "next_report", { session_id: await $.session.id() });
 
-            if (gen !== st.gen) return;
+            if (gen !== st.gen) {
+              return;
+            }
 
             if (a?.state === "ready") {
               await $.prompt.submit({ text: WAKE_TEXT });
@@ -327,12 +348,16 @@ export const register = (on: On): void => {
               return;
             }
 
-            if (a?.state !== "timeout") return;
+            if (a?.state !== "timeout") {
+              return;
+            }
           }
         } catch {
           // fail open: no wake
         } finally {
-          if (gen === st.gen) st.waiting = false;
+          if (gen === st.gen) {
+            st.waiting = false;
+          }
         }
       });
     }

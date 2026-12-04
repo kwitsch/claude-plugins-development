@@ -47,9 +47,13 @@ type CacheUsage = {
 export function cacheTtlOf(usage: unknown): CacheTtl | undefined {
   const c = (usage as CacheUsage | null)?.cache_creation;
 
-  if ((c?.ephemeral_1h_input_tokens ?? 0) > 0) return "1h";
+  if ((c?.ephemeral_1h_input_tokens ?? 0) > 0) {
+    return "1h";
+  }
 
-  if ((c?.ephemeral_5m_input_tokens ?? 0) > 0) return "5m";
+  if ((c?.ephemeral_5m_input_tokens ?? 0) > 0) {
+    return "5m";
+  }
 
   return undefined;
 }
@@ -92,7 +96,9 @@ export function nextTtl(usage: unknown, known: CacheTtl, sinceLast: number | und
  * @returns The minutes, or `null` before the first response.
  */
 export function minutesLeft(expires: number, now: number): number | null {
-  if (expires <= 0) return null;
+  if (expires <= 0) {
+    return null;
+  }
 
   const left = expires - now;
 
@@ -116,7 +122,9 @@ export function cacheLabel(minutes: number): string {
  * @returns A colour name, or `undefined` for the dim default.
  */
 export function cacheColor(minutes: number): string | undefined {
-  if (minutes <= 0) return "cyan";
+  if (minutes <= 0) {
+    return "cyan";
+  }
 
   const shown = minutes - 1;
 

@@ -379,7 +379,9 @@ test("watch list: an empty read (dprint missing) is retried after 5 minutes, not
   for (const t of ["bash", "node"]) {
     const src = spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).stdout.trim();
 
-    if (src) symlinkSync(src, path.join(bin, t));
+    if (src) {
+      symlinkSync(src, path.join(bin, t));
+    }
   }
 
   const log = path.join(tmp, "listed.log");
@@ -430,7 +432,9 @@ test("watch list: an empty read (dprint missing) is retried after 5 minutes, not
     process.env.PATH = oldPath;
     process.env.HOME = oldHome;
 
-    if (oldInstall !== undefined) process.env.DPRINT_INSTALL = oldInstall;
+    if (oldInstall !== undefined) {
+      process.env.DPRINT_INSTALL = oldInstall;
+    }
 
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -456,7 +460,9 @@ test("format_pre Edit: a file that grows over the cap while git check-ignore run
 
   chmodSync(path.join(bin, "git"), 0o755);
 
-  for (const t of ["bash", "sleep"]) symlinkSync(spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).stdout.trim(), path.join(bin, t));
+  for (const t of ["bash", "sleep"]) {
+    symlinkSync(spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).stdout.trim(), path.join(bin, t));
+  }
 
   const file = path.join(repo, "e.json");
 
@@ -523,9 +529,13 @@ test("file_changed: a file that grows over the cap while it waits for a slot is 
 
   chmodSync(path.join(bin, "git"), 0o755);
 
-  for (const t of ["bash", "sleep"]) symlinkSync(spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).stdout.trim(), path.join(bin, t));
+  for (const t of ["bash", "sleep"]) {
+    symlinkSync(spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).stdout.trim(), path.join(bin, t));
+  }
 
-  for (let i = 1; i <= 9; i++) writeFileSync(path.join(repo, `f${i}.json`), "{\"a\":   1}\n");
+  for (let i = 1; i <= 9; i++) {
+    writeFileSync(path.join(repo, `f${i}.json`), "{\"a\":   1}\n");
+  }
 
   const oldPath = process.env.PATH;
   const oldHome = process.env.HOME;
@@ -547,7 +557,9 @@ test("file_changed: a file that grows over the cap while it waits for a slot is 
   try {
     const calls: Promise<unknown>[] = [];
 
-    for (let i = 1; i <= 9; i++) calls.push(fileChanged(args(i)));
+    for (let i = 1; i <= 9; i++) {
+      calls.push(fileChanged(args(i)));
+    }
 
     await new Promise((r) => setTimeout(r, 300)); // the ninth event is now waiting for a slot
 

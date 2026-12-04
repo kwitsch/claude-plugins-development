@@ -28,7 +28,9 @@ async function watchList(cwd: string, scratchpadDir: string | undefined): Promis
 
   const sc = scopeOf({ cwd, scratchpad_dir: scratchpadDir });
 
-  if (sc === null) return [];
+  if (sc === null) {
+    return [];
+  }
 
   return lines.filter((p) => inScope(sc, p) !== null);
 }
@@ -47,7 +49,9 @@ async function main(): Promise<void> {
 
     const ev = input.hook_event_name;
 
-    if (ev !== "SessionStart" && ev !== "CwdChanged") return;
+    if (ev !== "SessionStart" && ev !== "CwdChanged") {
+      return;
+    }
 
     const files = await watchList(
       input.new_cwd || input.cwd || "",

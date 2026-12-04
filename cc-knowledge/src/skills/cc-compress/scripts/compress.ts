@@ -45,7 +45,9 @@ const OUTER_FENCE_REGEX = /^\s*(`{3,}|~{3,})[^\n]*\n(.*)\n\1\s*$/s;
 function splitFrontmatter(text: string): { frontmatter: string; body: string } {
   const m = text.match(FRONTMATTER_REGEX);
 
-  if (m) return { frontmatter: m[1], body: m[2] };
+  if (m) {
+    return { frontmatter: m[1], body: m[2] };
+  }
 
   return { frontmatter: "", body: text };
 }
@@ -88,11 +90,15 @@ const SENSITIVE_NAME_TOKENS = ["secret", "credential", "password", "passwd", "ap
 function isSensitivePath(filepath: string): boolean {
   const name = basename(filepath);
 
-  if (SENSITIVE_BASENAME_REGEX.test(name)) return true;
+  if (SENSITIVE_BASENAME_REGEX.test(name)) {
+    return true;
+  }
 
   const parts = filepath.split(sep).map((p) => p.toLowerCase());
 
-  if (parts.some((p) => SENSITIVE_PATH_COMPONENTS.has(p))) return true;
+  if (parts.some((p) => SENSITIVE_PATH_COMPONENTS.has(p))) {
+    return true;
+  }
 
   const lowered = name.toLowerCase().replaceAll(/[_\-\s.]/g, "");
 
@@ -108,7 +114,9 @@ function isSensitivePath(filepath: string): boolean {
  * @returns `true` for a `.md` file other than `*.original.md`.
  */
 function shouldCompress(filepath: string): boolean {
-  if (basename(filepath).toLowerCase().endsWith(".original.md")) return false;
+  if (basename(filepath).toLowerCase().endsWith(".original.md")) {
+    return false;
+  }
 
   return extname(filepath).toLowerCase() === ".md";
 }
@@ -343,7 +351,9 @@ function extractCodeBlocks(text: string): string[] {
       i++;
     }
 
-    if (closed) blocks.push(blockLines.join("\n"));
+    if (closed) {
+      blocks.push(blockLines.join("\n"));
+    }
   }
 
   return blocks;
@@ -391,7 +401,9 @@ function countBullets(text: string): number {
 function extractInlineCodes(text: string, codeBlocks: string[]): string[] {
   let stripped = text;
 
-  for (const block of codeBlocks) stripped = stripped.split(block).join("");
+  for (const block of codeBlocks) {
+    stripped = stripped.split(block).join("");
+  }
 
   return [...stripped.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 }
@@ -433,14 +445,20 @@ function validate(origText: string, compText: string): Validation {
   const h1 = extractHeadings(origText);
   const h2 = extractHeadings(compText);
 
-  if (h1.length !== h2.length) errors.push(`Heading count mismatch: ${h1.length} vs ${h2.length}`);
+  if (h1.length !== h2.length) {
+    errors.push(`Heading count mismatch: ${h1.length} vs ${h2.length}`);
+  }
 
-  if (!headingsEqual(h1, h2)) warnings.push("Heading text/order changed");
+  if (!headingsEqual(h1, h2)) {
+    warnings.push("Heading text/order changed");
+  }
 
   const c1 = extractCodeBlocks(origText);
   const c2 = extractCodeBlocks(compText);
 
-  if (!arraysEqual(c1, c2)) errors.push("Code blocks not preserved exactly");
+  if (!arraysEqual(c1, c2)) {
+    errors.push("Code blocks not preserved exactly");
+  }
 
   const u1 = extractUrls(origText);
   const u2 = extractUrls(compText);
@@ -473,11 +491,15 @@ function validate(origText: string, compText: string): Validation {
   const ic2 = extractInlineCodes(compText, c2);
   const count1 = new Map<string, number>();
 
-  for (const c of ic1) count1.set(c, (count1.get(c) ?? 0) + 1);
+  for (const c of ic1) {
+    count1.set(c, (count1.get(c) ?? 0) + 1);
+  }
 
   const count2 = new Map<string, number>();
 
-  for (const c of ic2) count2.set(c, (count2.get(c) ?? 0) + 1);
+  for (const c of ic2) {
+    count2.set(c, (count2.get(c) ?? 0) + 1);
+  }
 
   const sameCounts = count1.size === count2.size && [...count1.entries()].every(([code, n]) => count2.get(code) === n);
 
@@ -487,15 +509,22 @@ function validate(origText: string, compText: string): Validation {
     for (const [code, count] of count1.entries()) {
       const other = count2.get(code);
 
-      if (other === undefined) lost.push(code);
-      else if (other < count) lost.push(`${code} (lost ${count - other} of ${count} occurrences)`);
+      if (other === undefined) {
+        lost.push(code);
+      } else if (other < count) {
+        lost.push(`${code} (lost ${count - other} of ${count} occurrences)`);
+      }
     }
 
     const added = [...count2.keys()].filter((c) => !count1.has(c));
 
-    if (lost.length) errors.push(`Inline code lost: ${JSON.stringify(lost)}`);
+    if (lost.length) {
+      errors.push(`Inline code lost: ${JSON.stringify(lost)}`);
+    }
 
-    if (added.length) warnings.push(`Inline code added: ${JSON.stringify(added)}`);
+    if (added.length) {
+      warnings.push(`Inline code added: ${JSON.stringify(added)}`);
+    }
   }
 
   return { isValid: errors.length === 0, errors, warnings };
@@ -646,7 +675,9 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
   while (!result.isValid && attempt < MAX_RETRIES) {
     console.log("Validation failed:");
 
-    for (const e of result.errors) console.log(`   - ${e}`);
+    for (const e of result.errors) {
+      console.log(`   - ${e}`);
+    }
 
     console.log("Fixing with claude --print...");
 
@@ -680,7 +711,9 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
   if (!result.isValid) {
     console.log("Validation failed:");
 
-    for (const e of result.errors) console.log(`   - ${e}`);
+    for (const e of result.errors) {
+      console.log(`   - ${e}`);
+    }
 
     console.log("Failed after retries — original untouched (no backup created)");
 
@@ -692,7 +725,9 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
   if (result.warnings.length) {
     console.log("Warnings (non-blocking):");
 
-    for (const w of result.warnings) console.log(`   - ${w}`);
+    for (const w of result.warnings) {
+      console.log(`   - ${w}`);
+    }
   }
 
   const finalContent = originalText.endsWith("\n") && !compressed.endsWith("\n") ? compressed + "\n" : compressed;

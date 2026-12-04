@@ -62,9 +62,13 @@ export function buildState(task: string, subsystems: readonly string[]): string 
 export function parseInput(input: Record<string, unknown>): string | { error: string } {
   const task = input["task"];
 
-  if (typeof task !== "string" || task.trim() === "") return { error: "task must be a non-blank string" };
+  if (typeof task !== "string" || task.trim() === "") {
+    return { error: "task must be a non-blank string" };
+  }
 
-  if (task.length > MAX_TASK_CHARS) return { error: `task is longer than ${MAX_TASK_CHARS} characters` };
+  if (task.length > MAX_TASK_CHARS) {
+    return { error: `task is longer than ${MAX_TASK_CHARS} characters` };
+  }
 
   const subs = input["subsystems"];
 
@@ -101,11 +105,15 @@ export function readAnswer(text: string): Pick | undefined {
 
   const a: unknown = Array.isArray(list) ? list[0] : undefined;
 
-  if (typeof a !== "object" || a === null) return undefined;
+  if (typeof a !== "object" || a === null) {
+    return undefined;
+  }
 
   const { type, choice, probabilities } = a as Record<string, unknown>;
 
-  if (type !== "choice" || typeof choice !== "string" || !isSize(choice) || typeof probabilities !== "object" || probabilities === null) return undefined;
+  if (type !== "choice" || typeof choice !== "string" || !isSize(choice) || typeof probabilities !== "object" || probabilities === null) {
+    return undefined;
+  }
 
   const p = (probabilities as Record<string, unknown>)[choice];
 
@@ -158,13 +166,21 @@ export function readModelSize(text: string): Size | undefined {
  * @returns The text, or undefined for a refusal, an error or a result without text.
  */
 export function textOf(r: ToolResult): string | undefined {
-  if (r.deny !== undefined || r.isError === true) return undefined;
+  if (r.deny !== undefined || r.isError === true) {
+    return undefined;
+  }
 
-  if (typeof r.text === "string" && r.text !== "") return r.text;
+  if (typeof r.text === "string" && r.text !== "") {
+    return r.text;
+  }
 
-  if (typeof r.result === "string") return r.result || undefined;
+  if (typeof r.result === "string") {
+    return r.result || undefined;
+  }
 
-  if (!Array.isArray(r.result)) return undefined;
+  if (!Array.isArray(r.result)) {
+    return undefined;
+  }
 
   const parts = (r.result as unknown[]).map((p) => (typeof p === "object" && p !== null && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).filter((t) => t !== "");
 

@@ -104,14 +104,18 @@ export function setDeadline(atMs: number, now: () => number = Date.now, spawnTim
 export function run(cmd: string, args: string[], cleanup = false): RunResult {
   const left = cleanup ? Infinity : deadline - clock();
 
-  if (left <= 0) throw new DeadlineError(`deadline reached before running ${cmd}`);
+  if (left <= 0) {
+    throw new DeadlineError(`deadline reached before running ${cmd}`);
+  }
 
   const r = spawnSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: cleanup ? CLEANUP_TIMEOUT_MS : Math.min(spawnTimeout, left) });
   const spawnError: NodeJS.ErrnoException | undefined = r.error;
   const code = spawnError?.code;
 
   // a timeout capped to the time left is the deadline, even when spawnSync returns a few ms early
-  if (code === "ETIMEDOUT" && left < spawnTimeout) throw new DeadlineError(`deadline reached while running ${cmd}`);
+  if (code === "ETIMEDOUT" && left < spawnTimeout) {
+    throw new DeadlineError(`deadline reached while running ${cmd}`);
+  }
 
   const result: RunResult = {
     ok: r.error === undefined && r.status === 0,
@@ -119,7 +123,9 @@ export function run(cmd: string, args: string[], cleanup = false): RunResult {
     err: typeof r.stderr === "string" ? r.stderr.trim() : "",
   };
 
-  if (code !== undefined) result.code = code;
+  if (code !== undefined) {
+    result.code = code;
+  }
 
   return result;
 }
@@ -130,11 +136,15 @@ export function run(cmd: string, args: string[], cleanup = false): RunResult {
  * @param seconds - Seconds to sleep.
  */
 function sleep(seconds: number): void {
-  if (!Number.isFinite(seconds) || seconds <= 0) return;
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return;
+  }
 
   const ms = Math.min(seconds * 1000, deadline - clock());
 
-  if (ms > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  if (ms > 0) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  }
 }
 
 /**
@@ -159,9 +169,13 @@ function parse(out: string): unknown {
  * @returns The field value; `null` on a `null` document; UNREADABLE when jq would fail (unparsable, array or scalar).
  */
 function get(doc: unknown, key: string): unknown {
-  if (doc === null) return null;
+  if (doc === null) {
+    return null;
+  }
 
-  if (doc === UNREADABLE || typeof doc !== "object" || Array.isArray(doc)) return UNREADABLE;
+  if (doc === UNREADABLE || typeof doc !== "object" || Array.isArray(doc)) {
+    return UNREADABLE;
+  }
 
   return (doc as Record<string, unknown>)[key];
 }
@@ -174,9 +188,13 @@ function get(doc: unknown, key: string): unknown {
  * @returns The raw string as jq would print it; empty when jq would fail.
  */
 function jqAlt(v: unknown, d: string): string {
-  if (v === UNREADABLE) return "";
+  if (v === UNREADABLE) {
+    return "";
+  }
 
-  if (v === null || v === undefined || v === false) return d;
+  if (v === null || v === undefined || v === false) {
+    return d;
+  }
 
   return typeof v === "string" ? v : JSON.stringify(v);
 }
@@ -192,11 +210,17 @@ function jqAlt(v: unknown, d: string): string {
  */
 function retryPoll(ctx: Ctx, attempt: () => boolean, presleep = false): boolean {
   for (let i = 1; i <= ctx.retries; i++) {
-    if (presleep) sleep(ctx.sleepSeconds);
+    if (presleep) {
+      sleep(ctx.sleepSeconds);
+    }
 
-    if (attempt()) return true;
+    if (attempt()) {
+      return true;
+    }
 
-    if (!presleep && i < ctx.retries) sleep(ctx.sleepSeconds);
+    if (!presleep && i < ctx.retries) {
+      sleep(ctx.sleepSeconds);
+    }
   }
 
   return false;
@@ -211,17 +235,25 @@ function retryPoll(ctx: Ctx, attempt: () => boolean, presleep = false): boolean 
 function classifyGithubAttempt(ctx: Ctx): MergeClass | null {
   const r = run("gh", ["pr", "view", ctx.prId, "--json", "mergeable,mergeStateStatus"]);
 
-  if (!r.ok || r.out === "") return null;
+  if (!r.ok || r.out === "") {
+    return null;
+  }
 
   const doc = parse(r.out);
   const mss = jqAlt(get(doc, "mergeStateStatus"), "UNKNOWN");
   const mergeable = jqAlt(get(doc, "mergeable"), "UNKNOWN");
 
-  if (mss === "DIRTY" || mergeable === "CONFLICTING") return "conflict";
+  if (mss === "DIRTY" || mergeable === "CONFLICTING") {
+    return "conflict";
+  }
 
-  if (mss === "BEHIND") return "behind";
+  if (mss === "BEHIND") {
+    return "behind";
+  }
 
-  if (mss === "UNKNOWN" || mergeable === "UNKNOWN") return null;
+  if (mss === "UNKNOWN" || mergeable === "UNKNOWN") {
+    return null;
+  }
 
   return "clean";
 }
@@ -235,17 +267,25 @@ function classifyGithubAttempt(ctx: Ctx): MergeClass | null {
 function classifyGitlabAttempt(ctx: Ctx): MergeClass | null {
   const r = run("glab", ["api", `projects/:id/merge_requests/${ctx.prId}`]);
 
-  if (!r.ok || r.out === "") return null;
+  if (!r.ok || r.out === "") {
+    return null;
+  }
 
   const doc = parse(r.out);
   const dms = jqAlt(get(doc, "detailed_merge_status"), "");
   const ms = jqAlt(get(doc, "merge_status"), "");
 
-  if (dms === "conflict" || (dms === "" && ms === "cannot_be_merged")) return "conflict";
+  if (dms === "conflict" || (dms === "" && ms === "cannot_be_merged")) {
+    return "conflict";
+  }
 
-  if (dms === "need_rebase") return "behind";
+  if (dms === "need_rebase") {
+    return "behind";
+  }
 
-  if (dms === "unchecked" || dms === "checking" || (dms === "" && ms === "unchecked")) return null;
+  if (dms === "unchecked" || dms === "checking" || (dms === "" && ms === "unchecked")) {
+    return null;
+  }
 
   return "clean";
 }
@@ -263,7 +303,9 @@ function classify(ctx: Ctx): MergeClass | "unknown" {
   const done = retryPoll(ctx, () => {
     const c = attempt(ctx);
 
-    if (c !== null) found.value = c;
+    if (c !== null) {
+      found.value = c;
+    }
 
     return c !== null;
   });
@@ -280,12 +322,16 @@ function classify(ctx: Ctx): MergeClass | "unknown" {
 function gitlabRebaseAttempt(ctx: Ctx): boolean {
   const r = run("glab", ["api", `projects/:id/merge_requests/${ctx.prId}`]);
 
-  if (!r.ok) return false;
+  if (!r.ok) {
+    return false;
+  }
 
   const doc = parse(r.out);
   const merr = jqAlt(get(doc, "merge_error"), "null");
 
-  if (merr !== "" && merr !== "null") throw new ShipError(`GitLab rebase reported merge_error: ${merr}`);
+  if (merr !== "" && merr !== "null") {
+    throw new ShipError(`GitLab rebase reported merge_error: ${merr}`);
+  }
 
   return jqAlt(get(doc, "rebase_in_progress"), "false") === "false";
 }
@@ -297,14 +343,20 @@ function gitlabRebaseAttempt(ctx: Ctx): boolean {
  */
 function remediateBehind(ctx: Ctx): void {
   if (ctx.platform === "github") {
-    if (!run("gh", ["pr", "update-branch", ctx.prId]).ok) throw new ShipError(`gh pr update-branch ${ctx.prId} failed`);
+    if (!run("gh", ["pr", "update-branch", ctx.prId]).ok) {
+      throw new ShipError(`gh pr update-branch ${ctx.prId} failed`);
+    }
 
     return;
   }
 
-  if (!run("glab", ["api", "-X", "PUT", `projects/:id/merge_requests/${ctx.prId}/rebase`]).ok) throw new ShipError(`glab rebase API failed for MR ${ctx.prId}`);
+  if (!run("glab", ["api", "-X", "PUT", `projects/:id/merge_requests/${ctx.prId}/rebase`]).ok) {
+    throw new ShipError(`glab rebase API failed for MR ${ctx.prId}`);
+  }
 
-  if (!retryPoll(ctx, () => gitlabRebaseAttempt(ctx), true)) throw new ShipError(`GitLab rebase still in progress for MR ${ctx.prId} after ${ctx.retriesText} poll attempts`);
+  if (!retryPoll(ctx, () => gitlabRebaseAttempt(ctx), true)) {
+    throw new ShipError(`GitLab rebase still in progress for MR ${ctx.prId} after ${ctx.retriesText} poll attempts`);
+  }
 }
 
 /**
@@ -316,7 +368,9 @@ function remediateConflict(ctx: Ctx): void {
   let merged = false;
 
   try {
-    if (!run("git", ["fetch", "origin", ctx.base]).ok) throw new ShipError(`git fetch origin ${ctx.base} failed`);
+    if (!run("git", ["fetch", "origin", ctx.base]).ok) {
+      throw new ShipError(`git fetch origin ${ctx.base} failed`);
+    }
 
     if (!run("git", ["merge", "--no-edit", "--no-stat", "-X", "ours", `origin/${ctx.base}`]).ok) {
       if (run("git", ["ls-files", "--unmerged"]).out !== "") {
@@ -332,14 +386,20 @@ function remediateConflict(ctx: Ctx): void {
 
     merged = true;
 
-    if (!run("git", ["push", "origin", ctx.branch]).ok) throw new ShipError(`git push origin ${ctx.branch} rejected (remote moved); not force-pushing`);
+    if (!run("git", ["push", "origin", ctx.branch]).ok) {
+      throw new ShipError(`git push origin ${ctx.branch} rejected (remote moved); not force-pushing`);
+    }
   } catch (error) {
-    if (error instanceof DeadlineError) leaveCleanTree(error, ctx, merged);
+    if (error instanceof DeadlineError) {
+      leaveCleanTree(error, ctx, merged);
+    }
 
     throw error;
   }
 
-  if (classify(ctx) === "conflict") throw new ShipError("merge-state still conflicting after -X ours resolution and push");
+  if (classify(ctx) === "conflict") {
+    throw new ShipError("merge-state still conflicting after -X ours resolution and push");
+  }
 }
 
 /**

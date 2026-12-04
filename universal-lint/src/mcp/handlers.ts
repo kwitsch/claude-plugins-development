@@ -8,8 +8,8 @@ import { randomUUID } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { CANCELLED, capSet, editedHandler, fileChangedHandler, HOOK_TIMEOUT_MS, isHeadless, markBlocked, MAX_CONTEXT_CHARS, ownerOf, runInCall, settleWaitMs, stopAlreadyBlocked, sweepHandler, truncate } from '../hooks/lint-core.js';
-import type { HookResult, PostToolUseHookInput } from '../hooks/lint-core.js';
+import { CANCELLED, capSet, editedHandler, fileChangedHandler, HOOK_TIMEOUT_MS, isHeadless, markBlocked, MAX_CONTEXT_CHARS, ownerOf, runInCall, settleWaitMs, stopAlreadyBlocked, sweepHandler, truncate } from "../hooks/lint-core.js";
+import type { HookResult, PostToolUseHookInput } from "../hooks/lint-core.js";
 
 /** Longest hold of a keyed `next_report` (the mod's wake poll), in ms; a larger or missing `wait_ms` is clamped to it. */
 export const WAKE_WAIT_MS = 25_000;
@@ -46,7 +46,9 @@ export function createHandlers() {
 
   capSet(roots, process.cwd(), true);
 
-  if (process.env.CLAUDE_PROJECT_DIR) capSet(roots, process.env.CLAUDE_PROJECT_DIR, true);
+  if (process.env.CLAUDE_PROJECT_DIR) {
+    capSet(roots, process.env.CLAUDE_PROJECT_DIR, true);
+  }
 
   /**
    * The main conversation's owner of a session.
@@ -71,7 +73,11 @@ export function createHandlers() {
   function normalise(raw: ToolArgs): ToolArgs {
     const a: ToolArgs = { ...raw };
 
-    for (const k of EMPTY_AS_ABSENT) if (a[k] === "") Reflect.deleteProperty(a, k);
+    for (const k of EMPTY_AS_ABSENT) {
+      if (a[k] === "") {
+        Reflect.deleteProperty(a, k);
+      }
+    }
 
     a.stop_hook_active = raw.stop_hook_active === true || raw.stop_hook_active === "true";
 
@@ -85,7 +91,9 @@ export function createHandlers() {
    * @returns `"ok"` for the session's key, `"reject"` for a missing session or a missing or wrong key, the key issue `{ key, headless }` for a session's first call.
    */
   function gate(a: ToolArgs): "ok" | "reject" | { key: string; headless: boolean } {
-    if (typeof a.session_id !== "string" || a.session_id === "") return "reject";
+    if (typeof a.session_id !== "string" || a.session_id === "") {
+      return "reject";
+    }
 
     const known = keys.get(a.session_id);
 
@@ -108,15 +116,23 @@ export function createHandlers() {
    */
   function acceptCwd(cwd: unknown): boolean {
     try {
-      if (typeof cwd !== "string") return false;
+      if (typeof cwd !== "string") {
+        return false;
+      }
 
-      if (roots.has(cwd)) return true;
+      if (roots.has(cwd)) {
+        return true;
+      }
 
-      if (!path.isAbsolute(cwd)) return false;
+      if (!path.isAbsolute(cwd)) {
+        return false;
+      }
 
       const real = realpathSync(cwd);
 
-      if (!statSync(real).isDirectory() || path.parse(real).root === real) return false;
+      if (!statSync(real).isDirectory() || path.parse(real).root === real) {
+        return false;
+      }
 
       capSet(roots, cwd, true);
 
@@ -134,7 +150,9 @@ export function createHandlers() {
   function learn(a: ToolArgs): void {
     acceptCwd(a.cwd);
 
-    if (typeof a.session_id === "string" && a.session_id && typeof a.scratchpad_dir === "string") capSet(scratchpads, a.session_id, a.scratchpad_dir);
+    if (typeof a.session_id === "string" && a.session_id && typeof a.scratchpad_dir === "string") {
+      capSet(scratchpads, a.session_id, a.scratchpad_dir);
+    }
   }
 
   /**
@@ -144,7 +162,9 @@ export function createHandlers() {
    * @param text - The report; nothing happens when it is empty.
    */
   function deliver(owner: string, text: string | undefined): void {
-    if (!text) return;
+    if (!text) {
+      return;
+    }
 
     capSet(outbox, seq++, { owner, text });
 
@@ -173,9 +193,13 @@ export function createHandlers() {
     let length = 0;
 
     for (const [n, o] of outbox) {
-      if (o.owner !== owner) continue;
+      if (o.owner !== owner) {
+        continue;
+      }
 
-      if (texts.length > 0 && length + o.text.length > MAX_CONTEXT_CHARS) break;
+      if (texts.length > 0 && length + o.text.length > MAX_CONTEXT_CHARS) {
+        break;
+      }
 
       texts.push(o.text);
 
@@ -200,8 +224,11 @@ export function createHandlers() {
     const onAbort = (): void => c.abort(CANCELLED);
     const timer = setTimeout(() => c.abort("deadline"), HOOK_TIMEOUT_MS);
 
-    if (signal) signal.addEventListener("abort", onAbort, { once: true });
-    else jobs.add(c);
+    if (signal) {
+      signal.addEventListener("abort", onAbort, { once: true });
+    } else {
+      jobs.add(c);
+    }
 
     return runInCall(c.signal, fn).then((r) => r.hookSpecificOutput?.additionalContext).finally(() => {
       clearTimeout(timer);
@@ -220,8 +247,11 @@ export function createHandlers() {
    * @param signal - The tool call's abort signal (used only for the awaited run).
    */
   async function lintInto(owner: string, fn: () => Promise<HookResult>, signal: AbortSignal): Promise<void> {
-    if (inline()) deliver(owner, await run(fn, signal));
-    else void run(fn).then((t) => deliver(owner, t), () => {});
+    if (inline()) {
+      deliver(owner, await run(fn, signal));
+    } else {
+      void run(fn).then((t) => deliver(owner, t), () => {});
+    }
   }
 
   /**
@@ -237,18 +267,27 @@ export function createHandlers() {
       const a = normalise(raw);
       const g = gate(a);
 
-      if (g === "reject") return {};
+      if (g === "reject") {
+        return {};
+      }
 
-      if (g !== "ok") return g;
+      if (g !== "ok") {
+        return g;
+      }
 
-      if (!acceptCwd(a.cwd)) return {};
+      if (!acceptCwd(a.cwd)) {
+        return {};
+      }
 
       Reflect.deleteProperty(a, "key");
 
       const sp = scratchpads.get(String(a.session_id));
 
-      if (sp === undefined) Reflect.deleteProperty(a, "scratchpad_dir");
-      else a.scratchpad_dir = sp;
+      if (sp === undefined) {
+        Reflect.deleteProperty(a, "scratchpad_dir");
+      } else {
+        a.scratchpad_dir = sp;
+      }
 
       const owner = ownerOf(a);
 
@@ -276,19 +315,29 @@ export function createHandlers() {
       const a = normalise(raw);
       const g = gate(a);
 
-      if (g === "reject") return { state: "busy" };
+      if (g === "reject") {
+        return { state: "busy" };
+      }
 
-      if (g !== "ok") return g;
+      if (g !== "ok") {
+        return g;
+      }
 
       const owner = mainOwner(a.session_id);
 
-      if (pending(owner)) return { state: "ready" };
+      if (pending(owner)) {
+        return { state: "ready" };
+      }
 
       const wait = Math.min(Math.max(typeof a.wait_ms === "number" && Number.isFinite(a.wait_ms) ? a.wait_ms : WAKE_WAIT_MS, 0), WAKE_WAIT_MS);
 
-      if (wait === 0) return { state: "timeout" };
+      if (wait === 0) {
+        return { state: "timeout" };
+      }
 
-      if (isHeadless()) return { state: "busy" };
+      if (isHeadless()) {
+        return { state: "busy" };
+      }
 
       waiters.get(owner)?.({ state: "busy" });
 
@@ -303,7 +352,9 @@ export function createHandlers() {
 
           signal.removeEventListener("abort", onAbort);
 
-          if (waiters.get(owner) === done) waiters.delete(owner);
+          if (waiters.get(owner) === done) {
+            waiters.delete(owner);
+          }
 
           resolve(r);
         };
@@ -336,15 +387,21 @@ export function createHandlers() {
 
       const owner = ownerOf(a);
 
-      if (stopAlreadyBlocked(a)) return {};
+      if (stopAlreadyBlocked(a)) {
+        return {};
+      }
 
       const swept = await run(() => sweepHandler(a), signal);
 
-      if (signal.aborted) return {}; // cancelled: nothing is drained or blocked, the records stay for the next stop
+      if (signal.aborted) {
+        return {};
+      } // cancelled: nothing is drained or blocked, the records stay for the next stop
 
       const reason = [drain(owner), swept].filter(Boolean).join("\n\n");
 
-      if (!reason) return {};
+      if (!reason) {
+        return {};
+      }
 
       markBlocked(owner);
 
@@ -402,9 +459,13 @@ export function createHandlers() {
 
   /** stdin closed: abort every detached run and release every waiter (over a copy: each waiter deletes itself). */
   function closeAll(): void {
-    for (const c of jobs) c.abort(CANCELLED);
+    for (const c of jobs) {
+      c.abort(CANCELLED);
+    }
 
-    for (const w of [...waiters.values()]) w({ state: "busy" });
+    for (const w of [...waiters.values()]) {
+      w({ state: "busy" });
+    }
   }
 
   return { file_edited, next_report, stop, file_changed, prompt_submitted, closeAll };

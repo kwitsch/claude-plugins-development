@@ -87,15 +87,21 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
  * @returns True when the answer can be used without further checks.
  */
 export function isAnswer(a: unknown, type: Question["type"]): a is Answer {
-  if (typeof a !== "object" || a === null || (a as { type?: unknown }).type !== type) return false;
+  if (typeof a !== "object" || a === null || (a as { type?: unknown }).type !== type) {
+    return false;
+  }
 
   const r = a as Record<string, unknown>;
 
-  if (type === "noul") return finite(r["noul"]);
+  if (type === "noul") {
+    return finite(r["noul"]);
+  }
 
   const p = r["probabilities"];
 
-  if (!finite(r["confidence"]) || typeof p !== "object" || p === null || !Object.values(p).every(finite)) return false;
+  if (!finite(r["confidence"]) || typeof p !== "object" || p === null || !Object.values(p).every(finite)) {
+    return false;
+  }
 
   return type === "choice" ? typeof r["choice"] === "string" : finite(r["score"]);
 }

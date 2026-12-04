@@ -126,13 +126,19 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
   on("tool.call", (_$, e, next) => {
     const tool = String(e.tool);
 
-    if (!tool.startsWith("mcp__")) return { result: "tool output" };
+    if (!tool.startsWith("mcp__")) {
+      return { result: "tool output" };
+    }
 
     calls.push({ ...e, tool });
 
-    if (tool.endsWith("__gm_status") && w.unregistered) return { deny: "Project is not registered" };
+    if (tool.endsWith("__gm_status") && w.unregistered) {
+      return { deny: "Project is not registered" };
+    }
 
-    if (tool.endsWith("__gm_status") && w.emptyStatus) return { result: [], text: "" };
+    if (tool.endsWith("__gm_status") && w.emptyStatus) {
+      return { result: [], text: "" };
+    }
 
     const text = mcpText(tool, w);
 

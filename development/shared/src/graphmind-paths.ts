@@ -16,7 +16,9 @@
 export function binaryDirs(pathVar: string | undefined, home: string | undefined, delimiter = ":"): string[] {
   const dirs = (pathVar ?? "").split(delimiter).filter((d) => d.startsWith("/"));
 
-  if (home) dirs.push(`${home}/.graphmind/bin`, `${home}/.local/bin`);
+  if (home) {
+    dirs.push(`${home}/.graphmind/bin`, `${home}/.local/bin`);
+  }
 
   dirs.push("/usr/local/bin");
 

@@ -26,7 +26,9 @@ if (existsSync(manifest)) {
     process.exit(1);
   }
 
-  for (const a of listed as string[]) assets.add(a);
+  for (const a of listed as string[]) {
+    assets.add(a);
+  }
 }
 
 // readdirSync follows a symlinked root: the build would delete .mjs files in its target
@@ -52,7 +54,9 @@ const stray = (existsSync(root) ? list(root) : [])
 if (stray.length) {
   console.error(`${root} holds files the shipped plugin may not contain (sources and tests belong in src/ and tests/):`);
 
-  for (const f of stray) console.error(`  ${f}`);
+  for (const f of stray) {
+    console.error(`  ${f}`);
+  }
 
   process.exit(1);
 }

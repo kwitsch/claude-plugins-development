@@ -97,13 +97,21 @@ export function shouldNudge(call: SearchCall): boolean {
   const check = `${command} ${str(call.description)}`;
   let search = false;
 
-  if (call.tool === "Grep" || call.tool === "Glob") search = true;
-  else if (call.tool === "Bash") search = !GRAPHMIND_CMD.test(command) && SEARCH_CMD.test(command);
-  else if (call.tool === "Agent") search = call.subagent_type === "Explore" || /search|find|explore|locate|where is|which file/i.test(str(call.prompt));
+  if (call.tool === "Grep" || call.tool === "Glob") {
+    search = true;
+  } else if (call.tool === "Bash") {
+    search = !GRAPHMIND_CMD.test(command) && SEARCH_CMD.test(command);
+  } else if (call.tool === "Agent") {
+    search = call.subagent_type === "Explore" || /search|find|explore|locate|where is|which file/i.test(str(call.prompt));
+  }
 
-  if (!search) return false;
+  if (!search) {
+    return false;
+  }
 
-  if (/all (usages|occurrences|references|instances)|find all|list all|exhaustive/i.test(check)) return false;
+  if (/all (usages|occurrences|references|instances)|find all|list all|exhaustive/i.test(check)) {
+    return false;
+  }
 
   return !/\s-[a-zA-Z]*c|\|\s*wc\s|\|\s*sort\s|\|\s*uniq\s/.test(check);
 }
@@ -161,7 +169,9 @@ export function fit(head: string, blocks: Block[], max: number = MAX_CHARS): Fit
   for (const b of blocks) {
     const body = b.lines.join("\n").trimEnd();
 
-    if (!body) continue;
+    if (!body) {
+      continue;
+    }
 
     const block = b.title ? `${b.title}\n${body}\n\n` : `${body}\n\n`;
     const room = max - text.length;
@@ -169,7 +179,9 @@ export function fit(head: string, blocks: Block[], max: number = MAX_CHARS): Fit
     if (block.length <= room) {
       text += block;
 
-      for (const l of b.lines) whole.add(l);
+      for (const l of b.lines) {
+        whole.add(l);
+      }
     } else if (room > 300) {
       // drop a high surrogate the cut split from its pair (emoji): a lone one breaks the JSON the API gets
       const kept = block.slice(0, room - 60).replace(/[\uD800-\uDBFF]$/, "");
@@ -179,7 +191,9 @@ export function fit(head: string, blocks: Block[], max: number = MAX_CHARS): Fit
       for (const l of b.lines) {
         end += l.length;
 
-        if (end <= kept.length) whole.add(l);
+        if (end <= kept.length) {
+          whole.add(l);
+        }
 
         end += 1;
       }

@@ -19,7 +19,9 @@ const envBackup: Record<string, string | undefined> = {};
  * @param v - Value.
  */
 function setEnv(k: string, v: string): void {
-  if (!(k in envBackup)) envBackup[k] = process.env[k];
+  if (!(k in envBackup)) {
+    envBackup[k] = process.env[k];
+  }
 
   process.env[k] = v;
 }
@@ -30,15 +32,20 @@ afterEach(() => {
   vi.resetModules();
 
   for (const [k, v] of Object.entries(envBackup)) {
-    if (v === undefined) Reflect.deleteProperty(process.env, k);
-    else process.env[k] = v;
+    if (v === undefined) {
+      Reflect.deleteProperty(process.env, k);
+    } else {
+      process.env[k] = v;
+    }
 
     Reflect.deleteProperty(envBackup, k);
   }
 
   setDeadline(Infinity);
 
-  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of made.splice(0)) {
+    rmSync(d, { recursive: true, force: true });
+  }
 });
 
 describe("run()", () => {

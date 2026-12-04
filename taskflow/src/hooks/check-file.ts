@@ -46,11 +46,15 @@ const ABSOLUTE = /^\/|^[A-Za-z]:[\\/]/;
 export function parseCheckInput(input: Record<string, unknown>): { path: string; lenses: boolean } | { error: string } {
   const path = input["path"];
 
-  if (typeof path !== "string" || !ABSOLUTE.test(path)) return { error: "path must be an absolute path" };
+  if (typeof path !== "string" || !ABSOLUTE.test(path)) {
+    return { error: "path must be an absolute path" };
+  }
 
   const lenses = input["lenses"];
 
-  if (lenses !== undefined && typeof lenses !== "boolean") return { error: "lenses must be a boolean" };
+  if (lenses !== undefined && typeof lenses !== "boolean") {
+    return { error: "lenses must be a boolean" };
+  }
 
   return { path, lenses: lenses === true };
 }
@@ -77,8 +81,11 @@ export function lensLines(text: string): { lensHeaders: string[]; lensFooters: s
   for (const raw of text.split("\n")) {
     const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
 
-    if (line.startsWith(HEADER)) lensHeaders.push(cut(line.slice(HEADER.length)));
-    else if (line.startsWith(FOOTER) && line.endsWith("_") && line.length > FOOTER.length) lensFooters.push(cut(line.slice(FOOTER.length, -1)));
+    if (line.startsWith(HEADER)) {
+      lensHeaders.push(cut(line.slice(HEADER.length)));
+    } else if (line.startsWith(FOOTER) && line.endsWith("_") && line.length > FOOTER.length) {
+      lensFooters.push(cut(line.slice(FOOTER.length, -1)));
+    }
   }
 
   return { lensHeaders: lensHeaders.slice(0, MAX_LENSES), lensFooters: lensFooters.slice(0, MAX_LENSES) };

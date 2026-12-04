@@ -427,7 +427,9 @@ test("haikuCompact off leaves the summary to Claude Code", { options: { haikuCom
 async function respond($: Parameters<Parameters<typeof test>[2]>[0]) {
   const stream = $.turn.step({ turnId: "t1", index: 0, model: "claude-opus-5-5", effort: "high", messageCount: 1 });
 
-  while (!(await stream.next()).done);
+  while (!(await stream.next()).done) {
+    // drain the stream
+  }
 
   await $.turn.complete({ turnId: "t1", reason: "answer", answer: "ok", durationMs: 1, isAborted: false });
 }
@@ -474,7 +476,9 @@ function chatSetup(testOn: Parameters<typeof mock.clock>[0], percent: number, ru
   });
 
   on("command.run", (_$, e, next) => {
-    if (e.command !== "compact") return next(e);
+    if (e.command !== "compact") {
+      return next(e);
+    }
 
     state.compacts++;
 
@@ -664,7 +668,9 @@ for (
 
     expect(state.held.length).toBe(reads);
 
-    for (const release of state.held.splice(0)) release();
+    for (const release of state.held.splice(0)) {
+      release();
+    }
 
     await clock.settle();
 
@@ -706,7 +712,9 @@ test("a subagent's response leaves the main loop's cache countdown alone", async
 
   const stream = $.turn.step({ turnId: "s1", index: 0, model: "claude-opus-5-5", effort: "high", messageCount: 1, agentId: "a1" });
 
-  while (!(await stream.next()).done);
+  while (!(await stream.next()).done) {
+    // drain the stream
+  }
 
   await clock.advance(15_000);
 
@@ -993,7 +1001,9 @@ test("a failing clock read never fails the model step", async ($, on) => {
 
   let r = await stream.next();
 
-  while (!r.done) r = await stream.next();
+  while (!r.done) {
+    r = await stream.next();
+  }
 
   expect(r.value).toMatchObject({ answer: "ok" });
 });

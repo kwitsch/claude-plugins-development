@@ -30,7 +30,9 @@ test("callCancelled: true only for a client cancel, not for the call's own deadl
 test("capSet: past STATE_CAP the oldest entry is dropped, the newest kept; exactly STATE_CAP entries are all kept", () => {
   const m = new Map<number, number>();
 
-  for (let i = 0; i < STATE_CAP; i++) capSet(m, i, i);
+  for (let i = 0; i < STATE_CAP; i++) {
+    capSet(m, i, i);
+  }
 
   assert.equal(m.size, STATE_CAP);
 
@@ -48,7 +50,9 @@ test("capSet: past STATE_CAP the oldest entry is dropped, the newest kept; exact
 test("capSet: re-setting an existing key makes it the newest (it survives the next drop)", () => {
   const m = new Map<number, number>();
 
-  for (let i = 0; i < STATE_CAP; i++) capSet(m, i, i);
+  for (let i = 0; i < STATE_CAP; i++) {
+    capSet(m, i, i);
+  }
 
   capSet(m, 0, 9);
 

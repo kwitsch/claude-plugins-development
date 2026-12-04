@@ -3,8 +3,8 @@
 // logs a take but lets Claude act" is gone with the mode; its shadow compare test runs on the measure path instead.
 // Jev is the jev-api plugin's request tool: a fake `tool.call` answers `mcp__jev-api__request` question by question.
 import { expect, test } from "claude-code/testing";
-import { answered, autoLabel, BAND, below, BENEATH, beneathCheck, byId, claudeBeneath, CWD, decision, drain, easy, followUps, ids, inOrder, JEV_TOOLS, levelProps, mech, REQUEST_TOOL, scored, sessionStubs, setup, SID, SINGLE_TOOLS, START, stateOf, step, toolId, user } from './kit.js';
-import type { Asked, Msg, On, Runner } from './kit.js';
+import { answered, autoLabel, BAND, below, BENEATH, beneathCheck, byId, claudeBeneath, CWD, decision, drain, easy, followUps, ids, inOrder, JEV_TOOLS, levelProps, mech, REQUEST_TOOL, scored, sessionStubs, setup, SID, SINGLE_TOOLS, START, stateOf, step, toolId, user } from "./kit.js";
+import type { Asked, Msg, On, Runner } from "./kit.js";
 
 test("Jev takes a confident Read step without asking Claude", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   const seen: unknown[] = [];
@@ -108,7 +108,9 @@ test("A turn-start decision sends its questions in one jev-api request call", as
     ["single_action", "noul"],
   ]);
 
-  for (let i = 0; i < sent.length; i++) expect(stateOf(sent, i).request).toBe("what does src/app.ts export?");
+  for (let i = 0; i < sent.length; i++) {
+    expect(stateOf(sent, i).request).toBe("what does src/app.ts export?");
+  }
 
   expect(sent[0].instructions.startsWith("An AI coding assistant is working on the user request in `request`")).toBe(true);
   expect(Object.keys(sent[0].criteria as object)).toEqual(["claude", "read src/app.ts"]);
@@ -243,7 +245,9 @@ test("Jev calls that do not answer within 4000 ms time out and Claude takes the 
   const run = drain($.turn.step(step));
 
   // The module loads by dynamic import (file I/O), which one settle does not wait for: flush until both questions are out.
-  while (sent.length < 2) await clock.advance(0);
+  while (sent.length < 2) {
+    await clock.advance(0);
+  }
 
   await clock.advance(3999);
 
@@ -265,7 +269,9 @@ test("After a timeout Jev is not asked again for 30 s, then once more", async ($
 
   let run = drain($.turn.step(step));
 
-  while (calls() < 1) await clock.advance(0);
+  while (calls() < 1) {
+    await clock.advance(0);
+  }
 
   await clock.advance(4000);
 
@@ -283,7 +289,9 @@ test("After a timeout Jev is not asked again for 30 s, then once more", async ($
 
   run = drain($.turn.step(step));
 
-  while (calls() < 2) await clock.advance(0);
+  while (calls() < 2) {
+    await clock.advance(0);
+  }
 
   await clock.advance(4000);
 
@@ -311,7 +319,9 @@ test("A second timeout doubles the pause to 60 s and a success resets it", async
   const timeoutAt = async (n: number) => {
     const p = probe($);
 
-    while (calls() < n) await clock.advance(0);
+    while (calls() < n) {
+      await clock.advance(0);
+    }
 
     await clock.advance(4000);
 
@@ -325,11 +335,15 @@ test("A second timeout doubles the pause to 60 s and a success resets it", async
 
     const p = probe($);
 
-    for (let i = 0; i < 20; i++) await clock.advance(0);
+    for (let i = 0; i < 20; i++) {
+      await clock.advance(0);
+    }
 
     const sent = calls() > before;
 
-    if (sent && hang) await clock.advance(4000);
+    if (sent && hang) {
+      await clock.advance(4000);
+    }
 
     await p;
 
@@ -364,7 +378,9 @@ test("Further timeouts double the pause up to 10 min and no further", async ($, 
     const p = probe($);
 
     // The first call waits out the module's dynamic import (file I/O), which no settle count bounds.
-    for (let i = 0; n === 1 ? calls() < n : i < 1000 && calls() < n; i++) await clock.advance(0);
+    for (let i = 0; n === 1 ? calls() < n : i < 1000 && calls() < n; i++) {
+      await clock.advance(0);
+    }
 
     expect(calls()).toBe(n);
 
@@ -408,7 +424,9 @@ test("Parallel calls that time out in one outage lengthen the pause once", async
 
   const estimates = [probe($), probe($)];
 
-  while (calls() < 2) await clock.advance(0);
+  while (calls() < 2) {
+    await clock.advance(0);
+  }
 
   await clock.advance(4000);
 
@@ -419,7 +437,9 @@ test("Parallel calls that time out in one outage lengthen the pause once", async
 
   const again = probe($);
 
-  while (calls() < 3) await clock.advance(0);
+  while (calls() < 3) {
+    await clock.advance(0);
+  }
 
   await clock.advance(4000);
 
@@ -441,7 +461,9 @@ test("A clock that reads earlier than the last timeout ends the pause (a new ses
 
   const p = probe($);
 
-  while (calls() < 1) await clock.advance(0);
+  while (calls() < 1) {
+    await clock.advance(0);
+  }
 
   await clock.advance(4000);
 
@@ -496,7 +518,9 @@ test("without any Jev variable (Haiku answers in jev-api) the budget is 15000 ms
 
   const run = drain($.turn.step(step));
 
-  while (sent.length < 2) await clock.advance(0);
+  while (sent.length < 2) {
+    await clock.advance(0);
+  }
 
   await clock.advance(14_999);
 
@@ -683,7 +707,9 @@ test("An MCP server that connects after session.start is offered at the first st
     messages: [user("what is the weather like today")],
     tools: [...JEV_TOOLS],
     jev: (q: Asked) => {
-      if (q.id === "next_action") offered.push(...Object.keys(q.criteria as object));
+      if (q.id === "next_action") {
+        offered.push(...Object.keys(q.criteria as object));
+      }
 
       return undefined;
     },
@@ -714,7 +740,9 @@ test("The jev-api tools are never offered to Jev as tools to load", { options: {
     messages: [user("ask jev a noul question about the score of this choice")],
     tools: [...JEV_TOOLS, { name: "mcp__weather__ask", description: "Ask a question about the weather", mcp: true }],
     jev: (q) => {
-      if (q.id === "next_action") offered.push(...Object.keys(q.criteria as object));
+      if (q.id === "next_action") {
+        offered.push(...Object.keys(q.criteria as object));
+      }
 
       return undefined;
     },
@@ -988,7 +1016,9 @@ test("Built-in commands are never offered as skills, and a skill that fails is b
   const { over } = setup(on, {
     messages: [user("summarize the recent changes")],
     jev: (q) => {
-      if (q.id !== "next_action") return undefined;
+      if (q.id !== "next_action") {
+        return undefined;
+      }
 
       offered.push(Object.keys(q.criteria as object));
 
@@ -1028,7 +1058,9 @@ test("A skill listed only after turn 1 is offered at turn 2's step 0 (the skill 
   setup(on, {
     messages: [user("summarize the recent changes")],
     jev: (q) => {
-      if (q.id === "next_action") offered.push(Object.keys(q.criteria as object));
+      if (q.id === "next_action") {
+        offered.push(Object.keys(q.criteria as object));
+      }
 
       return undefined;
     },
@@ -1064,7 +1096,9 @@ test("A prompt that says \"skill\" offers at most 8 related skills at step 0", a
   setup(on, {
     messages: [user("update the release notes skill")],
     jev: (q) => {
-      if (q.id === "next_action") offered.push(Object.keys(q.criteria as object));
+      if (q.id === "next_action") {
+        offered.push(Object.keys(q.criteria as object));
+      }
 
       return undefined;
     },
@@ -1094,7 +1128,9 @@ for (
     const { over } = setup(on, {
       messages: [user("summarize the recent changes")],
       jev: (q) => {
-        if (q.id !== "next_action") return undefined;
+        if (q.id !== "next_action") {
+          return undefined;
+        }
 
         offered.push(Object.keys(q.criteria as object));
 
@@ -1116,8 +1152,11 @@ for (
 
     await drain($.turn.step({ ...step, turnId: "t2" }));
 
-    if (blocked) expect((offered[1] ?? []).includes("skill changelog")).toBe(false);
-    else expect(offered[1]).toContain("skill changelog");
+    if (blocked) {
+      expect((offered[1] ?? []).includes("skill changelog")).toBe(false);
+    } else {
+      expect(offered[1]).toContain("skill changelog");
+    }
   });
 }
 
@@ -1958,7 +1997,9 @@ test("stepEffort: a failed Jev request turns the scoring off for the rest of the
   const asked: string[][] = [];
 
   for (const k of [0, 1, 2, 3, 4]) {
-    if (k) messages.push(assistantSays(`step ${k}`));
+    if (k) {
+      messages.push(assistantSays(`step ${k}`));
+    }
 
     const before = sent.length;
 
@@ -2070,7 +2111,9 @@ test("stepEffort: a step score that is no number fails the request like an outag
   claudeBeneath(on, seen);
 
   for (const k of [0, 1, 2]) {
-    if (k) messages.push(assistantSays(`step ${k}`));
+    if (k) {
+      messages.push(assistantSays(`step ${k}`));
+    }
 
     await drain($.turn.step(stepAt(k, "claude-opus-5-5", "medium")));
   }
@@ -2276,7 +2319,9 @@ test("stepEffort draws a main-loop step's effort blue and leaves the band alone 
 
   expect(await levelProps(ui, "high")).toEqual({ bold: true });
 
-  for (const level of ["medium", "xhigh"]) expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+  for (const level of ["medium", "xhigh"]) {
+    expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+  }
 
   await ui.unmount();
 });
@@ -2573,7 +2618,9 @@ test("The band shows the session effort bold and Jev's choice blue", async ($, o
   const ui = await $.ui.mount(BAND);
 
   // Before the first turn every level is dim and only the button is live.
-  for (const level of ["low", "medium", "high", "xhigh"]) expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+  for (const level of ["low", "medium", "high", "xhigh"]) {
+    expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+  }
 
   // `max` lies above the default maxEffort (xhigh): not drawn.
   expect(await levelProps(ui, "max")).toBeUndefined();
@@ -2588,14 +2635,18 @@ test("The band shows the session effort bold and Jev's choice blue", async ($, o
 
   expect(await levelProps(ui, "low")).toEqual({ color: "blue" });
 
-  for (const level of ["medium", "xhigh"]) expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+  for (const level of ["medium", "xhigh"]) {
+    expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+  }
 
   // /clear (session.end) drops the previous chat's efforts from the band.
   await $.session.end({ reason: "clear", sessionId: SID, resume: { id: SID } });
 
   await clock.settle();
 
-  for (const level of ["low", "medium", "high", "xhigh"]) expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+  for (const level of ["low", "medium", "high", "xhigh"]) {
+    expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+  }
 
   await ui.unmount();
 });
@@ -2654,7 +2705,9 @@ for (const model of ["claude-opus-5-5", "claude-haiku-5-5"]) {
 
     expect(await levelProps(ui, "high")).toEqual({ bold: true });
 
-    for (const level of ["medium", "xhigh"]) expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+    for (const level of ["medium", "xhigh"]) {
+      expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+    }
 
     await ui.unmount();
   });
@@ -2705,9 +2758,13 @@ test("The band shows only the configured range plus a session effort outside it"
 
   const ui = await $.ui.mount(BAND);
 
-  for (const level of ["low", "xhigh", "max"]) expect(await levelProps(ui, level)).toBeUndefined();
+  for (const level of ["low", "xhigh", "max"]) {
+    expect(await levelProps(ui, level)).toBeUndefined();
+  }
 
-  for (const level of ["medium", "high"]) expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+  for (const level of ["medium", "high"]) {
+    expect(await levelProps(ui, level)).toEqual({ dimColor: true });
+  }
 
   await drain($.turn.step(turnStep("t1", "claude-opus-5-5", "max")));
 
@@ -2798,7 +2855,9 @@ test("Auto pressed off while step 0 waits for Jev keeps the session effort", asy
 
   const run = drain($.turn.step(turnStep("t1", "claude-opus-5-5", "high")));
 
-  for (let i = 0; i < 50 && sent.length === 0; i++) await clock.settle();
+  for (let i = 0; i < 50 && sent.length === 0; i++) {
+    await clock.settle();
+  }
 
   expect(ids(sent)).toEqual(["effort", "mechanical"]);
 
@@ -2827,7 +2886,9 @@ test("Auto pressed off while a held Haiku turn waits for Jev drops the held effo
   const gate = new Promise<void>((r) => (release = r));
 
   const jev = (async (q: Asked) => {
-    if (waiting) await gate;
+    if (waiting) {
+      await gate;
+    }
 
     return q.id === "effort" ? scored(1.6) : undefined;
   }) as never;
@@ -2850,7 +2911,9 @@ test("Auto pressed off while a held Haiku turn waits for Jev drops the held effo
   const before = sent.length;
   const run = drain($.turn.step(turnStep("t2", "claude-haiku-5-5", "high")));
 
-  for (let i = 0; i < 50 && sent.length === before; i++) await clock.settle();
+  for (let i = 0; i < 50 && sent.length === before; i++) {
+    await clock.settle();
+  }
 
   await ui.press({ key: "auto" });
 
@@ -3142,7 +3205,9 @@ function compactStubs(on: On, percent: number, pending = false) {
   on("session.usage", () => ({ value: { context: { tokens: 1, window: 100, percent: state.percent } } }));
 
   on("command.run", (_$, e, next) => {
-    if (e.command !== "compact") return next(e);
+    if (e.command !== "compact") {
+      return next(e);
+    }
 
     state.compacts++;
 
@@ -3307,9 +3372,15 @@ test("A turn reads the project, env and lists once, the cwd once at step 0 and t
   expect(perHook[0]["session.messages"]).toBe(1);
 
   // Later steps ask Jev nothing by default: they probe no project file and read no cwd.
-  for (const k of [1, 2]) for (const ev of ["fs.exists", "fs.read"]) expect(perHook[k][ev] ?? 0).toBe(0);
+  for (const k of [1, 2]) {
+    for (const ev of ["fs.exists", "fs.read"]) {
+      expect(perHook[k][ev] ?? 0).toBe(0);
+    }
+  }
 
-  for (const k of [1, 2]) expect(perHook[k]["session.cwd"] ?? 0).toBe(0);
+  for (const k of [1, 2]) {
+    expect(perHook[k]["session.cwd"] ?? 0).toBe(0);
+  }
 
   // Once per turn: the three env values, the command list, the skill blocklist, the tool listing; the cwd once, at step 0.
   expect(ops["env.get"]).toBe(3);
@@ -3366,7 +3437,9 @@ test("A refused /compact lets a later high fill compact again", async ($, on) =>
   on("session.usage", () => ({ value: { context: { tokens: 1, window: 100, percent: 96 } } }));
 
   on("command.run", (_$, e, next) => {
-    if (e.command !== "compact") return next(e);
+    if (e.command !== "compact") {
+      return next(e);
+    }
 
     compacts++;
 

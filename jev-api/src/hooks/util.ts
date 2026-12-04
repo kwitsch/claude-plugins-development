@@ -98,7 +98,9 @@ export function isType(v: unknown): v is QuestionType {
  * @returns Its message, or the value as text.
  */
 export function message(err: unknown): string {
-  if (err instanceof Error) return err.message;
+  if (err instanceof Error) {
+    return err.message;
+  }
 
   try {
     return String(err);
@@ -151,8 +153,9 @@ export async function untilAbort(p: Promise<unknown>, signal: AbortSignal): Prom
     await Promise.race([
       p,
       new Promise<void>((resolve) => {
-        if (signal.aborted) resolve();
-        else {
+        if (signal.aborted) {
+          resolve();
+        } else {
           onAbort = resolve;
 
           signal.addEventListener("abort", onAbort, { once: true });
@@ -160,6 +163,8 @@ export async function untilAbort(p: Promise<unknown>, signal: AbortSignal): Prom
       }),
     ]);
   } finally {
-    if (onAbort) signal.removeEventListener("abort", onAbort);
+    if (onAbort) {
+      signal.removeEventListener("abort", onAbort);
+    }
   }
 }

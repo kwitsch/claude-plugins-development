@@ -65,7 +65,9 @@ async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) 
 
           mcpCalls.push(c);
 
-          if (opts.onCall) return Promise.resolve(opts.onCall(c));
+          if (opts.onCall) {
+            return Promise.resolve(opts.onCall(c));
+          }
 
           return Promise.resolve(tool === "cancel" ? { isError: false, content: [{ type: "text", text: "{\"cancelled\":true}" }], structuredContent: { cancelled: true } } : okOutcome);
         },
@@ -87,7 +89,9 @@ async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) 
 
   /** Waits until n calls of a tool were made. */
   const until = async (tool: string, n: number) => {
-    for (let i = 0; i < 200 && mcpCalls.filter((c) => c.tool === tool).length < n; i++) await new Promise((r) => setImmediate(r));
+    for (let i = 0; i < 200 && mcpCalls.filter((c) => c.tool === tool).length < n; i++) {
+      await new Promise((r) => setImmediate(r));
+    }
   };
 
   return { hooks, $, run, mcpCalls, fetched, logs, timers, clock, connects, fire, requests, cancels, completed, env, until };
@@ -128,7 +132,9 @@ describe("the request goes through the server", () => {
       if (expected === undefined) {
         expect(t.requests()).toHaveLength(0);
         expect(r.deny).toContain("timeout after 4000ms");
-      } else expect(t.requests()[0].args["timeoutMs"]).toBe(expected);
+      } else {
+        expect(t.requests()[0].args["timeoutMs"]).toBe(expected);
+      }
     }
   });
 
@@ -137,7 +143,9 @@ describe("the request goes through the server", () => {
 
     const pending = t.run("noul", { timeout: 1 });
 
-    for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+    for (let i = 0; i < 50; i++) {
+      await new Promise((r) => setImmediate(r));
+    }
 
     t.clock.now += 1000;
 
@@ -307,7 +315,9 @@ describe("timeout guard and abandonment", () => {
     const ctl = new AbortController();
     const pending = t.run("noul", {}, ctl.signal);
 
-    for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r));
+    for (let i = 0; i < 50; i++) {
+      await new Promise((r) => setImmediate(r));
+    }
 
     ctl.abort();
 
@@ -485,7 +495,9 @@ describe("fallback to $.http.fetch", () => {
 
     const t = await rig({
       connect: async () => {
-        if (!up) throw new TypeError("internal failure");
+        if (!up) {
+          throw new TypeError("internal failure");
+        }
 
         return { isConnected: true, server: SERVER };
       },
@@ -521,7 +533,9 @@ describe("fallback to $.http.fetch", () => {
 
     const pending = t.run();
 
-    for (let i = 0; i < 100 && !t.timers.some((x) => x.ms === 3000); i++) await new Promise((r) => setImmediate(r));
+    for (let i = 0; i < 100 && !t.timers.some((x) => x.ms === 3000); i++) {
+      await new Promise((r) => setImmediate(r));
+    }
 
     t.fire(3000);
 
@@ -536,7 +550,9 @@ describe("fallback to $.http.fetch", () => {
     const ac = new AbortController();
     const pending = t.run("noul", {}, ac.signal);
 
-    for (let i = 0; i < 100 && !t.timers.some((x) => x.ms === 3000); i++) await new Promise((r) => setImmediate(r));
+    for (let i = 0; i < 100 && !t.timers.some((x) => x.ms === 3000); i++) {
+      await new Promise((r) => setImmediate(r));
+    }
 
     ac.abort();
 
@@ -559,7 +575,9 @@ describe("fallback to $.http.fetch", () => {
       const ac = new AbortController();
       const pending = t.run("noul", {}, ac.signal);
 
-      for (let i = 0; i < 100 && !reached; i++) await new Promise((r) => setImmediate(r));
+      for (let i = 0; i < 100 && !reached; i++) {
+        await new Promise((r) => setImmediate(r));
+      }
 
       expect(reached).toBe(true);
 
@@ -742,7 +760,9 @@ describe("Haiku takes over after an HTTP error status", () => {
       const t = await rig({
         complete: () => HAIKU_OK,
         onCall: (c) => {
-          if (c.tool === "request") t.clock.now += 4000; // the request used 4 s
+          if (c.tool === "request") {
+            t.clock.now += 4000;
+          } // the request used 4 s
 
           return outcome({ kind: "http", status, reason: "boom" });
         },
@@ -785,7 +805,9 @@ describe("Haiku takes over after an HTTP error status", () => {
   it("a request that used the whole timeout leaves no time: the HTTP error is the answer and Haiku is not asked", async () => {
     const t = await rig({
       onCall: (c) => {
-        if (c.tool === "request") t.clock.now += 5000;
+        if (c.tool === "request") {
+          t.clock.now += 5000;
+        }
 
         return outcome({ kind: "http", status: 500, reason: "boom" });
       },
@@ -801,7 +823,9 @@ describe("Haiku takes over after an HTTP error status", () => {
       const t = await rig({
         complete: () => HAIKU_OK,
         onCall: (c) => {
-          if (c.tool === "request") t.clock.now += used;
+          if (c.tool === "request") {
+            t.clock.now += used;
+          }
 
           return outcome({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40_025, nctx: 32_768 } });
         },
@@ -811,7 +835,9 @@ describe("Haiku takes over after an HTTP error status", () => {
 
       expect(t.completed[0]?.["timeoutMs"]).toBe(expected);
 
-      if (expected === undefined) expect(r.deny).toMatch(/state too large/);
+      if (expected === undefined) {
+        expect(r.deny).toMatch(/state too large/);
+      }
     }
   });
 
@@ -819,7 +845,9 @@ describe("Haiku takes over after an HTTP error status", () => {
     for (const [used, expected] of [[3500, 500], [4000, undefined]] as const) {
       const t = await rig({
         onCall: (c) => {
-          if (c.tool === "request") t.clock.now += used;
+          if (c.tool === "request") {
+            t.clock.now += used;
+          }
 
           return outcome({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40_025, nctx: 32_768 } });
         },
@@ -833,7 +861,9 @@ describe("Haiku takes over after an HTTP error status", () => {
       expect(r.deny).toMatch(/state too large/);
 
       // sized to the 500 ms left (the 1000-token floor), not to the 4 s the call started with
-      if (expected !== undefined) expect(String(t.requests()[1].args["state"]).length).toBeLessThan(400); // the 4 s budget would keep about 900
+      if (expected !== undefined) {
+        expect(String(t.requests()[1].args["state"]).length).toBeLessThan(400);
+      } // the 4 s budget would keep about 900
     }
   });
 

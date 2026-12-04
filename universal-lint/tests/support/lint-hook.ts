@@ -48,12 +48,16 @@ export function makeEnv(): LintEnv {
   const data = path.join(base, "data");
   const cwd = path.join(base, "proj");
 
-  for (const d of [bin, home, cwd]) mkdirSync(d, { recursive: true });
+  for (const d of [bin, home, cwd]) {
+    mkdirSync(d, { recursive: true });
+  }
 
   for (const t of ["bash", "node", "git"]) {
     const src = spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).stdout.trim();
 
-    if (src) symlinkSync(src, path.join(bin, t));
+    if (src) {
+      symlinkSync(src, path.join(bin, t));
+    }
   }
 
   const record = path.join(base, "record");

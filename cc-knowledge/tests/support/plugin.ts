@@ -35,14 +35,18 @@ export const readRepo = (rel: string): string => readFileSync(join(ROOT, rel), "
 export function frontmatter(text: string): { data: Record<string, string>; raw: string; body: string } {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
 
-  if (!m) return { data: {}, raw: "", body: text };
+  if (!m) {
+    return { data: {}, raw: "", body: text };
+  }
 
   const data: Record<string, string> = {};
 
   for (const line of (m[1] ?? "").split(/\r?\n/)) {
     const kv = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
 
-    if (kv) data[kv[1]] = (kv[2] ?? "").trim();
+    if (kv) {
+      data[kv[1]] = (kv[2] ?? "").trim();
+    }
   }
 
   return { data, raw: m[1] ?? "", body: m[2] ?? "" };
@@ -52,7 +56,9 @@ export function frontmatter(text: string): { data: Record<string, string>; raw: 
 const made: string[] = [];
 
 afterEach(() => {
-  for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of made.splice(0)) {
+    rmSync(d, { recursive: true, force: true });
+  }
 });
 
 /**
@@ -81,7 +87,9 @@ export function put(path: string, content: string, mode?: number): void {
 
   writeFileSync(path, content);
 
-  if (mode !== undefined) chmodSync(path, mode);
+  if (mode !== undefined) {
+    chmodSync(path, mode);
+  }
 }
 
 /**

@@ -9,5 +9,7 @@ it("the mod tests' kit.ts carries the same tool name, state and questions as tes
   expect(mod.STATE).toBe(vitestOnly.STATE);
   expect(mod.QUESTION).toEqual(vitestOnly.QUESTION);
 
-  for (const type of ["noul", "choice", "score"]) expect(mod.one(type, { timeout: 3 })).toEqual(vitestOnly.one(type, { timeout: 3 }));
+  for (const type of ["noul", "choice", "score"]) {
+    expect(mod.one(type, { timeout: 3 })).toEqual(vitestOnly.one(type, { timeout: 3 }));
+  }
 });

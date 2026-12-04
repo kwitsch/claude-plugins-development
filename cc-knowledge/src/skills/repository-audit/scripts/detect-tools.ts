@@ -69,7 +69,9 @@ function loadCatalog(): Catalog {
   try {
     const catalog = JSON.parse(readFileSync(new URL("./tool-map.json", import.meta.url), "utf8")) as unknown;
 
-    if (!catalog || typeof catalog !== "object" || Array.isArray(catalog)) throw new Error("expected a JSON object at the top level");
+    if (!catalog || typeof catalog !== "object" || Array.isArray(catalog)) {
+      throw new Error("expected a JSON object at the top level");
+    }
 
     const entries = catalog as Record<string, { files?: unknown; commands?: unknown; rootFiles?: unknown } | null>;
     const fileIndex = new Map<string, string>();
@@ -80,18 +82,28 @@ function loadCatalog(): Catalog {
     for (const id of ids) {
       const entry = entries[id];
 
-      if (!entry || !Array.isArray(entry.files) || !Array.isArray(entry.commands)) throw new Error(`"${id}" needs "files" and "commands" arrays`);
+      if (!entry || !Array.isArray(entry.files) || !Array.isArray(entry.commands)) {
+        throw new Error(`"${id}" needs "files" and "commands" arrays`);
+      }
 
       if (
         entry.rootFiles !== undefined
         && (!Array.isArray(entry.rootFiles) || !entry.rootFiles.every((f: unknown) => typeof f === "string"))
-      ) throw new Error(`"${id}" "rootFiles" must be an array of strings`);
+      ) {
+        throw new Error(`"${id}" "rootFiles" must be an array of strings`);
+      }
 
-      for (const f of entry.files as string[]) fileIndex.set(f, id);
+      for (const f of entry.files as string[]) {
+        fileIndex.set(f, id);
+      }
 
-      for (const c of entry.commands as string[]) commandIndex.set(c, id);
+      for (const c of entry.commands as string[]) {
+        commandIndex.set(c, id);
+      }
 
-      for (const p of entry.rootFiles ?? []) rootFiles.push([p, id]);
+      for (const p of entry.rootFiles ?? []) {
+        rootFiles.push([p, id]);
+      }
     }
 
     return { fileIndex, commandIndex, rootFiles, ids };
@@ -134,15 +146,21 @@ function findSignalFiles(root: string, fileIndex: Map<string, string>): Map<stri
       const name = e.name;
 
       if (e.isDirectory()) {
-        if (PRUNE_NAMES.has(name)) continue;
+        if (PRUNE_NAMES.has(name)) {
+          continue;
+        }
 
-        if (parentName === ".claude" && (name === "worktrees" || name === "agent-memory")) continue;
+        if (parentName === ".claude" && (name === "worktrees" || name === "agent-memory")) {
+          continue;
+        }
 
         walk(join(dir, name), name);
       } else if (e.isFile()) {
         const id = fileIndex.get(name);
 
-        if (id === undefined) continue;
+        if (id === undefined) {
+          continue;
+        }
 
         const list = hits.get(id) ?? [];
 
@@ -167,7 +185,9 @@ function findSignalFiles(root: string, fileIndex: Map<string, string>): Map<stri
  * @throws Error when the file is malformed or not an object.
  */
 function readJsonObject(path: string): JsonObject | null {
-  if (!existsSync(path)) return null;
+  if (!existsSync(path)) {
+    return null;
+  }
 
   let parsed: unknown;
 
@@ -210,13 +230,21 @@ function configCommands(root: string): { command: string; source: string }[] {
   for (const source of [".lsp.json", ".claude/skills/lsp/.lsp.json"]) {
     const lsp = readJsonObject(join(root, source));
 
-    if (lsp) { for (const block of Object.values(lsp)) take(block, source); }
+    if (lsp) {
+      for (const block of Object.values(lsp)) {
+        take(block, source);
+      }
+    }
   }
 
   const mcp = readJsonObject(join(root, ".mcp.json"));
   const servers = mcp ? mcp.mcpServers : null;
 
-  if (servers && typeof servers === "object" && !Array.isArray(servers)) { for (const block of Object.values(servers)) take(block, ".mcp.json"); }
+  if (servers && typeof servers === "object" && !Array.isArray(servers)) {
+    for (const block of Object.values(servers)) {
+      take(block, ".mcp.json");
+    }
+  }
 
   return out;
 }
@@ -244,23 +272,38 @@ function detect(root: string): Detection {
   const add = (map: Map<string, string[]>, key: string, item: string): void => {
     const list = map.get(key) ?? [];
 
-    if (!list.includes(item) && list.length < EVIDENCE_CAP) list.push(item);
+    if (!list.includes(item) && list.length < EVIDENCE_CAP) {
+      list.push(item);
+    }
 
     map.set(key, list);
   };
 
-  for (const [id, paths] of findSignalFiles(root, fileIndex)) for (const p of paths) add(toolEvidence, id, p);
+  for (const [id, paths] of findSignalFiles(root, fileIndex)) {
+    for (const p of paths) {
+      add(toolEvidence, id, p);
+    }
+  }
 
   // rootFiles are signal files too, but only at the project root (a nested config never counts)
-  for (const [p, id] of rootFiles) if (existsSync(join(root, p))) add(toolEvidence, id, p);
+  for (const [p, id] of rootFiles) {
+    if (existsSync(join(root, p))) {
+      add(toolEvidence, id, p);
+    }
+  }
 
   for (const { command, source } of configCommands(root)) {
-    if (!COMMAND_TOKEN.test(command) || ASSUMED_PRESENT.has(command)) continue;
+    if (!COMMAND_TOKEN.test(command) || ASSUMED_PRESENT.has(command)) {
+      continue;
+    }
 
     const id = commandIndex.get(command);
 
-    if (id !== undefined) add(toolEvidence, id, `${source}: ${command}`);
-    else add(manualEvidence, command, `${source}: ${command}`);
+    if (id !== undefined) {
+      add(toolEvidence, id, `${source}: ${command}`);
+    } else {
+      add(manualEvidence, command, `${source}: ${command}`);
+    }
   }
 
   const tools = ids.filter((id) => toolEvidence.has(id)).map((id) => ({ id, evidence: toolEvidence.get(id) ?? [] }));
@@ -300,7 +343,9 @@ function skillToolIds(skillDir: string, catalogIds: string[]): string[] | null {
 
   const m = /install\.sh --dry-run ([^\n]*)/.exec(text);
 
-  if (!m) return null;
+  if (!m) {
+    return null;
+  }
 
   const known = new Set(catalogIds);
   const listed = (m[1] ?? "").trim().split(/\s+/);
@@ -354,7 +399,9 @@ function writeSkill(root: string, ids: string[], manual: { command: string }[], 
       const swap = (name: string): void => {
         const dest = join(skillDir, name);
 
-        if (existsSync(dest)) chmodSync(join(tmp, name), statSync(dest).mode & 0o7777);
+        if (existsSync(dest)) {
+          chmodSync(join(tmp, name), statSync(dest).mode & 0o7777);
+        }
 
         renameSync(join(tmp, name), dest);
       };
@@ -370,7 +417,9 @@ function writeSkill(root: string, ids: string[], manual: { command: string }[], 
       renameSync(tmp, skillDir);
     }
   } catch (error) {
-    if (tmp) rmSync(tmp, { recursive: true, force: true });
+    if (tmp) {
+      rmSync(tmp, { recursive: true, force: true });
+    }
 
     // Undo the skills dir this call created, so a retry still reports
     // skillsDirCreated (rmdir only removes an empty directory).
@@ -410,20 +459,25 @@ function main(): void {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
 
-    if (a === "--write") write = true;
-    else if (a === "--add") {
+    if (a === "--write") {
+      write = true;
+    } else if (a === "--add") {
       // The id list never starts with "--" or holds a "/", so a following flag
       // or project-root path is left for the loop instead of being swallowed.
       const next = argv[i + 1] ?? "";
       const isList = !next.startsWith("--") && !next.includes("/");
 
-      if (isList) i++;
+      if (isList) {
+        i++;
+      }
 
       addIds = (isList ? next : "")
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
-    } else if (!a.startsWith("--") && rootArg === null) rootArg = a;
+    } else if (!a.startsWith("--") && rootArg === null) {
+      rootArg = a;
+    }
   }
 
   const root = resolve(rootArg ?? ".");

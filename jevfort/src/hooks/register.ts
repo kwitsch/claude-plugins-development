@@ -254,7 +254,9 @@ const API_TIMEOUT = /\btimeout after \d+ms\b/;
  * @param error - The timeout text the paused answer reports.
  */
 function pauseAfterTimeout(startedAt: number, budgetMs: number, error: string): void {
-  if (startedAt < jevPause.until) return;
+  if (startedAt < jevPause.until) {
+    return;
+  }
 
   jevPause.ms = jevPause.ms ? Math.min(jevPause.ms * 2, MAX_PAUSE_MS) : PAUSE_MS;
   jevPause.until = startedAt + budgetMs + jevPause.ms;
@@ -278,15 +280,21 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
   // A refused clock read must not throw out of askJev (its caller may be past `next`): the wall clock stands in.
   const startedAt = await $.clock.now().catch(() => Date.now());
 
-  if (startedAt < jevPause.at) Object.assign(jevPause, { until: 0, ms: 0, at: 0, error: "" });
+  if (startedAt < jevPause.at) {
+    Object.assign(jevPause, { until: 0, ms: 0, at: 0, error: "" });
+  }
 
   const done = (r: JevResult): JevResult => (r.ok ? r : { ok: false, error: clip(r.error, MAX_ERROR) });
 
-  if (startedAt < jevPause.until) return { ok: false, error: `paused for ${Math.ceil((jevPause.until - startedAt) / 1000)} s after a timeout (${jevPause.error})` };
+  if (startedAt < jevPause.until) {
+    return { ok: false, error: `paused for ${Math.ceil((jevPause.until - startedAt) / 1000)} s after a timeout (${jevPause.error})` };
+  }
 
   // Without Jev access jev-api answers through Haiku, which needs a longer budget (jev-api reads the same three variables).
   // Read once per turn (`haikuPath`): a settings `env` change takes effect from the next turn.
-  if (!haikuPath && !turnRunning) readBetweenTurns = true;
+  if (!haikuPath && !turnRunning) {
+    readBetweenTurns = true;
+  }
 
   const haiku = await (haikuPath ??= Promise.all([$.env.get("TYPESAFE_API_KEY"), $.env.get("TYPESAFE_BASE_URL"), $.env.get("JEV_URL")]).then((vals) => !vals.some((v) => v?.trim()), () => true));
 
@@ -298,10 +306,14 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
     const r = await $.tool.call({ tool: JEV_REQUEST, state: JSON.stringify(state), questions: entries.map(([, q]) => q), timeout: apiTimeoutS });
 
     // jev-api's deny text already starts with `request:`.
-    if (r.deny !== undefined) throw new Error(asText(r.deny));
+    if (r.deny !== undefined) {
+      throw new Error(asText(r.deny));
+    }
 
     // Core's error result (no hook answered) has no `request:` prefix; a structured one is serialized, not printed as `[object Object]`.
-    if (r.isError === true || typeof r.result !== "string") throw new Error(`request: ${r.result === undefined ? "no result" : typeof r.result === "string" ? r.result : JSON.stringify(r.result)}`);
+    if (r.isError === true || typeof r.result !== "string") {
+      throw new Error(`request: ${r.result === undefined ? "no result" : typeof r.result === "string" ? r.result : JSON.stringify(r.result)}`);
+    }
 
     let list: unknown;
 
@@ -311,13 +323,17 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
       throw new Error("request: result is not JSON");
     }
 
-    if (!Array.isArray(list) || list.length !== entries.length) throw new Error(`request: expected ${entries.length} answers`);
+    if (!Array.isArray(list) || list.length !== entries.length) {
+      throw new Error(`request: expected ${entries.length} answers`);
+    }
 
     // The answers come in question order.
     return Object.fromEntries(entries.map(([id, q], i) => {
       const answer: unknown = list[i];
 
-      if (!isAnswer(answer, q.type)) throw new Error(`request: no valid ${q.type} answer for questions[${i}]`);
+      if (!isAnswer(answer, q.type)) {
+        throw new Error(`request: no valid ${q.type} answer for questions[${i}]`);
+      }
 
       return [id, answer];
     }));
@@ -347,7 +363,9 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
     // jev-api's own timeout, answered before jevfort's clock ran out, is a timeout too.
     const timedOut = API_TIMEOUT.exec(error);
 
-    if (timedOut) pauseAfterTimeout(startedAt, budgetMs, timedOut[0]);
+    if (timedOut) {
+      pauseAfterTimeout(startedAt, budgetMs, timedOut[0]);
+    }
 
     return done({ ok: false, error });
   } finally {
@@ -436,7 +454,9 @@ function redraw($: Engine): void {
  * @param minutes - From `minutesLeft`.
  */
 function showMinutes($: Engine, minutes: number | null): void {
-  if (minutes === shownMinutes) return;
+  if (minutes === shownMinutes) {
+    return;
+  }
 
   shownMinutes = minutes;
 
@@ -474,7 +494,9 @@ function resetCache($: Engine): void {
  */
 async function cacheTick($: Engine, autoCompactPercent: number): Promise<void> {
   // No response seen and nothing drawn: no engine call.
-  if (cacheExpires <= 0 && shownMinutes === null) return;
+  if (cacheExpires <= 0 && shownMinutes === null) {
+    return;
+  }
 
   // Read once before the clock await: the minutes and the staleness check below must judge the same expiry.
   const expires = cacheExpires;
@@ -482,20 +504,26 @@ async function cacheTick($: Engine, autoCompactPercent: number): Promise<void> {
   const now = await $.clock.now();
 
   // A response or a reset during the await moved the expiry and drew the fresh countdown itself.
-  if (cacheExpires !== expires) return;
+  if (cacheExpires !== expires) {
+    return;
+  }
 
   const minutes = minutesLeft(expires, now);
 
   showMinutes($, minutes);
 
-  if (turnRunning || autoCompactPercent <= 0 || minutes !== 0 || coldCompacted) return;
+  if (turnRunning || autoCompactPercent <= 0 || minutes !== 0 || coldCompacted) {
+    return;
+  }
 
   const percent = (await $.session.usage()).context.percent ?? 0;
 
   // The await yields: a tick that overlapped, a turn that started, a response that refreshed the cache (`cacheExpires`
   // moved) or a session reset (zeroed it) makes this decision stale, so the state is read again.
   // A non-finite fill (0/0, an empty window) is no fill: `NaN < x` is false and would compact.
-  if (!Number.isFinite(percent) || percent < autoCompactPercent || coldCompacted || turnRunning || cacheExpires !== expires) return;
+  if (!Number.isFinite(percent) || percent < autoCompactPercent || coldCompacted || turnRunning || cacheExpires !== expires) {
+    return;
+  }
 
   coldCompacted = true;
 
@@ -547,13 +575,19 @@ async function* cacheWatch($: Engine, original: Step, run: StepRun): StepRun {
  * @returns The event to continue with.
  */
 async function withJevRanking($: Engine, e: CompactEvent): Promise<CompactEvent> {
-  if ((await jevMissing($)).length) return e;
+  if ((await jevMissing($)).length) {
+    return e;
+  }
 
-  if (e.trigger !== "manual" && e.trigger !== "auto") return e;
+  if (e.trigger !== "manual" && e.trigger !== "auto") {
+    return e;
+  }
 
   const items = compactItems(e.messages);
 
-  if (items.length < 3) return e;
+  if (items.length < 3) {
+    return e;
+  }
 
   const request = turnOf([...e.messages])?.request ?? "";
   const questions: Record<string, Question> = {};
@@ -568,7 +602,9 @@ async function withJevRanking($: Engine, e: CompactEvent): Promise<CompactEvent>
 
   const r = await askJev($, { request: clip(request, 2000), item_count: items.length }, questions, true);
 
-  if (!r.ok) return e;
+  if (!r.ok) {
+    return e;
+  }
 
   const scores = items.map((_, i) => score(r.answers, `item_${i}`)?.score);
   const added = compactInstructions(items, scores);
@@ -589,14 +625,18 @@ async function withJevRanking($: Engine, e: CompactEvent): Promise<CompactEvent>
  * @returns The missing full tool names, empty when jevfort can ask Jev.
  */
 function jevMissing($: Engine): Promise<string[]> {
-  if (!jevTools && !turnRunning) readBetweenTurns = true;
+  if (!jevTools && !turnRunning) {
+    readBetweenTurns = true;
+  }
 
   return (jevTools ??= (toolListing = $.tool.list())
     .then((t) => missingJevTools(t.map((x) => x.name)))
     .catch(() => [...JEV_TOOLS])
     .then((missing) => {
       // Beneath session.start (jevState undefined) jev-api may not have registered yet: such a listing changes nothing.
-      if (jevState !== undefined) jevApply($, missing);
+      if (jevState !== undefined) {
+        jevApply($, missing);
+      }
 
       return missing;
     }));
@@ -615,7 +655,9 @@ function jevMissing($: Engine): Promise<string[]> {
 function jevApply($: Engine, missing: string[]): void {
   const key = missing.join(", ");
 
-  if (key === jevState && !bandStale) return;
+  if (key === jevState && !bandStale) {
+    return;
+  }
 
   jevState = key;
 
@@ -642,7 +684,9 @@ async function readTurn($: Engine, agentId?: string): Promise<TurnContext | unde
  * @returns The request and the steps so far, or `undefined` without a request.
  */
 function turnOf(messages: SessionMessage[] | undefined): TurnContext | undefined {
-  if (!Array.isArray(messages)) return undefined;
+  if (!Array.isArray(messages)) {
+    return undefined;
+  }
 
   return splitTurn(messages);
 }
@@ -654,12 +698,16 @@ function turnOf(messages: SessionMessage[] | undefined): TurnContext | undefined
  * @returns The last 800 characters of the reply (a low surrogate left by the cut dropped), or `undefined`.
  */
 function previousReply(messages: SessionMessage[] | undefined): string | undefined {
-  if (!Array.isArray(messages)) return undefined;
+  if (!Array.isArray(messages)) {
+    return undefined;
+  }
 
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
 
-    if (m.role === "assistant" && m.text.trim()) return m.text.length > 800 ? `…${m.text.slice(-800).replace(/^[\uDC00-\uDFFF]/, "")}` : m.text;
+    if (m.role === "assistant" && m.text.trim()) {
+      return m.text.length > 800 ? `…${m.text.slice(-800).replace(/^[\uDC00-\uDFFF]/, "")}` : m.text;
+    }
   }
 
   return undefined;
@@ -727,7 +775,9 @@ async function projectCommands($: Engine, cwd: string): Promise<Candidate[]> {
   if (typeof makefile === "string") {
     const targets = new Set([...makefile.matchAll(/^([A-Za-z][\w-]*):(?!=)/gm)].map((m) => m[1]));
 
-    for (const t of [...targets].filter((t) => SAFE_MAKE.test(t))) out.push(bash(`make ${t}`, `Run the Makefile's "${t}" target`));
+    for (const t of [...targets].filter((t) => SAFE_MAKE.test(t))) {
+      out.push(bash(`make ${t}`, `Run the Makefile's "${t}" target`));
+    }
   }
 
   if (cargo) {
@@ -784,17 +834,23 @@ async function buildCandidates($: Engine, request: string, steps: readonly Sessi
   // Files named in the request or the turn's text/tool output, not yet read this turn.
   // Rows are final once seen, except a call's result, which may arrive a step later: calls count once they have text.
   // A new request row or fewer steps (a mid-turn compaction, a delivered message) is a new transcript: scan it again.
-  if (cache.scan.request !== undefined && (cache.scan.request !== request || steps.length < cache.scan.steps)) cache.scan = newScan();
+  if (cache.scan.request !== undefined && (cache.scan.request !== request || steps.length < cache.scan.steps)) {
+    cache.scan = newScan();
+  }
 
   const { scan } = cache;
   const texts = scan.request === undefined ? [request] : [];
 
   scan.request = request;
 
-  for (; scan.steps < steps.length; scan.steps++) texts.push(steps[scan.steps].text);
+  for (; scan.steps < steps.length; scan.steps++) {
+    texts.push(steps[scan.steps].text);
+  }
 
   calls.forEach((c, i) => {
-    if (c.text === undefined || scan.calls.has(i)) return;
+    if (c.text === undefined || scan.calls.has(i)) {
+      return;
+    }
 
     scan.calls.add(i);
 
@@ -808,17 +864,25 @@ async function buildCandidates($: Engine, request: string, steps: readonly Sessi
   let probes = 0;
 
   for (const p of mentionedPaths(texts, scan.paths)) {
-    if (reads >= MAX_READS) break;
+    if (reads >= MAX_READS) {
+      break;
+    }
 
-    if (p.startsWith("~")) continue;
+    if (p.startsWith("~")) {
+      continue;
+    }
 
     const file = absolute(cwd, p);
 
-    if (offered.has(file) || alreadyRead.has(file) || !isSafeToOffer(file, cwd)) continue;
+    if (offered.has(file) || alreadyRead.has(file) || !isSafeToOffer(file, cwd)) {
+      continue;
+    }
 
     if (!statted.has(file)) {
       // Past the budget only paths statted by an earlier step are still offered.
-      if (probes >= MAX_STATS) continue;
+      if (probes >= MAX_STATS) {
+        continue;
+      }
 
       probes += 1;
 
@@ -828,7 +892,9 @@ async function buildCandidates($: Engine, request: string, steps: readonly Sessi
     const stat = statted.get(file);
 
     // A symlink may lead outside the project: never offer one.
-    if (stat?.kind !== "file" || stat.isLink || stat.size > 2_000_000) continue;
+    if (stat?.kind !== "file" || stat.isLink || stat.size > 2_000_000) {
+      continue;
+    }
 
     out.push({ key: `read ${p}`, description: `Read the file ${p}`, tool: "Read", input: { file_path: file } });
 
@@ -885,7 +951,9 @@ async function summarizeResult($: Engine, request: string, action: string, outpu
     // A refused or failing request is no summary (the caller then asks Claude), never a failed step.
   }).catch((error: unknown): Completion => ({ isAnswered: false, reason: String(error).slice(0, 80) }));
 
-  if (!r.isAnswered) return { ok: false, reason: r.reason };
+  if (!r.isAnswered) {
+    return { ok: false, reason: r.reason };
+  }
 
   const text = r.text.trim();
 
@@ -936,7 +1004,9 @@ async function blockSkill($: Engine, name: string): Promise<void> {
   try {
     const list = ((await $.store.get(SKILL_BLOCKLIST_KEY)) as string[] | undefined) ?? [];
 
-    if (!list.includes(name)) await $.store.set(SKILL_BLOCKLIST_KEY, [...list, name]);
+    if (!list.includes(name)) {
+      await $.store.set(SKILL_BLOCKLIST_KEY, [...list, name]);
+    }
 
     skillList = undefined;
   } catch {
@@ -959,30 +1029,42 @@ async function blockSkill($: Engine, name: string): Promise<void> {
  * @param forcePercent - Context fill from which any turn end compacts; 0 is off.
  */
 async function contextCompact($: Engine, e: TurnEnd, ready: boolean, fromPercent: number, forcePercent: number): Promise<void> {
-  if (e.agentId !== undefined || compactQueued || (fromPercent <= 0 && forcePercent <= 0)) return;
+  if (e.agentId !== undefined || compactQueued || (fromPercent <= 0 && forcePercent <= 0)) {
+    return;
+  }
 
   const percent = await fillPercent($);
 
   const forced = forcePercent > 0 && percent >= forcePercent;
 
-  if (!forced && (fromPercent <= 0 || percent < fromPercent || !ready || e.reason !== "answer")) return;
+  if (!forced && (fromPercent <= 0 || percent < fromPercent || !ready || e.reason !== "answer")) {
+    return;
+  }
 
   if (!forced) {
     const ctx = await readTurn($);
 
-    if (!ctx) return;
+    if (!ctx) {
+      return;
+    }
 
     const r = await askJev($, { request: clip(ctx.request, 3000), final_message: clip(e.answer ?? "", 2000), recent: summarize(ctx.steps) }, { end: taskEndQuestion });
 
-    if (!r.ok) return;
+    if (!r.ok) {
+      return;
+    }
 
     const end = noul(r.answers, "end");
 
-    if (end === undefined || end < 0.5) return;
+    if (end === undefined || end < 0.5) {
+      return;
+    }
   }
 
   // Re-read after the awaits: a concurrent turn end may have queued it.
-  if (compactQueued) return;
+  if (compactQueued) {
+    return;
+  }
 
   compactQueued = true;
 
@@ -1054,13 +1136,17 @@ export const register = (on: On, options: Options): void => {
     // The cache countdown needs no Jev: it shows also while the effort row is hidden.
     const effortRow = routing && jevState === "";
 
-    if (e.props.hasSurvey || (!effortRow && shownMinutes === null)) return next(e);
+    if (e.props.hasSurvey || (!effortRow && shownMinutes === null)) {
+      return next(e);
+    }
 
     const { Box, Text, Button } = $.ui.resolve(e);
     const color = shownMinutes === null ? undefined : cacheColor(shownMinutes);
     const cache = shownMinutes === null ? [] : [Text({ ...(color ? { color } : { dimColor: true }), children: [` ${cacheLabel(shownMinutes)}`] })];
 
-    if (!effortRow) return Box({ flexDirection: "column", children: [Box({ flexDirection: "row", children: cache }), await next(e)] });
+    if (!effortRow) {
+      return Box({ flexDirection: "column", children: [Box({ flexDirection: "row", children: cache }), await next(e)] });
+    }
 
     return Box({
       flexDirection: "row",
@@ -1101,34 +1187,49 @@ export const register = (on: On, options: Options): void => {
     const offered = new Map<string, { description: string; turn: number }>();
 
     on("agent.offer", async function onAgentOffer($: Engine, e: OfferEvent, next: Next<OfferEvent, unknown>): Promise<unknown> {
-      if ((await jevMissing($)).length) return next(e);
+      if ((await jevMissing($)).length) {
+        return next(e);
+      }
 
       const r = await next(e);
 
       // Only types the model is really offered are Jev's options: a hook beneath may withhold one, and its dispatch is then refused.
-      if ((r as { isOffered?: boolean } | undefined)?.isOffered === false) offered.delete(e.agent);
-      else offered.set(e.agent, { description: e.description, turn: agentTurn });
+      if ((r as { isOffered?: boolean } | undefined)?.isOffered === false) {
+        offered.delete(e.agent);
+      } else {
+        offered.set(e.agent, { description: e.description, turn: agentTurn });
+      }
 
       return r;
     });
 
     on("tool.call", { tool: "Agent" }, async function onAgentCall($: Engine, e: AgentCall, next: Next<AgentCall, ToolResult>): Promise<ToolResult> {
-      if ((await jevMissing($)).length) return next(e);
+      if ((await jevMissing($)).length) {
+        return next(e);
+      }
 
       const claudeType = e.subagent_type ?? "";
       // The engine offers its whole agent listing anew every turn: a type missing from the latest listing is gone
       // (its plugin unloaded, its agent file removed) and must not become a switch target.
       const latest = Math.max(...[...offered.values()].map((o) => o.turn));
 
-      for (const [name, o] of offered) if (o.turn < latest) offered.delete(name);
+      for (const [name, o] of offered) {
+        if (o.turn < latest) {
+          offered.delete(name);
+        }
+      }
 
       // A specific type is never switched, so asking would only cost latency.
-      if (offered.size < 2 || !GENERAL.has(claudeType)) return next(e);
+      if (offered.size < 2 || !GENERAL.has(claudeType)) {
+        return next(e);
+      }
 
       const criteria: Record<string, string> = {};
 
       // shortcut: past jev-api's choice limit later-offered agent types are left out; rank them if users hit it.
-      for (const [name, o] of [...offered].slice(0, MAX_CHOICE_OPTIONS)) criteria[name] = clip(o.description, 200);
+      for (const [name, o] of [...offered].slice(0, MAX_CHOICE_OPTIONS)) {
+        criteria[name] = clip(o.description, 200);
+      }
 
       const r = await askJev(
         $,
@@ -1136,11 +1237,15 @@ export const register = (on: On, options: Options): void => {
         { agent_type: { type: "choice", instructions: "Which agent type is best suited to carry out `task`?", criteria } },
       );
 
-      if (!r.ok) return next(e);
+      if (!r.ok) {
+        return next(e);
+      }
 
       const answer = choice(r.answers, "agent_type");
 
-      if (!answer) return next(e);
+      if (!answer) {
+        return next(e);
+      }
 
       const p = answer.probabilities[answer.choice] ?? 0;
       // Only to a type Jev was offered: an answer outside `criteria` may name one that is gone.
@@ -1156,12 +1261,16 @@ export const register = (on: On, options: Options): void => {
    * without jev-api: only the ranking needs Jev.
    */
   on("session.compact", async function onCompact($: Engine, e: CompactEvent, next: Next<CompactEvent, unknown>): Promise<unknown> {
-    if (e.agentId) return next(e);
+    if (e.agentId) {
+      return next(e);
+    }
 
     const ranked = jevRanking ? await withJevRanking($, e) : e;
 
     // A compaction between turns read the env and tool listing: the next turn reads them afresh (a mid-turn one keeps the turn's).
-    if (!turnRunning) dropTurnReads();
+    if (!turnRunning) {
+      dropTurnReads();
+    }
 
     // The rest of the chain (Claude Code's own compaction). Whoever writes the summary, the next request rewrites the
     // whole cache, so the countdown restarts at the next response: but only once a compaction stands, not for a
@@ -1178,14 +1287,20 @@ export const register = (on: On, options: Options): void => {
       return r;
     };
 
-    if (!haikuCompact) return passOn();
+    if (!haikuCompact) {
+      return passOn();
+    }
 
     // A summary computed ahead of time would be written by the chat's model and then not used.
-    if (e.trigger === "precompute") return { skip: "jevfort compacts with Haiku when it is time" };
+    if (e.trigger === "precompute") {
+      return { skip: "jevfort compacts with Haiku when it is time" };
+    }
 
     const transcript = haikuTranscript(ranked.messages);
 
-    if (transcript === undefined) return passOn();
+    if (transcript === undefined) {
+      return passOn();
+    }
 
     const focus = ranked.instructions?.trim();
 
@@ -1201,7 +1316,9 @@ export const register = (on: On, options: Options): void => {
     // A usable summary: shorter ones are an empty reply, one that used all its tokens was cut off.
     const written = text.length > 200 && r.isAnswered && r.usage.output_tokens < COMPACT_MAX_TOKENS;
 
-    if (!written) return passOn();
+    if (!written) {
+      return passOn();
+    }
 
     cacheExpires = 0;
 
@@ -1315,7 +1432,9 @@ export const register = (on: On, options: Options): void => {
     // No engine event reports a changed tool list: the next main-loop turn's first hook lists the jev-api tools again
     // (a subagent's completion mid-turn does not drop it, so a mid-turn listing glitch cannot flap the band; one that
     // completes between turns drops what it read there, or the next main-loop turn would reuse it).
-    if (!turnRunning) dropTurnReads();
+    if (!turnRunning) {
+      dropTurnReads();
+    }
 
     if (missing.length) {
       await contextCompact($, e, false, taskCompactPercent, forceCompactPercent).catch(() => undefined);
@@ -1327,14 +1446,18 @@ export const register = (on: On, options: Options): void => {
 
     // The compaction check above may have read the env and, through the request call's own `tool.call` guard, listed the
     // tools again: drop the turn's reads again so the next turn reads the settings `env` and the tool listing afresh.
-    if (!turnRunning) dropTurnReads();
+    if (!turnRunning) {
+      dropTurnReads();
+    }
 
     return next(e);
   });
 
   // Blocklists a skill whose call Jev made itself failed.
   on("tool.call", async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResult>): Promise<ToolResult> {
-    if ((await jevMissing($)).length) return next(e);
+    if ((await jevMissing($)).length) {
+      return next(e);
+    }
 
     const result = await next(e);
 
@@ -1346,7 +1469,9 @@ export const register = (on: On, options: Options): void => {
       // A skill the Skill tool refused is never offered to Jev again.
       const skill = e.skill;
 
-      if (isError && e.tool === "Skill" && typeof skill === "string") await blockSkill($, skill);
+      if (isError && e.tool === "Skill" && typeof skill === "string") {
+        await blockSkill($, skill);
+      }
     }
 
     return result;
@@ -1358,16 +1483,22 @@ export const register = (on: On, options: Options): void => {
     // Every main-loop response restarts the cache countdown (the work is jev-api independent).
     if (e.agentId === undefined) {
       // A background subagent's step or tool call between turns read the env and tool listing: this turn reads them afresh.
-      if (!turnRunning && readBetweenTurns) dropTurnReads();
+      if (!turnRunning && readBetweenTurns) {
+        dropTurnReads();
+      }
 
       turnRunning = true;
     }
 
     const next = (request: Step): StepRun => cacheWatch($, e, rawNext(request));
 
-    if ((await jevMissing($)).length) return yield* next(e);
+    if ((await jevMissing($)).length) {
+      return yield* next(e);
+    }
 
-    if (e.agentId && !subagents) return yield* next(e);
+    if (e.agentId && !subagents) {
+      return yield* next(e);
+    }
 
     const turn = turns.get(e.turnId) ?? { taken: 0, cache: newCache() };
 
@@ -1393,9 +1524,13 @@ export const register = (on: On, options: Options): void => {
       const family = modelFamily(e.model);
       const held = family && !EVERY_TURN_MODELS.includes(family) && first?.effort && first.family === family && first.from === e.effort ? first.effort : undefined;
 
-      if (!held) return false;
+      if (!held) {
+        return false;
+      }
 
-      if (held !== e.effort) turn.effort = held;
+      if (held !== e.effort) {
+        turn.effort = held;
+      }
 
       debugEffort($, e, "held", held);
 
@@ -1423,7 +1558,9 @@ export const register = (on: On, options: Options): void => {
 
     // A turn without a request (image-only prompt, interrupt marker) asks Jev nothing but still keeps the hold, so the prompt cache stays.
     if (!ctx) {
-      if (routing && e.index === 0 && !autoOff) hold();
+      if (routing && e.index === 0 && !autoOff) {
+        hold();
+      }
 
       return yield* next(routed(e));
     }
@@ -1444,7 +1581,9 @@ export const register = (on: On, options: Options): void => {
     const stepFrom = turn.seen && turn.seen <= ctx.steps.length && JSON.stringify(ctx.steps[turn.seen - 1]) === turn.seenKey ? turn.seen : 0;
 
     const stepRouted = (r?: JevResult): Step => {
-      if (!stepModel || !r) return routed(e);
+      if (!stepModel || !r) {
+        return routed(e);
+      }
 
       const family = stepModel.family;
       const fallback = stepModel.fallback;
@@ -1514,7 +1653,9 @@ export const register = (on: On, options: Options): void => {
         timer.cancel();
       }
 
-      if (candidates.length) questions.next_action = nextActionQuestion(candidates);
+      if (candidates.length) {
+        questions.next_action = nextActionQuestion(candidates);
+      }
     }
 
     // Step 0: the effort estimate, or a Haiku/Fable turn's held first-turn estimate.
@@ -1547,16 +1688,24 @@ export const register = (on: On, options: Options): void => {
           questions.mechanical = mechanicalQuestion;
         }
 
-        if (!estimate) heldApplied = hold();
+        if (!estimate) {
+          heldApplied = hold();
+        }
       }
     }
 
-    if (bypass && e.index === 0 && questions.next_action && !e.agentId) questions.single_action = singleActionQuestion;
+    if (bypass && e.index === 0 && questions.next_action && !e.agentId) {
+      questions.single_action = singleActionQuestion;
+    }
 
     // The step-effort question rides in the same request as the step's other questions: one Jev round trip per step.
-    if (stepModel) questions.step_effort = stepEffortQuestion;
+    if (stepModel) {
+      questions.step_effort = stepEffortQuestion;
+    }
 
-    if (!Object.keys(questions).length) return yield* next(stepRouted());
+    if (!Object.keys(questions).length) {
+      return yield* next(stepRouted());
+    }
 
     // A short follow-up ("yes", "do it") is only rated with confidence when Jev sees what it answers: 0.0–0.2
     // without, 0.5–0.8 with.
@@ -1587,7 +1736,9 @@ export const register = (on: On, options: Options): void => {
     const stepEstimate = stepEffort && estimate && EVERY_TURN_MODELS.includes(estimate.model) ? estimate : undefined;
 
     if (!r.ok) {
-      if (estimate) debugEffort($, e, `jev unavailable (${r.error})`, undefined);
+      if (estimate) {
+        debugEffort($, e, `jev unavailable (${r.error})`, undefined);
+      }
 
       // The session effort is the turn's fallback and its later steps are not scored; `seen` stays unset (Jev did not judge the turn).
       if (stepEstimate) {
@@ -1603,7 +1754,9 @@ export const register = (on: On, options: Options): void => {
       const effortAnswer = score(r.answers, "effort");
       const est = estimateEffort(effortAnswer, mechanical, estimate);
 
-      if (firstTurn) firstTurn.effort = est.effort;
+      if (firstTurn) {
+        firstTurn.effort = est.effort;
+      }
 
       // Re-read after the await: Auto pressed off while Jev answered keeps this turn at the session effort.
       applyEstimate(est.effort, `${est.source}${effortAnswer ? ` (score ${effortAnswer.score.toFixed(2)})` : ""}`);
@@ -1625,7 +1778,7 @@ export const register = (on: On, options: Options): void => {
     if (pick) {
       turn.taken += 1;
 
-      const id = `toolu_jev_${crypto.randomUUID().replaceAll('-', "")}`;
+      const id = `toolu_jev_${crypto.randomUUID().replaceAll("-", "")}`;
 
       ownCalls.add(id);
 
@@ -1648,7 +1801,9 @@ export const register = (on: On, options: Options): void => {
 
   // Permission check: approves Jev's own vetted calls and writes into this session's scratchpad; every other verdict stays Claude Code's.
   on("tool.check", async function onToolCheck($: Engine, e: Check, next: Next<Check, Verdict>): Promise<Verdict> {
-    if ((await jevMissing($)).length) return next(e);
+    if ((await jevMissing($)).length) {
+      return next(e);
+    }
 
     const base = await next(e);
 
@@ -1656,7 +1811,9 @@ export const register = (on: On, options: Options): void => {
     // them. This and the scratchpad branch are the only places jevfort loosens Claude Code's verdict. A settings deny or ask rule still wins.
     if (e.tool_use_id && ownCalls.has(e.tool_use_id)) {
       // Claude Code already allows in-project reads: its ask on a Read means the path resolves outside the working directories.
-      if (settled(base) || e.tool === "Read") return base;
+      if (settled(base) || e.tool === "Read") {
+        return base;
+      }
 
       return { ...base, decision: "allow", reason: "Jev pilot: vetted action from its read-only/project-script list" };
     }

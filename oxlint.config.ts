@@ -1,11 +1,10 @@
 import cloudflare from "@cloudflare/oxlint-config";
 import landmines from "@interfere/landmines/configs/all.json" with { type: "json" };
-import { defineConfig } from 'oxlint';
-import type { OxlintConfig } from 'oxlint';
+import { defineConfig } from "oxlint";
+import type { OxlintConfig } from "oxlint";
 
 const debt = {
   "landmines/no-comments": "off", // 3866
-  "curly": "off", // 1544
   "landmines/no-explicit-return-types": "off", // 950
   "typescript/array-type": "off", // 883
   "landmines/no-cold-start-in-test": "off", // 578

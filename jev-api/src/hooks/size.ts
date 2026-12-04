@@ -156,7 +156,9 @@ export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
         k.persisted = Number.NaN;
 
         read.then(apply, failed);
-      } else apply(stored);
+      } else {
+        apply(stored);
+      }
     } catch {
       // best effort: an unreachable store must not fail a call
       failed();
@@ -178,18 +180,26 @@ export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
  * @param tokens - The tokens the server counted for it.
  */
 export function learn($: Engine, k: Knowledge, chars: number, tokens: unknown): void {
-  if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens < MIN_SAMPLE_TOKENS) return;
+  if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens < MIN_SAMPLE_TOKENS) {
+    return;
+  }
 
   const sample = chars / (tokens - PROMPT_OVERHEAD_TOKENS);
 
-  if (!Number.isFinite(sample)) return;
+  if (!Number.isFinite(sample)) {
+    return;
+  }
 
   k.density = (1 - DENSITY_ALPHA) * k.density + DENSITY_ALPHA * Math.min(MAX_DENSITY, Math.max(MIN_DENSITY, sample));
   k.samples += 1;
 
-  if (Number.isNaN(k.persisted)) return;
+  if (Number.isNaN(k.persisted)) {
+    return;
+  }
 
-  if (Math.abs(k.density - k.persisted) / k.persisted <= PERSIST_DELTA) return;
+  if (Math.abs(k.density - k.persisted) / k.persisted <= PERSIST_DELTA) {
+    return;
+  }
 
   k.persisted = k.density;
 
@@ -234,19 +244,25 @@ export function estimateTokens(chars: number, density: number): number {
  * @returns The state itself when it is not longer than `keep`, else head, marker and tail.
  */
 export function cutState(state: string, keep: number): string {
-  if (state.length <= keep) return state;
+  if (state.length <= keep) {
+    return state;
+  }
 
   const headLength = Math.round(keep * HEAD_SHARE);
   const tailLength = keep - headLength;
   let head = state.slice(0, headLength);
   const last = head.charCodeAt(head.length - 1);
 
-  if (last >= 0xd8_00 && last <= 0xdb_ff) head = head.slice(0, -1); // not a lone high surrogate
+  if (last >= 0xd8_00 && last <= 0xdb_ff) {
+    head = head.slice(0, -1);
+  } // not a lone high surrogate
 
   let tail = tailLength > 0 ? state.slice(-tailLength) : "";
   const first = tail.charCodeAt(0);
 
-  if (first >= 0xdc_00 && first <= 0xdf_ff) tail = tail.slice(1); // not a lone low surrogate
+  if (first >= 0xdc_00 && first <= 0xdf_ff) {
+    tail = tail.slice(1);
+  } // not a lone low surrogate
 
   return `${head}\n[... ${state.length - head.length - tail.length} characters omitted ...]\n${tail}`;
 }
@@ -308,10 +324,14 @@ export function tooBigError(refused: TooBig["tooBig"], budget: number): ToolResu
  * @returns The error answer; it names the timeout when the timeout, not the server's limit, set the budget, and names no state size when the budget is the floor {@link MIN_BUDGET_TOKENS}.
  */
 export function preflightError(estimate: number, budget: number, limit: number, timeoutMs: number, aim: number): ToolResult {
-  if (budget >= limit) return fail(`state too large for System One: at least ${estimate} tokens, the limit is ${limit}; shorten the state to about ${aimHundreds(aim)} characters`);
+  if (budget >= limit) {
+    return fail(`state too large for System One: at least ${estimate} tokens, the limit is ${limit}; shorten the state to about ${aimHundreds(aim)} characters`);
+  }
 
   // At the floor the timeout allows fewer tokens than the budget, so neither the budget nor a size taken from it fits: only a longer timeout helps.
-  if (budget <= MIN_BUDGET_TOKENS) return fail(`state too large for the timeout of ${timeoutMs / 1000} s: at least ${estimate} tokens; raise the timeout (at most ${MAX_TIMEOUT_S} s)`);
+  if (budget <= MIN_BUDGET_TOKENS) {
+    return fail(`state too large for the timeout of ${timeoutMs / 1000} s: at least ${estimate} tokens; raise the timeout (at most ${MAX_TIMEOUT_S} s)`);
+  }
 
   return fail(`state too large for the timeout of ${timeoutMs / 1000} s: at least ${estimate} tokens, about ${budget} fit; shorten the state to about ${aimHundreds(aim)} characters or raise the timeout (at most ${MAX_TIMEOUT_S} s)`);
 }

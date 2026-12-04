@@ -78,7 +78,9 @@ describe("parseInput", () => {
   });
 
   it("refuses questions that are missing, not an array or empty", () => {
-    for (const questions of [undefined, { q0: noul }, []]) expect(parseInput({ tool: TOOL, state: "text", questions })).toBe("questions must be a non-empty array");
+    for (const questions of [undefined, { q0: noul }, []]) {
+      expect(parseInput({ tool: TOOL, state: "text", questions })).toBe("questions must be a non-empty array");
+    }
   });
 
   it("names the index of the first invalid question", () => {

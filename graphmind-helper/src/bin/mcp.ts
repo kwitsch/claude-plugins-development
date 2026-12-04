@@ -32,11 +32,17 @@ export function indexable(dir: string): string | undefined {
 
   for (let d = real(dir);; d = resolve(d, "..")) {
     // A dotfiles repo at $HOME must not make every folder below it indexable.
-    if (d === home) return undefined;
+    if (d === home) {
+      return undefined;
+    }
 
-    if (existsSync(join(d, ".git"))) return d;
+    if (existsSync(join(d, ".git"))) {
+      return d;
+    }
 
-    if (resolve(d, "..") === d) return undefined;
+    if (resolve(d, "..") === d) {
+      return undefined;
+    }
   }
 }
 
@@ -64,11 +70,15 @@ function main(): void {
     const init = spawnSync(bin, ["init", "--skip-build"], { cwd: root, stdio: ["ignore", "ignore", "inherit"], timeout: 30_000 });
 
     // The no-op error listener: an unhandled spawn 'error' (EACCES) would crash the wrapper before it serves.
-    if (init.status === 0) spawn(bin, ["build"], { cwd: root, detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+    if (init.status === 0) {
+      spawn(bin, ["build"], { cwd: root, detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+    }
   }
 
   // The user's own `graphmind setup` server (same tools) stays the one in use.
-  if (setupPresent) process.exit(0);
+  if (setupPresent) {
+    process.exit(0);
+  }
 
   // No cwd option: process.cwd() mangles a non-UTF-8 folder name, and spawning there fails with ENOENT.
   const child = spawn(bin, ["mcp"], { stdio: "inherit" });
@@ -79,4 +89,6 @@ function main(): void {
 }
 
 // Not run when a test imports this module.
-if (process.argv[1]?.endsWith("mcp.mjs")) main();
+if (process.argv[1]?.endsWith("mcp.mjs")) {
+  main();
+}

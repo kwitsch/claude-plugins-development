@@ -74,7 +74,9 @@ export function withinMs(since: number, ms: number, now: number): boolean {
 export function parentOf(dir: string): string {
   const i = Math.max(dir.lastIndexOf("/"), dir.lastIndexOf("\\"));
 
-  if (i > 0) return dir.slice(0, i);
+  if (i > 0) {
+    return dir.slice(0, i);
+  }
 
   return i === 0 && dir.length > 1 ? dir.slice(0, 1) : "";
 }
@@ -100,20 +102,30 @@ export async function judge($: Engine, argv: string[], cwd: string, name: string
     return { kind: "start", text: `${name} could not start or took over ${PROBE_TIMEOUT_MS / 1000} s to answer --version` };
   }
 
-  if (r.exitCode !== 0) return { kind: "exit", text: `${name} --version exited ${r.exitCode}` };
+  if (r.exitCode !== 0) {
+    return { kind: "exit", text: `${name} --version exited ${r.exitCode}` };
+  }
 
   const m = /^dprint (\d+)\.(\d+)\.(\d+)(-\S+)?/.exec(r.stdout.trim());
 
-  if (!m) return { kind: "output", text: `${name} --version printed no dprint version` };
+  if (!m) {
+    return { kind: "output", text: `${name} --version printed no dprint version` };
+  }
 
   const min = MIN_VERSION.split(".").map(Number);
   let cmp = 0;
 
-  for (let i = 0; i < 3 && cmp === 0; i++) cmp = Number(m[i + 1]) - min[i];
+  for (let i = 0; i < 3 && cmp === 0; i++) {
+    cmp = Number(m[i + 1]) - min[i];
+  }
 
-  if (cmp === 0 && m[4]) cmp = -1; // a prerelease of the minimum sorts below it
+  if (cmp === 0 && m[4]) {
+    cmp = -1;
+  } // a prerelease of the minimum sorts below it
 
-  if (cmp >= 0) return null;
+  if (cmp >= 0) {
+    return null;
+  }
 
   return { kind: "old", text: `${name} is dprint ${m[1]}.${m[2]}.${m[3]}${m[4] ?? ""}, the plugin needs >= ${MIN_VERSION}` };
 }
@@ -137,7 +149,9 @@ export async function dprintProblem($: Engine, st: NoticeState): Promise<string 
 
   const prev = st.probe;
 
-  if (prev && (prev.failedAt === undefined || withinMs(prev.failedAt, PROBE_RETRY_MS, now))) return prev.problem;
+  if (prev && (prev.failedAt === undefined || withinMs(prev.failedAt, PROBE_RETRY_MS, now))) {
+    return prev.problem;
+  }
 
   const entry: Probe = {
     problem: (async () => {
@@ -159,9 +173,13 @@ export async function dprintProblem($: Engine, st: NoticeState): Promise<string 
       // the official installer puts dprint in ${DPRINT_INSTALL:-$HOME/.dprint}/bin (as findDprint looks)
       const fallback = install ? `${install.replace(/\/+$/, "")}/bin/dprint` : home ? `${home}/.dprint/bin/dprint` : "";
 
-      if (!pick && fallback && (await $.fs.exists(fallback))) pick = fallback;
+      if (!pick && fallback && (await $.fs.exists(fallback))) {
+        pick = fallback;
+      }
 
-      if (pick) return (await judge($, [pick, "--version"], cwd, pick))?.text ?? null;
+      if (pick) {
+        return (await judge($, [pick, "--version"], cwd, pick))?.text ?? null;
+      }
 
       // `--` keeps npx from reading --version as its own flag once --no is given; --prefer-offline: npx checks a
       // name-only spec against the registry's latest, which offline or after a new release fails a cached dprint
@@ -178,8 +196,11 @@ export async function dprintProblem($: Engine, st: NoticeState): Promise<string 
   };
 
   entry.problem.then((problem) => {
-    if (problem === null) st.dprintRuns = true;
-    else void fail();
+    if (problem === null) {
+      st.dprintRuns = true;
+    } else {
+      void fail();
+    }
   }, fail);
 
   st.probe = entry;
@@ -202,10 +223,14 @@ export async function warnIfNoDprint($: Engine, st: NoticeState, dir: string): P
   const recentlyShown = (now: number) => st.shownAt !== undefined && withinMs(st.shownAt, TOAST_MS, now);
 
   // handled even when skipped below: a Bash call in this dir does not ask again
-  if (dir) st.lastDir = dir;
+  if (dir) {
+    st.lastDir = dir;
+  }
 
   // before the config walk: these events cost no filesystem work
-  if (!dir || st.dprintRuns || recentlyShown(await clockNow($))) return;
+  if (!dir || st.dprintRuns || recentlyShown(await clockNow($))) {
+    return;
+  }
 
   const sep = dir.includes("\\") && !dir.includes("/") ? "\\" : "/";
   let found = false;
@@ -217,19 +242,27 @@ export async function warnIfNoDprint($: Engine, st: NoticeState, dir: string): P
 
     found = configs.some(Boolean);
 
-    if (git) break; // repository or worktree root: never search above it
+    if (git) {
+      break;
+    } // repository or worktree root: never search above it
   }
 
-  if (!found) return; // the project does not use dprint: nothing to warn about, nothing spawned
+  if (!found) {
+    return;
+  } // the project does not use dprint: nothing to warn about, nothing spawned
 
   const problem = await dprintProblem($, st);
 
-  if (problem === null) return; // before the dedupe, so a dir whose probe succeeds never takes a slot
+  if (problem === null) {
+    return;
+  } // before the dedupe, so a dir whose probe succeeds never takes a slot
 
   // the clock is read first: the check and the stamp stay one synchronous step, so a concurrent event cannot toast between them
   const now = await clockNow($);
 
-  if (recentlyShown(now)) return; // a concurrent event may have toasted while the probe ran
+  if (recentlyShown(now)) {
+    return;
+  } // a concurrent event may have toasted while the probe ran
 
   st.shownAt = now;
 
@@ -258,7 +291,9 @@ export async function resultingCwd($: Engine, e: unknown, r: unknown): Promise<s
     for (const x of [ev?.tool_response, (r as { result?: WorktreeResult } | null | undefined)?.result, r as WorktreeResult | null | undefined]) {
       const dir = x?.[key];
 
-      if (typeof dir === "string" && dir) return dir;
+      if (typeof dir === "string" && dir) {
+        return dir;
+      }
     }
   }
 
@@ -298,7 +333,9 @@ export async function afterBash($: Engine, st: NoticeState, e: unknown, next: Ne
   const r = await next(e);
 
   // after a successful probe no check can toast: skip even the session.cwd call on every Bash call
-  if (!st.dprintRuns) void resultingCwd($, e, r).then((dir) => (dir === st.lastDir ? undefined : warnIfNoDprint($, st, dir))).catch(() => {});
+  if (!st.dprintRuns) {
+    void resultingCwd($, e, r).then((dir) => (dir === st.lastDir ? undefined : warnIfNoDprint($, st, dir))).catch(() => {});
+  }
 
   return r;
 }
