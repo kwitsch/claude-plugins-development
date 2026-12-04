@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { test, vi } from "vitest";
+import { afterEach, test, vi } from "vitest";
 import { makeEnv } from "../../test/support/lint-hook.ts";
 import { configExists } from "./config/config-lookup.ts";
 import { oxlintConfigTypeChecks, resolveCargoManifest, resolveCheckstyleConfig, resolveOxlintConfig, resolveTsconfig } from "./config/config-resolve.ts";
@@ -640,6 +640,10 @@ test("acquireSlot: a waiter whose deadline passes gets null and is no longer ser
   }
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 function stubRun(result: Partial<SpawnSyncReturns<string>> = {}, inside: () => void | Promise<void> = () => {}) {
   const calls = { n: 0 };
 
@@ -663,8 +667,9 @@ async function oldFile(): Promise<string> {
 
   utimesSync(file, past, past);
 
-  // utimes sets ctime to now; the stamp must be strictly newer, so step past the clock tick (fractional ctimeMs, coarse clocks).
-  await sleep(20);
+  vi.useFakeTimers({ toFake: ["Date"] });
+
+  vi.setSystemTime(Date.now() + 10_000);
 
   return file;
 }
@@ -704,9 +709,9 @@ test("coalesceProjectCheck: a file changed after the run is not covered", async 
 
   const { run, calls } = stubRun();
 
-  await coalesceProjectCheck("m3", file, 45_000, run);
+  vi.setSystemTime(Date.now() - 20_000);
 
-  await sleep(20);
+  await coalesceProjectCheck("m3", file, 45_000, run);
 
   writeFileSync(file, "export const a = 2;\n");
 
@@ -1826,7 +1831,6 @@ test("fileChangedHandler: a call that was aborted while it waited for a git perm
     const ac = new AbortController();
     const run = runInCall(ac.signal, () => fileChangedHandler(args));
 
-    // oxlint-disable-next-line landmines/no-fixed-sleep -- the call waits for a permit on real timers; nothing observable signals that it is waiting
     await sleep(50);
 
     ac.abort("deadline");
