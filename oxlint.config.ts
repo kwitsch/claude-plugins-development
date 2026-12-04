@@ -41,7 +41,6 @@ const debt = {
   "typescript/use-unknown-in-catch-callback-variable": "off", // 4
   "react-hooks/rules-of-hooks": "off", // 3
   "no-useless-assignment": "off", // 3
-  "import/no-namespace": "off", // 3
   "vitest/require-mock-type-parameters": "off", // 2
   "landmines/no-elapsed-time-bound": "off", // 2
   "landmines/no-github-scripts": "off", // 1
