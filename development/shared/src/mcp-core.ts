@@ -131,7 +131,20 @@ export function serveMcp(opts: ServeOptions): void {
   const send = (msg: JSONRPCResultResponse | JSONRPCErrorResponse) => process.stdout.write(JSON.stringify(msg) + "\n");
   // a message without an id is a notification: it never gets an answer
   const ok = (id: RequestId | undefined, result: JSONRPCResultResponse["result"]) => id === undefined || send({ jsonrpc: "2.0", id, result });
-  const fail = (id: RequestId | undefined, code: number, message: string, data?: unknown) => id === undefined || send({ jsonrpc: "2.0", id, error: { code, message, ...(data === undefined ? {} : { data }) } });
+
+  const fail = (id: RequestId | undefined, code: number, message: string, data?: unknown) => {
+    if (id === undefined) {
+      return true;
+    }
+
+    const error: { code: number; message: string; data?: unknown } = { code, message };
+
+    if (data !== undefined) {
+      error.data = data;
+    }
+
+    return send({ jsonrpc: "2.0", id, error });
+  };
 
   const handle = async (msg: RpcRequest) => {
     const { id, method, params } = msg;
@@ -145,7 +158,13 @@ export function serveMcp(opts: ServeOptions): void {
     }
 
     /** Answer `id`; a modern answer gets `resultType` and, for list-like results, the cache hint. */
-    const reply = (result: DiscoverResult | ListToolsResult | CallToolResult | Record<string, never>, cached = false) => ok(id, modern ? { resultType: "complete", ...(cached ? CACHE_HINT : {}), ...result } : result);
+    const reply = (result: DiscoverResult | ListToolsResult | CallToolResult | Record<string, never>, cached = false) => {
+      if (!modern) {
+        return ok(id, result);
+      }
+
+      return ok(id, cached ? { resultType: "complete", ...CACHE_HINT, ...result } : { resultType: "complete", ...result });
+    };
 
     switch (method) {
       case "initialize":
@@ -167,11 +186,11 @@ export function serveMcp(opts: ServeOptions): void {
       }
       case "ping":
         return reply({});
-      case "tools/list":
-        return reply({
-          tools: Object.entries(TOOLS).map(([toolName, t]) => ({ name: toolName, description: t.description, inputSchema: t.inputSchema ?? ANY_OBJECT, _meta: t.modelVisible ? MODEL_META : HOOK_ONLY_META })),
-          ...(modern ? { _meta: SERVER_INFO_META } : {}),
-        }, true);
+      case "tools/list": {
+        const list = { tools: Object.entries(TOOLS).map(([toolName, t]) => ({ name: toolName, description: t.description, inputSchema: t.inputSchema ?? ANY_OBJECT, _meta: t.modelVisible ? MODEL_META : HOOK_ONLY_META })) };
+
+        return reply(modern ? { ...list, _meta: SERVER_INFO_META } : list, true);
+      }
       case "tools/call": {
         const toolName = params?.name;
 

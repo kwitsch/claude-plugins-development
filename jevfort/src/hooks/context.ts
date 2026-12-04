@@ -230,12 +230,17 @@ export function summarize(steps: ReadonlyArray<SessionMessage>, limit = 8): Arra
     }
 
     for (const use of m.toolUses) {
-      row.push({
-        tool: use.tool,
-        input: clip(JSON.stringify(use.input), 300),
-        ...(use.text !== undefined ? { result: clip(use.text, 400) } : {}),
-        ...(use.isError ? { isError: true as const } : {}),
-      });
+      const entry: { tool: string; input: string; result?: string; isError?: true } = { tool: use.tool, input: clip(JSON.stringify(use.input), 300) };
+
+      if (use.text !== undefined) {
+        entry.result = clip(use.text, 400);
+      }
+
+      if (use.isError) {
+        entry.isError = true;
+      }
+
+      row.push(entry);
     }
 
     out.unshift(...row);

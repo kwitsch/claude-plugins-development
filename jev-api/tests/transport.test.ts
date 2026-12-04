@@ -40,7 +40,7 @@ async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) 
   const completed: Array<Args> = [];
   const env = opts.env ?? { TYPESAFE_API_KEY: "k" };
 
-  const $ = {
+  const base = {
     env: { get: async (name: string) => env[name] },
     http: { fetch: (url: string, init: Args) => (fetched.push({ url, init }), Promise.resolve({ status: 200, ok: true, headers: {}, text: OK_TEXT })) },
     clock: {
@@ -55,25 +55,34 @@ async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) 
     },
     model: { complete: (r: Args) => (completed.push(r), Promise.resolve(opts.complete ? opts.complete(r) : { isAnswered: false, reason: "unavailable" })) },
     ui: { log: (t: string) => void logs.push(t) },
-    ...(opts.store ? { store: { get: opts.store, set: async () => undefined } } : {}),
-    ...(opts.register ? { tool: { register: opts.register } } : {}),
-    ...(opts.noMcp ? {} : {
-      mcp: {
-        connect: async () => (connects.n++, opts.connect ? opts.connect() : { isConnected: true, server: SERVER }),
-        call: (server: string, tool: string, args: Args) => {
-          const c = { server, tool, args };
-
-          mcpCalls.push(c);
-
-          if (opts.onCall) {
-            return Promise.resolve(opts.onCall(c));
-          }
-
-          return Promise.resolve(tool === "cancel" ? { isError: false, content: [{ type: "text", text: "{\"cancelled\":true}" }], structuredContent: { cancelled: true } } : okOutcome);
-        },
-      },
-    }),
   };
+
+  const $: typeof base & { store?: unknown; tool?: unknown; mcp?: unknown } = base;
+
+  if (opts.store) {
+    $.store = { get: opts.store, set: async () => undefined };
+  }
+
+  if (opts.register) {
+    $.tool = { register: opts.register };
+  }
+
+  if (!opts.noMcp) {
+    $.mcp = {
+      connect: async () => (connects.n++, opts.connect ? opts.connect() : { isConnected: true, server: SERVER }),
+      call: (server: string, tool: string, args: Args) => {
+        const c = { server, tool, args };
+
+        mcpCalls.push(c);
+
+        if (opts.onCall) {
+          return Promise.resolve(opts.onCall(c));
+        }
+
+        return Promise.resolve(tool === "cancel" ? { isError: false, content: [{ type: "text", text: "{\"cancelled\":true}" }], structuredContent: { cancelled: true } } : okOutcome);
+      },
+    };
+  }
 
   // an HTTP error is taken over by Haiku: the stub has none by default, its failure text is cut off
   const run = async (type = "noul", input: Args = {}, signal: AbortSignal = new AbortController().signal) => {
@@ -678,7 +687,7 @@ describe("fallback to $.http.fetch", () => {
   it("a call with no System One access (Haiku) never touches the server", async () => {
     const t = await rig({ env: {} });
 
-    (t.$ as Record<string, unknown>)["model"] = { complete: async () => ({ isAnswered: true, text: JSON.stringify({ answers: { q0: NOUL_ANSWER } }), usage: {} }) };
+    t.$["model"] = { complete: async () => ({ isAnswered: true, text: JSON.stringify({ answers: { q0: NOUL_ANSWER } }), usage: {} }) };
 
     const r = await t.run();
 

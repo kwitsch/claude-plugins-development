@@ -1141,14 +1141,23 @@ export const register = (on: On, options: Options): void => {
     return Box({
       flexDirection: "row",
       children: [
-        ...EFFORT_ORDER.filter((level) => inBandRange(level, effortRange) || level === band.configured || level === band.chosen).map((level) =>
-          Text({
-            ...(level === band.configured ? { bold: true } : {}),
-            ...(level === band.chosen ? { color: "blue" } : {}),
-            ...(level !== band.configured && level !== band.chosen ? { dimColor: true } : {}),
-            children: [`${level} `],
-          })
-        ),
+        ...EFFORT_ORDER.filter((level) => inBandRange(level, effortRange) || level === band.configured || level === band.chosen).map((level) => {
+          const style: { bold?: true; color?: "blue"; dimColor?: true } = {};
+
+          if (level === band.configured) {
+            style.bold = true;
+          }
+
+          if (level === band.chosen) {
+            style.color = "blue";
+          }
+
+          if (level !== band.configured && level !== band.chosen) {
+            style.dimColor = true;
+          }
+
+          return Text({ ...style, children: [`${level} `] });
+        }),
         Button({
           key: "auto",
           label: `Jevfort ${autoOff ? "✖️" : "✔️"}`,
@@ -1703,13 +1712,20 @@ export const register = (on: On, options: Options): void => {
     // without, 0.5–0.8 with.
     const previous = e.index === 0 && !e.agentId ? previousReply(messages) : undefined;
 
-    const state = {
-      request: clip(ctx.request, 4000),
-      ...(previous ? { previous_reply: previous } : {}),
-      recent: summarize(ctx.steps),
-      cwd: turn.cache.cwd ??= await $.session.cwd(),
-      ...(stepModel ? { effort: turn.effort ?? e.effort, delta: summarize(ctx.steps.slice(stepFrom)) } : {}),
-    };
+    const state: Record<string, unknown> = { request: clip(ctx.request, 4000) };
+
+    if (previous) {
+      state["previous_reply"] = previous;
+    }
+
+    state["recent"] = summarize(ctx.steps);
+
+    state["cwd"] = turn.cache.cwd ??= await $.session.cwd();
+
+    if (stepModel) {
+      state["effort"] = turn.effort ?? e.effort;
+      state["delta"] = summarize(ctx.steps.slice(stepFrom));
+    }
 
     const r = await askJev($, state, questions);
 

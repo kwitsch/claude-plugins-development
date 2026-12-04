@@ -436,7 +436,17 @@ export async function sendRequest(env: HttpEnv, state: string, questionsObject: 
       reason += "…";
     }
 
-    return { kind: "http", status: res.status, ...(reason === "" ? {} : { reason }), ...(refusal ? { refusal } : {}) };
+    const outcome: Extract<Outcome, { kind: "http" }> = { kind: "http", status: res.status };
+
+    if (reason !== "") {
+      outcome.reason = reason;
+    }
+
+    if (refusal) {
+      outcome.refusal = refusal;
+    }
+
+    return outcome;
   } catch (error) {
     const name = error instanceof Error ? error.name : "";
     // The caller's own texts (`timeout after <ms>ms`, `the call was abandoned`) carry no URL; any other error quotes it.
