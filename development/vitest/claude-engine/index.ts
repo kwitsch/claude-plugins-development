@@ -1,6 +1,7 @@
 // A vitest stand-in for Claude Code's mod test kit (`claude-code/testing`, which exists only inside the `claude`
 // binary and runs under `claude plugin test`). Mirrors the kit's API so a kit test ports by changing its imports.
 // Semantics follow https://code.claude.com/docs/en/plugins/mods/test.md and the kit's typings; see README.md.
+import { isRegExp } from "node:util/types";
 import { test as vitestTest } from "vitest";
 
 /** Who fires an event: a plugin (or `engine`/`test`) and its tier. */
@@ -361,7 +362,7 @@ const nodes = (n: unknown, out: Array<UiElement> = []): Array<UiElement> => {
 /** Whether element `n` matches a find query `{ type, text, key }`; a string `text` is a substring match. */
 const matches = (n: UiElement, q: Query): boolean =>
   (q.type === undefined || n.type === q.type) && (q.key === undefined || n.props?.key === q.key)
-  && (q.text === undefined || (q.text instanceof RegExp ? q.text.test(textOf(n)) : textOf(n).includes(q.text)));
+  && (q.text === undefined || (isRegExp(q.text) ? q.text.test(textOf(n)) : textOf(n).includes(q.text)));
 
 /** Runs element `n`'s handler prop `name` with `args`; nothing when it has none. */
 const handle = (n: UiElement, name: string, ...args: Array<unknown>): unknown => {

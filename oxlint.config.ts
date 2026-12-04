@@ -43,7 +43,6 @@ const debt = {
   "landmines/no-github-scripts": "off", // 1
   "landmines/no-prefix-cluster": "off", // 1
   "landmines/no-unsignaled-poll": "off", // 1
-  "@nkzw/no-instanceof": "off", // 1
 } as const;
 
 const relaxedInTests = {
