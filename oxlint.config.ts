@@ -22,7 +22,6 @@ const debt = {
   "vitest/no-standalone-expect": "off", // 34
   "landmines/no-test-doubles": "off", // 28
   "landmines/max-exports-per-module": "off", // 27
-  "vitest/valid-expect": "off", // 25
   "landmines/no-scripts-directory": "off", // 17
   "landmines/package-scripts": "off", // 9
   "landmines/declared-test-inputs": "off", // 9

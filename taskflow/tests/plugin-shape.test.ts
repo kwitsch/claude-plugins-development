@@ -249,7 +249,7 @@ describe("build-task skill", () => {
 
   test("both build-task usage reference files exist and are non-empty; the references/ directory is gone", () => {
     for (const f of USAGE_DOCS) {
-      expect(nonEmpty(`${SKILL}/${f}`), f).toBe(true);
+      expect(nonEmpty(`${SKILL}/${f}`)).toBe(true);
     }
 
     expect(existsSync(abs(`${SKILL}/references`))).toBe(false);
@@ -290,7 +290,7 @@ describe("build-task skill", () => {
 
   test("design-pipeline usage references exist and document their contracts; build-task's explore.md and design.md are gone", () => {
     for (const f of [DESIGN_REF, SPEC_REF]) {
-      expect(nonEmpty(f), f).toBe(true);
+      expect(nonEmpty(f)).toBe(true);
 
       expectHas(f, ["taskflow:build-task-", "args global is undefined", "const args = { … }", "stage: 'args'"]);
 
@@ -353,7 +353,7 @@ describe("workflows/", () => {
       const names = new Set([...read(f).matchAll(/taskflow:([a-z-]+)/g)].map((m) => m[1]));
 
       for (const n of names) {
-        expect(existsSync(abs(`${AGENTS}/${n}.md`)), n).toBe(true);
+        expect(existsSync(abs(`${AGENTS}/${n}.md`))).toBe(true);
       }
     }
   });
@@ -362,7 +362,7 @@ describe("workflows/", () => {
 describe("build-task scripts", () => {
   test("build-task design-pipeline scripts parse as async function bodies", () => {
     for (const f of ls(WORKFLOWS, ".workflow.js").filter((n) => n.startsWith("build-task-"))) {
-      expect(() => parsesAsAsyncBody(read(`${WORKFLOWS}/${f}`)), f).not.toThrow();
+      expect(() => parsesAsAsyncBody(read(`${WORKFLOWS}/${f}`))).not.toThrow();
     }
   });
 
@@ -418,7 +418,7 @@ describe("build-task scripts", () => {
     for (const n of BT_NAMES) {
       const f = `${WORKFLOWS}/build-task-${n}.workflow.js`;
 
-      expect(nonEmpty(f), f).toBe(true);
+      expect(nonEmpty(f)).toBe(true);
 
       expectHas(f, ["export const meta = {", "function decodeArgs", "args global is "]);
 
@@ -642,11 +642,11 @@ describe("dispatch-task skill", () => {
     expect(fm.length).toBeGreaterThan(0);
 
     for (const p of ["name: dispatch-task", "\"Bash\"", "\"AskUserQuestion\""]) {
-      expect(fm, p).toContain(p);
+      expect(fm).toContain(p);
     }
 
     for (const p of ["\"Agent\"", "\"Skill\"", "\"Bash(git:*)\"", "TaskCreate"]) {
-      expect(fm, p).not.toContain(p);
+      expect(fm).not.toContain(p);
     }
   });
 
@@ -1096,7 +1096,7 @@ describe("ponytail design-phase enforcement", () => {
     for (const r of ["designer", "design-reviewer", "planner", "spec-writer", "worktree-merger", "pr-author", "shipper", "ci-monitor", "ci-fixer", "explore-scribe", "branch-reviewer"]) {
       const f = `${AGENTS}/${r}.md`;
 
-      expect(nonEmpty(f), f).toBe(true);
+      expect(nonEmpty(f)).toBe(true);
       expect(existsSync(abs(`${SKILL}/roles/${r}.md`))).toBe(false);
 
       expectHas(f, [`name: ${r}`, "description: INTERNAL ONLY", "No narrative text between tool calls"]);
@@ -1141,7 +1141,7 @@ describe("graphmind", () => {
 
   test("taskflow carries no repo-explorer references", () => {
     for (const p of ["repo-explorer", "EXPLORE_TOOL_AVAILABLE", "explore_repository"]) {
-      expect(sweep(TREE, new RegExp(lit(p), "i")), p).toEqual([]);
+      expect(sweep(TREE, new RegExp(lit(p), "i"))).toEqual([]);
     }
   });
 });
@@ -1185,7 +1185,7 @@ describe("build-task delivery scripts", () => {
     expectHas(F, ["name: \"build-task-implement\"", "decodeArgs([\"PLAN_PATH\", \"IMPLEMENT_PATH\", \"BRANCH_NAME\", \"SCRATCH_DIR\"]", "must be an absolute path", "loader: \"haiku\"", "merger: \"haiku\"", "scribe: \"haiku\"", "const implModel = (t) => (t.complexity === \"complex\" ? \"opus\" : \"haiku\");", "complex: \"sonnet\"", "label: \"load-plan\"", "label: \"load-plan:retry\"", "required: [\"constraints\", \"tasks\", \"taskHeadings\"]", "p.tasks.length === p.taskHeadings", "could not load the plan tasks from PLAN_PATH", "agentType: \"taskflow:worktree-merger\"", "protocol, and toplevel self-report per your role definition.", "testEvidencePath: { type: \"string\" }", "\"testEvidencePath\", \"deviations\"", "tevPathFor", "\"test-evidence-\" + BRANCH_SLUG + \"-task-\"", "BRANCH_SLUG = BRANCH_NAME.replace(/[^A-Za-z0-9._-]/g, \"_\")", "named by testEvidencePath", "isolated ? { isolation: \"worktree\" } : {}", "runTask(waveTasks[0], false)", "runTask(t, true)", "if (isolated && approved.length)", "single-task wave: no worktree, no merge step", "async function persist(path, obj)", "w.bytes === expectedBytes || w.bytes === expectedBytes + 1", "label: \"persist:retry\"", "with the Write tool", "agent(prompt, { ...opts, label: \"persist:retry\" })", "could not write IMPLEMENT_PATH — all tasks are committed on ", "return { status: \"complete\", implementPath: IMPLEMENT_PATH, tasks: taskList, waves, minorFindings: minorLedger };", "tasks: [], waves: [], results: [], minorFindings: []"]);
 
     for (const p of ["implementerPrompt = (t, isolated) =>", "reviewerPrompt = (t, implReport, isolated) =>", "fixerPrompt = (t, findings, worktreePath, branch) =>"]) {
-      expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
+      expect(followedBy(p, "`${NO_NARRATION}", F)).toBe(true);
     }
 
     expect(read(F).toLowerCase()).toContain("bash redirection");
@@ -1372,7 +1372,7 @@ describe("build-task delivery scripts", () => {
 describe("removed review engine", () => {
   test("changes-audit, both review workflows, review.md and the three review agents are not shipped", () => {
     for (const p of [`${PLUGIN}/skills/changes-audit`, `${WORKFLOWS}/changes-review.workflow.js`, `${WORKFLOWS}/build-task-review.workflow.js`, `${BT_WF}/review.md`, `${AGENTS}/review-finder.md`, `${AGENTS}/review-verifier.md`, `${AGENTS}/fix-applier.md`]) {
-      expect(existsSync(abs(p)), p).toBe(false);
+      expect(existsSync(abs(p))).toBe(false);
     }
   });
 });
@@ -1408,7 +1408,7 @@ describe("review-task stage script", () => {
     expectHas(F, ["export const meta = {", "name: \"review-task-stages\"", "function decodeArgs", "args global is ", "decodeArgs([\"MODE\", \"BASE\", \"BRANCH\", \"LEVEL\", \"ENV\", \"REPO_PATH\"], { SPEC_PATH: \"\", FINDINGS: [] })", "stage: \"args\"", NO_NARRATION_CONST, "simplifier: \"sonnet\"", "codeReviewer: \"opus\"", "ponytail: \"sonnet\"", "chisle: \"sonnet\"", "chisle:chisle-review", "coderabbitReviewer: \"haiku\"", "organizer: \"opus\"", "specChecker: \"sonnet\"", "fixer: \"sonnet\"", "rereviewer: \"opus\"", "parallel(", "MODE", "\"simplify\"", "\"code-review\"", "ponytail:ponytail-review", "coderabbit review --agent --committed --base", "agentType: \"taskflow:branch-reviewer\"", "phase(\"Simplify\")", "phase(\"Review\")", "phase(\"Organize\")", "phase(\"Fix\")", "Simplify branch changes", "Apply review fixes", "const MAX_FIX_ROUNDS = 2;", "const SPEC_BATCH = 8;", "report findings only; apply no fix, spend no CodeRabbit credits", "severity: { enum: [\"critical\", \"major\", \"minor\", \"trivial\"] }", "verdict: { enum: [\"fix\", \"dismiss\"] }", "a review job modified the working tree: ", "spec check failed", "simplifySpecConflict", "specFindings", "status: \"complete\""]);
 
     for (const p of PROMPTS) {
-      expect(followedBy(p, "`${NO_NARRATION}", F), p).toBe(true);
+      expect(followedBy(p, "`${NO_NARRATION}", F)).toBe(true);
     }
 
     // the only plugin agentType is branch-reviewer: every taskflow:<name> in a workflow needs an agents/<name>.md
@@ -1826,8 +1826,8 @@ describe("jev-api hints: CI (taskflow 3.5.9)", () => {
       ["null", null, false, false],
     ];
 
-    for (const [label, jobs, tried, want] of cases) {
-      expect(signal(jobs, tried), label).toBe(want);
+    for (const [, jobs, tried, want] of cases) {
+      expect(signal(jobs, tried)).toBe(want);
     }
   });
 });
@@ -1952,8 +1952,8 @@ describe("verification gate: implement script (taskflow 3.6.0)", () => {
     for (const d of ["const GATE_RESULT", "const gateEvidencePath", "const gatePrompt", "async function runGate", "const gateSummary"]) {
       const at = src.indexOf(d);
 
-      expect(at, d).toBeGreaterThanOrEqual(0);
-      expect(at, d).toBeLessThan(call);
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(at).toBeLessThan(call);
     }
 
     expect(call).toBeLessThan(src.indexOf("for (let i = 0; i < waves.length; i++)"));
@@ -1976,7 +1976,7 @@ describe("verification gate: README (taskflow 3.6.0)", () => {
 describe("get-environment as the one availability probe (taskflow 3.7.0)", () => {
   test("build-task, design-task and plan-task read graphmind and jev-api from get-environment, never with their own probes", () => {
     for (const f of [`${SKILL}/SKILL.md`, `${DESIGN_TASK}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) {
-      expect(read(f), f).toMatch(/^allowed-tools:.*"mcp__taskflow__get-environment"/m);
+      expect(read(f)).toMatch(/^allowed-tools:.*"mcp__taskflow__get-environment"/m);
 
       expectHas(f, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "not a JSON object"]);
 

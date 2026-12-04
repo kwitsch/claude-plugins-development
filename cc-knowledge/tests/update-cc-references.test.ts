@@ -130,8 +130,8 @@ test("sources.json maps every target file to docs and lists only existing refere
   expect(SOURCES.refsDir).toBe("cc-knowledge/assets/skills/cc-reference/references");
 
   for (const f of Object.values(SOURCES.targets).flat()) {
-    expect(existsSync(join(REFS, f)), f).toBe(true);
-    expect(SOURCES.files[f]?.docs.length, f).toBeGreaterThan(0);
+    expect(existsSync(join(REFS, f))).toBe(true);
+    expect(SOURCES.files[f]?.docs.length).toBeGreaterThan(0);
   }
 });
 

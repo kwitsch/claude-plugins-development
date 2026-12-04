@@ -21,7 +21,7 @@ test("update-cc-references allowed-tools include fetch + edit + release tools, r
   const tools = MAINT_FM.data["allowed-tools"] ?? "";
 
   for (const tool of ["Workflow", "Read", "Edit", "Write", "Glob", "Bash"]) {
-    expect(tools, tool).toContain(tool);
+    expect(tools).toContain(tool);
   }
 
   expect(tools).not.toMatch(/Skill|WebSearch/);
@@ -47,11 +47,11 @@ test("update-cc-references covers the new targets and files", () => {
   const hint = MAINT_FM.data["argument-hint"] ?? "";
 
   for (const tok of ["commands", "mcp", "plugins", "memory", "settings"]) {
-    expect(hint, tok).toContain(tok);
+    expect(hint).toContain(tok);
   }
 
   for (const f of ["commands", "mcp", "mcp-managed", "plugins", "memory", "settings"]) {
-    expect(SOURCES_TEXT, f).toContain(`claude-code-${f}.reference.md`);
+    expect(SOURCES_TEXT).toContain(`claude-code-${f}.reference.md`);
   }
 });
 
@@ -126,7 +126,7 @@ test("dispatch-cc-references-update heredoc is single-quoted with the fixed deli
 
 test("dispatch-cc-references-update argument-hint lists all 9 targets", () => {
   for (const tok of ["skills", "agents", "hooks", "commands", "mcp", "plugins", "memory", "settings", "all"]) {
-    expect(DISPATCH_FM.data["argument-hint"], tok).toContain(tok);
+    expect(DISPATCH_FM.data["argument-hint"]).toContain(tok);
   }
 });
 
