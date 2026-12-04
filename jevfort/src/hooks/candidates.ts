@@ -298,7 +298,7 @@ export function relevant<T extends { name: string; description: string }>(prompt
  * @returns The skills without duplicates.
  */
 export function dedupeSkills<T extends { name: string }>(skills: ReadonlyArray<T>): Array<T> {
-  const bare = new Set(skills.filter((s) => !s.name.includes(":")).map((s) => s.name));
+  const bare = new Set(skills.flatMap((s) => (s.name.includes(":") ? [] : [s.name])));
 
   const base = (n: string) => {
     const b = n.slice(n.lastIndexOf(":") + 1);

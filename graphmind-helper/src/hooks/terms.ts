@@ -227,7 +227,7 @@ export type GmTools = {
  */
 export function resolveTools(tools: ReadonlyArray<{ name: string }>): GmTools | undefined {
   const find = (suffix: string): string | undefined => {
-    const hits = tools.map((t) => t.name).filter((n) => /^mcp__.*graphmind.*__gm_/.test(n) && n.endsWith(`__gm_${suffix}`));
+    const hits = tools.flatMap((t) => (/^mcp__.*graphmind.*__gm_/.test(t.name) && t.name.endsWith(`__gm_${suffix}`) ? [t.name] : []));
 
     return hits.find((n) => n.includes("plugin_graphmind-helper")) ?? hits[0];
   };

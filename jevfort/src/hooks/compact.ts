@@ -62,8 +62,8 @@ export function compactItems(messages: ReadonlyArray<SessionMessage>): Array<Ite
  * @returns The instructions, or `undefined` when nothing stands out.
  */
 export function compactInstructions(items: ReadonlyArray<Item>, scores: ReadonlyArray<number | undefined>): string | undefined {
-  const keep = items.filter((_, i) => (scores[i] ?? 0) >= 2.2).map((i) => i.label);
-  const drop = items.filter((_, i) => scores[i] !== undefined && scores[i] < 0.8).map((i) => i.label);
+  const keep = items.flatMap((item, i) => ((scores[i] ?? 0) >= 2.2 ? [item.label] : []));
+  const drop = items.flatMap((item, i) => (scores[i] !== undefined && scores[i] < 0.8 ? [item.label] : []));
 
   if (!keep.length && !drop.length) {
     return undefined;

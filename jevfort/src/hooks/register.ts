@@ -846,7 +846,7 @@ async function buildCandidates($: Engine, request: string, steps: ReadonlyArray<
     texts.push(c.text);
   });
 
-  const alreadyRead = new Set(calls.filter((c) => c.tool === "Read").map((c) => absolute(cwd, String(c.input.file_path))));
+  const alreadyRead = new Set(calls.flatMap((c) => (c.tool === "Read" ? [absolute(cwd, String(c.input.file_path))] : [])));
   // Files offered in this build: one Read candidate per file, whatever spelling named it.
   const offered = new Set<string>();
   let reads = 0;
@@ -907,7 +907,7 @@ async function buildCandidates($: Engine, request: string, steps: ReadonlyArray<
       out.push({ key: `skill ${c.name}`, description: `Use the skill or command "${c.name}": ${clipScript(c.description)}`, tool: "Skill", input: { skill: c.name } });
     }
 
-    const loaded = new Set(calls.filter((c) => c.tool === "ToolSearch").map((c) => String(c.input.query)));
+    const loaded = new Set(calls.flatMap((c) => (c.tool === "ToolSearch" ? [String(c.input.query)] : [])));
 
     // jev-api's tools are jevfort's own Jev back end, never a tool for Claude to load.
     const tools = (await (toolListing ?? $.tool.list()).catch(() => [])).filter((t) => t.mcp && !AUTH_TOOL.test(t.name) && !t.name.startsWith(JEV_TOOL_PREFIX) && !loaded.has(`select:${t.name}`));
