@@ -4,6 +4,10 @@ import type { Dict } from "./world.js";
 
 type On = Parameters<typeof mock.clock>[0];
 
+interface ScoreTable {
+  [label: string]: number;
+}
+
 type Msg = { role: "user" | "assistant"; text: string; toolUses: Array<Dict> };
 
 type Asked = { type: string; instructions: string; state: string; criteria?: unknown };
@@ -181,7 +185,7 @@ test("Compaction instructions keep relevant results and mark stale ones", async 
     },
   ];
 
-  const scores: Record<string, number> = { "Read /proj/todo.js": 2.5, "Bash ls": 0.2, "Bash npm test": 2.9 };
+  const scores: ScoreTable = { "Read /proj/todo.js": 2.5, "Bash ls": 0.2, "Bash npm test": 2.9 };
 
   base(on, (q) => {
     const label = Object.keys(scores).find((l) => q.instructions.includes(`Call: ${l}.`));

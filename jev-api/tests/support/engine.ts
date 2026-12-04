@@ -18,6 +18,11 @@ export const hookRegistry = () => {
   return { hooks, on };
 };
 
+interface Outcome {
+  result?: string;
+  deny?: string;
+}
+
 /**
  * Reads the answer or the denial of a tool call.
  *
@@ -25,7 +30,7 @@ export const hookRegistry = () => {
  * @returns Its `result` and `deny` when they are strings.
  */
 export const toResult = (v: unknown) => {
-  const out: { result?: string; deny?: string } = {};
+  const out: Outcome = {};
 
   if (typeof v === "object" && v !== null) {
     if ("result" in v && typeof v.result === "string") {

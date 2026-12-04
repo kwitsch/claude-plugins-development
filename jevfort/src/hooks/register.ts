@@ -133,6 +133,17 @@ type OfferEvent = { agent: string; description: string } & Payload;
 /** A `session.compact` event. */
 type CompactEvent = { agentId?: string; trigger: string; messages: ReadonlyArray<SessionMessage>; instructions?: string } & Payload;
 
+interface EffortBand {
+  configured?: Effort;
+  chosen?: Effort;
+}
+
+interface BandStyle {
+  bold?: true;
+  color?: "blue";
+  dimColor?: true;
+}
+
 /** A `ui.render` event of the band above the prompt. */
 type Rendered = Payload | undefined;
 
@@ -825,7 +836,7 @@ export const register = (on: On, options: Options) => {
   const taskCompactPercent = threshold("taskCompactPercent", 80);
   const forceCompactPercent = threshold("forceCompactPercent", 95);
 
-  let band: { configured?: Effort; chosen?: Effort } = {};
+  let band: EffortBand = {};
   let autoOff = false;
 
   on("ui.render", { component: "AbovePrompt" }, async function onRenderBand($: Engine, e: BandEvent, next: (e: BandEvent) => Rendered | Promise<Rendered>) {
@@ -847,7 +858,7 @@ export const register = (on: On, options: Options) => {
       flexDirection: "row",
       children: [
         ...EFFORT_ORDER.filter((level) => inBandRange(level, effortRange) || level === band.configured || level === band.chosen).map((level) => {
-          const style: { bold?: true; color?: "blue"; dimColor?: true } = {};
+          const style: BandStyle = {};
 
           if (level === band.configured) {
             style.bold = true;

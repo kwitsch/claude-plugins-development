@@ -77,6 +77,13 @@ export const clip = (text: string, max: number) => {
 
 const TRANSCRIPT_ONLY = /^\s*<(bash-input|bash-stdout|bash-stderr|local-command-stdout|local-command-caveat|command-name|command-message|command-args|system-reminder|task-notification)>/;
 
+interface ToolEntry {
+  tool: string;
+  input: string;
+  result?: string;
+  isError?: true;
+}
+
 function isTranscriptOnly(text: string): boolean {
   const m = TRANSCRIPT_ONLY.exec(text);
 
@@ -194,7 +201,7 @@ export function summarize(steps: ReadonlyArray<SessionMessage>, limit = 8) {
     }
 
     for (const use of m.toolUses) {
-      const entry: { tool: string; input: string; result?: string; isError?: true } = { tool: use.tool, input: clip(JSON.stringify(use.input), 300) };
+      const entry: ToolEntry = { tool: use.tool, input: clip(JSON.stringify(use.input), 300) };
 
       if (use.text !== undefined) {
         entry.result = clip(use.text, 400);

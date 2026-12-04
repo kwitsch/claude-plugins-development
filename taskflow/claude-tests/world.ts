@@ -135,7 +135,7 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
   const inits: Array<unknown> = [];
   const fsCalls: Array<string> = [];
   const w = opts.world ?? {};
-  const env: Record<string, string> = { PATH: "/usr/bin", HOME: "/home/u", ...w.env };
+  const env = { PATH: "/usr/bin", HOME: "/home/u", ...w.env };
   const files = w.files ?? {};
   const dirs = w.dirs ?? [];
   const refused = { deny: "blocked" };

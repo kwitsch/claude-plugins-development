@@ -114,7 +114,7 @@ if (process.argv[1].endsWith("gh")) {
 `;
 
 describe("a deadline during the conflict merge", () => {
-  function conflictRun(trigger: string, hangOn: string, mergeHead: boolean): { err: unknown; calls: Array<Array<string>> } {
+  function conflictRun(trigger: string, hangOn: string, mergeHead: boolean) {
     const dir = mkdtempSync(join(tmpdir(), "tf-mergeable-"));
 
     made.push(dir);

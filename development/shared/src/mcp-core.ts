@@ -77,6 +77,12 @@ function requestedVersion(params: RpcRequest["params"]) {
 
 const errMsg = (e: unknown) => e instanceof Error ? e.message : String(e);
 
+interface JsonRpcError {
+  code: number;
+  message: string;
+  data?: unknown;
+}
+
 /**
  * Serves MCP over stdio until stdin closes, then runs `onClose` and exits.
  *
@@ -95,7 +101,7 @@ export function serveMcp(opts: ServeOptions) {
       return true;
     }
 
-    const error: { code: number; message: string; data?: unknown } = { code, message };
+    const error: JsonRpcError = { code, message };
 
     if (data !== undefined) {
       error.data = data;

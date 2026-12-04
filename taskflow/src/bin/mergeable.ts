@@ -223,9 +223,13 @@ function classifyGitlabAttempt(ctx: Ctx) {
   return "clean";
 }
 
+interface Found {
+  value?: MergeClass;
+}
+
 function classify(ctx: Ctx) {
   const attempt = ctx.platform === "github" ? classifyGithubAttempt : classifyGitlabAttempt;
-  const found: { value?: MergeClass } = {};
+  const found: Found = {};
 
   const done = retryPoll(ctx, () => {
     const c = attempt(ctx);

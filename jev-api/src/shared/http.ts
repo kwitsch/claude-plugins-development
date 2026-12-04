@@ -56,6 +56,10 @@ export type Outcome =
 /** Any JSON value. */
 export type Json = string | number | boolean | null | Array<Json> | { [k: string]: Json };
 
+interface RequestHeaders {
+  [name: string]: string;
+}
+
 /** The HTTP call of the caller: resolves status and body text, throws on failure (an `Error` named `TimeoutError` or `AbortError` for the two ends the caller sets). */
 export type DoFetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ status: number; text: string }>;
 
@@ -278,7 +282,7 @@ export async function sendRequest(env: HttpEnv, state: string, questionsObject: 
   }
 
   const { key } = env;
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: RequestHeaders = { "Content-Type": "application/json" };
 
   if (key && /^https:/i.test(target.url)) {
     headers["Authorization"] = `Bearer ${key}`;

@@ -92,7 +92,12 @@ test("a mods API call fires through the hooks of the plugins above the caller, t
   expect(await text($.command.run({ command: "close" }))).toBe("probe saw {\"value\":\"closed\"} from p");
 });
 
-const seen: { above?: AbortSignal; below?: AbortSignal } = {};
+interface Seen {
+  above?: AbortSignal;
+  below?: AbortSignal;
+}
+
+const seen: Seen = {};
 
 test("a hook that settles before its next abandons the rest of the chain: next.signal aborts beneath it only", {
   plugins: [{

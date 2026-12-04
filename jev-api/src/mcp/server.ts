@@ -126,6 +126,12 @@ async function readBody(res: Response) {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
+interface RpcError {
+  code: number;
+  message: string;
+  data?: unknown;
+}
+
 function startServer() {
   const byRpc = new Map<RequestId, Flight>();
   const byCall = new Map<string, Flight>();
@@ -139,7 +145,7 @@ function startServer() {
       return true;
     }
 
-    const error: { code: number; message: string; data?: unknown } = { code, message };
+    const error: RpcError = { code, message };
 
     if (data !== undefined) {
       error.data = data;

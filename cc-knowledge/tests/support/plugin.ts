@@ -23,6 +23,12 @@ export const REFS = join(SKILL, "references");
  */
 export const readRepo = (rel: string): string => readFileSync(join(ROOT, rel), "utf8");
 
+interface Frontmatter {
+  data: Record<string, string>;
+  raw: string;
+  body: string;
+}
+
 /**
  * Splits a markdown file into its YAML frontmatter and body. Only top-level `key: value` lines are read (a value
  * that continues on indented lines keeps the first line).
@@ -30,7 +36,7 @@ export const readRepo = (rel: string): string => readFileSync(join(ROOT, rel), "
  * @param text - The file text.
  * @returns The top-level frontmatter fields (empty without frontmatter), the raw frontmatter and the body.
  */
-export function frontmatter(text: string): { data: Record<string, string>; raw: string; body: string } {
+export function frontmatter(text: string): Frontmatter {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
 
   if (!m) {

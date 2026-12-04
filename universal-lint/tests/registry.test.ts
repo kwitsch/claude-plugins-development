@@ -611,7 +611,7 @@ test("acquireSlot: a waiter whose deadline passes gets null and is no longer ser
   }
 });
 
-function stubRun(result: Partial<SpawnSyncReturns<string>> = {}, inside: () => void | Promise<void> = () => {}): { run: () => Promise<SpawnSyncReturns<string>>; calls: { n: number } } {
+function stubRun(result: Partial<SpawnSyncReturns<string>> = {}, inside: () => void | Promise<void> = () => {}) {
   const calls = { n: 0 };
 
   const run = async (): Promise<SpawnSyncReturns<string>> => {
@@ -1241,7 +1241,7 @@ test("REGISTRY.oxlint: one-entry alternate jsts chain with exact name, npmSpec a
   assert.deepEqual(oxlint.args, ["--no-error-on-unmatched-pattern"]);
 });
 
-function oxlRoot(files: Record<string, string>): { root: string; sub: string } {
+function oxlRoot(files: Record<string, string>) {
   const root = mkdtempSync(path.join(tmpdir(), "ul-oxl-"));
   const sub = path.join(root, "sub");
 

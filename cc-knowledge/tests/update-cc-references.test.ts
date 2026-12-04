@@ -34,7 +34,7 @@ const PKG_TEXT = `{
 }
 `;
 
-function git(cwd: string, ...args: Array<string>): { status: number | null; stdout: string } {
+function git(cwd: string, ...args: Array<string>) {
   const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" });
 
   return { status: r.status, stdout: r.stdout };

@@ -42,7 +42,11 @@ export function buildInvocation(tool: FormatTool, opts: { hasNativeConfig?: bool
   return MAPPERS[tool.name](tool.base, editorconfig);
 }
 
-const MAPPERS: Record<string, (base: Array<string>, ec: EditorConfigProps) => Invocation> = {
+interface Mappers {
+  [tool: string]: (base: Array<string>, ec: EditorConfigProps) => Invocation;
+}
+
+const MAPPERS: Mappers = {
   ruff(base, ec) {
     const argv = base.slice();
 

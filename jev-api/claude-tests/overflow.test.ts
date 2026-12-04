@@ -1,6 +1,6 @@
 import { expect, mock, test } from "claude-code/testing";
 import { asRecord, call, initOf, learned, one, QUESTION, START, TOOL, toResult } from "./kit.js";
-import type { On, TestJson } from "./kit.js";
+import type { On, StringTable, TestJson } from "./kit.js";
 
 type Reply = { value: { status: number; ok: boolean; headers: Record<string, string>; text: string } } | { deny: string };
 
@@ -400,7 +400,7 @@ test("a rejection teaches the density from its exact token count", async ($, on)
 });
 
 test("a learned context window does not outlive a model switch", async ($, on) => {
-  const env: Record<string, string> = { ...JEV, TYPESAFE_DEFAULT_MODEL: "small-ctx" };
+  const env: StringTable = { ...JEV, TYPESAFE_DEFAULT_MODEL: "small-ctx" };
   const { fetched } = setup(on, { env, replies: [tooBig(15_000, 8192), okReply()] });
 
   expect((await call($, "noul", { state: "word ".repeat(12_000), timeout: 20, overflow: "error" })).deny).toContain("the limit is 8191");

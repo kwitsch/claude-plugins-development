@@ -53,7 +53,12 @@ test("importing the bundle arms the unhandledRejection guard", () => {
 });
 
 const TRIO = ["java", "php", "shell"];
-const EXPECTED_PLUGINS: Record<string, Array<string>> = { java: ["java"], php: ["php"], shell: ["shell"], markdown: TRIO };
+
+interface PluginTable {
+  [lang: string]: Array<string>;
+}
+
+const EXPECTED_PLUGINS: PluginTable = { java: ["java"], php: ["php"], shell: ["shell"], markdown: TRIO };
 
 test("bundledPluginsFor: own plugin for java/php/shell, all three for Markdown, none otherwise (a plain host file included)", () => {
   for (const lang of [...PRETTIER_LANGS, "kotlin", "nope"]) {

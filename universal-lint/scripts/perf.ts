@@ -63,12 +63,16 @@ function toolOf(payload: Payload | null) {
   return ev === "FileChanged" ? "file_changed" : "file_edited";
 }
 
+interface FileMap {
+  [name: string]: string;
+}
+
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function makeFixtures(dir: string): Array<Case> {
   const sh = "#!/bin/sh\necho ok\n";
   const fns = Array.from({ length: 28 }, (_, k) => `export function f${k + 1}(a: number): number { return a + ${k + 1}; }`);
 
-  const files: Record<string, string> = {
+  const files: FileMap = {
     "a.json": "{}\n",
     "a.sh": sh,
     "t.sh": sh,

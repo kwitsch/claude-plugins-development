@@ -196,7 +196,11 @@ const ENGINE: Origin = Object.freeze({ plugin: "engine", tier: "core" });
 const TIERS = ["prepend", "user", "append", "builtin"];
 const STREAMING = new Set(["turn.step", "process.spawn"]);
 
-const POSITIONAL: Record<string, Array<string> | undefined> = {
+interface PositionalTable {
+  [method: string]: Array<string> | undefined;
+}
+
+const POSITIONAL: PositionalTable = {
   "mcp.connect": ["server"],
   "mcp.call": ["server", "tool", "args"],
   "model.classify": ["text", "labels", "options"],
@@ -310,6 +314,10 @@ const handle = (n: UiElement, name: string, ...args: Array<unknown>) => {
   return isCallable(f) ? f(...args) : undefined;
 };
 
+interface ElementFactories {
+  [type: string]: (props?: Data) => UiElement;
+}
+
 const elements = new Proxy({}, {
   get: (_, type) =>
     typeof type === "string"
@@ -319,7 +327,7 @@ const elements = new Proxy({}, {
         return { type, props: rest, children: children === undefined ? [] : [children].flat() };
       }
       : undefined,
-}) as Record<string, (props?: Data) => UiElement>;
+}) as ElementFactories;
 
 let loads = 0;
 

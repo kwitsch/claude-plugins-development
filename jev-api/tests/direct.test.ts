@@ -3,14 +3,14 @@ import { register } from "../src/hooks/register.ts";
 import type { Options } from "../src/hooks/types.ts";
 import { hookRegistry, toResult } from "./support/engine.js";
 import { one, TOOL } from "./support/questions.js";
-import type { TestJson } from "./support/questions.js";
+import type { JsonTable, TestJson } from "./support/questions.js";
 
 const flush = (): Promise<void> =>
   new Promise<void>((resolve) => {
     setImmediate(resolve);
   });
 
-const ANSWERS: Record<string, TestJson> = {
+const ANSWERS: JsonTable = {
   noul: { type: "noul", noul: 0.9 },
   choice: { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.8, question: 0.2 } },
   score: { type: "score", score: 1.6, confidence: 0.4, legend: { 0: "negative", 1: "neutral", 2: "positive" }, probabilities: { 0: 0.04, 1: 0.31, 2: 0.65 } },

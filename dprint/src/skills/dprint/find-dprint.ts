@@ -65,6 +65,11 @@ async function runProbe(npx: string) {
   return false;
 }
 
+interface ProbeEntry {
+  ok: Promise<boolean>;
+  failedAt?: number;
+}
+
 function probeNpx(npx: string) {
   const hit = probes.get(npx);
   const age = hit?.failedAt === undefined ? 0 : Date.now() - hit.failedAt;
@@ -73,7 +78,7 @@ function probeNpx(npx: string) {
     return hit.ok;
   }
 
-  const entry: { ok: Promise<boolean>; failedAt?: number } = { ok: runProbe(npx) };
+  const entry: ProbeEntry = { ok: runProbe(npx) };
 
   void entry.ok.then((ok) => {
     if (!ok) {

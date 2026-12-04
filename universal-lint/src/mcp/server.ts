@@ -6,7 +6,11 @@ import type { Answer, ToolArgs } from "./handlers.js";
 
 const h = createHandlers();
 
-const TOOLS: Record<string, ToolDef<ToolArgs, Answer>> = {
+interface ToolTable {
+  [name: string]: ToolDef<ToolArgs, Answer>;
+}
+
+const TOOLS: ToolTable = {
   file_edited: {
     description: "Internal: called by the universal-lint plugin after a Write or Edit to lint the written file read-only. A call without the plugin's session key is ignored.",
     modelVisible: true,

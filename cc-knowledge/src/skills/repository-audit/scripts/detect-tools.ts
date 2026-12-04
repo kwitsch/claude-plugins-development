@@ -16,6 +16,10 @@ type Json = string | number | boolean | null | Array<Json> | { [k: string]: Json
 
 type JsonObject = Record<string, Json>;
 
+interface JsonFields {
+  [key: string]: Json;
+}
+
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const isJsonObject = (value: unknown): value is JsonObject => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -356,7 +360,7 @@ function main() {
   const skillExists = existsSync(skillDir);
   const listed = skillExists ? skillToolIds(skillDir, found.ids) : null;
   const missingTools = listed ? found.tools.map((t) => t.id).filter((id) => !listed.includes(id)) : null;
-  const out: Record<string, Json> = { root, tools: found.tools, manual: found.manual, skillDir, skillExists, missingTools };
+  const out: JsonFields = { root, tools: found.tools, manual: found.manual, skillDir, skillExists, missingTools };
 
   if (write) {
     const wrote = found.tools.length > 0 && !skillExists;

@@ -1,6 +1,10 @@
 import type { Candidate } from "./candidates.js";
 import type { ChoiceAnswer, Question, ScoreAnswer } from "./jev.js";
 
+interface Criteria {
+  [key: string]: string;
+}
+
 /** The option that leaves the step to Claude. */
 export const CLAUDE = "claude";
 
@@ -12,7 +16,7 @@ export const CLAUDE = "claude";
  */
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function nextActionQuestion(candidates: ReadonlyArray<Candidate>): Question {
-  const criteria: Record<string, string> = {
+  const criteria: Criteria = {
     [CLAUDE]: "Something not listed: writing or editing code, composing a different command, answering or explaining to the user, planning, or any step that needs judgment.",
   };
 

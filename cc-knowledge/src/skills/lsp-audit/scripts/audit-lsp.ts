@@ -119,7 +119,7 @@ function readLspJson(file: string) {
 }
 
 function mergeLegacyRoot(pluginConfig: LspConfig, legacyConfig: LspConfig, legacyPath: string, pluginPath: string) {
-  const clone: LspConfig = { ...pluginConfig };
+  const clone = { ...pluginConfig };
 
   for (const [server, block] of Object.entries(legacyConfig)) {
     if (!Object.hasOwn(clone, server)) {

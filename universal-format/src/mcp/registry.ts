@@ -30,8 +30,12 @@ export type LangEntry = {
   chain: Array<FormatTool>;
 };
 
+interface ExtMap {
+  [ext: string]: string;
+}
+
 /** Lower-case file extension (with the dot) to language key. */
-export const EXT_MAP: Record<string, string> = {
+export const EXT_MAP: ExtMap = {
   ".sh": "shell",
   ".bash": "shell",
   ".java": "java",
@@ -67,8 +71,12 @@ export const EXT_MAP: Record<string, string> = {
 /** The languages the bundled prettier formats in-process. */
 export const PRETTIER_LANGS: Set<string> = new Set(["jsts", "json", "yaml", "markdown", "css", "scss", "less", "html", "vue", "graphql", "shell", "java", "php"]);
 
+interface LangRegistry {
+  [lang: string]: LangEntry;
+}
+
 /** The CLI formatter chains of the languages prettier does not cover. Each tool's stdin mode was run against the real tool. */
-export const REGISTRY: Record<string, LangEntry> = {
+export const REGISTRY: LangRegistry = {
   kotlin: {
     chain: [
       {

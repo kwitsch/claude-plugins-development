@@ -1,12 +1,12 @@
 import { expect, mock, test } from "claude-code/testing";
 import { asRecord, call, initOf, one, QUESTION, START, TOOL, toResult } from "./kit.js";
-import type { On, Runner, TestJson } from "./kit.js";
+import type { JsonTable, On, Runner, StringTable, TestJson } from "./kit.js";
 
 type Reply = { value: { status: number; ok: boolean; headers: Record<string, string>; text: string } } | { deny: string } | Promise<never>;
 
 type Fetched = { url: string; method: string; headers: Record<string, string>; body: { model: string; state: string; questions: Record<string, { type: string; instructions: string; criteria: TestJson }> } };
 
-const ANSWERS: Record<string, TestJson> = {
+const ANSWERS: JsonTable = {
   noul: { type: "noul", noul: 0.9 },
   choice: { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.8, question: 0.2 } },
   score: { type: "score", score: 1.6, confidence: 0.4, legend: { 0: "negative", 1: "neutral", 2: "positive" }, probabilities: { 0: 0.04, 1: 0.31, 2: 0.65 } },
@@ -125,13 +125,13 @@ function haiku(on: On, reply: () => Completion) {
   return asked;
 }
 
-const HAIKU_ANSWERS: Record<string, TestJson> = {
+const HAIKU_ANSWERS: JsonTable = {
   noul: { type: "noul", noul: 0.9 },
   choice: { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.8, question: 0.2 } },
   score: { type: "score", score: 3, confidence: 0.4, probabilities: { 0: 0.1, 1: 0.2, 2: 0.7 } },
 };
 
-const CALIBRATED: Record<string, TestJson> = {
+const CALIBRATED: JsonTable = {
   noul: { type: "noul", noul: 0.9959 },
   choice: HAIKU_ANSWERS["choice"],
   score: { type: "score", score: 1.6, confidence: 0.4, legend: { 0: "negative", 1: "neutral", 2: "positive" }, probabilities: { 0: 0.1, 1: 0.2, 2: 0.7 } },
@@ -139,7 +139,7 @@ const CALIBRATED: Record<string, TestJson> = {
 
 const SYSTEMONE = "https://api.typesafe.ai/v1/systemone";
 
-const URL_RULE: Record<string, string> = { JEV_URL: "an http(s) URL", TYPESAFE_BASE_URL: "an http(s) URL without query or fragment" };
+const URL_RULE: StringTable = { JEV_URL: "an http(s) URL", TYPESAFE_BASE_URL: "an http(s) URL without query or fragment" };
 const QUESTIONS = (["noul", "choice", "score"] as const).map((type) => QUESTION[type]);
 const many = ($: Runner, input: Record<string, TestJson> = {}) => call($, "noul", { questions: QUESTIONS, ...input });
 const answersReply = (answers: Record<string, TestJson>) => httpReply(200, JSON.stringify({ model: "jev-1", answers, usage: {} }));

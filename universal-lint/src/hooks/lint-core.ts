@@ -178,7 +178,11 @@ export interface HookResult {
   hookSpecificOutput?: { hookEventName: string; additionalContext: string };
 }
 
-const EXT_MAP: Record<string, string> = {
+interface ExtMap {
+  [ext: string]: string;
+}
+
+const EXT_MAP: ExtMap = {
   ".sh": "shell",
   ".bash": "shell",
   ".java": "java",
@@ -204,6 +208,10 @@ const EXT_MAP: Record<string, string> = {
   ".rs": "rust",
 };
 
+interface LangRegistry {
+  [lang: string]: LangEntry;
+}
+
 /**
  * Linter registry. chain = `selectLintTool` order: first tool on PATH, else first npm tool (`npmSpec`) with a
  * project-local `node_modules/.bin`, else first npm tool via npx. Every entry runs check-only --
@@ -214,7 +222,7 @@ const EXT_MAP: Record<string, string> = {
  * exit code (see classifyCheckstyleOutput) -- its exit code counts only
  * ERROR-severity violations, and the bundled default ruleset runs at `warning`.
  */
-export const REGISTRY: Record<string, LangEntry> = {
+export const REGISTRY: LangRegistry = {
   shell: { chain: [{ name: "shellcheck", args: [] }] },
   java: {
     chain: [
@@ -1436,6 +1444,11 @@ export function classifyExit(toolName: string, status: number | null) {
   }
 }
 
+interface CheckstyleVerdict {
+  status: "clean" | "issues" | "skip";
+  text: string;
+}
+
 /**
  * checkstyle prints exactly "Starting audit..." first and "Audit done." last,
  * regardless of violation count or severity -- confirmed against the Main CLI
@@ -1447,7 +1460,7 @@ export function classifyExit(toolName: string, status: number | null) {
  * @returns The verdict and the violation text.
  */
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function classifyCheckstyleOutput(stdout: string): { status: "clean" | "issues" | "skip"; text: string } {
+export function classifyCheckstyleOutput(stdout: string): CheckstyleVerdict {
   const lines = String(stdout ?? "").split(/\r?\n/);
   let lastIdx = lines.length - 1;
 
@@ -2789,6 +2802,16 @@ function restoreClaims(claims: ReadonlyArray<{ names: ReadonlyArray<string>; rec
   }
 }
 
+interface LintRoots {
+  cwd: string;
+}
+
+interface ScopeRoots {
+  cwd: string;
+  scratchpad?: string;
+  dirs: Map<string, string>;
+}
+
 /**
  * Batch entry of the universal-lint skill driver: lint `files` with the hook's own resolution, one chain-tool run per
  * group of files and one tsc run per tsconfig, and return one findings block per run.
@@ -2821,7 +2844,7 @@ function restoreClaims(claims: ReadonlyArray<{ names: ReadonlyArray<string>; rec
  *   `[]` when nothing was found or `cwd` cannot be resolved.
  */
 export async function lintFilesHandler(cwd: string, files: ReadonlyArray<string>) {
-  let roots: { cwd: string };
+  let roots: LintRoots;
 
   try {
     roots = { cwd: realish(cwd) };
@@ -3356,7 +3379,7 @@ export function watchList(cwd: string, scratchpad?: string) {
     return [];
   }
 
-  let roots: { cwd: string; scratchpad?: string; dirs: Map<string, string> };
+  let roots: ScopeRoots;
 
   try {
     roots = { cwd: realish(cwd), scratchpad: scratchpad ? realish(scratchpad) : undefined, dirs: new Map() };
