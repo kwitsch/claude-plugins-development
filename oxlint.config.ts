@@ -4,24 +4,24 @@ import { defineConfig } from "oxlint";
 import type { OxlintConfig } from "oxlint";
 
 const debt = {
-  "landmines/no-comments": "off", // 3866
-  "landmines/no-explicit-return-types": "off", // 950
-  "landmines/no-cold-start-in-test": "off", // 578
-  "typescript/no-unsafe-type-assertion": "off", // 366
-  "quality/no-unsafe-dictionary-type": "off", // 229
-  "quality/no-unknown-returns": "off", // 113
-  "landmines/test-file-names": "off", // 97
-  "quality/no-known-value-widening": "off", // 94
-  "unicorn/consistent-function-scoping": "off", // 77
-  "landmines/test-dir-only-cross-functional": "off", // 43
-  "landmines/colocated-tests": "off", // 37
-  "landmines/no-test-doubles": "off", // 28
+  "landmines/no-comments": "off", // 3279 — contradicts .claude/rules/tsdoc.md (TSDoc on every symbol)
+  "landmines/no-explicit-return-types": "off", // 782
+  "typescript/no-unsafe-type-assertion": "off", // 279
+  "quality/no-unsafe-dictionary-type": "off", // 195
+  "landmines/no-cold-start-in-test": "off", // 109
+  "quality/no-unknown-returns": "off", // 108
+  "quality/no-known-value-widening": "off", // 81
+  "unicorn/consistent-function-scoping": "off", // 69
+  "landmines/test-file-names": "off", // 54 — wants test/ instead of tests/ (layout migration)
+  "landmines/test-dir-only-cross-functional": "off", // 37 — wants unit tests beside the module (layout migration)
+  "landmines/colocated-tests": "off", // 30 — wants tests beside the implementation (layout migration)
+  "landmines/no-test-doubles": "off", // 27
   "landmines/max-exports-per-module": "off", // 27
-  "landmines/no-scripts-directory": "off", // 17
-  "landmines/package-scripts": "off", // 9
-  "landmines/declared-test-inputs": "off", // 9
-  "landmines/max-file-lines": "off", // 6
-  "landmines/no-github-scripts": "off", // 1
+  "landmines/max-file-lines": "off", // 14
+  "landmines/declared-test-inputs": "off", // 10 — shared vitest alias and the CI script tests read outside their package
+  "landmines/no-scripts-directory": "off", // 8 — repo-level check; scripts/ folders are plugin build and dev tools
+  "landmines/package-scripts": "off", // 8 — repo-level check; `test:plugin` runs the mod tests on the built plugin
+  "landmines/no-github-scripts": "off", // 1 — repo-level check; .github/scripts/ships.sh is the release rule, no maintained action replaces it
 } as const;
 
 const relaxedInTests = {
