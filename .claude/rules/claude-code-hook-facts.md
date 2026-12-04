@@ -1,7 +1,6 @@
 ---
 paths:
   - "*/src/hooks/**"
-  - "development/vitest/claude-engine/**"
 ---
 
 # Rule: writing a function-hooks module against the mods engine (`$`)

@@ -5,10 +5,9 @@
 # those to the root, not to their readers. pr.yml adds the packages and their dependents to pnpm's git selection.
 set -euo pipefail
 from=$1 to=$2
-# the workspace package dir of a path (pnpm-workspace.yaml: *, development/vitest/*, development/scripts, development/shared); empty for a root file
+# the workspace package dir of a path (pnpm-workspace.yaml: *, development/scripts, development/shared); empty for a root file
 pkg_dir() {
   case $1 in
-  development/vitest/*/*) cut -d/ -f1-3 <<<"$1" ;;
   development/scripts/* | development/shared/*) cut -d/ -f1-2 <<<"$1" ;;
   */*) echo "${1%%/*}" ;;
   esac

@@ -69,7 +69,7 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: ["development/vitest/claude-engine/test/**", "jev-api/test/kit-drift.test.ts", "jev-api/test/live.test.ts"],
+      files: ["jev-api/test/kit-drift.test.ts", "jev-api/test/live.test.ts"],
       rules: { "landmines/test-dir-only-cross-functional": "off" },
     },
     {
@@ -103,10 +103,6 @@ export default defineConfig({
         "universal-lint/src/skills/universal-lint/lint-files.ts",
       ],
       rules: { "no-console": "off" },
-    },
-    {
-      files: ["development/vitest/claude-engine/test/**"],
-      rules: { "vitest/no-standalone-expect": "off" },
     },
     {
       files: ["**/test/**", "**/*.test.ts", "*/claude-tests/**"],
