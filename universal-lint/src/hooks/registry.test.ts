@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, vi } from "vitest";
+import { makeEnv } from "../../test/support/lint-hook.ts";
 import { configExists } from "./config/config-lookup.ts";
 import { oxlintConfigTypeChecks, resolveCargoManifest, resolveCheckstyleConfig, resolveOxlintConfig, resolveTsconfig } from "./config/config-resolve.ts";
 import { looksLikeSolutionStyleTsconfig, stripTrailingCommas } from "./config/json-text.ts";
@@ -27,7 +28,6 @@ import { classifyCheckstyleOutput, classifyExit } from "./tools/exit-classify.ts
 import { buildArgv } from "./tools/lint-args.ts";
 import { isToolAvailable, onPath } from "./tools/probe.ts";
 import { tsBuildInfoPathFor, tscOutputHasSourceDiagnostic } from "./tools/type-check.ts";
-import { makeEnv } from "../../test/support/lint-hook.ts";
 
 const probe = (): Promise<boolean> => runInCall(new AbortController().signal, () => Promise.resolve(onPath("ttl-probe-tool")));
 
@@ -663,6 +663,9 @@ async function oldFile(): Promise<string> {
 
   utimesSync(file, past, past);
 
+  // utimes sets ctime to now; the stamp must be strictly newer, so step past the clock tick (fractional ctimeMs, coarse clocks).
+  await sleep(20);
+
   return file;
 }
 
@@ -702,6 +705,8 @@ test("coalesceProjectCheck: a file changed after the run is not covered", async 
   const { run, calls } = stubRun();
 
   await coalesceProjectCheck("m3", file, 45_000, run);
+
+  await sleep(20);
 
   writeFileSync(file, "export const a = 2;\n");
 
