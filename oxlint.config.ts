@@ -4,7 +4,6 @@ import { defineConfig } from "oxlint";
 import type { OxlintConfig } from "oxlint";
 
 const debt = {
-  "landmines/no-cold-start-in-test": "off",
   "unicorn/consistent-function-scoping": "off",
   "landmines/test-file-names": "off",
   "landmines/test-dir-only-cross-functional": "off",
@@ -77,6 +76,15 @@ export default defineConfig({
     "typescript/no-misused-spread": "off",
   },
   overrides: [
+    {
+      files: [
+        "cc-knowledge/tests/update-cc-references.test.ts",
+        "development/scripts/tests/ships.test.ts",
+        "development/shared/tests/mcp-core.test.ts",
+        "dprint/tests/mcp-format.test.ts",
+      ],
+      rules: { "landmines/no-cold-start-in-test": "off" },
+    },
     {
       files: ["**/*.test.ts", "*/tests/**", "*/claude-tests/**"],
       rules: { "landmines/no-explicit-return-types": "off" },
