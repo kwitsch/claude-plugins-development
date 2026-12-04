@@ -15,24 +15,22 @@ async function watchList(cwd: string, scratchpadDir: string | undefined) {
   return lines.filter((p) => inScope(sc, p) !== null);
 }
 
+type HookInput = { hook_event_name?: unknown; cwd?: unknown; new_cwd?: unknown; scratchpad_dir?: unknown };
+
 async function main() {
   try {
-    const input = JSON.parse(readFileSync(0, "utf8")) as {
-      hook_event_name?: string;
-      cwd?: string;
-      new_cwd?: string;
-      scratchpad_dir?: string;
-    };
-
-    const ev = input.hook_event_name;
+    const parsed: unknown = JSON.parse(readFileSync(0, "utf8"));
+    const input: HookInput = typeof parsed === "object" && parsed !== null ? parsed : {};
+    const str = (value: unknown) => (typeof value === "string" ? value : undefined);
+    const ev = str(input.hook_event_name);
 
     if (ev !== "SessionStart" && ev !== "CwdChanged") {
       return;
     }
 
     const files = await watchList(
-      input.new_cwd || input.cwd || "",
-      input.scratchpad_dir,
+      str(input.new_cwd) || str(input.cwd) || "",
+      str(input.scratchpad_dir),
     );
 
     const watchPaths = process.env.DPRINT_WATCH_DIRECTORIES === "1" ? watchDirectories(files) : files;

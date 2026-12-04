@@ -18,6 +18,65 @@ export type Result = { result?: string; deny?: string };
  */
 export const TOOL = (type: string) => `mcp__jev-api__${type}`;
 
+/**
+ * Narrows an untyped engine value to a plain object.
+ *
+ * @param v - The value.
+ * @returns The object; throws for anything else.
+ */
+export const asRecord = (v: unknown): Record<string, unknown> => {
+  if (typeof v === "object" && v !== null && !Array.isArray(v)) {
+    return Object.fromEntries(Object.entries(v));
+  }
+
+  throw new Error("not a plain object");
+};
+
+/**
+ * Reads the answer or the denial of a tool call.
+ *
+ * @param v - What `$.tool.call` resolved with.
+ * @returns The {@link Result}.
+ */
+export const toResult = (v: unknown): Result => {
+  const o = asRecord(v);
+  const out: Result = {};
+
+  if (typeof o["result"] === "string") {
+    out.result = o["result"];
+  }
+
+  if (typeof o["deny"] === "string") {
+    out.deny = o["deny"];
+  }
+
+  return out;
+};
+
+/**
+ * Reads the `init` of an `http.fetch` event.
+ *
+ * @param v - The event's `init`.
+ * @returns Its method, headers and body.
+ */
+export const initOf = (v: unknown) => {
+  const o = asRecord(v);
+
+  return { method: String(o["method"]), headers: Object.fromEntries(Object.entries(asRecord(o["headers"] ?? {})).map(([name, value]) => [name, String(value)])), body: String(o["body"]) };
+};
+
+/**
+ * Reads a stored density sample.
+ *
+ * @param v - The stored value.
+ * @returns Its `v` and `n`.
+ */
+export const learned = (v: unknown) => {
+  const o = asRecord(v);
+
+  return { v: Number(o["v"]), n: Number(o["n"]) };
+};
+
 /** The state every default call asks about. */
 export const STATE = "Hello there!";
 
@@ -63,7 +122,7 @@ export const one = (type: string, over: Record<string, unknown> = {}) => {
  * @returns The tool result.
  */
 export const call = async ($: Runner, type: string, input: Record<string, unknown> = {}): Promise<Result> => {
-  const r = (await $.tool.call(one(type, input))) as Result;
+  const r = toResult(await $.tool.call(one(type, input)));
 
   return r.deny === undefined ? r : { ...r, deny: r.deny.replace(/; fallback: [\s\S]*$/, "") };
 };

@@ -87,7 +87,7 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
   on("tool.list", () => ({ value: w.tools ?? OWN }));
 
   on("process.run", (_$, e) => {
-    const argv = [...(e.argv as Array<string>)];
+    const argv: Array<string> = Array.isArray(e.argv) ? [...e.argv] : [];
 
     runs.push(argv);
 
@@ -107,7 +107,7 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
   on("session.compact", async () => (w.compactSkip ? { skip: "not now" } : { messages: [{ role: "user", text: "summary", toolUses: [] }] }));
 
   on("prompt.submit", (_$, e) => {
-    prompts.push({ context: e.context as ReadonlyArray<string> | undefined });
+    prompts.push({ context: Array.isArray(e.context) ? e.context : undefined });
 
     return { text: String(e.text) };
   });
@@ -145,7 +145,11 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
  * @returns The result with the context the module added.
  */
 export async function toolCall($: Runner, input: Record<string, unknown>) {
-  return (await $.tool.call(input)) as { context?: Array<string> };
+  const result = await $.tool.call(input);
+
+  const out: { context?: Array<string> } = typeof result === "object" && result !== null ? result : {};
+
+  return out;
 }
 
 /**

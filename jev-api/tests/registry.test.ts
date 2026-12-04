@@ -22,7 +22,7 @@ function fake(register: () => Promise<unknown>) {
   const timers: Array<{ ms: number; fn: () => unknown; cancelled: boolean }> = [];
   let registrations = 0;
 
-  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
+  // oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- test double: only the engine members this test reaches are faked
   const $ = {
     tool: { register: () => (registrations++, register()) },
     ui: { log: (text: string) => void logs.push(text) },

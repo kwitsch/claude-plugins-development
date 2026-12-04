@@ -107,7 +107,7 @@ function exhaust(v: unknown, scope = false): unknown {
     return v;
   }
 
-  const o = v as Record<string, unknown>;
+  const o: Record<string, unknown> = Object.fromEntries(Object.entries(v));
   const limitKey = Object.keys(o).find((k) => inReview(k, scope) && typeof o[k] === "number" && LIMIT.test(k) && !USED.test(k) && o[k] > 0);
 
   return Object.fromEntries(

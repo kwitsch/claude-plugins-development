@@ -3,8 +3,11 @@ import { REQUEST_TOOL, TOOL_PREFIX } from "../claude-tests/world.js";
 import { SWITCH_AT } from "../src/hooks/agents.ts";
 import { cacheLabel } from "../src/hooks/cache.ts";
 import { mentionedPaths } from "../src/hooks/candidates.ts";
+import type { Candidate } from "../src/hooks/candidates.ts";
 import { compactInstructions } from "../src/hooks/compact.ts";
+import type { Item } from "../src/hooks/compact.ts";
 import { JEV_REQUEST, JEV_TOOL_PREFIX } from "../src/hooks/jev.ts";
+import type { ChoiceAnswer } from "../src/hooks/jev.ts";
 import { pickCandidate } from "../src/hooks/policy.ts";
 
 test("the jev-api tool prefix of the mod tests equals JEV_TOOL_PREFIX of src/hooks/jev.ts", () => {
@@ -27,8 +30,8 @@ test("mentionedPaths scans a 400 KB text full of quotes and paths in bounded tim
 });
 
 test("pickCandidate takes at exactly the threshold, not below it, and not without a probability", async () => {
-  const cands = [{ key: "read a", label: "a" }] as never;
-  const ans = (probabilities: Record<string, number>) => ({ type: "choice", choice: "read a", probabilities, confidence: 0.9 }) as never;
+  const cands: Array<Candidate> = [{ key: "read a", description: "a", tool: "Read", input: {} }];
+  const ans = (probabilities: Record<string, number>): ChoiceAnswer => ({ type: "choice", choice: "read a", probabilities, confidence: 0.9 });
 
   expect(pickCandidate(ans({ "read a": 0.85 }), cands, 0.85)).toBeDefined();
   expect(pickCandidate(ans({ "read a": 0.84 }), cands, 0.85)).toBeUndefined();
@@ -37,8 +40,8 @@ test("pickCandidate takes at exactly the threshold, not below it, and not withou
 });
 
 test("compactInstructions keeps at 2.2 and drops below 0.8, with an unanswered item neither", async () => {
-  const items = ["a", "b", "c", "d", "e", "f"].map((label) => ({ id: label, label, result: "" })) as never;
-  const text = compactInstructions(items, [2.2, 2.19, 0.8, 0.79, undefined, 0]) as string;
+  const items: Array<Item> = ["a", "b", "c", "d", "e", "f"].map((label) => ({ id: label, label, result: "" }));
+  const text = compactInstructions(items, [2.2, 2.19, 0.8, 0.79, undefined, 0]) ?? "";
 
   expect(text).toContain("from: a.");
   expect(text).toContain("dropped: d; f.");

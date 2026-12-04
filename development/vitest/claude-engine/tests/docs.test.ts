@@ -1,6 +1,8 @@
 import { expect } from "vitest";
 import { createKit } from "../index.ts";
 
+const textOf = (v: unknown) => typeof v === "object" && v !== null && "text" in v ? v.text : undefined;
+
 const mod = (name: string) => new URL(`./mods/${name}.ts`, import.meta.url);
 
 {
@@ -15,11 +17,11 @@ const mod = (name: string) => new URL(`./mods/${name}.ts`, import.meta.url);
 
     const answer = await $.command.run({ command: "tally", args: "" });
 
-    expect((answer as { text: string }).text).toBe("Claude has made 2 tool calls since this mod loaded");
+    expect(textOf(answer)).toBe("Claude has made 2 tool calls since this mod loaded");
   });
 
   test("each test loads a fresh module", async ($) => {
-    expect(((await $.command.run({ command: "tally", args: "" })) as { text: string }).text).toBe("Claude has made 0 tool calls since this mod loaded");
+    expect(textOf(await $.command.run({ command: "tally", args: "" }))).toBe("Claude has made 0 tool calls since this mod loaded");
   });
 }
 
@@ -32,13 +34,13 @@ const mod = (name: string) => new URL(`./mods/${name}.ts`, import.meta.url);
 
     const answer = await $.command.run({ command: "grade", args: "The cat sat on the mat." });
 
-    expect((answer as { text: string }).text).toBe("Passed");
+    expect(textOf(answer)).toBe("Passed");
   });
 
   test("a failing grade is reported", async ($, on) => {
     on("model.complete", () => ({ value: { isAnswered: true, text: "FAIL", usage } }));
 
-    expect(((await $.command.run({ command: "grade", args: "cat mat" })) as { text: string }).text).toBe("Try again");
+    expect(textOf(await $.command.run({ command: "grade", args: "cat mat" }))).toBe("Try again");
   });
 }
 

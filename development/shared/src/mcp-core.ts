@@ -57,9 +57,9 @@ type RpcRequest = {
  */
 export function readManifestVersion(from: string) {
   try {
-    const manifest = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", from), "utf8")) as { version?: unknown };
+    const manifest: unknown = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", from), "utf8"));
 
-    return typeof manifest.version === "string" ? manifest.version : "0.0.0";
+    return typeof manifest === "object" && manifest !== null && "version" in manifest && typeof manifest.version === "string" ? manifest.version : "0.0.0";
   } catch {
     return "0.0.0";
   }
@@ -72,7 +72,7 @@ function requestedVersion(params: RpcRequest["params"]) {
     return undefined;
   }
 
-  return (meta as Record<string, unknown>)[VERSION_META_KEY];
+  return VERSION_META_KEY in meta ? meta[VERSION_META_KEY] : undefined;
 }
 
 const errMsg = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -167,6 +167,7 @@ export function serveMcp(opts: ServeOptions) {
 
         try {
           result = await Promise.race([
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tools are stored as ToolDef<never>; the handler validates its own input
             TOOLS[toolName].handler(args as never, call.signal),
             new Promise<undefined>((resolve) => {
               call.signal.addEventListener("abort", () => resolve(undefined), { once: true });

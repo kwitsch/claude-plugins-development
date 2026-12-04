@@ -6,7 +6,7 @@ import type { Candidate } from "./candidates.js";
 import { COMPACT_MAX_TOKENS, COMPACT_MODEL, COMPACT_SYSTEM, compactInstructions, compactItems, haikuTranscript, RELEVANCE } from "./compact.js";
 import { clip, splitTurn, summarize, toolCalls } from "./context.js";
 import type { SessionMessage, ToolUse, TurnContext } from "./context.js";
-import { choice, COMPACT_API_TIMEOUT_S, COMPACT_TIMEOUT_MS, HAIKU_API_TIMEOUT_S, HAIKU_TIMEOUT_MS, isAnswer, JEV_API_TIMEOUT_S, JEV_REQUEST, JEV_TOOL_PREFIX, JEV_TOOLS, MAX_CHOICE_OPTIONS, MAX_ERROR, MAX_PAUSE_MS, missingJevTools, noul, PAUSE_MS, score, TIMEOUT_MS } from "./jev.js";
+import { choice, COMPACT_API_TIMEOUT_S, COMPACT_TIMEOUT_MS, HAIKU_API_TIMEOUT_S, HAIKU_TIMEOUT_MS, isAnswer, isRecord, JEV_API_TIMEOUT_S, JEV_REQUEST, JEV_TOOL_PREFIX, JEV_TOOLS, MAX_CHOICE_OPTIONS, MAX_ERROR, MAX_PAUSE_MS, missingJevTools, noul, PAUSE_MS, score, TIMEOUT_MS } from "./jev.js";
 import type { Answer, JevResult, Question } from "./jev.js";
 import { bounds, EFFORT_ORDER, effortQuestion, estimateEffort, EVERY_TURN_MODELS, inBandRange, inScratchpad, isEffort, mechanicalQuestion, modelFamily, nextActionQuestion, pickCandidate, singleActionQuestion, STEP_EFFORT_CUTS, stepEffortQuestion, taskEndQuestion } from "./policy.js";
 import type { Effort, EstimateBounds, EstimateModel } from "./policy.js";
@@ -541,7 +541,10 @@ async function projectCommands($: Engine, cwd: string) {
     let scripts: Record<string, string> = {};
 
     try {
-      scripts = (JSON.parse(pkg.replace(/^\uFEFF/, "")) as { scripts?: Record<string, string> }).scripts ?? {};
+      const parsed: unknown = JSON.parse(pkg.replace(/^\uFEFF/, ""));
+      const found = isRecord(parsed) ? parsed["scripts"] : undefined;
+
+      scripts = isRecord(found) ? Object.fromEntries(Object.entries(found).filter((entry): entry is [string, string] => typeof entry[1] === "string")) : {};
     } catch {
     }
 
@@ -698,11 +701,15 @@ async function summarizeResult($: Engine, request: string, action: string, outpu
   return text ? { ok: true, text, usage: r.usage } : { ok: false, reason: "empty-reply" };
 }
 
+function storedNames(v: unknown) {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+}
+
 function offerableSkills($: Engine) {
   return (skillList ??= (async () => {
     const commands = await $.command.list().catch(() => []);
 
-    const blocked = new Set(((await $.store.get(SKILL_BLOCKLIST_KEY).catch(() => undefined)) as Array<string> | undefined) ?? []);
+    const blocked = new Set(storedNames(await $.store.get(SKILL_BLOCKLIST_KEY).catch(() => undefined)));
 
     return dedupeSkills(commands.filter((c) => (c.source === "plugin" || c.source === "user") && !BUILTIN_COMMANDS.has(c.name) && !blocked.has(c.name)));
   })());
@@ -717,7 +724,7 @@ function debugEffort($: Engine, e: Step, source: string, chosen: string | undefi
 
 async function blockSkill($: Engine, name: string) {
   try {
-    const list = ((await $.store.get(SKILL_BLOCKLIST_KEY)) as Array<string> | undefined) ?? [];
+    const list = storedNames(await $.store.get(SKILL_BLOCKLIST_KEY));
 
     if (!list.includes(name)) {
       await $.store.set(SKILL_BLOCKLIST_KEY, [...list, name]);
@@ -878,7 +885,7 @@ export const register = (on: On, options: Options) => {
 
       const r = await next(e);
 
-      if ((r as { isOffered?: boolean } | undefined)?.isOffered === false) {
+      if (isRecord(r) && r["isOffered"] === false) {
         offered.delete(e.agent);
       } else {
         offered.set(e.agent, { description: e.description, turn: agentTurn });
@@ -948,7 +955,7 @@ export const register = (on: On, options: Options) => {
     const passOn = async () => {
       const r = await next(ranked);
 
-      if (e.trigger !== "precompute" && (r as { skip?: unknown } | undefined)?.skip === undefined) {
+      if (e.trigger !== "precompute" && (!isRecord(r) || r["skip"] === undefined)) {
         cacheExpires = 0;
 
         compactQueued = false;
@@ -1422,7 +1429,7 @@ export const register = (on: On, options: Options) => {
       return { ...base, decision: "allow", reason: "Jev pilot: vetted action from its read-only/project-script list" };
     }
 
-    const input = (e.input ?? {}) as Record<string, unknown>;
+    const input: Record<string, unknown> = isRecord(e.input) ? e.input : {};
 
     if (WRITE_TOOLS.has(e.tool) && !settled(base)) {
       scratchpad ??= {

@@ -1,6 +1,6 @@
 import { expect, mock, test } from "claude-code/testing";
-import { call, one, QUESTION, START, TOOL } from "./kit.js";
-import type { On, Result } from "./kit.js";
+import { asRecord, call, initOf, learned, one, QUESTION, START, TOOL, toResult } from "./kit.js";
+import type { On } from "./kit.js";
 
 type Reply = { value: { status: number; ok: boolean; headers: Record<string, string>; text: string } } | { deny: string };
 
@@ -37,9 +37,9 @@ function setup(on: On, opts: { env?: Record<string, string>; replies?: Array<Rep
   const replies = opts.replies ?? [okReply()];
 
   on("http.fetch", (_$, e) => {
-    const init = e.init as { body: string };
+    const body: Fetched["body"] = JSON.parse(initOf(e.init).body);
 
-    fetched.push({ url: String(e.url), body: JSON.parse(init.body) as Fetched["body"] });
+    fetched.push({ url: String(e.url), body });
 
     return replies[Math.min(fetched.length - 1, replies.length - 1)];
   });
@@ -82,10 +82,10 @@ test("the request input schema offers the overflow modes and does not require th
 
   expect(specs.length).toBe(1);
 
-  const schema = specs[0]["inputSchema"] as { properties: Record<string, { enum?: Array<string> }>; required: Array<string> };
+  const schema = asRecord(specs[0]["inputSchema"]);
 
-  expect(schema.properties["overflow"]?.enum).toEqual(["error", "truncate", "haiku"]);
-  expect(schema.required.includes("overflow")).toBe(false);
+  expect(asRecord(asRecord(schema["properties"])["overflow"])["enum"]).toEqual(["error", "truncate", "haiku"]);
+  expect(Array.isArray(schema["required"]) && schema["required"].includes("overflow")).toBe(false);
 });
 
 for (const bad of ["fail", "", 1, null, ["error"]]) {
@@ -124,7 +124,8 @@ test("a successful answer teaches the density, and a large move is stored as { v
 
   expect(store.sets.length).toBe(1);
 
-  const [key, value] = store.sets[0] as [string, { v: number; n: number }];
+  const [key, raw] = store.sets[0];
+  const value = learned(raw);
 
   expect(key).toBe("density");
   expect(near(value.v, smoothed(3, promptChars(fetched[0]) / (3000 - 26)))).toBe(true);
@@ -162,7 +163,7 @@ test("an answer reporting 400 prompt tokens teaches (sample clamped to 8: 3.0 ->
   await call($, "noul", { state: "a".repeat(3000) });
 
   expect(store.sets.length).toBe(1);
-  expect(near((store.sets[0][1] as { v: number }).v, 4)).toBe(true);
+  expect(near(learned(store.sets[0][1]).v, 4)).toBe(true);
 });
 
 test("a tiny sample counts as 1 character per token (3.0 -> 2.6)", async ($, on) => {
@@ -170,7 +171,7 @@ test("a tiny sample counts as 1 character per token (3.0 -> 2.6)", async ($, on)
 
   await call($, "noul", { state: "a".repeat(600) });
 
-  expect(near((store.sets[0][1] as { v: number }).v, 2.6)).toBe(true);
+  expect(near(learned(store.sets[0][1]).v, 2.6)).toBe(true);
 });
 
 for (const [name, usage] of [["no usage", undefined], ["a text token count", "5000"], ["a negative token count", -5000], ["a zero token count", 0], ["a null token count", null]] as const) {
@@ -189,7 +190,7 @@ test("the stored density is the starting point of a new module instance", async 
 
   await call($, "noul", SMALL);
 
-  const stored = store.sets[0][1] as { v: number; n: number };
+  const stored = learned(store.sets[0][1]);
 
   expect(near(stored.v, smoothed(1.5, promptChars(fetched[0]) / (3000 - 26)))).toBe(true);
   expect(stored.n).toBe(4);
@@ -201,7 +202,7 @@ for (const [name, bad] of [["out of range", { v: 99, n: 1 }], ["below 1", { v: 0
 
     await call($, "noul", SMALL);
 
-    expect(near((store.sets[0][1] as { v: number }).v, smoothed(3, promptChars(fetched[0]) / (3000 - 26)))).toBe(true);
+    expect(near(learned(store.sets[0][1]).v, smoothed(3, promptChars(fetched[0]) / (3000 - 26)))).toBe(true);
   });
 }
 
@@ -229,7 +230,7 @@ test("a store read that outlasts the wait is never overwritten by a density lear
 
   expect(store.sets.length).toBe(1);
 
-  const stored = store.sets[0][1] as { v: number; n: number };
+  const stored = learned(store.sets[0][1]);
 
   expect(near(stored.v, smoothed(2, promptChars(fetched[1]) / (3000 - 26)))).toBe(true);
   expect(stored.n).toBe(501);
@@ -260,7 +261,7 @@ test("a failed store read is read again by the next call, which then stores a la
 
   expect(store.gets).toEqual(["density", "density"]);
   expect(store.sets.length).toBe(1);
-  expect(near((store.sets[0][1] as { v: number; n: number }).v, 4)).toBe(true);
+  expect(near(learned(store.sets[0][1]).v, 4)).toBe(true);
 });
 
 test("a store read that times out and is then refused is read again by the next call", async ($, on) => {
@@ -394,7 +395,7 @@ test("a rejection teaches the density from its exact token count", async ($, on)
 
   await call($, "noul", BIG);
 
-  expect(near((store.sets[0][1] as { v: number }).v, smoothed(3, promptChars(fetched[0]) / (20_000 - 26)))).toBe(true);
+  expect(near(learned(store.sets[0][1]).v, smoothed(3, promptChars(fetched[0]) / (20_000 - 26)))).toBe(true);
 });
 
 test("a learned context window does not outlive a model switch", async ($, on) => {
@@ -728,7 +729,7 @@ test("an HTTP error on the cut request after a refusal is taken over by Haiku", 
 
   on("model.complete", () => ({ value: { isAnswered: false, reason: "overloaded" } }));
 
-  const r = await $.tool.call(one("noul", { state: "a".repeat(100_000), timeout: 30, overflow: "truncate" })) as Result;
+  const r = toResult(await $.tool.call(one("noul", { state: "a".repeat(100_000), timeout: 30, overflow: "truncate" })));
 
   expect(r.result).toBeUndefined();
   expect(r.deny).toMatch(/^request: .*500.*; fallback: overloaded$/);
@@ -739,7 +740,7 @@ test("an HTTP error on the cut request of the preflight path is taken over by Ha
 
   on("model.complete", () => ({ value: { isAnswered: false, reason: "overloaded" } }));
 
-  const r = await $.tool.call(one("noul", { state: HUGE, timeout: 20, overflow: "truncate" })) as Result;
+  const r = toResult(await $.tool.call(one("noul", { state: HUGE, timeout: 20, overflow: "truncate" })));
 
   expect(r.result).toBeUndefined();
   expect(r.deny).toMatch(/^request: .*500.*; fallback: overloaded$/);

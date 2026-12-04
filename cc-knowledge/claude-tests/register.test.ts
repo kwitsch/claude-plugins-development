@@ -16,9 +16,9 @@ async function seen(call: Record<string, unknown>, $: Runner, on: On): Promise<R
     return { result: "ok" };
   });
 
-  const r = (await $.tool.call(call)) as { result?: unknown };
+  const r = await $.tool.call(call);
 
-  expect(r.result).toBe("ok");
+  expect(r).toMatchObject({ result: "ok" });
 
   return got;
 }

@@ -126,16 +126,18 @@ function parse(out: string) {
   }
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
 function get(doc: unknown, key: string) {
   if (doc === null) {
     return null;
   }
 
-  if (doc === UNREADABLE || typeof doc !== "object" || Array.isArray(doc)) {
+  if (doc === UNREADABLE || !isRecord(doc) || Array.isArray(doc)) {
     return UNREADABLE;
   }
 
-  return (doc as Record<string, unknown>)[key];
+  return doc[key];
 }
 
 function jqAlt(v: unknown, d: string) {

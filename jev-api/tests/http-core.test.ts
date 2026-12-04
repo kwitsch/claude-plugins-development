@@ -145,7 +145,7 @@ describe("sendRequest", () => {
 
     await sendRequest({ ...env, model: "jev-x" }, STATE, QUESTIONS, f.doFetch);
 
-    expect((JSON.parse(f.calls[0].init.body) as { model: string }).model).toBe("jev-x");
+    expect(JSON.parse(f.calls[0].init.body)).toMatchObject({ model: "jev-x" });
   });
 
   it("sends the bearer key only to an https endpoint", async () => {
@@ -254,15 +254,15 @@ describe("sendRequest", () => {
     const long = await sendRequest(env, STATE, QUESTIONS, fake({ status: 500, text: JSON.stringify({ detail: "x".repeat(1500) }) }).doFetch);
 
     expect(long).toMatchObject({ kind: "http" });
-    expect((long as { reason: string }).reason).toBe("x".repeat(1000) + "…");
+    expect(long).toMatchObject({ reason: "x".repeat(1000) + "…" });
 
     const pair = await sendRequest(env, STATE, QUESTIONS, fake({ status: 500, text: JSON.stringify({ detail: "a".repeat(999) + "\u{1F600}" + "b".repeat(50) }) }).doFetch);
 
-    expect((pair as { reason: string }).reason).toBe("a".repeat(999) + "…");
+    expect(pair).toMatchObject({ reason: "a".repeat(999) + "…" });
 
     const exact = await sendRequest(env, STATE, QUESTIONS, fake({ status: 500, text: JSON.stringify({ detail: "y".repeat(1000) }) }).doFetch);
 
-    expect((exact as { reason: string }).reason).toBe("y".repeat(1000));
+    expect(exact).toMatchObject({ reason: "y".repeat(1000) });
   });
 
   it("reads a context refusal of a 400 into refusal, next to the reason", async () => {

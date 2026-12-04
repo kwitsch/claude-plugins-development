@@ -6,6 +6,7 @@ import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S } from "../src/hooks/util.ts";
 
 type Schema = { enum?: Array<string>; description?: string; items?: { properties: Record<string, Schema>; required: Array<string> } };
 
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the spec types its properties as unknown; the test reads them through its own Schema shape
 const props = SPEC.inputSchema.properties as Record<string, Schema>;
 const question = props["questions"]?.items;
 

@@ -9,7 +9,7 @@ export function register(on: On, options?: unknown) {
     try {
       return { text: String(await $.store.get("k")) };
     } catch (error) {
-      return { text: `rejected: ${(error as Error).message}` };
+      return { text: `rejected: ${error instanceof Error ? error.message : String(error)}` };
     }
   });
 

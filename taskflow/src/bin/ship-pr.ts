@@ -256,11 +256,13 @@ function detectPlatform(host: string) {
   throw new ShipError(`cannot tell the platform of origin host ${host}: ${why}; run gh auth login --hostname ${host} (GitHub) or glab auth login --hostname ${host} (GitLab)`);
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
 function parseObject(out: string) {
   try {
     const v = JSON.parse(out) as unknown;
 
-    return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+    return isRecord(v) && !Array.isArray(v) ? v : {};
   } catch {
     return {};
   }
@@ -354,14 +356,14 @@ function gitlabCreateOrUpdate(a: Args, title: string, body: string) {
   const description = body.replace(/\n+$/, "");
 
   const own = (list as Array<unknown>).filter((m) => {
-    const o = typeof m === "object" && m !== null ? (m as Record<string, unknown>) : {};
+    const o = isRecord(m) ? m : {};
 
     return o.source_project_id === undefined || o.target_project_id === undefined || o.source_project_id === o.target_project_id;
   });
 
   if (own.length > 0) {
     const first: unknown = own[0];
-    const mr: Record<string, unknown> = typeof first === "object" && first !== null ? (first as Record<string, unknown>) : {};
+    const mr: Record<string, unknown> = isRecord(first) ? first : {};
 
     keepBase(mr.target_branch, a.base);
 

@@ -8,7 +8,9 @@ const flush = (): Promise<void> =>
 
 const { test } = createKit({ module: new URL("./mods/probe.ts", import.meta.url), plugin: "probe", options: { a: 1, b: 1 } });
 
-const text = async (p: Promise<unknown>) => ((await p) as { text: string }).text;
+const textOf = (v: unknown) => typeof v === "object" && v !== null && "text" in v && typeof v.text === "string" ? v.text : "";
+
+const text = async (p: Promise<unknown>) => textOf(await p);
 
 test("the test's own $ is engine-origin, and register gets the kit options under the test's", { options: { b: 2 } }, async ($) => {
   expect(JSON.parse(await text($.command.run({ command: "origin" })))).toEqual({ plugin: "engine", tier: "core" });

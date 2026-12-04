@@ -94,7 +94,7 @@ export type TooBig = {
  * @returns True for a {@link TooBig}.
  */
 export function isTooBig(r: ToolResult | TooBig): r is TooBig {
-  return isRecord((r as Partial<TooBig>).tooBig);
+  return "tooBig" in r && isRecord(r.tooBig);
 }
 
 /**

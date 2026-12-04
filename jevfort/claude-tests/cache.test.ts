@@ -1,5 +1,5 @@
 import { expect, mock, test } from "claude-code/testing";
-import { BAND, BENEATH, overridable, START } from "./kit.js";
+import { asRecord, BAND, BENEATH, overridable, START } from "./kit.js";
 
 const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;
 const COMPACT_MAX_TOKENS = 16_000;
@@ -312,12 +312,12 @@ const MESSAGES = [{ role: "user", text: "fix the date bug", toolUses: [] }, { ro
 test("session.compact is written by Haiku, with the user's note, without jev-api", async ($, on) => {
   const asked = haikuSetup(on, "S".repeat(300));
 
-  const r = (await $.session.compact({ trigger: "manual", messages: MESSAGES, instructions: "keep the paths" })) as { messages: Array<{ text: string }> };
+  const r = asRecord(await $.session.compact({ trigger: "manual", messages: MESSAGES, instructions: "keep the paths" }));
 
   expect(asked.length).toBe(1);
   expect(asked[0]).toContain("claude-haiku-5-5|");
   expect(asked[0]).toContain("keep the paths");
-  expect(r.messages[0].text).toContain("S".repeat(300));
+  expect(asRecord(Array.isArray(r["messages"]) ? r["messages"][0] : undefined)["text"]).toContain("S".repeat(300));
 });
 
 test("session.compact falls through to Claude Code when Haiku fails", async ($, on) => {
@@ -347,10 +347,10 @@ test("a summary that used all of Haiku's tokens was cut off: Claude Code compact
     return { skip: "test" };
   });
 
-  const r = (await $.session.compact({ trigger: "manual", messages: MESSAGES })) as { messages?: unknown };
+  const r = asRecord(await $.session.compact({ trigger: "manual", messages: MESSAGES }));
 
   expect(beneath).toBe(1);
-  expect(r.messages).toBeUndefined();
+  expect(r["messages"]).toBeUndefined();
 });
 
 test("a Haiku summary of 200 characters or fewer falls through to Claude Code", async ($, on) => {
@@ -364,10 +364,10 @@ test("a Haiku summary of 200 characters or fewer falls through to Claude Code", 
     return { skip: "test" };
   });
 
-  const r = (await $.session.compact({ trigger: "manual", messages: MESSAGES })) as { messages?: unknown };
+  const r = asRecord(await $.session.compact({ trigger: "manual", messages: MESSAGES }));
 
   expect(beneath).toBe(1);
-  expect(r.messages).toBeUndefined();
+  expect(r["messages"]).toBeUndefined();
 });
 
 test("a subagent's compaction is left to Claude Code", async ($, on) => {
@@ -389,9 +389,9 @@ test("a subagent's compaction is left to Claude Code", async ($, on) => {
 test("a precompute is skipped while Haiku compacts", async ($, on) => {
   const asked = haikuSetup(on, "S".repeat(300));
 
-  const r = (await $.session.compact({ trigger: "precompute", messages: MESSAGES })) as { skip?: string };
+  const r = asRecord(await $.session.compact({ trigger: "precompute", messages: MESSAGES }));
 
-  expect(r.skip).toBeDefined();
+  expect(r["skip"]).toBeDefined();
   expect(asked.length).toBe(0);
 });
 
@@ -799,9 +799,9 @@ test("a Haiku-written compaction clears the countdown, and the old cold period d
 
   expect(await label(ui)).toMatch(/^ cache \d+m$/);
 
-  const r = (await $.session.compact({ trigger: "manual", messages: MESSAGES })) as { messages?: Array<unknown> };
+  const r = asRecord(await $.session.compact({ trigger: "manual", messages: MESSAGES }));
 
-  expect(r.messages?.length).toBe(1);
+  expect(Array.isArray(r["messages"]) ? r["messages"].length : undefined).toBe(1);
 
   await clock.advance(30_000);
 

@@ -346,7 +346,21 @@ function validate(origText: string, compText: string): Validation {
   return { isValid: errors.length === 0, errors, warnings };
 }
 
-type ProcessError = { code?: string; stderr?: string; message: string };
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const asProcessError = (error: unknown) => {
+  const message = errorMessage(error);
+
+  if (typeof error !== "object" || error === null) {
+    return { message };
+  }
+
+  return {
+    code: "code" in error && typeof error.code === "string" ? error.code : undefined,
+    stderr: "stderr" in error && typeof error.stderr === "string" ? error.stderr : undefined,
+    message,
+  };
+};
 
 function compressFile(filepath: string, backupRoot: string, confirmed: boolean) {
   filepath = resolve(filepath);
@@ -441,7 +455,7 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean) 
   try {
     compressedBody = callClaude(buildCompressPrompt(body));
   } catch (error) {
-    const e = error as ProcessError;
+    const e = asProcessError(error);
 
     if (e.code === "ENOENT") {
       console.log("claude CLI not found on PATH. Original file is untouched.");
@@ -488,7 +502,7 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean) 
     try {
       fixed = callClaude(buildFixPrompt(originalText, compressed, result.errors));
     } catch (error) {
-      const e = error as ProcessError;
+      const e = asProcessError(error);
 
       console.log(`claude --print failed during fix: ${e.stderr || e.message}`);
 
@@ -535,7 +549,7 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean) 
   try {
     writeFileSync(backupPath, originalText, { flag: "wx" });
   } catch (error) {
-    const e = error as ProcessError;
+    const e = asProcessError(error);
 
     if (e.code === "EEXIST") {
       console.log(`Backup file already exists: ${backupPath}`);
@@ -588,7 +602,7 @@ function main() {
   try {
     process.exit(compressFile(filepath, backupRoot, confirmed));
   } catch (error) {
-    console.log(`Error: ${(error as Error).message}`);
+    console.log(`Error: ${errorMessage(error)}`);
 
     process.exit(1);
   }

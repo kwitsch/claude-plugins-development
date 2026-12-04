@@ -58,7 +58,7 @@ function world(on: On, o: Options = {}) {
   on("mcp.connect", () => ({ value: { isConnected: true, server: SERVER } }));
 
   on("mcp.call", async (_$, e) => {
-    const c = { server: String(e.server), tool: String(e.tool), args: e.args as Record<string, unknown> };
+    const c = { server: String(e.server), tool: String(e.tool), args: typeof e.args === "object" && e.args !== null ? { ...e.args } : {} };
 
     calls.push(c);
 
@@ -185,7 +185,9 @@ test("file_edited payload follows the session cwd per edit", async ($, on) => {
   expect(w.calls.at(-1)?.args.cwd).toBe("/proj/.claude/worktrees/w1");
 });
 
-const write = (call: (input?: Record<string, unknown>) => Promise<unknown>, file = "/proj/a.sh", content = "x") => call({ tool: "Write", file_path: file, content }) as Promise<{ context?: unknown }>;
+const contextOf = (v: unknown) => ({ context: typeof v === "object" && v !== null && "context" in v ? v.context : undefined });
+
+const write = async (call: (input?: Record<string, unknown>) => Promise<unknown>, file = "/proj/a.sh", content = "x") => contextOf(await call({ tool: "Write", file_path: file, content }));
 
 test("overlapping edits of a session the mod has no key for both reach the server with the issued key", async ($, on) => {
   const w = world(on, { answer: gateServer() });
@@ -272,7 +274,7 @@ test("agent_id is sent for a subagent's edit", async ($, on) => {
 test("a context answer is appended to the tool result", async ($, on) => {
   world(on, { answer: (c) => (c.args.key === undefined ? { key: "K1", headless: false } : { context: "FINDING" }) });
 
-  const r = (await $.tool.call({ tool: "Write", file_path: "/proj/a.sh", content: "x" })) as { context?: unknown };
+  const r = contextOf(await $.tool.call({ tool: "Write", file_path: "/proj/a.sh", content: "x" }));
 
   expect(r.context).toEqual(["FINDING"]);
 });
@@ -280,7 +282,7 @@ test("a context answer is appended to the tool result", async ($, on) => {
 test("a context answer is appended after the tool's own context", async ($, on) => {
   world(on, { answer: (c) => (c.args.key === undefined ? { key: "K1", headless: false } : { context: "FINDING" }), toolResult: { ...RESULT, context: ["x"] } });
 
-  const r = (await $.tool.call({ tool: "Write", file_path: "/proj/a.sh", content: "x" })) as { context?: unknown };
+  const r = contextOf(await $.tool.call({ tool: "Write", file_path: "/proj/a.sh", content: "x" }));
 
   expect(r.context).toEqual(["x", "FINDING"]);
 });

@@ -1,5 +1,5 @@
 import { expect, mock, test } from "claude-code/testing";
-import { call, one, QUESTION, START, TOOL } from "./kit.js";
+import { asRecord, call, initOf, one, QUESTION, START, TOOL, toResult } from "./kit.js";
 import type { On, Runner } from "./kit.js";
 
 type Reply = { value: { status: number; ok: boolean; headers: Record<string, string>; text: string } } | { deny: string } | Promise<never>;
@@ -45,8 +45,8 @@ function setup(on: On, opts: Setup) {
   });
 
   on("http.fetch", (_$, e) => {
-    const init = e.init as { method: string; headers: Record<string, string>; body: string };
-    const body = JSON.parse(init.body) as Fetched["body"];
+    const init = initOf(e.init);
+    const body: Fetched["body"] = JSON.parse(init.body);
 
     fetched.push({ url: String(e.url), method: init.method, headers: init.headers, body });
 
@@ -55,6 +55,7 @@ function setup(on: On, opts: Setup) {
 
   on("session.start", async (_$, e) => ({ cwd: e.cwd }));
 
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the noClock tests get no clock and none of them reads it
   return { specs, fetched, clock: clock as NonNullable<typeof clock> };
 }
 
@@ -96,14 +97,14 @@ test("the model is kept off the transport server's tools; other tools keep Claud
 
   await $.session.start(START);
 
-  const own = (await $.tool.check({ tool: "mcp__plugin_jev-api_http__request", input: {} })) as { decision?: string; reason?: string };
+  const own = asRecord(await $.tool.check({ tool: "mcp__plugin_jev-api_http__request", input: {} }));
 
-  expect(own.decision).toBe("deny");
-  expect(String(own.reason)).toContain(TOOL("request"));
+  expect(own["decision"]).toBe("deny");
+  expect(String(own["reason"])).toContain(TOOL("request"));
 
-  const other = (await $.tool.check({ tool: "Bash", input: { command: "ls" } })) as { decision?: string };
+  const other = asRecord(await $.tool.check({ tool: "Bash", input: { command: "ls" } }));
 
-  expect(other.decision).toBe("allow");
+  expect(other["decision"]).toBe("allow");
 });
 
 type Completion = { value: { isAnswered: true; text: string; usage: Record<string, number> } } | { value: { isAnswered: false; reason: string } };
@@ -167,7 +168,7 @@ test("session.start registers request without any env var", async ($, on) => {
   expect(specs.map((s) => s.name)).toEqual(["request"]);
   expect(specs[0]).toMatchObject({ inputSchema: { type: "object", required: ["state", "questions"] } });
 
-  const q = (specs[0] as { inputSchema: { properties: { questions: { description: string } } } }).inputSchema.properties.questions.description;
+  const q = String(asRecord(asRecord(asRecord(specs[0]["inputSchema"])["properties"])["questions"])["description"]);
 
   expect(q).toContain("timeout and overflow apply to the whole request");
 });
@@ -192,7 +193,7 @@ test("request without any env var is answered by Haiku in question order", async
 
   haiku(on, () => said(JSON.stringify({ answers: { q0: HAIKU_ANSWERS["noul"], q1: HAIKU_ANSWERS["choice"] } })));
 
-  const r = (await $.tool.call({ tool: TOOL("request"), state: "Hello", questions: [{ type: "noul", instructions: "Greeting?" }, { type: "choice", instructions: "What?", criteria: { greeting: "hi", question: "?" } }] })) as { result?: string };
+  const r = toResult(await $.tool.call({ tool: TOOL("request"), state: "Hello", questions: [{ type: "noul", instructions: "Greeting?" }, { type: "choice", instructions: "What?", criteria: { greeting: "hi", question: "?" } }] }));
 
   expect(JSON.parse(r.result ?? "null")).toEqual([CALIBRATED["noul"], CALIBRATED["choice"]]);
 });
@@ -233,7 +234,9 @@ test("Haiku's noul is stretched away from 0.5 and its score is the mean of its n
   const ask = async (type: string, answer: unknown) => {
     reply = answer;
 
-    return (JSON.parse((await call($, type)).result ?? "[]") as Array<Record<string, unknown>>)[0];
+    const parsed: Array<Record<string, unknown>> = JSON.parse((await call($, type)).result ?? "[]");
+
+    return parsed[0];
   };
 
   expect((await ask("noul", { type: "noul", noul: 0.5 }))["noul"]).toBe(0.5);
@@ -359,9 +362,9 @@ test("a call to another tool reaches the next hook unchanged", async ($, on) => 
 
   on("tool.call", async (_$, e) => ({ result: e }));
 
-  const r = (await $.tool.call({ tool: "Read", file_path: "/x" })) as { result: Record<string, unknown> };
+  const r = asRecord(await $.tool.call({ tool: "Read", file_path: "/x" }));
 
-  const { tool_use_id: _id, ...rest } = r.result;
+  const { tool_use_id: _id, ...rest } = asRecord(r["result"]);
 
   expect(rest).toEqual({ tool: "Read", file_path: "/x" });
 });
@@ -458,7 +461,10 @@ for (const type of ["choice", "score"]) {
 
     expect(fetched[0]?.body.questions.q0).toEqual(QUESTION[type]);
     expect(res).toEqual(result(ANSWERS[type]));
-    expect((JSON.parse(String(res.result)) as Array<Record<string, unknown>>)[0].probabilities).toBeDefined();
+
+    const parsed: Array<Record<string, unknown>> = JSON.parse(String(res.result));
+
+    expect(parsed[0].probabilities).toBeDefined();
   });
 }
 
@@ -651,13 +657,13 @@ test("a System One answer with invalid fields is an error, for noul, choice and 
 
   await bad("choice", { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.8 } });
 
-  await bad("score", { ...ANSWERS.score as object, score: "high" });
+  await bad("score", { ...asRecord(ANSWERS["score"]), score: "high" });
 
-  await bad("score", { ...ANSWERS.score as object, probabilities: { 0: 0.5 } });
+  await bad("score", { ...asRecord(ANSWERS["score"]), probabilities: { 0: 0.5 } });
 
-  await bad("score", { ...ANSWERS.score as object, score: 99 });
+  await bad("score", { ...asRecord(ANSWERS["score"]), score: 99 });
 
-  await bad("score", { ...ANSWERS.score as object, score: -0.5 });
+  await bad("score", { ...asRecord(ANSWERS["score"]), score: -0.5 });
 });
 
 test("a response without answers is an error", async ($, on) => {
@@ -722,7 +728,8 @@ test("Haiku choice probabilities are normalized", async ($, on) => {
 
   const r = await call($, "choice");
 
-  const answer = (JSON.parse(r.result ?? "[]") as Array<{ probabilities: Record<string, number> }>)[0];
+  const answers: Array<{ probabilities: Record<string, number> }> = JSON.parse(r.result ?? "[]");
+  const answer = answers[0];
 
   expect(Math.abs(answer.probabilities["greeting"] - 0.8325) < 0.0005).toBe(true);
   expect(Math.abs(answer.probabilities["greeting"] + answer.probabilities["question"] - 1) < 0.0005).toBe(true);

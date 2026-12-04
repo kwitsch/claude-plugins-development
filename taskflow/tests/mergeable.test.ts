@@ -145,7 +145,7 @@ describe("a deadline during the conflict merge", () => {
       readFileSync(log, "utf8")
         .split("\n")
         .filter(Boolean)
-        .map((l) => JSON.parse(l) as Array<string>);
+        .map((l): Array<string> => JSON.parse(l));
 
     setDeadline(1_000_000, () => (calls().some((c) => c[0] === trigger) ? 1_000_000 - 100 : 0));
 
@@ -178,7 +178,7 @@ describe("a deadline during the conflict merge", () => {
     const { err, calls } = conflictRun("merge", "push", false);
 
     expect(err).toBeInstanceOf(DeadlineError);
-    expect((err as DeadlineError).note).toContain("abc1234");
+    expect(err).toHaveProperty("note", expect.stringContaining("abc1234"));
     expect(calls).not.toContainEqual(["merge", "--abort"]);
   });
 });
@@ -222,7 +222,7 @@ describe("ship-pr.ts with an already-passed deadline", () => {
 
     expect(written).toHaveLength(1);
 
-    const res = JSON.parse(written[0]) as { status: string; detail: string };
+    const res: { status: string; detail: string } = JSON.parse(written[0]);
 
     expect(res.status).toBe("blocked");
     expect(res.detail).toContain("deadline");

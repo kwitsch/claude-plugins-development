@@ -8,9 +8,7 @@ import { afterAll, afterEach, beforeAll, test, vi } from "vitest";
 import { carryLine, editHunks, editRanges, hashPath, ownerOf, pendingRanges, recordEdit, runInCall, settleFindings, settleWaitMs, sweepHandler } from "../src/hooks/lint-core.ts";
 import type { PendingRecord } from "../src/hooks/lint-core.ts";
 
-type HookInput = Parameters<typeof editHunks>[0];
-
-const edit = (structuredPatch: unknown) => ({ tool_name: "Edit", tool_response: { structuredPatch } });
+const edit = (structuredPatch: unknown) => ({ cwd: "/", tool_name: "Edit", tool_response: { structuredPatch } });
 const REPLACE_L2 = [{ oldStart: 1, oldLines: 4, newStart: 1, newLines: 4, lines: [" echo a", "-echo $x", "+echo $1", " echo b", " echo $2"] }];
 const DELETE_L2 = [{ oldStart: 1, oldLines: 5, newStart: 1, newLines: 4, lines: [" echo a", "-rm x", " echo $1", " echo b", " echo $2"] }];
 const INSERT_2 = [{ oldStart: 1, oldLines: 3, newStart: 1, newLines: 5, lines: [" l1", "+n1", "+n2", " l2", " l3"] }];
@@ -86,37 +84,37 @@ test("settleWaitMs: the hold never reaches the 90 s hook backstop", () => {
 });
 
 test("editHunks: a replaced line maps to -1, the context lines to their new index", () => {
-  assert.deepEqual(editHunks(edit(REPLACE_L2) as HookInput), [{ oldStart: 1, oldLines: 4, newStart: 1, newLines: 4, map: [0, -1, 2, 3] }]);
+  assert.deepEqual(editHunks(edit(REPLACE_L2)), [{ oldStart: 1, oldLines: 4, newStart: 1, newLines: 4, map: [0, -1, 2, 3] }]);
 });
 
 test("editHunks: a pure deletion shrinks the new side, an insertion grows it", () => {
-  assert.deepEqual(editHunks(edit(DELETE_L2) as HookInput), [{ oldStart: 1, oldLines: 5, newStart: 1, newLines: 4, map: [0, -1, 1, 2, 3] }]);
+  assert.deepEqual(editHunks(edit(DELETE_L2)), [{ oldStart: 1, oldLines: 5, newStart: 1, newLines: 4, map: [0, -1, 1, 2, 3] }]);
 
-  assert.deepEqual(editHunks(edit(INSERT_2) as HookInput), [{ oldStart: 1, oldLines: 3, newStart: 1, newLines: 5, map: [0, 3, 4] }]);
+  assert.deepEqual(editHunks(edit(INSERT_2)), [{ oldStart: 1, oldLines: 3, newStart: 1, newLines: 5, map: [0, 3, 4] }]);
 });
 
 test("editHunks: `\\ No newline at end of file` is not a line", () => {
   const patch = [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: ["-a", String.raw`\ No newline at end of file`, "+b", String.raw`\ No newline at end of file`] }];
 
-  assert.deepEqual(editHunks(edit(patch) as HookInput), [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, map: [-1] }]);
+  assert.deepEqual(editHunks(edit(patch)), [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, map: [-1] }]);
 });
 
 test("editHunks: Write, another tool, a missing or malformed patch -> null (whole file)", () => {
-  assert.equal(editHunks({ tool_name: "Write", tool_response: { structuredPatch: REPLACE_L2 } } as HookInput), null);
+  assert.equal(editHunks({ cwd: "/", tool_name: "Write", tool_response: { structuredPatch: REPLACE_L2 } }), null);
 
-  assert.equal(editHunks({ tool_name: "Edit", tool_response: {} } as HookInput), null);
+  assert.equal(editHunks({ cwd: "/", tool_name: "Edit", tool_response: {} }), null);
 
-  assert.equal(editHunks(edit("nope") as HookInput), null);
+  assert.equal(editHunks(edit("nope")), null);
 
-  assert.equal(editHunks(edit([{ newStart: 1, lines: [] }]) as HookInput), null);
+  assert.equal(editHunks(edit([{ newStart: 1, lines: [] }])), null);
 
-  assert.equal(editHunks(edit([{ oldStart: 1, newStart: 1, lines: "x" }]) as HookInput), null);
+  assert.equal(editHunks(edit([{ oldStart: 1, newStart: 1, lines: "x" }])), null);
 
-  assert.deepEqual(editHunks(edit([]) as HookInput), []);
+  assert.deepEqual(editHunks(edit([])), []);
 });
 
 test("carryLine: a replaced line is touched, the others keep or shift their place", () => {
-  const h = editHunks(edit(REPLACE_L2) as HookInput) ?? [];
+  const h = editHunks(edit(REPLACE_L2)) ?? [];
 
   assert.equal(carryLine(0, h), 0);
 
@@ -128,7 +126,7 @@ test("carryLine: a replaced line is touched, the others keep or shift their plac
 });
 
 test("carryLine: a deletion shifts the lines after it, an insertion pushes them down", () => {
-  const del = editHunks(edit(DELETE_L2) as HookInput) ?? [];
+  const del = editHunks(edit(DELETE_L2)) ?? [];
 
   assert.equal(carryLine(1, del), null);
 
@@ -136,7 +134,7 @@ test("carryLine: a deletion shifts the lines after it, an insertion pushes them 
 
   assert.equal(carryLine(10, del), 9);
 
-  const ins = editHunks(edit(INSERT_2) as HookInput) ?? [];
+  const ins = editHunks(edit(INSERT_2)) ?? [];
 
   assert.equal(carryLine(0, ins), 0);
 
@@ -218,9 +216,9 @@ const found = (proj: string, lines: Array<number>) => ({ tool: "shellcheck", tar
 function journalEdit(w: ReturnType<typeof world>, before: string, content: string, hunks: unknown, owner = w.main) {
   writeFileSync(w.file, content);
 
-  const e = hunks === null ? { tool_name: "Write" } : edit(hunks);
-  const h = editHunks(e as HookInput);
-  const ranges = editRanges(e as HookInput);
+  const e = hunks === null ? { cwd: "/", tool_name: "Write" } : edit(hunks);
+  const h = editHunks(e);
+  const ranges = editRanges(e);
   const rec = recordEdit(w.file, w.real, h, hunks === null ? null : digestOf(before), digestOf(content), owner, ranges, w.proj);
 
   assert.ok(rec);
@@ -257,7 +255,7 @@ test("recordEdit names <key>-<seq 12>-<ms 15>-<owner>.json and makes the owner a
 
   writeFileSync(w.file, SIX);
 
-  const rec = recordEdit(w.file, w.real, editHunks(edit(REPLACE_3) as HookInput), digestOf("before"), undefined, w.agent, [[2, 2]], w.proj);
+  const rec = recordEdit(w.file, w.real, editHunks(edit(REPLACE_3)), digestOf("before"), undefined, w.agent, [[2, 2]], w.proj);
 
   assert.ok(rec);
 

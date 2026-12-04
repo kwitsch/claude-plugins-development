@@ -22,7 +22,7 @@ describe("parseQuestion", () => {
     const q = parseQuestion("noul", "Is it?", undefined);
 
     expect(q).toEqual({ type: "noul", instructions: "Is it?" });
-    expect("criteria" in (q as object)).toBe(false);
+    expect(q).not.toHaveProperty("criteria");
   });
 
   it("noul: true and false wordings pass through, each optional", () => {
@@ -42,7 +42,7 @@ describe("parseQuestion", () => {
     const most = parseQuestion("choice", "Pick", options(MAX_OPTIONS));
 
     expect(typeof most).toBe("object");
-    expect(Object.keys((most as { criteria: object }).criteria)).toHaveLength(MAX_OPTIONS);
+    expect(most).toEqual({ type: "choice", instructions: "Pick", criteria: options(MAX_OPTIONS) });
   });
 
   it("choice: no option, one more than the maximum, a blank name, a non-string description and a non-object are refused", () => {
@@ -90,7 +90,7 @@ describe("parseInput", () => {
     const r = parseInput({ tool: TOOL, state: "text", questions: [{ type: "choice", instructions: "Pick", criteria: { a: "first" } }, noul] });
 
     expect(r).toEqual({ state: "text", questions: [{ type: "choice", instructions: "Pick", criteria: { a: "first" } }, { type: "noul", instructions: "Is it?" }] });
-    expect("overflow" in (r as object)).toBe(false);
+    expect(r).not.toHaveProperty("overflow");
   });
 
   it("takes a valid overflow mode and refuses any other value", () => {

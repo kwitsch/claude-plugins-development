@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { register } from "../src/hooks/register.ts";
+import { hookRegistry, toResult } from "./support/engine.js";
 import { one, TOOL } from "./support/questions.js";
 
 const flush = (): Promise<void> =>
@@ -16,10 +17,9 @@ const ANSWERS: Record<string, unknown> = {
 const result = (...answers: Array<unknown>) => ({ result: JSON.stringify(answers) });
 
 it("an abandoned call answers at once instead of waiting for the request", async () => {
-  const hooks = new Map<string, (...args: Array<unknown>) => Promise<unknown>>();
+  const { hooks, on } = hookRegistry();
 
-  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
-  register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
+  register(on);
 
   let sent = false;
 
@@ -44,10 +44,9 @@ it("an abandoned call answers at once instead of waiting for the request", async
 });
 
 async function direct(overrides: Record<string, unknown>, options?: Record<string, unknown>) {
-  const hooks = new Map<string, (...args: Array<unknown>) => Promise<unknown>>();
+  const { hooks, on } = hookRegistry();
 
-  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
-  register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0], options);
+  register(on, options);
 
   const fetched: Array<unknown> = [];
 
@@ -60,7 +59,7 @@ async function direct(overrides: Record<string, unknown>, options?: Record<strin
   };
 
   const run = async (type: string, signal: unknown = new AbortController().signal, input: Record<string, unknown> = {}) => {
-    const r = (await hooks.get("tool.call")?.($, one(type, input), Object.assign(async () => ({}), { signal }))) as { result?: string; deny?: string };
+    const r = toResult(await hooks.get("tool.call")?.($, one(type, input), Object.assign(async () => ({}), { signal })));
 
     return r.deny === undefined ? r : { ...r, deny: r.deny.replace(/; fallback: [\s\S]*$/, "") };
   };
@@ -396,8 +395,8 @@ it("the Haiku call gets the abort signal as an option", async () => {
   await run("noul", ctl.signal);
 
   expect(calls).toHaveLength(1);
-  expect((calls[0][0] as Record<string, unknown>)["signal"]).toBeUndefined();
-  expect((calls[0][1] as { signal?: AbortSignal }).signal).toBe(ctl.signal);
+  expect(calls[0][0]).not.toHaveProperty("signal", expect.anything());
+  expect(calls[0][1]).toMatchObject({ signal: ctl.signal });
 });
 
 it("an error that quotes the bearer key is redacted", async () => {
@@ -554,7 +553,7 @@ it("an invalid call reads no env variable", async () => {
 
   const { hooks, $ } = await direct({ tool: { register: async (s: { name: string }) => ({ tool: TOOL(s.name) }) }, env: { get: async () => (reads++, undefined) } });
 
-  const r = (await hooks.get("tool.call")?.($, { tool: TOOL("request"), state: 1 }, Object.assign(async () => ({}), { signal: new AbortController().signal }))) as { deny?: string };
+  const r = toResult(await hooks.get("tool.call")?.($, { tool: TOOL("request"), state: 1 }, Object.assign(async () => ({}), { signal: new AbortController().signal })));
 
   expect(r.deny).toMatch(/^request: /);
   expect(reads).toBe(0);
@@ -1103,7 +1102,8 @@ it("an error body of many numbers is not redacted number by number when the key 
 
 it("a call is answered when the env read rejects with a value that cannot be stringified", async () => {
   const { run } = await direct({
-    env: { get: () => Promise.reject(Object.create(null) as Error) },
+    // oxlint-disable-next-line prefer-promise-reject-errors -- the case is a rejection value that is no Error and cannot be stringified
+    env: { get: () => Promise.reject(Object.create(null)) },
     tool: { register: async (s: { name: string }) => ({ tool: TOOL(s.name) }) },
   });
 

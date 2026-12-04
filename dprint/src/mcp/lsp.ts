@@ -19,6 +19,10 @@ type TextEdit = {
   newText: string;
 };
 
+const isTextEdits = (value: unknown): value is Array<TextEdit> =>
+  Array.isArray(value)
+  && value.every((e: unknown) => typeof e === "object" && e !== null && "range" in e && "newText" in e && typeof e.newText === "string");
+
 const REQUEST_TIMEOUT_MS = 30_000;
 
 const IDLE_MS = 120_000;
@@ -168,12 +172,12 @@ export class DprintLsp {
     });
 
     try {
-      const edits = await this.request<Array<TextEdit> | null>(
+      const edits: unknown = await this.request(
         "textDocument/formatting",
         { textDocument: { uri }, options: FORMAT_OPTIONS },
       );
 
-      return edits && edits.length > 0 ? applyTextEdits(text, edits) : null;
+      return isTextEdits(edits) && edits.length > 0 ? applyTextEdits(text, edits) : null;
     } catch (error) {
       this.noteTimeout(uri, error, now);
 
@@ -383,14 +387,14 @@ export class DprintLsp {
     }
   }
 
-  private request<T = unknown>(method: string, params: unknown) {
+  private request(method: string, params: unknown) {
     if (!this.child) {
       return Promise.reject(new Error("dprint lsp is not running"));
     }
 
     const id = this.nextId++;
 
-    return new Promise<T>((resolve, reject) => {
+    return new Promise<unknown>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
 
@@ -399,7 +403,7 @@ export class DprintLsp {
         this.dispose();
       }, this.timeoutMs);
 
-      this.pending.set(id, { resolve: (v) => resolve(v as T), reject, timer });
+      this.pending.set(id, { resolve, reject, timer });
 
       this.send({ jsonrpc: "2.0", id, method, params });
     });

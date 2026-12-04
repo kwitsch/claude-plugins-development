@@ -1,4 +1,4 @@
-import type { Engine, Next, NoticeState, Probe, Problem, WorktreeResult } from "./types.js";
+import type { Engine, Next, NoticeState, Probe, Problem } from "./types.js";
 
 /**
  * dprint's config file names. A copy of `CONFIG_NAMES` (`skills/dprint/config-names.ts`): a hooks module
@@ -253,12 +253,12 @@ export async function warnIfNoDprint($: Engine, st: NoticeState, dir: string) {
  * @returns Absolute directory, or `""` when unknown.
  */
 export async function resultingCwd($: Engine, e: unknown, r: unknown) {
-  const ev = e as { tool?: string; tool_response?: WorktreeResult } | null | undefined;
-  const key = ev?.tool === "ExitWorktree" ? "restoredCwd" : ev?.tool === "EnterWorktree" ? "worktreePath" : null;
+  const ev = loose(e);
+  const key = ev.tool === "ExitWorktree" ? "restoredCwd" : ev.tool === "EnterWorktree" ? "worktreePath" : null;
 
   if (key !== null) {
-    for (const x of [ev?.tool_response, (r as { result?: WorktreeResult } | null | undefined)?.result, r as WorktreeResult | null | undefined]) {
-      const dir = x?.[key];
+    for (const x of [ev.tool_response, loose(r).result, r]) {
+      const dir = loose(x)[key];
 
       if (typeof dir === "string" && dir) {
         return dir;
@@ -268,6 +268,14 @@ export async function resultingCwd($: Engine, e: unknown, r: unknown) {
 
   return $.session.cwd();
 }
+
+type Loose = { tool?: unknown; tool_response?: unknown; result?: unknown; restoredCwd?: unknown; worktreePath?: unknown };
+
+const loose = (value: unknown) => {
+  const out: Loose = typeof value === "object" && value !== null ? value : {};
+
+  return out;
+};
 
 /**
  * `session.start` and `EnterWorktree`/`ExitWorktree` hook body: run the event, then check the resulting cwd detached

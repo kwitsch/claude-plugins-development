@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { register } from "../src/hooks/register.ts";
+import { hookRegistry, toResult } from "./support/engine.js";
 import { TOOL } from "./support/questions.js";
 
 const SERVER = "plugin:jev-api:http";
@@ -19,10 +20,9 @@ const okOutcome = outcome({ kind: "ok", status: 200, text: OK_TEXT });
 type Rig = Awaited<ReturnType<typeof rig>>;
 
 async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) => unknown; noMcp?: boolean; complete?: (r: Args) => unknown; store?: () => Promise<unknown>; register?: () => Promise<unknown>; options?: Record<string, unknown>; env?: Record<string, string> } = {}) {
-  const hooks = new Map<string, (...a: Array<unknown>) => Promise<unknown>>();
+  const { hooks, on } = hookRegistry();
 
-  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
-  register(((event: string, hook: (...a: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0], opts.options);
+  register(on, opts.options);
 
   const mcpCalls: Array<Call> = [];
   const fetched: Array<{ url: string; init: Args }> = [];
@@ -78,7 +78,7 @@ async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) 
   }
 
   const run = async (type = "noul", input: Args = {}, signal: AbortSignal = new AbortController().signal) => {
-    const r = (await hooks.get("tool.call")?.($, { tool: TOOL("request"), state: BASE.state, questions: [{ type, instructions: BASE.instructions }], ...input }, Object.assign(async () => ({}), { signal }))) as { result?: string; deny?: string };
+    const r = toResult(await hooks.get("tool.call")?.($, { tool: TOOL("request"), state: BASE.state, questions: [{ type, instructions: BASE.instructions }], ...input }, Object.assign(async () => ({}), { signal })));
 
     return r.deny === undefined ? r : { ...r, deny: r.deny.replace("; fallback: unavailable", "") };
   };
@@ -653,7 +653,7 @@ describe("fallback to $.http.fetch", () => {
 
     expect(garbage.fetched).toHaveLength(1);
 
-    const odd = await rig({ onCall: () => ({ isError: false, content: [null, 3, { type: "text" }] as never }) });
+    const odd = await rig({ onCall: () => ({ isError: false, content: [null, 3, { type: "text" }] }) });
 
     expect(JSON.parse((await odd.run()).result ?? "null")).toEqual([NOUL_ANSWER]);
 
@@ -727,7 +727,7 @@ describe("tool.check keeps the model off the transport", () => {
       const r = await check(t, "mcp__plugin_jev-api_http__request", origin);
 
       expect(r).toMatchObject({ decision: "deny" });
-      expect(String((r as { reason: string }).reason)).toContain("mcp__jev-api__request");
+      expect(r).toMatchObject({ reason: expect.stringContaining("mcp__jev-api__request") });
     }
   });
 

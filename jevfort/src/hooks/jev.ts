@@ -66,6 +66,14 @@ export function missingJevTools(names: ReadonlyArray<string>) {
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
 /**
+ * Whether a value is a non-null object.
+ *
+ * @param v - The value to test.
+ * @returns True for an object, so its members can be read as `unknown`.
+ */
+export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+/**
  * Whether a request answer has the asked type and the fields jevfort reads from it.
  *
  * @param a - One entry of jev-api's answer array.
@@ -73,23 +81,21 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
  * @returns True when the answer can be used without further checks.
  */
 export function isAnswer(a: unknown, type: Question["type"]): a is Answer {
-  if (typeof a !== "object" || a === null || (a as { type?: unknown }).type !== type) {
+  if (!isRecord(a) || a["type"] !== type) {
     return false;
   }
-
-  const r = a as Record<string, unknown>;
 
   if (type === "noul") {
-    return finite(r["noul"]);
+    return finite(a["noul"]);
   }
 
-  const p = r["probabilities"];
+  const p = a["probabilities"];
 
-  if (!finite(r["confidence"]) || typeof p !== "object" || p === null || !Object.values(p).every(finite)) {
+  if (!finite(a["confidence"]) || typeof p !== "object" || p === null || !Object.values(p).every(finite)) {
     return false;
   }
 
-  return type === "choice" ? typeof r["choice"] === "string" : finite(r["score"]);
+  return type === "choice" ? typeof a["choice"] === "string" : finite(a["score"]);
 }
 
 /**

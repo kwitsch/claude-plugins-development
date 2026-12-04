@@ -44,7 +44,7 @@ export async function dprintFilePaths(cwd: string) {
   try {
     out = await run("file-paths");
   } catch (error) {
-    if (!/unrecognized subcommand/.test((error as { stderr?: string }).stderr ?? "")) {
+    if (!/unrecognized subcommand/.test(error instanceof Error && "stderr" in error && typeof error.stderr === "string" ? error.stderr : "")) {
       throw error;
     }
 

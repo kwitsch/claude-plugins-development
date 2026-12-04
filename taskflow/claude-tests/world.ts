@@ -226,7 +226,7 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
   });
 
   on("process.run", (_$, e) => {
-    const argv = [...(e.argv as Array<string>)];
+    const argv: Array<string> = Array.isArray(e.argv) ? [...e.argv] : [];
 
     runs.push(argv);
 
@@ -257,7 +257,13 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
  * @param input - The tool input (default a typo task).
  * @returns The tool's result or refusal.
  */
-export const size = async ($: Runner, input: Record<string, unknown> = { task: "Fix a typo in the README." }) => (await $.tool.call({ tool: SIZE_TASK, ...input })) as { result?: string; deny?: string };
+export const size = async ($: Runner, input: Record<string, unknown> = { task: "Fix a typo in the README." }) => answerOf(await $.tool.call({ tool: SIZE_TASK, ...input }));
+
+const answerOf = (value: unknown) => {
+  const answer: { result?: string; deny?: string } = typeof value === "object" && value !== null ? value : {};
+
+  return answer;
+};
 
 /**
  * Calls get-environment.
@@ -265,7 +271,7 @@ export const size = async ($: Runner, input: Record<string, unknown> = { task: "
  * @param $ - The test's `$`.
  * @returns The tool's result or refusal.
  */
-export const environment = async ($: Runner) => (await $.tool.call({ tool: GET_ENVIRONMENT })) as { result?: string; deny?: string };
+export const environment = async ($: Runner) => answerOf(await $.tool.call({ tool: GET_ENVIRONMENT }));
 
 /**
  * Parses a get-environment answer.
@@ -273,7 +279,7 @@ export const environment = async ($: Runner) => (await $.tool.call({ tool: GET_E
  * @param r - The tool's answer.
  * @returns The six flags.
  */
-export const flags = (r: { result?: string }) => JSON.parse(r.result ?? "null") as Record<string, unknown>;
+export const flags = (r: { result?: string }): Record<string, unknown> => JSON.parse(r.result ?? "null");
 
 /**
  * Calls check-file.
@@ -282,7 +288,7 @@ export const flags = (r: { result?: string }) => JSON.parse(r.result ?? "null") 
  * @param input - The tool input.
  * @returns The tool's result or refusal.
  */
-export const check = async ($: Runner, input: Record<string, unknown>) => (await $.tool.call({ tool: CHECK_FILE, ...input })) as { result?: string; deny?: string };
+export const check = async ($: Runner, input: Record<string, unknown>) => answerOf(await $.tool.call({ tool: CHECK_FILE, ...input }));
 
 /**
  * The JSON text check-file answers, keys in the answer's order.

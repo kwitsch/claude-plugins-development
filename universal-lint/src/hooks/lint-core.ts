@@ -11,8 +11,14 @@ import process from "node:process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+const isStrings = (v: unknown): v is Array<string> => Array.isArray(v) && v.every((l) => typeof l === "string");
+
 function createHash(algorithm: string) {
-  return (process.getBuiltinModule?.("node:crypto") ?? (createRequire(import.meta.url)("node:crypto") as { createHash: (algorithm: string) => Hash })).createHash(algorithm);
+  const crypto: { createHash: (algorithm: string) => Hash } = process.getBuiltinModule?.("node:crypto") ?? createRequire(import.meta.url)("node:crypto");
+
+  return crypto.createHash(algorithm);
 }
 
 const SPAWN_TIMEOUT_MS = 30_000;
@@ -906,9 +912,10 @@ export function oxlintConfigTypeChecks(configPath: string) {
 
   try {
     const text = stripTrailingCommas(stripJsonComments(readFileSync(configPath, "utf8")));
-    const cfg = JSON.parse(text) as { options?: { typeCheck?: unknown } } | null;
+    const cfg: unknown = JSON.parse(text);
+    const options = isRecord(cfg) ? cfg.options : undefined;
 
-    return cfg?.options?.typeCheck === true;
+    return isRecord(options) && options.typeCheck === true;
   } catch {
     return false;
   }
@@ -1249,7 +1256,9 @@ function hasStylelintConfig(fileDir: string, cwd: string) {
     const pkg = path.join(dir, "package.json");
 
     try {
-      return ((JSON.parse(readFileSync(pkg, "utf8")) as { stylelint?: unknown } | null)?.stylelint ?? null) !== null;
+      const manifest: unknown = JSON.parse(readFileSync(pkg, "utf8"));
+
+      return (isRecord(manifest) ? manifest.stylelint ?? null : null) !== null;
     } catch {
       return true;
     }
@@ -1841,8 +1850,10 @@ export function editRanges(args: PostToolUseHookInput) {
 
   const ranges: Array<[number, number]> = [];
 
-  for (const h of patch as Array<{ newStart?: unknown; lines?: unknown }>) {
-    if (typeof h?.newStart !== "number" || !Array.isArray(h.lines)) {
+  const hunkList: Array<unknown> = patch;
+
+  for (const h of hunkList) {
+    if (!isRecord(h) || typeof h.newStart !== "number" || !Array.isArray(h.lines)) {
       return null;
     }
 
@@ -1947,8 +1958,10 @@ export function editHunks(args: PostToolUseHookInput) {
 
   const hunks: Array<EditHunk> = [];
 
-  for (const h of patch as Array<{ oldStart?: unknown; newStart?: unknown; lines?: unknown }>) {
-    if (typeof h?.oldStart !== "number" || typeof h.newStart !== "number" || !Array.isArray(h.lines)) {
+  const hunkList: Array<unknown> = patch;
+
+  for (const h of hunkList) {
+    if (!isRecord(h) || typeof h.oldStart !== "number" || typeof h.newStart !== "number" || !Array.isArray(h.lines)) {
       return null;
     }
 
@@ -2160,8 +2173,10 @@ export function writtenContent(args: PostToolUseHookInput) {
   let out = "";
   let i = 0;
 
-  for (const h of patch as Array<{ oldStart?: unknown; lines?: unknown }>) {
-    if (typeof h?.oldStart !== "number" || !Array.isArray(h.lines) || !h.lines.every((l) => typeof l === "string")) {
+  const hunkList: Array<unknown> = patch;
+
+  for (const h of hunkList) {
+    if (!isRecord(h) || typeof h.oldStart !== "number" || !isStrings(h.lines)) {
       return null;
     }
 

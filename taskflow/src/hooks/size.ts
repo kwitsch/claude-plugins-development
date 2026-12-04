@@ -97,20 +97,22 @@ export function readAnswer(text: string) {
 
   const a: unknown = Array.isArray(list) ? list[0] : undefined;
 
-  if (typeof a !== "object" || a === null) {
+  if (!isRecord(a)) {
     return undefined;
   }
 
-  const { type, choice, probabilities } = a as Record<string, unknown>;
+  const { type, choice, probabilities } = a;
 
-  if (type !== "choice" || typeof choice !== "string" || !isSize(choice) || typeof probabilities !== "object" || probabilities === null) {
+  if (type !== "choice" || typeof choice !== "string" || !isSize(choice) || !isRecord(probabilities)) {
     return undefined;
   }
 
-  const p = (probabilities as Record<string, unknown>)[choice];
+  const p = probabilities[choice];
 
   return typeof p === "number" && Number.isFinite(p) ? { size: choice, probability: p } : undefined;
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 /**
  * Whether a string is a size.
@@ -146,7 +148,7 @@ export function modelPrompt(state: string) {
 export function readModelSize(text: string) {
   const m = /^(XL|S|M|L)\b/.exec(text.trim());
 
-  return m ? (m[1] as Size) : undefined;
+  return m && isSize(m[1]) ? m[1] : undefined;
 }
 
 /**
@@ -172,7 +174,7 @@ export function textOf(r: ToolResult) {
     return undefined;
   }
 
-  const parts = (r.result as Array<unknown>).map((p) => (typeof p === "object" && p !== null && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).filter((t) => t !== "");
+  const parts = r.result.map((p: unknown) => (typeof p === "object" && p !== null && "text" in p && typeof p.text === "string" ? p.text : "")).filter((t) => t !== "");
 
   return parts.length ? parts.join("\n") : undefined;
 }

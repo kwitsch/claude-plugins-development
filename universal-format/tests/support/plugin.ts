@@ -38,6 +38,7 @@ export interface HookIn {
  * @param args - The hook input.
  * @returns The hook result.
  */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- HookOut is the deliberately narrowed test view of HookResult: a `{}` answer must fail the reading assertion
 export const formatPre = (args: HookIn): Promise<HookOut> => sourceFormatPre(args) as Promise<HookOut>;
 
 /**

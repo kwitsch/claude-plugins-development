@@ -4,7 +4,6 @@ import { defineConfig } from "oxlint";
 import type { OxlintConfig } from "oxlint";
 
 const debt = {
-  "typescript/no-unsafe-type-assertion": "off",
   "quality/no-unsafe-dictionary-type": "off",
   "landmines/no-cold-start-in-test": "off",
   "quality/no-unknown-returns": "off",
@@ -32,6 +31,7 @@ const relaxedInTests = {
 } as const;
 
 export default defineConfig({
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the preset is imported as plain JSON
   extends: [cloudflare, landmines as OxlintConfig],
   env: { ...cloudflare.env, builtin: true, node: true },
   plugins: ["eslint", "typescript"],

@@ -6,11 +6,11 @@ import { makeStub, put, REFS, ROOT, tmpDir } from "./support/plugin.ts";
 
 const SCRIPT = join(ROOT, ".claude/skills/update-cc-references/refresh.ts");
 
-const SOURCES = JSON.parse(readFileSync(join(ROOT, ".claude/skills/update-cc-references/sources.json"), "utf8")) as {
+const SOURCES: {
   refsDir: string;
   targets: Record<string, Array<string>>;
   files: Record<string, { docs: Array<string> }>;
-};
+} = JSON.parse(readFileSync(join(ROOT, ".claude/skills/update-cc-references/sources.json"), "utf8"));
 
 const REF_REL = "cc-knowledge/assets/skills/cc-reference/references/claude-code-memory.reference.md";
 const PKG_REL = "cc-knowledge/package.json";
@@ -106,7 +106,13 @@ function world(opts: { curlBody?: string; curlFail?: boolean; pnpmFail?: boolean
 
   const edit = (from: string, to: string) => writeFileSync(ref, readFileSync(ref, "utf8").replace(from, to));
   const append = (line: string) => writeFileSync(ref, readFileSync(ref, "utf8") + line + "\n");
-  const planDate = () => (JSON.parse(readFileSync(join(scratch, "plan.json"), "utf8")) as { date: string }).date;
+
+  const planDate = () => {
+    const plan: { date: string } = JSON.parse(readFileSync(join(scratch, "plan.json"), "utf8"));
+
+    return plan.date;
+  };
+
   const sameAsHead = () => git(repo, "diff", "--quiet", "HEAD", "--", ref).status === 0;
 
   return { dir, repo, ref, pkg, scratch, pnpmLog, refresh, edit, append, planDate, sameAsHead, git: (...a: Array<string>) => git(repo, ...a) };
@@ -151,9 +157,9 @@ test("plan memory fetches docs and writes plan.json plus a filled workflow.js", 
   expect(wf).toContain(NAME);
   expect(wf).toContain("cc-knowledge/assets/skills/cc-reference/SKILL.md");
 
-  const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new(...a: Array<string>) => unknown;
+  const AsyncFunction = (async () => {}).constructor;
 
-  expect(() => new AsyncFunction("agent", "pipeline", "phase", wf.replace(/^export /m, ""))).not.toThrow();
+  expect(() => Reflect.construct(AsyncFunction, ["agent", "pipeline", "phase", wf.replace(/^export /m, "")])).not.toThrow();
 });
 
 test("plan stops with exit 2 on an HTML-contaminated or failed fetch", () => {

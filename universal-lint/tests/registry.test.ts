@@ -13,8 +13,6 @@ const flush = (): Promise<void> =>
     setImmediate(resolve);
   });
 
-type HookInput = Parameters<typeof writtenContent>[0];
-
 process.env.UNIVERSAL_LINT_SETTLE_MS = "0";
 
 const shellcheck = REGISTRY.shell.chain[0];
@@ -621,7 +619,7 @@ function stubRun(result: Partial<SpawnSyncReturns<string>> = {}, inside: () => v
 
     await inside();
 
-    return { status: 0, stdout: "", stderr: "", error: undefined, signal: null, ...result } as SpawnSyncReturns<string>;
+    return { pid: 0, output: [], status: 0, stdout: "", stderr: "", error: undefined, signal: null, ...result };
   };
 
   return { run, calls };
@@ -1747,8 +1745,7 @@ test("recordWritten: a matching digest makes fileChangedHandler skip the file (i
   Object.assign(process.env, { PATH: `${e.bin}${path.delimiter}${keep.PATH ?? ""}`, OUT: "a.sh:1:6: note: m [SC2086]", RECORD: e.record, UNIVERSAL_LINT_SETTLE_MS: "0", CLAUDE_PLUGIN_DATA: e.data });
 
   try {
-    // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
-    const args = { cwd: e.cwd, file_path: fp, event: "change", session_id: "rw1", hook_event_name: "FileChanged" } as unknown as Parameters<typeof fileChangedHandler>[0];
+    const args = { cwd: e.cwd, file_path: fp, event: "change", session_id: "rw1", hook_event_name: "FileChanged" };
 
     recordWritten(real, "echo hi\n");
 
@@ -1791,8 +1788,7 @@ test("fileChangedHandler: a call that was aborted while it waited for a git perm
       held.push(await admitGit());
     }
 
-    // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
-    const args = { cwd: e.cwd, file_path: fp, event: "change", session_id: "gg1", hook_event_name: "FileChanged" } as unknown as Parameters<typeof fileChangedHandler>[0];
+    const args = { cwd: e.cwd, file_path: fp, event: "change", session_id: "gg1", hook_event_name: "FileChanged" };
     const ac = new AbortController();
     const run = runInCall(ac.signal, () => fileChangedHandler(args));
 
@@ -1822,11 +1818,11 @@ test("fileChangedHandler: a call that was aborted while it waited for a git perm
 });
 
 test("writtenContent: Write content; Edit hunks applied to originalFile (insertion, deletion, `\\ No newline`); null without them", () => {
-  const edit = (originalFile: unknown, structuredPatch: unknown) => writtenContent({ tool_name: "Edit", tool_response: { originalFile, structuredPatch } } as HookInput);
+  const edit = (originalFile: unknown, structuredPatch: unknown) => writtenContent({ cwd: "/", tool_name: "Edit", tool_response: { originalFile, structuredPatch } });
 
-  assert.equal(writtenContent({ tool_name: "Write", tool_input: { content: "x\n" } } as HookInput), "x\n");
+  assert.equal(writtenContent({ cwd: "/", tool_name: "Write", tool_input: { content: "x\n" } }), "x\n");
 
-  assert.equal(writtenContent({ tool_name: "Write", tool_input: {} } as HookInput), null);
+  assert.equal(writtenContent({ cwd: "/", tool_name: "Write", tool_input: {} }), null);
 
   assert.equal(edit("a\nb\nc\nd\n", [{ oldStart: 2, oldLines: 1, lines: ["-b", "+B"] }, { oldStart: 4, oldLines: 0, lines: ["+e"] }]), "a\nB\nc\nd\ne\n");
 

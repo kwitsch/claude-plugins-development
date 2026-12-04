@@ -131,7 +131,7 @@ function textOf(r: ToolResult) {
     return undefined;
   }
 
-  const parts = (r.result as Array<unknown>).map((p) => (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).filter((t) => t !== "");
+  const parts = r.result.map((p: unknown) => (typeof p === "object" && p !== null && "text" in p && typeof p.text === "string" ? p.text : "")).filter((t) => t !== "");
 
   return parts.length ? parts.join("\n") : undefined;
 }

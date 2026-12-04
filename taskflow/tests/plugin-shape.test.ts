@@ -52,10 +52,10 @@ function followedBy(head: string, next: string, rel: string): boolean {
   return lines.some((l, i) => l.includes(head) && (l.includes(next) || (lines[i + 1] ?? "").includes(next)));
 }
 
-const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new(body: string) => unknown;
+const AsyncFunction = (async () => {}).constructor;
 
 function parsesAsAsyncBody(src: string): void {
-  new AsyncFunction(src.replace(/^export /m, ""));
+  Reflect.construct(AsyncFunction, [src.replace(/^export /m, "")]);
 }
 
 function section(rel: string, heading: string): string {
@@ -1348,10 +1348,10 @@ describe("review-task stage script", () => {
         return answers.shift();
       };
 
-      const fns = runInNewContext(`${body}; ({ parseReview, codeReview })`, { agent, MODELS: { codeReviewer: "opus" } }) as {
+      const fns: {
         parseReview: (t: unknown) => { status: string; reason: string; findings: Array<unknown> } | null;
         codeReview: (p: string) => Promise<{ status: string; reason: string; findings: Array<unknown> }>;
-      };
+      } = runInNewContext(`${body}; ({ parseReview, codeReview })`, { agent, MODELS: { codeReviewer: "opus" } });
 
       return { ...fns, calls };
     };
@@ -1394,9 +1394,9 @@ describe("review-task stage script", () => {
     const src = read(F);
     const body = src.slice(src.indexOf("function organizeBranchError"), src.indexOf("// Dedupe + severity"));
 
-    const { organizeBranchError } = runInNewContext(`${body}; ({ organizeBranchError })`, {}) as {
+    const { organizeBranchError }: {
       organizeBranchError: (r: { branch: string; head: string; tip: string }, branch: string) => string;
-    };
+    } = runInNewContext(`${body}; ({ organizeBranchError })`, {});
 
     const B = "feature/x";
 
@@ -1427,10 +1427,10 @@ describe("review-task stage script", () => {
 
     type Simplify = { status: string; commit: string; summary: string; error: string; unverified?: boolean };
 
-    const fns = runInNewContext(`${body}; ({ commitOf, simplifyOf })`, {}) as {
+    const fns: {
       commitOf: (v: unknown) => { kind: string; commit: string };
       simplifyOf: (s: Simplify) => Simplify;
-    };
+    } = runInNewContext(`${body}; ({ commitOf, simplifyOf })`, {});
 
     const commitOf = (v: unknown) => ({ ...fns.commitOf(v) });
     const simplifyOf = (s: Simplify) => ({ ...fns.simplifyOf(s) });
@@ -1568,7 +1568,7 @@ describe("review-task stage script", () => {
   });
 
   test("package.json lists both new files under pluginBuild.assets", () => {
-    const assets = JSON.parse(read("taskflow/package.json")).pluginBuild.assets as Array<string>;
+    const assets: Array<string> = JSON.parse(read("taskflow/package.json")).pluginBuild.assets;
 
     expect(assets).toContain("workflows/review-task-stages.workflow.js");
     expect(assets).toContain("skills/review-task/workflows/review.md");
@@ -1642,7 +1642,7 @@ describe("jev-api hints: CI (taskflow 3.5.9)", () => {
 
     expect(body).not.toContain("agent(");
 
-    const fns = runInNewContext(`${body}; ({ rerunSignal })`, {}) as { rerunSignal: (jobs: unknown, tried: unknown) => boolean };
+    const fns: { rerunSignal: (jobs: unknown, tried: unknown) => boolean } = runInNewContext(`${body}; ({ rerunSignal })`, {});
     const signal = (jobs: unknown, tried: unknown): boolean => Boolean(fns.rerunSignal(jobs, tried));
     const job = (cause: unknown, causeProbability: unknown) => ({ name: "j", cause, causeProbability });
     const flaky = (p: unknown) => job("flaky-infra", p);

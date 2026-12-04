@@ -9,16 +9,20 @@ const root = path.join(dir, "plugin");
 const assets = new Set<string>();
 const manifest = path.join(dir, "package.json");
 
-if (existsSync(manifest)) {
-  const listed = (JSON.parse(readFileSync(manifest, "utf8")) as { pluginBuild?: { assets?: unknown } }).pluginBuild?.assets ?? [];
+const isStrings = (v: unknown): v is Array<string> => Array.isArray(v) && v.every((a) => typeof a === "string");
 
-  if (!Array.isArray(listed) || listed.some((a) => typeof a !== "string")) {
+if (existsSync(manifest)) {
+  const pkg: unknown = JSON.parse(readFileSync(manifest, "utf8"));
+  const build = typeof pkg === "object" && pkg !== null && "pluginBuild" in pkg ? pkg.pluginBuild : undefined;
+  const listed = (typeof build === "object" && build !== null && "assets" in build ? build.assets : undefined) ?? [];
+
+  if (!isStrings(listed)) {
     console.error(`${manifest}: pluginBuild.assets must be an array of paths relative to plugin/`);
 
     process.exit(1);
   }
 
-  for (const a of listed as Array<string>) {
+  for (const a of listed) {
     assets.add(a);
   }
 }

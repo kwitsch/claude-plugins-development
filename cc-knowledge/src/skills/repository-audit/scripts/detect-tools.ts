@@ -14,6 +14,12 @@ const EVIDENCE_CAP = 5;
 
 type JsonObject = Record<string, unknown>;
 
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const isJsonObject = (value: unknown): value is JsonObject => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isStringArray = (value: unknown): value is Array<string> => Array.isArray(value) && value.every((v: unknown) => typeof v === "string");
+
 type Catalog = {
   fileIndex: Map<string, string>;
   commandIndex: Map<string, string>;
@@ -30,13 +36,13 @@ type Detection = { tools: Array<ToolHit>; manual: Array<ManualHit>; ids: Array<s
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function loadCatalog(): Catalog {
   try {
-    const catalog = JSON.parse(readFileSync(new URL("./tool-map.json", import.meta.url), "utf8")) as unknown;
+    const catalog: unknown = JSON.parse(readFileSync(new URL("./tool-map.json", import.meta.url), "utf8"));
 
-    if (!catalog || typeof catalog !== "object" || Array.isArray(catalog)) {
+    if (!isJsonObject(catalog)) {
       throw new Error("expected a JSON object at the top level");
     }
 
-    const entries = catalog as Record<string, { files?: unknown; commands?: unknown; rootFiles?: unknown } | null>;
+    const entries = catalog;
     const fileIndex = new Map<string, string>();
     const commandIndex = new Map<string, string>();
     const rootFiles: Array<[string, string]> = [];
@@ -45,22 +51,19 @@ function loadCatalog(): Catalog {
     for (const id of ids) {
       const entry = entries[id];
 
-      if (!entry || !Array.isArray(entry.files) || !Array.isArray(entry.commands)) {
+      if (!isJsonObject(entry) || !isStringArray(entry.files) || !isStringArray(entry.commands)) {
         throw new Error(`"${id}" needs "files" and "commands" arrays`);
       }
 
-      if (
-        entry.rootFiles !== undefined
-        && (!Array.isArray(entry.rootFiles) || !entry.rootFiles.every((f: unknown) => typeof f === "string"))
-      ) {
+      if (entry.rootFiles !== undefined && !isStringArray(entry.rootFiles)) {
         throw new Error(`"${id}" "rootFiles" must be an array of strings`);
       }
 
-      for (const f of entry.files as Array<string>) {
+      for (const f of entry.files) {
         fileIndex.set(f, id);
       }
 
-      for (const c of entry.commands as Array<string>) {
+      for (const c of entry.commands) {
         commandIndex.set(c, id);
       }
 
@@ -71,7 +74,7 @@ function loadCatalog(): Catalog {
 
     return { fileIndex, commandIndex, rootFiles, ids };
   } catch (error) {
-    throw new Error(`Malformed bundled tool-map.json catalog: ${(error as Error).message}`, { cause: error });
+    throw new Error(`Malformed bundled tool-map.json catalog: ${errorMessage(error)}`, { cause: error });
   }
 }
 
@@ -133,22 +136,22 @@ function readJsonObject(path: string) {
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
   } catch (error) {
-    throw new Error(`Malformed ${path}: ${(error as Error).message}`, { cause: error });
+    throw new Error(`Malformed ${path}: ${errorMessage(error)}`, { cause: error });
   }
 
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+  if (!isJsonObject(parsed)) {
     throw new Error(`Malformed ${path}: expected a JSON object at the top level, got ${Array.isArray(parsed) ? "an array" : parsed === null ? "null" : `a ${typeof parsed}`}`);
   }
 
-  return parsed as JsonObject;
+  return parsed;
 }
 
 function configCommands(root: string) {
   const out: Array<{ command: string; source: string }> = [];
 
   const take = (block: unknown, source: string) => {
-    if (block && typeof block === "object" && !Array.isArray(block) && typeof (block as JsonObject).command === "string") {
-      out.push({ command: (block as { command: string }).command, source });
+    if (isJsonObject(block) && typeof block.command === "string") {
+      out.push({ command: block.command, source });
     }
   };
 
@@ -345,7 +348,7 @@ function main() {
   try {
     found = detect(root);
   } catch (error) {
-    return fail((error as Error).message);
+    return fail(errorMessage(error));
   }
 
   const skillExists = existsSync(skillDir);
@@ -366,7 +369,7 @@ function main() {
           false,
         );
       } catch (error) {
-        return fail(`Failed to write ${skillDir}: ${(error as Error).message}`);
+        return fail(`Failed to write ${skillDir}: ${errorMessage(error)}`);
       }
     }
 
@@ -389,7 +392,7 @@ function main() {
           true,
         );
       } catch (error) {
-        return fail(`Failed to update ${skillDir}: ${(error as Error).message}`);
+        return fail(`Failed to update ${skillDir}: ${errorMessage(error)}`);
       }
     }
 

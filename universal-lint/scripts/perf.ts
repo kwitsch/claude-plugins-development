@@ -7,13 +7,18 @@ import { dirname, join, resolve } from "node:path";
 const ROOT = resolve(import.meta.dirname, "..");
 const SERVER = join(ROOT, "plugin/mcp/server.mjs");
 const WATCH = join(ROOT, "plugin/hooks/watch-paths.mjs");
-const VERSION = String((JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as Record<string, unknown>).version);
+const rootManifest: unknown = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+const VERSION = String(typeof rootManifest === "object" && rootManifest !== null && "version" in rootManifest ? rootManifest.version : undefined);
 const RUN_TIMEOUT_MS = 120_000;
 const TOOLS = ["shellcheck", "ruff", "yamllint", "markdownlint-cli2", "eslint", "oxlint", "stylelint"];
 const USAGE = "usage: node universal-lint/scripts/perf.ts [runs=5]";
 const SESSION = "perf";
 
 type Answer = Record<string, unknown>;
+
+type Rpc = { id?: number; result?: { structuredContent?: Answer }; error?: { message?: string } };
+
+const isRpc = (v: unknown): v is Rpc => typeof v === "object" && v !== null;
 
 interface Case {
   name: string;
@@ -134,7 +139,9 @@ function stylelintConfigVisible(dir: string) {
     }
 
     try {
-      if (((JSON.parse(readFileSync(join(d, "package.json"), "utf8")) as { stylelint?: unknown } | null)?.stylelint ?? null) !== null) {
+      const manifest: unknown = JSON.parse(readFileSync(join(d, "package.json"), "utf8"));
+
+      if ((typeof manifest === "object" && manifest !== null && "stylelint" in manifest ? manifest.stylelint ?? null : null) !== null) {
         return join(d, "package.json");
       }
     } catch {}
@@ -151,7 +158,7 @@ function tscLabel(dir: string) {
   try {
     version = execFileSync("tsc", ["--version"], { encoding: "utf8" }).trim();
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return "tsc absent";
     }
 
@@ -161,7 +168,7 @@ function tscLabel(dir: string) {
   try {
     execFileSync("tsc", ["--noEmit", "-p", join(dir, "tsconfig.json")], { cwd: dir, encoding: "utf8" });
   } catch (error) {
-    throw new Error(`fixture tsconfig.json rejected by tsc: ${(error as { stdout?: string }).stdout ?? ""}`, { cause: error });
+    throw new Error(`fixture tsconfig.json rejected by tsc: ${error instanceof Error && "stdout" in error && typeof error.stdout === "string" ? error.stdout : ""}`, { cause: error });
   }
 
   return `tsc ${version.replace(/^Version /, "")}`;
@@ -241,9 +248,15 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string) {
     buf += d;
 
     for (let i = buf.indexOf("\n"); i >= 0; i = buf.indexOf("\n")) {
-      const m = JSON.parse(buf.slice(0, i)) as { id?: number; result?: { structuredContent?: Answer }; error?: { message?: string } };
+      const parsed: unknown = JSON.parse(buf.slice(0, i));
 
       buf = buf.slice(i + 1);
+
+      if (!isRpc(parsed)) {
+        continue;
+      }
+
+      const m = parsed;
 
       if (m.id !== undefined) {
         if (m.error) {
@@ -316,9 +329,9 @@ async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: 
   let context = typeof answer["context"] === "string" ? answer["context"] : "";
 
   if (c.tool === "file_changed") {
-    const drained = (await s.call("prompt_submitted", { cwd: c.cwd, session_id: SESSION }))["hookSpecificOutput"] as { additionalContext?: unknown } | undefined;
+    const drained = (await s.call("prompt_submitted", { cwd: c.cwd, session_id: SESSION }))["hookSpecificOutput"];
 
-    if (typeof drained?.additionalContext === "string") {
+    if (typeof drained === "object" && drained !== null && "additionalContext" in drained && typeof drained.additionalContext === "string") {
       context = drained.additionalContext;
     }
   }

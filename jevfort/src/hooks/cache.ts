@@ -1,3 +1,5 @@
+import { isRecord } from "./jev.js";
+
 /** How long the prompt cache stays warm after the last request, by write lifetime. */
 export const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;
 
@@ -11,11 +13,9 @@ type CacheUsage = {
   input_tokens?: number;
   cache_read_input_tokens?: number | null;
   cache_creation_input_tokens?: number | null;
-  cache_creation?: {
-    ephemeral_1h_input_tokens?: number;
-    ephemeral_5m_input_tokens?: number;
-  };
 };
+
+const positive = (v: unknown) => typeof v === "number" && v > 0;
 
 /**
  * The cache lifetime a response's writes got, when it says.
@@ -29,13 +29,13 @@ type CacheUsage = {
  * @returns `"1h"`, `"5m"`, or `undefined` when it wrote nothing or does not say.
  */
 export function cacheTtlOf(usage: unknown) {
-  const c = (usage as CacheUsage | null)?.cache_creation;
+  const c = isRecord(usage) ? usage["cache_creation"] : undefined;
 
-  if ((c?.ephemeral_1h_input_tokens ?? 0) > 0) {
+  if (isRecord(c) && positive(c["ephemeral_1h_input_tokens"])) {
     return "1h";
   }
 
-  if ((c?.ephemeral_5m_input_tokens ?? 0) > 0) {
+  if (isRecord(c) && positive(c["ephemeral_5m_input_tokens"])) {
     return "5m";
   }
 

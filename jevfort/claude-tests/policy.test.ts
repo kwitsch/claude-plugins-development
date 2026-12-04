@@ -1,8 +1,7 @@
 import { expect, test } from "claude-code/testing";
-import { byId, claudeBeneath, CWD, drain, effortOf, mech, scored, sessionStubs, setup, START, step, user } from "./kit.js";
+import { byId, claudeBeneath, criteriaOf, CWD, drain, effortOf, keysOf, mech, scored, sessionStubs, setup, START, step, user } from "./kit.js";
 
 const PROMPT = [user("add a retry to the HTTP client")];
-const criteriaOf = (q: { criteria?: unknown } | undefined): Record<string, string> => (q?.criteria ?? {}) as Record<string, string>;
 
 test("without a usable score the session effort stays, unclamped", async ($, on) => {
   setup(on, { messages: PROMPT, jev: byId({ effort: scored(Number.NaN), mechanical: mech(0.1) }) });
@@ -157,6 +156,6 @@ test("a turn's next-action question has string instructions and one string crite
 
   expect(q?.type).toBe("choice");
   expect(q?.instructions).toMatch(/^An AI coding assistant is working on the user request in `request`; .* pick claude\.$/);
-  expect(Object.keys(q?.criteria as object)).toEqual(["claude", "read src/app.ts"]);
+  expect(keysOf(q?.criteria)).toEqual(["claude", "read src/app.ts"]);
   expect(criteriaOf(q)["read src/app.ts"]).toBe("Read the file src/app.ts");
 });

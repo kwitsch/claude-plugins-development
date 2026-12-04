@@ -1,5 +1,5 @@
 import { expect, test } from "claude-code/testing";
-import { answered, autoLabel, BAND, below, BENEATH, beneathCheck, byId, claudeBeneath, CWD, decision, drain, easy, followUps, ids, inOrder, JEV_TOOLS, levelProps, mech, REQUEST_TOOL, scored, sessionStubs, setup, SID, SINGLE_TOOLS, START, stateOf, step, toolId, user } from "./kit.js";
+import { answered, autoLabel, BAND, below, BENEATH, beneathCheck, byId, claudeBeneath, criteriaOf, CWD, decision, drain, easy, followUps, ids, inOrder, JEV_TOOLS, keysOf, levelProps, mech, REQUEST_TOOL, scored, sessionStubs, setup, SID, SINGLE_TOOLS, START, stateOf, step, toolId, user } from "./kit.js";
 import type { Asked, Msg, On, Runner } from "./kit.js";
 
 test("Jev takes a confident Read step without asking Claude", { options: { takeOnlyForBypass: false } }, async ($, on) => {
@@ -107,8 +107,8 @@ test("A turn-start decision sends its questions in one jev-api request call", as
   }
 
   expect(sent[0].instructions.startsWith("An AI coding assistant is working on the user request in `request`")).toBe(true);
-  expect(Object.keys(sent[0].criteria as object)).toEqual(["claude", "read src/app.ts"]);
-  expect((sent[1].criteria as Array<string>).map((c) => c.split(":")[0])).toEqual(["Low", "Medium", "High", "Extra high", "Max"]);
+  expect(keysOf(sent[0].criteria)).toEqual(["claude", "read src/app.ts"]);
+  expect(Object.values(criteriaOf(sent[1])).map((c) => c.split(":")[0])).toEqual(["Low", "Medium", "High", "Extra high", "Max"]);
 });
 
 test("A jev-api deny leaves the step to Claude and is logged with its text", async ($, on) => {
@@ -675,7 +675,7 @@ test("An MCP server that connects after session.start is offered at the first st
     tools: [...JEV_TOOLS],
     jev: (q: Asked) => {
       if (q.id === "next_action") {
-        offered.push(...Object.keys(q.criteria as object));
+        offered.push(...keysOf(q.criteria));
       }
 
       return undefined;
@@ -707,7 +707,7 @@ test("The jev-api tools are never offered to Jev as tools to load", { options: {
     tools: [...JEV_TOOLS, { name: "mcp__weather__ask", description: "Ask a question about the weather", mcp: true }],
     jev: (q) => {
       if (q.id === "next_action") {
-        offered.push(...Object.keys(q.criteria as object));
+        offered.push(...keysOf(q.criteria));
       }
 
       return undefined;
@@ -978,7 +978,7 @@ test("Built-in commands are never offered as skills, and a skill that fails is b
         return undefined;
       }
 
-      offered.push(Object.keys(q.criteria as object));
+      offered.push(keysOf(q.criteria));
 
       return { type: "choice", choice: "skill changelog", probabilities: { "skill changelog": 0.95, claude: 0.05 }, confidence: 0.9 };
     },
@@ -1016,7 +1016,7 @@ test("A skill listed only after turn 1 is offered at turn 2's step 0 (the skill 
     messages: [user("summarize the recent changes")],
     jev: (q) => {
       if (q.id === "next_action") {
-        offered.push(Object.keys(q.criteria as object));
+        offered.push(keysOf(q.criteria));
       }
 
       return undefined;
@@ -1053,7 +1053,7 @@ test("A prompt that says \"skill\" offers at most 8 related skills at step 0", a
     messages: [user("update the release notes skill")],
     jev: (q) => {
       if (q.id === "next_action") {
-        offered.push(Object.keys(q.criteria as object));
+        offered.push(keysOf(q.criteria));
       }
 
       return undefined;
@@ -1088,7 +1088,7 @@ for (
           return undefined;
         }
 
-        offered.push(Object.keys(q.criteria as object));
+        offered.push(keysOf(q.criteria));
 
         return { type: "choice", choice: "skill changelog", probabilities: { "skill changelog": 0.95, claude: 0.05 }, confidence: 0.9 };
       },
@@ -2718,7 +2718,7 @@ test("Auto pressed off while step 0 waits for Jev keeps the session effort", asy
     release = r;
   });
 
-  const { sent, clock } = setup(on, { messages: [user("what does this project do?")], jev: (async (q: Asked) => (await gate, q.id === "effort" ? easy : undefined)) as never });
+  const { sent, clock } = setup(on, { messages: [user("what does this project do?")], jev: async (q: Asked) => (await gate, q.id === "effort" ? easy : undefined) });
 
   claudeBeneath(on, seen);
 
@@ -2767,13 +2767,13 @@ test("Auto pressed off while a held Haiku turn waits for Jev drops the held effo
     release = r;
   });
 
-  const jev = (async (q: Asked) => {
+  const jev = async (q: Asked) => {
     if (waiting) {
       await gate;
     }
 
     return q.id === "effort" ? scored(1.6) : undefined;
-  }) as never;
+  };
 
   const { sent, clock } = setup(on, { messages: [user("explain src/app.ts")], files: [`${CWD}/src/app.ts`], jev });
 

@@ -451,10 +451,12 @@ class Engine {
       const { $, end } = this.api(h);
 
       try {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- hook functions are user code typed loosely; the engine drives them as generators
         return yield* h.fn($, frozen(e), nextFor(i, called)) as AsyncGenerator<unknown, unknown>;
       } catch (error) {
         if (h.catcher) {
           try {
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- hook functions are user code typed loosely; the engine drives them as generators
             return yield* h.catcher($, frozen(e), Object.assign(nextFor(i, called), { error: { kind: "throw", message: message(error) }, called: called.value })) as AsyncGenerator<unknown, unknown>;
           } catch {
           }
@@ -548,6 +550,7 @@ class Engine {
         return async function*(this: Engine) {
           await this.load();
 
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- hook functions are user code typed loosely; the engine drives them as generators
           return yield* this.dispatch(event, input, { origin: ENGINE }) as AsyncGenerator<unknown, unknown>;
         }.call(this);
       }
@@ -555,6 +558,7 @@ class Engine {
       return this.load().then(() => this.dispatch(event, input, { origin: ENGINE }));
     };
 
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Proxy test double answers every member
     return new Proxy({}, {
       get: (_, ns) =>
         new Proxy({}, {
@@ -632,6 +636,7 @@ class Engine {
       return { cancel: () => ctl.abort() };
     };
 
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Proxy test double answers every member
     const $ = new Proxy({}, {
       get: (_, ns) =>
         new Proxy({}, {
@@ -788,8 +793,8 @@ export function createKit(cfg: EngineConfig) {
           throw engine.fatal[0];
         }
       } catch (error) {
-        if (engine.reported.length && error && typeof error === "object") {
-          (error as Error).message = `${(error as Error).message}\n\nthe engine reported:\n${engine.reported.map((l) => `  ${l}`).join("\n")}`;
+        if (engine.reported.length && error instanceof Error) {
+          error.message = `${error.message}\n\nthe engine reported:\n${engine.reported.map((l) => `  ${l}`).join("\n")}`;
         }
 
         throw error;

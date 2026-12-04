@@ -2,12 +2,13 @@
 import process from "node:process";
 import { json } from "node:stream/consumers";
 import { watchPathsHandler } from "./lint-core.js";
-import type { PostToolUseHookInput } from "./lint-core.js";
 
 try {
-  const r = watchPathsHandler((await json(process.stdin)) as PostToolUseHookInput);
+  const input = await json(process.stdin);
 
-  if (r.hookSpecificOutput) {
+  const r = typeof input === "object" && input !== null ? watchPathsHandler({ ...input, cwd: "cwd" in input && typeof input.cwd === "string" ? input.cwd : "" }) : {};
+
+  if ("hookSpecificOutput" in r) {
     process.stdout.write(JSON.stringify(r));
   }
 } catch {

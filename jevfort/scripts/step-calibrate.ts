@@ -15,7 +15,9 @@ const CONCURRENCY = 4;
 
 const trim = (name: string) => process.env[name]?.trim() || undefined;
 const env = { key: trim("TYPESAFE_API_KEY"), base: trim("TYPESAFE_BASE_URL"), jevUrl: trim("JEV_URL"), model: trim("TYPESAFE_DEFAULT_MODEL") };
-const deltas = JSON.parse(readFileSync(new URL("../tests/fixtures/step-deltas.json", import.meta.url), "utf8")) as Array<Delta>;
+const isDelta = (v: unknown): v is Delta => typeof v === "object" && v !== null && "id" in v && typeof v.id === "number" && "label" in v && typeof v.label === "number" && "request" in v && typeof v.request === "string" && "delta" in v && Array.isArray(v.delta);
+const rawDeltas: unknown = JSON.parse(readFileSync(new URL("../tests/fixtures/step-deltas.json", import.meta.url), "utf8"));
+const deltas = Array.isArray(rawDeltas) ? rawDeltas.filter(isDelta) : [];
 
 async function scoreOnce(d: Delta) {
   const state = JSON.stringify({ request: d.request, effort: SESSION_EFFORT, delta: d.delta });
@@ -30,13 +32,16 @@ async function scoreOnce(d: Delta) {
     throw new Error(`delta ${d.id}: ${out.kind === "http" ? `HTTP ${out.status} ${out.reason ?? ""}` : out.message}`);
   }
 
-  const answer = (JSON.parse(out.text) as { answers?: Record<string, { score?: number }> }).answers?.["q0"];
+  const parsed: unknown = JSON.parse(out.text);
+  const answers = typeof parsed === "object" && parsed !== null && "answers" in parsed ? parsed.answers : undefined;
+  const answer = typeof answers === "object" && answers !== null && "q0" in answers ? answers.q0 : undefined;
+  const score = typeof answer === "object" && answer !== null && "score" in answer ? answer.score : undefined;
 
-  if (typeof answer?.score !== "number") {
+  if (typeof score !== "number") {
     throw new Error(`delta ${d.id}: no score in the answer`);
   }
 
-  return answer.score;
+  return score;
 }
 
 const jobs = deltas.flatMap((d) => Array.from({ length: RUNS }, () => d));

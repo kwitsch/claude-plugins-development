@@ -12,6 +12,14 @@ interface RefPlugin {
   fileNames?: Array<string>;
 }
 
+const isRefPlugin = (value: unknown): value is RefPlugin =>
+  typeof value === "object"
+  && value !== null
+  && "id" in value
+  && typeof value.id === "string"
+  && "extensions" in value
+  && Array.isArray(value.extensions);
+
 interface ScanResult {
   code: number;
   status: string;
@@ -85,22 +93,24 @@ function scan(args: Array<string>): ScanResult {
       throw new Error("starts with a UTF-8 BOM, which dprint rejects");
     }
 
-    const parsed = JSON.parse(stripJsonc(raw)) as {
-      plugins?: unknown;
-      extends?: unknown;
-    };
+    const parsed: unknown = JSON.parse(stripJsonc(raw));
 
-    const plugins = parsed.plugins;
+    if (typeof parsed !== "object" || parsed === null) {
+      throw new Error("expected a JSON object at the top level");
+    }
+
+    const doc: { plugins?: unknown; extends?: unknown } = parsed;
+    const plugins = doc.plugins;
 
     if (plugins !== undefined && !Array.isArray(plugins)) {
       throw new Error("\"plugins\" is not an array");
     }
 
-    entries = ((plugins ?? []) as Array<unknown>).filter(
-      (e): e is string => typeof e === "string",
+    entries = (Array.isArray(plugins) ? plugins : []).filter(
+      (e: unknown): e is string => typeof e === "string",
     );
 
-    if (parsed.extends !== undefined) {
+    if (doc.extends !== undefined) {
       process.stderr.write(
         `scan-plugins: ${config} uses "extends"; plugins of extended configs are not checked\n`,
       );
@@ -139,11 +149,17 @@ function scan(args: Array<string>): ScanResult {
   let ref: Array<RefPlugin>;
 
   try {
-    ref = (
-      JSON.parse(
-        readFileSync(new URL("./dprint-plugins.json", import.meta.url), "utf8"),
-      ) as { plugins: Array<RefPlugin> }
-    ).plugins;
+    const doc: unknown = JSON.parse(
+      readFileSync(new URL("./dprint-plugins.json", import.meta.url), "utf8"),
+    );
+
+    const list: unknown = typeof doc === "object" && doc !== null && "plugins" in doc ? doc.plugins : undefined;
+
+    if (!Array.isArray(list) || !list.every(isRefPlugin)) {
+      throw new Error("\"plugins\" is not an array of plugin entries");
+    }
+
+    ref = list;
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
 

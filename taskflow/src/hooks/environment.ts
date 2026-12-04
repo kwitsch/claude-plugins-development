@@ -49,7 +49,9 @@ export function pluginEnabled(settingsTexts: Array<string | undefined>, plugin: 
     let enabled: unknown;
 
     try {
-      enabled = (JSON.parse(text) as { enabledPlugins?: unknown } | null)?.enabledPlugins;
+      const settings: unknown = JSON.parse(text);
+
+      enabled = typeof settings === "object" && settings !== null && "enabledPlugins" in settings ? settings.enabledPlugins : undefined;
     } catch {
       continue;
     }
@@ -83,7 +85,8 @@ export function advisorConfigured(settingsTexts: Array<string | undefined>) {
     }
 
     try {
-      const model = (JSON.parse(text) as { advisorModel?: unknown } | null)?.advisorModel;
+      const settings: unknown = JSON.parse(text);
+      const model = typeof settings === "object" && settings !== null && "advisorModel" in settings ? settings.advisorModel : undefined;
 
       if (typeof model === "string" && model !== "") {
         return true;

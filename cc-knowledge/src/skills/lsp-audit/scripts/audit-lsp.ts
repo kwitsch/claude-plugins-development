@@ -49,6 +49,12 @@ type Proposal = {
 
 type Unknown = { ext: string; fileCount: number };
 
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const isLspConfig = (value: unknown): value is LspConfig => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isCatalogServer = (value: unknown): value is CatalogServer => typeof value === "object" && value !== null && "extensionToLanguage" in value && Boolean(value.extensionToLanguage);
+
 function scanExtensions(root: string) {
   const counts = new Map<string, number>();
 
@@ -100,15 +106,15 @@ function readLspJson(file: string) {
 
   try {
     const raw = readFileSync(file, "utf8");
-    const parsed = JSON.parse(raw) as unknown;
+    const parsed: unknown = JSON.parse(raw);
 
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (!isLspConfig(parsed)) {
       throw new Error(`expected a JSON object at the top level, got ${Array.isArray(parsed) ? "an array" : parsed === null ? "null" : `a ${typeof parsed}`}`);
     }
 
-    return { exists: true, config: parsed as LspConfig, raw };
+    return { exists: true, config: parsed, raw };
   } catch (error) {
-    return fail(`Malformed .lsp.json at ${file}: ${(error as Error).message}`);
+    return fail(`Malformed .lsp.json at ${file}: ${errorMessage(error)}`);
   }
 }
 
@@ -154,11 +160,15 @@ function coverage(config: LspConfig) {
 }
 
 function loadCatalog() {
-  const catalog = JSON.parse(readFileSync(new URL("./lsp-map.json", import.meta.url), "utf8")) as Record<string, CatalogServer | string>;
+  const catalog: unknown = JSON.parse(readFileSync(new URL("./lsp-map.json", import.meta.url), "utf8"));
   const byExt = new Map<string, CatalogHit>();
 
+  if (typeof catalog !== "object" || catalog === null) {
+    throw new Error("expected a JSON object at the top level");
+  }
+
   for (const canon of Object.values(catalog)) {
-    if (!canon || typeof canon !== "object" || !canon.extensionToLanguage) {
+    if (!isCatalogServer(canon) || !canon.extensionToLanguage) {
       continue;
     }
 
@@ -255,7 +265,11 @@ function applyProposals(
       applied.push(p.ext);
     } else {
       if (!Object.hasOwn(result, p.server)) {
-        const canon = (catalog.get(p.ext) as CatalogHit).canonical;
+        const canon = catalog.get(p.ext)?.canonical;
+
+        if (!canon) {
+          fail(`No catalog entry for ${p.ext}`);
+        }
 
         result[p.server] = {
           command: canon.command,
@@ -344,7 +358,7 @@ function main() {
   try {
     catalog = loadCatalog();
   } catch (error) {
-    return fail(`Malformed bundled lsp-map.json catalog: ${(error as Error).message}`);
+    return fail(`Malformed bundled lsp-map.json catalog: ${errorMessage(error)}`);
   }
 
   const { proposals, unknown } = buildPlan(counts, covered, base, catalog);
@@ -391,9 +405,15 @@ function main() {
     let back: LspConfig;
 
     try {
-      back = JSON.parse(readFileSync(pluginLsp, "utf8")) as LspConfig;
+      const parsedBack: unknown = JSON.parse(readFileSync(pluginLsp, "utf8"));
+
+      if (!isLspConfig(parsedBack)) {
+        throw new Error("expected a JSON object at the top level");
+      }
+
+      back = parsedBack;
     } catch (error) {
-      return fail(`Readback parse failed after write: ${(error as Error).message}`);
+      return fail(`Readback parse failed after write: ${errorMessage(error)}`);
     }
 
     const backCovered = coverage(back).covered;
@@ -408,7 +428,7 @@ function main() {
       try {
         unlinkSync(legacyLsp);
       } catch (error) {
-        return fail(`Wrote ${pluginLsp} but could not delete ${legacyLsp}: ${(error as Error).message} — its config is already in the plugin; delete the root file manually`);
+        return fail(`Wrote ${pluginLsp} but could not delete ${legacyLsp}: ${errorMessage(error)} — its config is already in the plugin; delete the root file manually`);
       }
     }
   }

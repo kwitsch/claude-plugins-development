@@ -76,7 +76,8 @@ export function setupMcpPresent(configDir: string = process.env.CLAUDE_CONFIG_DI
       return false;
     }
 
-    const json = JSON.parse(text) as { mcpServers?: Record<string, unknown>; projects?: Record<string, { mcpServers?: Record<string, unknown>; disabledMcpServers?: unknown }> };
+    const parsed: unknown = JSON.parse(text);
+    const json: { mcpServers?: Record<string, unknown>; projects?: Record<string, { mcpServers?: Record<string, unknown>; disabledMcpServers?: unknown }> } = typeof parsed === "object" && parsed !== null ? parsed : {};
     const p = json.projects?.[claudeProjectKey(cwd)];
 
     if (Array.isArray(p?.disabledMcpServers) && p.disabledMcpServers.includes("graphmind")) {

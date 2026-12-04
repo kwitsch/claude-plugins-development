@@ -1,5 +1,5 @@
 import { expect, test } from "claude-code/testing";
-import { beneathCheck, byId, claudeBeneath, drain, ids, mech, REQUEST_TOOL, scored, setup, SINGLE_TOOLS, step, user } from "./kit.js";
+import { asRecord, beneathCheck, byId, claudeBeneath, drain, ids, mech, REQUEST_TOOL, scored, setup, SINGLE_TOOLS, step, user } from "./kit.js";
 import type { Runner } from "./kit.js";
 
 const jev = (name: string) => ({ name, description: name, mcp: true });
@@ -49,7 +49,7 @@ async function writeDecision($: Runner, on: Parameters<typeof setup>[0], tools: 
 
   on("tool.check", beneathCheck({ decision: "ask" }));
 
-  return ((await $.tool.check({ tool: "Write", input: { file_path: SCRATCH }, tool_use_id: "toolu_jm" })) as { decision: string }).decision;
+  return asRecord(await $.tool.check({ tool: "Write", input: { file_path: SCRATCH }, tool_use_id: "toolu_jm" }))["decision"];
 }
 
 test("jevMissing: with request listed the scratchpad write is allowed", async ($, on) => {

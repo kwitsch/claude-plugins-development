@@ -29,15 +29,12 @@ test("a confident jev-api answer is the size, with its probability, and the mode
   expect(asked.length).toBe(0);
   expect(jevCalls[0]).toMatchObject({ state: "Port a plugin\na - b" });
 
-  const q = (jevCalls[0] as { questions: Array<Record<string, unknown>> }).questions;
+  const q: Array<{ criteria: Record<string, string> }> = Array.isArray(jevCalls[0].questions) ? jevCalls[0].questions : [];
 
   expect(q.length).toBe(1);
   expect(q[0]).toMatchObject({ type: "choice" });
-
-  const criteria = q[0]["criteria"] as Record<string, string>;
-
-  expect(criteria["S"].includes("one single edit")).toBe(true);
-  expect(criteria["XL"].includes("repository-wide")).toBe(true);
+  expect(q[0].criteria["S"].includes("one single edit")).toBe(true);
+  expect(q[0].criteria["XL"].includes("repository-wide")).toBe(true);
 });
 
 test("the threshold: probability 0.5 is taken, just below it goes to the model", async ($, on) => {

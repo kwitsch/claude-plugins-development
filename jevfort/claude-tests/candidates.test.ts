@@ -1,6 +1,6 @@
 import { expect, test } from "claude-code/testing";
-import { claudeBeneath, CWD, drain, JEV_TOOLS, setup, step, user } from "./kit.js";
-import type { Msg, On, Runner, SetupOpts } from "./kit.js";
+import { claudeBeneath, criteriaOf, CWD, drain, JEV_TOOLS, keysOf, recentOf, setup, stateOf, step, user } from "./kit.js";
+import type { Asked, Msg, On, Runner, SetupOpts } from "./kit.js";
 
 const OPTIONS = { takeOnlyForBypass: false };
 
@@ -13,11 +13,10 @@ async function ask($: Runner, on: On, messages: Array<Msg>, extra: Partial<Setup
 
   const next = sent.find((q) => q.id === "next_action");
 
-  return { sent, keys: next ? Object.keys(next.criteria as object) : [] };
+  return { sent, keys: keysOf(next?.criteria) };
 }
 
-const requestOf = (sent: Array<{ state: string }>) => (sent.length ? (JSON.parse(sent[0].state) as { request: string }).request : undefined);
-const criteriaOf = (q: { criteria?: unknown } | undefined): Record<string, string> => (q?.criteria ?? {}) as Record<string, string>;
+const requestOf = (sent: Array<Asked>) => (sent.length ? stateOf(sent, 0).request : undefined);
 const reads = (keys: Array<string>) => keys.filter((k) => k.startsWith("read "));
 const searches = (keys: Array<string>) => keys.filter((k) => k.startsWith("run grep"));
 const user1 = (text: string) => [user(text)];
@@ -303,7 +302,7 @@ test("a summary of the recent steps keeps only the last 8 entries", { options: O
 
   const { sent } = await ask($, on, messages);
 
-  const recent = (JSON.parse(sent[0].state) as { recent: Array<unknown> }).recent;
+  const recent = recentOf(sent);
 
   expect(recent.length).toBe(8);
   expect(recent[0]).toEqual({ assistant: "t3" });
@@ -327,13 +326,13 @@ test("the summary keeps the caps: inputs 300 and results 400 characters, errors 
 
   const { sent } = await ask($, on, [user("fix the bug"), wide(0), small, wide(1)]);
 
-  const recent = (JSON.parse(sent[0].state) as { recent: Array<{ tool?: string; input?: string; result?: string; isError?: true }> }).recent;
+  const recent = recentOf(sent);
 
   expect(recent.length).toBe(8);
   expect(recent[0]).toMatchObject({ tool: "Bash" });
 
   const note = (s: string) => /… \[\d+ more chars\]$/.exec(s)?.[0].length ?? 0;
-  const tools = recent.filter((e) => "tool" in e) as Array<{ input: string; result?: string; isError?: true }>;
+  const tools = recent.flatMap((e) => (typeof e["tool"] === "string" && typeof e["input"] === "string" ? [{ input: e["input"], result: typeof e["result"] === "string" ? e["result"] : undefined, isError: e["isError"] === true }] : []));
 
   for (const e of tools.filter((t) => t.input.length > 2)) {
     expect(note(e.input) > 0).toBe(true);

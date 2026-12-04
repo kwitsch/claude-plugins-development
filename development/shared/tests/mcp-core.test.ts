@@ -10,7 +10,19 @@ type Msg = { id?: number; result?: Record<string, unknown>; error?: { code: numb
 
 type ListedTool = { name: string; _meta: unknown; inputSchema: unknown };
 
-const toolsOf = (r: Msg["result"]): Array<ListedTool> => (r?.["tools"] ?? []) as Array<ListedTool>;
+const isListedTool = (v: unknown): v is ListedTool => typeof v === "object" && v !== null && "name" in v && typeof v.name === "string";
+
+const toolsOf = (r: Msg["result"]): Array<ListedTool> => {
+  const tools = r?.["tools"];
+
+  return Array.isArray(tools) ? tools.filter(isListedTool) : [];
+};
+
+const parseMsg = (text: string): Msg => {
+  const msg: Msg = JSON.parse(text);
+
+  return msg;
+};
 
 function start() {
   const child = spawn(process.execPath, [FIXTURE], { stdio: ["pipe", "pipe", "pipe"], env: process.env });
@@ -24,7 +36,7 @@ function start() {
     buf += d;
 
     for (let i = buf.indexOf("\n"); i >= 0; i = buf.indexOf("\n")) {
-      answers.push(JSON.parse(buf.slice(0, i)) as Msg);
+      answers.push(parseMsg(buf.slice(0, i)));
 
       buf = buf.slice(i + 1);
     }
@@ -52,7 +64,13 @@ function start() {
     answer: async (id: number): Promise<Msg> => {
       await until(() => answers.some((a) => a.id === id), `answer ${id}`);
 
-      return answers.find((a) => a.id === id) as Msg;
+      const found = answers.find((a) => a.id === id);
+
+      if (!found) {
+        throw new Error(`no answer ${id}`);
+      }
+
+      return found;
     },
     answers: () => answers,
     stderr: () => stderr,
@@ -142,7 +160,9 @@ test("tools/list: every tool is hook-only (ui.visibility app) with an any-object
 
   assert.equal(modern?.cacheScope, "public");
 
-  assert.ok((modern?.["_meta"] as Record<string, unknown> | undefined)?.["io.modelcontextprotocol/serverInfo"]);
+  const modernMeta = modern?.["_meta"];
+
+  assert.ok(typeof modernMeta === "object" && modernMeta !== null && "io.modelcontextprotocol/serverInfo" in modernMeta && modernMeta["io.modelcontextprotocol/serverInfo"]);
 
   await s.end();
 });
@@ -402,7 +422,7 @@ test("tools/list: a tool with modelVisible and inputSchema lists them; a tool wi
 
   child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) + "\n");
 
-  const tools = toolsOf((JSON.parse(await line) as Msg).result);
+  const tools = toolsOf(parseMsg(await line).result);
 
   child.stdin.end();
 

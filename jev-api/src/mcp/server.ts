@@ -2,7 +2,7 @@
 import type { CallToolResult, DiscoverResult, Implementation, JSONRPCErrorResponse, JSONRPCRequest, JSONRPCResultResponse, ListToolsResult, ServerCapabilities, Tool } from "@modelcontextprotocol/server";
 import { readFileSync } from "node:fs";
 import process from "node:process";
-import { messageOf, named, sendRequest } from "../shared/http.js";
+import { isRecord, messageOf, named, sendRequest } from "../shared/http.js";
 import type { HttpEnv, Outcome } from "../shared/http.js";
 
 const SERVER_NAME = "jev-api-http";
@@ -30,9 +30,9 @@ const INTERNAL = "Internal transport of the jev-api plugin; calls from the model
 
 function readVersion() {
   try {
-    const manifest = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url), "utf8")) as { version?: unknown };
+    const manifest: unknown = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url), "utf8"));
 
-    return typeof manifest.version === "string" ? manifest.version : "0.0.0";
+    return isRecord(manifest) && typeof manifest["version"] === "string" ? manifest["version"] : "0.0.0";
   } catch {
     return "0.0.0";
   }
@@ -78,11 +78,11 @@ type Flight = {
 function requestedVersion(params: RpcRequest["params"]) {
   const meta = params?._meta;
 
-  if (typeof meta !== "object" || meta === null) {
+  if (!isRecord(meta)) {
     return undefined;
   }
 
-  return (meta as Record<string, unknown>)[VERSION_META_KEY];
+  return meta[VERSION_META_KEY];
 }
 
 function field(v: unknown) {
@@ -177,7 +177,7 @@ function startServer() {
       return invalid("request", "state must be a non-empty string");
     }
 
-    if (typeof questions !== "object" || questions === null || Array.isArray(questions)) {
+    if (!isRecord(questions)) {
       return invalid("request", "questions must be an object");
     }
 
@@ -203,7 +203,7 @@ function startServer() {
       const timeout = AbortSignal.timeout(timeoutMs);
       const signal = AbortSignal.any([timeout, flight.controller.signal]);
 
-      const outcome = await sendRequest(config, state, questions as Record<string, unknown>, async (url, init) => {
+      const outcome = await sendRequest(config, state, questions, async (url, init) => {
         try {
           const res = await fetch(url, { ...init, signal });
 
@@ -248,7 +248,13 @@ function startServer() {
     tombstones.delete(callId);
 
     while (tombstones.size >= MAX_TOMBSTONES) {
-      tombstones.delete(tombstones.keys().next().value as string);
+      const oldest = tombstones.keys().next().value;
+
+      if (oldest === undefined) {
+        break;
+      }
+
+      tombstones.delete(oldest);
     }
 
     tombstones.set(callId, Date.now() + TOMBSTONE_MS);
@@ -312,12 +318,12 @@ function startServer() {
 
         const args = params?.arguments ?? {};
 
-        if (typeof args !== "object" || args === null || Array.isArray(args)) {
+        if (!isRecord(args)) {
           return fail(id, -32_602, "arguments must be an object");
         }
 
         if (name === "cancel") {
-          return reply(runCancel(args as Record<string, unknown>));
+          return reply(runCancel(args));
         }
 
         const flight: Flight = { controller: new AbortController(), silent: false };
@@ -327,7 +333,7 @@ function startServer() {
         }
 
         try {
-          const result = await runRequest(args as Record<string, unknown>, flight);
+          const result = await runRequest(args, flight);
 
           if (flight.silent) {
             process.stderr.write(`[${SERVER_NAME}] cancelled tools/call ${String(id)} (request)\n`);

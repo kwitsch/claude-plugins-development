@@ -36,7 +36,15 @@ process.stdin.on("end", () => {
   let input: StopInput = {};
 
   try {
-    input = JSON.parse(raw) as StopInput;
+    const parsed: unknown = JSON.parse(raw);
+
+    if (typeof parsed === "object" && parsed !== null) {
+      input = {
+        stop_hook_active: "stop_hook_active" in parsed && typeof parsed.stop_hook_active === "boolean" ? parsed.stop_hook_active : undefined,
+        agent_id: "agent_id" in parsed && typeof parsed.agent_id === "string" ? parsed.agent_id : undefined,
+        last_assistant_message: "last_assistant_message" in parsed && typeof parsed.last_assistant_message === "string" ? parsed.last_assistant_message : undefined,
+      };
+    }
   } catch {
   }
 

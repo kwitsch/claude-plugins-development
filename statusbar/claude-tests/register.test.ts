@@ -49,7 +49,7 @@ function world(on: On, state: State) {
   });
 
   on("ui.render", (_$, e) => {
-    const text = (e.props as { text?: unknown }).text;
+    const text = typeof e.props === "object" && e.props !== null && "text" in e.props ? e.props.text : undefined;
 
     seen.push(text);
 

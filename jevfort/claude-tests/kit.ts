@@ -21,7 +21,19 @@ export const SINGLE_TOOLS = ["noul", "choice", "score"].map((t) => ({ name: TOOL
 export type Asked = { id: string; type: string; instructions: string; state: string; criteria?: unknown; timeout?: unknown; call: number };
 
 /** The fake Jev, called once per request question: the answer object, a raw result string (the whole request result), a number (an HTTP error status: the request denies), `undefined` (a neutral answer), or a Promise that never settles (no answer). */
-export type Jev = (q: Asked) => Record<string, unknown> | string | number | undefined | Promise<never>;
+export type Jev = (q: Asked) => Record<string, unknown> | string | number | undefined | Promise<Record<string, unknown> | string | number | undefined>;
+
+export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+export const asRecord = (v: unknown): Record<string, unknown> => (isRecord(v) ? v : {});
+
+export const keysOf = (v: unknown) => (isRecord(v) ? Object.keys(v) : []);
+
+/** The criteria of a question as option key to text (entries that are not text are dropped). */
+export const criteriaOf = (q: { criteria?: unknown } | undefined): Record<string, string> => Object.fromEntries(Object.entries(asRecord(q?.criteria)).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+
+/** The questions of a request call, read from its raw input. */
+export const questionsOf = (v: unknown) => (Array.isArray(v) ? v.filter(isRecord).map((b) => ({ type: typeof b["type"] === "string" ? b["type"] : "", instructions: typeof b["instructions"] === "string" ? b["instructions"] : "", criteria: b["criteria"] })) : []);
 
 export type Msg = { role: "user" | "assistant"; text: string; toolUses: Array<Record<string, unknown>>; toolResults?: Array<Record<string, unknown>> };
 
@@ -71,18 +83,22 @@ export function overridable(testOn: On, wrapMocks = false) {
   const overrides = new Map<string, Hook>();
 
   const on = ((event: string, ...rest: Array<unknown>) => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the wrapper takes any of the engine's overloads of `on`; the last argument is always the hook
     const fn = rest.at(-1) as Hook;
 
     if (fn.constructor.name === "AsyncGeneratorFunction") {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- forwards the untyped arguments of one `on` overload to the kit's `on`
       return testOn(event, ...(rest as [never]));
     }
 
     const wrapped: Hook = (a, e, next) => {
       const over = overrides.get(event);
 
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the engine's `next` is a callable with members; the double fakes them
       return over ? over(a, e, Object.assign((x: Record<string, unknown>) => fn(a, x, next), { to: next.to, origin: next.origin, event: next.event, signal: next.signal }) as typeof next) : fn(a, e, next);
     };
 
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the matcher argument of the engine's `on` overload
     return rest.length === 1 ? testOn(event, wrapped) : testOn(event, rest[0] as Record<string, unknown>, wrapped);
   }) as On;
 
@@ -167,16 +183,16 @@ export function setup(testOn: On, opts: SetupOpts) {
       throw new Error(`unknown tool ${REQUEST_TOOL}`);
     }
 
-    const asked = (e.questions as Array<{ type: string; instructions: string; criteria?: unknown }>).map((b): Asked => ({ ...b, id: questionId(b.instructions) ?? b.instructions, state: String(e.state), timeout: e.timeout, call }));
+    const asked = questionsOf(e.questions).map((b): Asked => ({ ...b, id: questionId(b.instructions) ?? b.instructions, state: String(e.state), timeout: e.timeout, call }));
 
     sent.push(...asked);
 
     const answers = await Promise.all(asked.map(async (q) => opts.jev(q)));
 
-    const denied = answers.find((a) => typeof a === "object" && a !== null && "__deny" in a) as { __deny: string } | undefined;
+    const denied = answers.flatMap((a) => (isRecord(a) && typeof a["__deny"] === "string" ? [a["__deny"]] : []))[0];
 
-    if (denied) {
-      return { deny: denied.__deny };
+    if (denied !== undefined) {
+      return { deny: denied };
     }
 
     const status = answers.find((a) => typeof a === "number");
@@ -231,6 +247,7 @@ export const byId = (answers: Record<string, Record<string, unknown>>): Jev => (
  * @returns Their ids.
  */
 export const ids = (sent: Array<Asked>) => sent.map((q) => q.id);
+
 /**
  * The parsed `state` of the i-th question asked.
  *
@@ -238,7 +255,26 @@ export const ids = (sent: Array<Asked>) => sent.map((q) => q.id);
  * @param i - The question's index in `sent`.
  * @returns The state object.
  */
-export const stateOf = (sent: Array<Asked>, i: number) => JSON.parse(sent[i].state) as { request: string; previous_reply?: string; effort?: string; delta?: Array<Record<string, unknown>> };
+export const stateOf = (sent: Array<Asked>, i: number) => {
+  const raw: unknown = JSON.parse(sent[i].state);
+  const state = asRecord(raw);
+  const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+
+  return { request: text(state["request"]) ?? "", previous_reply: text(state["previous_reply"]), effort: text(state["effort"]), delta: Array.isArray(state["delta"]) ? state["delta"].filter(isRecord) : undefined };
+};
+
+/**
+ * The `recent` rows of the state of the first question asked.
+ *
+ * @param sent - The questions the fake saw.
+ * @returns The rows.
+ */
+export const recentOf = (sent: Array<Asked>) => {
+  const raw: unknown = JSON.parse(sent[0].state);
+  const recent = asRecord(raw)["recent"];
+
+  return Array.isArray(recent) ? recent.filter(isRecord) : [];
+};
 
 /**
  * A fake Jev answering by question id, one answer set per request call (one `askJev`) in call order.
@@ -253,6 +289,8 @@ export const inOrder = (...rounds: Array<Record<string, Record<string, unknown>>
   return typeof round === "number" ? round : round[q.id];
 };
 
+const isChunk = (v: unknown): v is Chunk => isRecord(v) && typeof v["kind"] === "string";
+
 export async function drain(stream: AsyncGenerator<unknown, unknown>) {
   const chunks: Array<Chunk> = [];
 
@@ -263,7 +301,9 @@ export async function drain(stream: AsyncGenerator<unknown, unknown>) {
       return { chunks, result: n.value };
     }
 
-    chunks.push(n.value as Chunk);
+    if (isChunk(n.value)) {
+      chunks.push(n.value);
+    }
   }
 }
 
@@ -312,9 +352,13 @@ export function effortOf(on: On) {
   };
 }
 
-export const toolId = (chunks: Array<Chunk>) => (chunks.find((c) => c.kind === "tool")?.id as string | undefined) ?? "";
+export const toolId = (chunks: Array<Chunk>) => {
+  const id = chunks.find((c) => c.kind === "tool")?.id;
 
-export const decision = async ($: Runner, input: Record<string, unknown>) => ((await $.tool.check(input)) as { decision?: string }).decision;
+  return typeof id === "string" ? id : "";
+};
+
+export const decision = async ($: Runner, input: Record<string, unknown>) => asRecord(await $.tool.check(input))["decision"];
 
 /** The `session.start` input of every test that starts a session. */
 export const START = { source: "startup", cwd: CWD, surface: "terminal", isInteractive: true };

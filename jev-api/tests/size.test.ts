@@ -10,7 +10,7 @@ const fresh = (): Knowledge => ({ density: 3, persisted: 3, samples: 0, nctx: 32
 function fakeStore(broken = false) {
   const sets: Array<[string, unknown]> = [];
 
-  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
+  // oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- test double: only the engine members this test reaches are faked
   const $ = {
     store: {
       set(key: string, value: unknown): Promise<unknown> {
@@ -97,8 +97,7 @@ describe("learn", () => {
     const [key, value] = sets[0] ?? [];
 
     expect(key).toBe("density");
-    expect((value as { v: number; n: number }).v).toBeCloseTo(3.36, 10);
-    expect((value as { v: number; n: number }).n).toBe(2);
+    expect(value).toMatchObject({ v: expect.closeTo(3.36, 10), n: 2 });
     expect(k.persisted).toBe(k.density);
   });
 

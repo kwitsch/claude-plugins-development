@@ -112,7 +112,11 @@ async function callOnce($: Engine, st: State, tool: string, args: Record<string,
     throw new Error("no answer");
   }
 
-  return JSON.parse(text) as Answer;
+  const answer: unknown = JSON.parse(text);
+
+  const parsed: Answer = typeof answer === "object" && answer !== null ? answer : {};
+
+  return parsed;
 }
 
 async function callKeyed($: Engine, st: State, tool: string, args: Record<string, unknown>) {

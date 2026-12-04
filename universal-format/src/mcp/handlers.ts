@@ -104,7 +104,8 @@ function isDprintPluginEnabled(cwd: string) {
 
   for (const file of files) {
     try {
-      const enabled = (JSON.parse(readFileSync(file, "utf8")) as { enabledPlugins?: unknown } | null)?.enabledPlugins;
+      const settings: unknown = JSON.parse(readFileSync(file, "utf8"));
+      const enabled = typeof settings === "object" && settings !== null && "enabledPlugins" in settings ? settings.enabledPlugins : undefined;
 
       if (typeof enabled !== "object" || enabled === null) {
         continue;

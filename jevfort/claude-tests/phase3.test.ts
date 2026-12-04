@@ -1,5 +1,5 @@
 import { expect, mock, test } from "claude-code/testing";
-import { CWD, JEV_TOOLS, REQUEST_TOOL } from "./kit.js";
+import { CWD, JEV_TOOLS, keysOf, questionsOf, REQUEST_TOOL } from "./kit.js";
 
 type On = Parameters<typeof mock.clock>[0];
 
@@ -28,7 +28,7 @@ function base(on: On, jev: (q: Asked) => Record<string, unknown>, messages: Arra
       return beneath(e);
     }
 
-    const asked = (e.questions as Array<{ type: string; instructions: string; criteria?: unknown }>).map((b): Asked => ({ ...b, state: String(e.state) }));
+    const asked = questionsOf(e.questions).map((b): Asked => ({ ...b, state: String(e.state) }));
 
     sent.push(...asked);
 
@@ -130,7 +130,7 @@ test("An agent type a hook beneath withholds is not one of Jev's options", async
 
   await $.tool.call({ tool: "Agent", description: "find usages", prompt: "Find every caller of addTodo", tool_use_id: "a1" });
 
-  expect(Object.keys(sent[0].criteria as object)).toEqual(["general-purpose", "Explore"]);
+  expect(keysOf(sent[0].criteria)).toEqual(["general-purpose", "Explore"]);
 });
 
 test("An agent type no longer offered in a later turn is not a switch target", async ($, on) => {
@@ -163,7 +163,7 @@ test("An agent type no longer offered in a later turn is not a switch target", a
   await $.tool.call({ tool: "Agent", description: "run", prompt: "Run the spec", subagent_type: "general-purpose", tool_use_id: "a1" });
 
   expect(spawned).toEqual(["general-purpose"]);
-  expect(Object.keys(sent[0].criteria as object)).toEqual(["general-purpose", "Explore"]);
+  expect(keysOf(sent[0].criteria)).toEqual(["general-purpose", "Explore"]);
 });
 
 test("Compaction instructions keep relevant results and mark stale ones", async ($, on) => {
@@ -318,7 +318,7 @@ test("session.compact waits longer for Jev than an interactive call, and tells j
 
     await clock.sleep(4500);
 
-    const asked = e.questions as Array<{ instructions: string }>;
+    const asked = questionsOf(e.questions);
 
     return { result: JSON.stringify(asked.map((q) => ({ type: "score", score: q.instructions.includes("Call: Bash step a.") ? 2.8 : 0.3, probabilities: {}, confidence: 0.8 }))) };
   });

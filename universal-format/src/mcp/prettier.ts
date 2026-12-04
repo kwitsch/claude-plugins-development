@@ -9,9 +9,21 @@ import { loadJava, loadPhp, loadShell, prettier } from "./vendor/index.js";
 /** Version of the bundled prettier. */
 export const BUNDLED_PRETTIER_VERSION: string = String(prettier.version);
 
+const isPlugin = (value: unknown): value is prettier.Plugin => typeof value === "object" && value !== null;
+
+const isPluginEntry = (value: unknown): value is string | prettier.Plugin => typeof value === "string" || isPlugin(value);
+
 function asPlugin(ns: unknown) {
-  return ((ns as { default?: unknown }).default ?? ns) as prettier.Plugin;
+  const plugin = typeof ns === "object" && ns !== null && "default" in ns ? (ns.default ?? ns) : ns;
+
+  if (!isPlugin(plugin)) {
+    throw new TypeError("a bundled prettier plugin module has no plugin object");
+  }
+
+  return plugin;
 }
+
+const BUNDLED_PLUGIN_NAMES = ["java", "php", "shell"] as const;
 
 const BUNDLED_PLUGIN_LOADERS = {
   java: () => loadJava().then(asPlugin),
@@ -20,7 +32,7 @@ const BUNDLED_PLUGIN_LOADERS = {
 };
 
 /** Name of a bundled plugin. */
-type BundledPluginName = keyof typeof BUNDLED_PLUGIN_LOADERS;
+type BundledPluginName = (typeof BUNDLED_PLUGIN_NAMES)[number];
 
 const MARKDOWN_HOSTS: ReadonlySet<string> = new Set(["jsts", "html", "vue"]);
 const MARKDOWN_TOKEN = /\b(?:md|markdown)\b/i;
@@ -35,7 +47,7 @@ const MARKDOWN_TOKEN = /\b(?:md|markdown)\b/i;
  */
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function bundledPluginsFor(lang: string, src = ""): Array<BundledPluginName> {
-  const all = Object.keys(BUNDLED_PLUGIN_LOADERS) as Array<BundledPluginName>;
+  const all: Array<BundledPluginName> = [...BUNDLED_PLUGIN_NAMES];
 
   if (lang === "markdown" || (MARKDOWN_HOSTS.has(lang) && MARKDOWN_TOKEN.test(src))) {
     return all;
@@ -153,7 +165,7 @@ export function resolveConfigPlugins(plugins: unknown, cwd: string) {
   const req = createRequire(path.join(cwd, "package.json"));
   const out: Array<unknown> = [];
 
-  for (const entry of plugins as Array<unknown>) {
+  for (const entry of plugins) {
     if (typeof entry !== "string" || path.isAbsolute(entry)) {
       out.push(entry);
 
@@ -192,7 +204,7 @@ export async function formatInProcess(src: string, filePath: string, cwd: string
       return src;
     }
 
-    projectPlugins = resolved as NonNullable<prettier.Options["plugins"]>;
+    projectPlugins = resolved.filter(isPluginEntry);
   }
 
   if ((lang === "json" || lang === "yaml") && !Number.isFinite(config.printWidth ?? Number.NaN) && shouldOverridePrintWidth(filePath, cwd)) {

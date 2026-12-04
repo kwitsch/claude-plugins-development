@@ -86,15 +86,15 @@ function setup($: TestApi, on: On, { cwd = "", exists, run = () => OK, home = HO
   });
 
   on("process.run", (_$, e) => {
-    const argv = e.argv as Array<string>;
+    const argv: Array<string> = Array.isArray(e.argv) ? e.argv : [];
 
-    runs.push({ argv: [...argv], init: { ...(e.init as Record<string, unknown>) } });
+    runs.push({ argv: [...argv], init: typeof e.init === "object" && e.init !== null ? { ...e.init } : {} });
 
     return run(argv);
   });
 
   on("ui.toast", (_$, e) => {
-    toasts.push({ text: String(e.text), timeoutMs: e.timeoutMs as number | undefined });
+    toasts.push({ text: String(e.text), timeoutMs: typeof e.timeoutMs === "number" ? e.timeoutMs : undefined });
 
     return { value: undefined };
   });
