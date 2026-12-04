@@ -463,6 +463,7 @@ export function createHandlers() {
       c.abort(CANCELLED);
     }
 
+    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: a called waiter deletes its own map entry
     for (const w of [...waiters.values()]) {
       w({ state: "busy" });
     }
