@@ -7,8 +7,10 @@
 
 /** How long the prompt cache stays warm after the last request, by write lifetime. */
 export const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;
+
 /** A cache write lifetime. */
 export type CacheTtl = keyof typeof CACHE_TTL;
+
 /** The countdown turns yellow at this many minutes shown or fewer. */
 const CACHE_YELLOW_MIN = 20;
 /** The countdown turns red at this many minutes shown or fewer. */
@@ -44,8 +46,11 @@ type CacheUsage = {
  */
 export function cacheTtlOf(usage: unknown): CacheTtl | undefined {
   const c = (usage as CacheUsage | null)?.cache_creation;
+
   if ((c?.ephemeral_1h_input_tokens ?? 0) > 0) return "1h";
+
   if ((c?.ephemeral_5m_input_tokens ?? 0) > 0) return "5m";
+
   return undefined;
 }
 
@@ -59,6 +64,7 @@ function mostlyCached(usage: unknown): boolean {
   const u = (usage ?? {}) as CacheUsage;
   const read = u.cache_read_input_tokens ?? 0;
   const all = read + (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+
   return all > 0 && read / all > 0.5;
 }
 
@@ -73,6 +79,7 @@ function mostlyCached(usage: unknown): boolean {
 export function nextTtl(usage: unknown, known: CacheTtl, sinceLast: number | undefined): CacheTtl {
   // Read back after more than 5 minutes means the cache is the 1 hour one.
   const ttl = cacheTtlOf(usage) ?? (sinceLast !== undefined && sinceLast > CACHE_TTL["5m"] && mostlyCached(usage) ? "1h" : undefined);
+
   // A reply that wrote only a short 5-minute tail still reads the rest from the 1-hour cache: 5m never lowers 1h.
   return ttl && !(ttl === "5m" && known === "1h" && mostlyCached(usage)) ? ttl : known;
 }
@@ -86,7 +93,9 @@ export function nextTtl(usage: unknown, known: CacheTtl, sinceLast: number | und
  */
 export function minutesLeft(expires: number, now: number): number | null {
   if (expires <= 0) return null;
+
   const left = expires - now;
+
   return left <= 0 ? 0 : Math.ceil(left / 60_000);
 }
 
@@ -108,6 +117,8 @@ export function cacheLabel(minutes: number): string {
  */
 export function cacheColor(minutes: number): string | undefined {
   if (minutes <= 0) return "cyan";
+
   const shown = minutes - 1;
+
   return shown > CACHE_YELLOW_MIN ? undefined : shown <= CACHE_RED_MIN ? "red" : "yellow";
 }

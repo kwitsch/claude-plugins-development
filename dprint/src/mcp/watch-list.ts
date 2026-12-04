@@ -31,8 +31,11 @@ export const WATCH_LIMIT = 5000;
  */
 export async function dprintFilePaths(cwd: string): Promise<string[]> {
   if (!cwd || findConfig(cwd) === null) return [];
+
   const cmd = await findDprint();
+
   if (cmd === null) return [];
+
   // async: the MCP server must keep answering other hooks while dprint lists the files
   const run = async (sub: string): Promise<string> =>
     (await promisify(execFile)(...dprintArgv(cmd, [sub]), {
@@ -41,27 +44,36 @@ export async function dprintFilePaths(cwd: string): Promise<string[]> {
       timeout: 25_000, // 11 s measured for 1500 files on a 9P mount; stays below the 30 s of the hooks that wait for it
       maxBuffer: 16 * 1024 * 1024,
     })).stdout;
+
   let out: string;
+
   try {
     out = await run("file-paths");
   } catch (e) {
     // dprint 0.50-0.54 call it output-file-paths (renamed in 0.55.0)
     if (!/unrecognized subcommand/.test((e as { stderr?: string }).stderr ?? "")) throw e;
+
     out = await run("output-file-paths");
   }
+
   // a file name may hold a newline: a line that is not absolute continues the previous path
   const lines: string[] = [];
+
   for (const l of out.split("\n")) {
     if (!l) continue;
+
     if (path.isAbsolute(l) || lines.length === 0) lines.push(l);
     else lines[lines.length - 1] += "\n" + l;
   }
+
   if (lines.length > WATCH_LIMIT) {
     process.stderr.write(
       `[dprint-hooks] file list: ${lines.length} files above ${WATCH_LIMIT}, FileChanged and Bash formatting off\n`,
     );
+
     return [];
   }
+
   return lines.sort();
 }
 
@@ -82,8 +94,10 @@ export function watchDirectories(files: string[]): string[] {
   // sorted with a trailing separator, so a directory is followed by its descendants and not by '/r/src-gen' or '/r/a.b'
   const dirs = [...new Set(files.map((f) => path.dirname(f)))].sort((a, b) => (a + path.sep < b + path.sep ? -1 : 1));
   const out: string[] = [];
+
   for (const d of dirs) {
     if (!out.some((o) => d === o || d.startsWith(o.endsWith(path.sep) ? o : o + path.sep))) out.push(d);
   }
+
   return out;
 }

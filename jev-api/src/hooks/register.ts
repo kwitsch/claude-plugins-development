@@ -52,23 +52,29 @@ export function register(on: On, options?: Options): void {
   const know: Knowledge = { density: DEFAULT_DENSITY, persisted: DEFAULT_DENSITY, samples: 0, nctx: DEFAULT_CONTEXT_TOKENS, loaded: undefined };
   // The HTTP transport: the plugin's MCP server while it is available, `$.http.fetch` while it is not (see transport.ts).
   const link = newLink();
+
   on("session.start", async function onSessionStart($, e, next) {
     try {
       // Binding the session is what earlier refusals were about: a new generation makes every attempt begun before it stale
       // (it settles without a failure count, back-off or log, and ensureTools starts a fresh one), and the back-off, failure
       // count (the once-only log stays for the first real failure after the bind) and stuck mark go.
       st.gen++;
+
       st.retryAt = 0;
       st.failures = 0;
       st.stuck = false;
+
       if (!st.registered) await ensureTools($, st, 5 * REGISTER_WAIT_MS);
     } catch {
       // best effort (a hook above refusing $.clock): the session.start chain goes on
     }
+
     return next(e);
   });
+
   on("tool.call", async function onToolCall($, e, next) {
     if (!names.has(e.tool)) return next(e);
+
     // Answered on every path, a throw too (a hook above refusing $.env.get): a registered tool that no hook answers fails.
     try {
       // best effort and bounded: a failed or hanging registration must not hold the answer
@@ -79,29 +85,41 @@ export function register(on: On, options?: Options): void {
           // best effort (a hook above refusing $.clock): the call is answered anyway
         }
       }
+
       // Validation needs no env: an invalid call answers before any env read.
       const input = parseInput(e);
+
       if (typeof input === "string") return fail(input);
+
       // Literal names: the engine's static check only accepts a literal first argument to $.env.get.
       const [key, base, jevUrl, model] = (await Promise.all([$.env.get("TYPESAFE_API_KEY"), $.env.get("TYPESAFE_BASE_URL"), $.env.get("JEV_URL"), $.env.get("TYPESAFE_DEFAULT_MODEL")])).map((v) => v?.trim() || undefined);
+
       // F05: an abandoned call sends nothing
       if (next.signal.aborted) return fail("the call was abandoned");
+
       // No Jev access configured: Haiku stands in, and for a configured Jev that answers with an HTTP error (4xx, 5xx) too, with the time left of the timeout (jev.ts).
       // A whole number of milliseconds, at least 1: $.model.complete refuses anything else (2.01 s * 1000 is 2009.9999999999998).
       const timeoutMs = Math.max(1, Math.round((seconds(e["timeout"]) ?? fallbackS) * 1000));
+
       if (!key && !base && !jevUrl) return await askHaiku($, cutState(input.state, HAIKU_MAX_CHARS), input.questions, timeoutMs, next.signal);
+
       await untilAbort(loadKnowledge($, know), next.signal);
+
       if (next.signal.aborted) return fail("the call was abandoned");
+
       return await answerJev($, input, input.overflow ?? defaultOverflow, { key, base, jevUrl, model }, timeoutMs, next.signal, know, link);
     } catch (err) {
       return fail(message(err));
     }
   });
+
   // The model must not use the transport server's tools (a tool the mod can call cannot be hidden from the model: `$.mcp.call`
   // does not reach a tool with `_meta.ui.visibility` without `model`). The mod's own calls carry this plugin as origin.
   on("tool.check", async function onToolCheck(_$, e, next) {
     if (!e.tool.startsWith(SERVER_TOOL_PREFIX)) return next(e);
+
     if (next.origin?.plugin === PLUGIN) return { decision: "allow", reason: `${PLUGIN}'s own HTTP transport` };
+
     return { decision: "deny", reason: `this tool is the internal HTTP transport of the ${PLUGIN} plugin; use ${REQUEST_TOOL}` };
   });
 }

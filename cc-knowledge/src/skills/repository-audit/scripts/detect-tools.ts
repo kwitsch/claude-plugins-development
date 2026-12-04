@@ -68,23 +68,32 @@ type Detection = { tools: ToolHit[]; manual: ManualHit[]; ids: string[] };
 function loadCatalog(): Catalog {
   try {
     const catalog = JSON.parse(readFileSync(new URL("./tool-map.json", import.meta.url), "utf8")) as unknown;
+
     if (!catalog || typeof catalog !== "object" || Array.isArray(catalog)) throw new Error("expected a JSON object at the top level");
+
     const entries = catalog as Record<string, { files?: unknown; commands?: unknown; rootFiles?: unknown } | null>;
     const fileIndex = new Map<string, string>();
     const commandIndex = new Map<string, string>();
     const rootFiles: [string, string][] = [];
     const ids = Object.keys(entries);
+
     for (const id of ids) {
       const entry = entries[id];
+
       if (!entry || !Array.isArray(entry.files) || !Array.isArray(entry.commands)) throw new Error(`"${id}" needs "files" and "commands" arrays`);
+
       if (
         entry.rootFiles !== undefined
         && (!Array.isArray(entry.rootFiles) || !entry.rootFiles.every((f: unknown) => typeof f === "string"))
       ) throw new Error(`"${id}" "rootFiles" must be an array of strings`);
+
       for (const f of entry.files as string[]) fileIndex.set(f, id);
+
       for (const c of entry.commands as string[]) commandIndex.set(c, id);
+
       for (const p of entry.rootFiles ?? []) rootFiles.push([p, id]);
     }
+
     return { fileIndex, commandIndex, rootFiles, ids };
   } catch (err) {
     throw new Error(`Malformed bundled tool-map.json catalog: ${(err as Error).message}`, { cause: err });
@@ -102,6 +111,7 @@ function loadCatalog(): Catalog {
  */
 function findSignalFiles(root: string, fileIndex: Map<string, string>): Map<string, string[]> {
   const hits = new Map<string, string[]>();
+
   /**
    * Walks one directory.
    *
@@ -110,29 +120,41 @@ function findSignalFiles(root: string, fileIndex: Map<string, string>): Map<stri
    */
   const walk = (dir: string, parentName: string): void => {
     let entries: Dirent[];
+
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch {
       return;
     }
+
     // readdir order is filesystem-dependent; sort so capped evidence is deterministic.
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
     for (const e of entries) {
       const name = e.name;
+
       if (e.isDirectory()) {
         if (PRUNE_NAMES.has(name)) continue;
+
         if (parentName === ".claude" && (name === "worktrees" || name === "agent-memory")) continue;
+
         walk(join(dir, name), name);
       } else if (e.isFile()) {
         const id = fileIndex.get(name);
+
         if (id === undefined) continue;
+
         const list = hits.get(id) ?? [];
+
         list.push(relative(root, join(dir, name)));
+
         hits.set(id, list);
       }
     }
   };
+
   walk(root, basename(root));
+
   return hits;
 }
 
@@ -146,15 +168,19 @@ function findSignalFiles(root: string, fileIndex: Map<string, string>): Map<stri
  */
 function readJsonObject(path: string): JsonObject | null {
   if (!existsSync(path)) return null;
+
   let parsed: unknown;
+
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
   } catch (err) {
     throw new Error(`Malformed ${path}: ${(err as Error).message}`, { cause: err });
   }
+
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new Error(`Malformed ${path}: expected a JSON object at the top level, got ${Array.isArray(parsed) ? "an array" : parsed === null ? "null" : `a ${typeof parsed}`}`);
   }
+
   return parsed as JsonObject;
 }
 
@@ -168,6 +194,7 @@ function readJsonObject(path: string): JsonObject | null {
  */
 function configCommands(root: string): { command: string; source: string }[] {
   const out: { command: string; source: string }[] = [];
+
   /**
    * Takes the command of one server block.
    *
@@ -179,13 +206,18 @@ function configCommands(root: string): { command: string; source: string }[] {
       out.push({ command: (block as { command: string }).command, source });
     }
   };
+
   for (const source of [".lsp.json", ".claude/skills/lsp/.lsp.json"]) {
     const lsp = readJsonObject(join(root, source));
+
     if (lsp) { for (const block of Object.values(lsp)) take(block, source); }
   }
+
   const mcp = readJsonObject(join(root, ".mcp.json"));
   const servers = mcp ? mcp.mcpServers : null;
+
   if (servers && typeof servers === "object" && !Array.isArray(servers)) { for (const block of Object.values(servers)) take(block, ".mcp.json"); }
+
   return out;
 }
 
@@ -201,6 +233,7 @@ function detect(root: string): Detection {
   const { fileIndex, commandIndex, rootFiles, ids } = loadCatalog();
   const toolEvidence = new Map<string, string[]>();
   const manualEvidence = new Map<string, string[]>();
+
   /**
    * Adds one evidence item to a key, unique and capped.
    *
@@ -210,20 +243,29 @@ function detect(root: string): Detection {
    */
   const add = (map: Map<string, string[]>, key: string, item: string): void => {
     const list = map.get(key) ?? [];
+
     if (!list.includes(item) && list.length < EVIDENCE_CAP) list.push(item);
+
     map.set(key, list);
   };
+
   for (const [id, paths] of findSignalFiles(root, fileIndex)) for (const p of paths) add(toolEvidence, id, p);
+
   // rootFiles are signal files too, but only at the project root (a nested config never counts)
   for (const [p, id] of rootFiles) if (existsSync(join(root, p))) add(toolEvidence, id, p);
+
   for (const { command, source } of configCommands(root)) {
     if (!COMMAND_TOKEN.test(command) || ASSUMED_PRESENT.has(command)) continue;
+
     const id = commandIndex.get(command);
+
     if (id !== undefined) add(toolEvidence, id, `${source}: ${command}`);
     else add(manualEvidence, command, `${source}: ${command}`);
   }
+
   const tools = ids.filter((id) => toolEvidence.has(id)).map((id) => ({ id, evidence: toolEvidence.get(id) ?? [] }));
   const manual = [...manualEvidence.keys()].sort().map((command) => ({ command, evidence: manualEvidence.get(command) ?? [] }));
+
   return { tools, manual, ids };
 }
 
@@ -249,15 +291,20 @@ function render(template: string, ids: string[], manual: { command: string }[]):
  */
 function skillToolIds(skillDir: string, catalogIds: string[]): string[] | null {
   let text: string;
+
   try {
     text = readFileSync(join(skillDir, "SKILL.md"), "utf8");
   } catch {
     return null;
   }
+
   const m = /install\.sh --dry-run ([^\n]*)/.exec(text);
+
   if (!m) return null;
+
   const known = new Set(catalogIds);
   const listed = (m[1] ?? "").trim().split(/\s+/);
+
   return listed.every((id) => known.has(id)) ? listed : null;
 }
 
@@ -282,12 +329,18 @@ function writeSkill(root: string, ids: string[], manual: { command: string }[], 
   const skillsDir = join(root, ".claude", "skills");
   const skillDir = join(skillsDir, "init-dev-environment");
   const skillsDirCreated = !existsSync(skillsDir);
+
   mkdirSync(skillsDir, { recursive: true });
+
   let tmp = "";
+
   try {
     tmp = mkdtempSync(join(root, ".claude", ".init-dev-environment-"));
+
     writeFileSync(join(tmp, "SKILL.md"), render(skillTemplate, ids, manual));
+
     writeFileSync(join(tmp, "install.sh"), installer);
+
     if (replace) {
       // A directory rename cannot replace a non-empty directory: swap file by
       // file, installer first, so a failure in between leaves the newer
@@ -300,18 +353,25 @@ function writeSkill(root: string, ids: string[], manual: { command: string }[], 
        */
       const swap = (name: string): void => {
         const dest = join(skillDir, name);
+
         if (existsSync(dest)) chmodSync(join(tmp, name), statSync(dest).mode & 0o7777);
+
         renameSync(join(tmp, name), dest);
       };
+
       swap("install.sh");
+
       swap("SKILL.md");
+
       rmSync(tmp, { recursive: true, force: true });
     } else {
       chmodSync(tmp, 0o755);
+
       renameSync(tmp, skillDir);
     }
   } catch (err) {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
+
     // Undo the skills dir this call created, so a retry still reports
     // skillsDirCreated (rmdir only removes an empty directory).
     if (skillsDirCreated) {
@@ -321,8 +381,10 @@ function writeSkill(root: string, ids: string[], manual: { command: string }[], 
         // not empty or already gone: leave it
       }
     }
+
     throw err;
   }
+
   return skillsDirCreated;
 }
 
@@ -334,6 +396,7 @@ function writeSkill(root: string, ids: string[], manual: { command: string }[], 
  */
 function fail(msg: string): never {
   console.error(msg);
+
   process.exit(1);
 }
 
@@ -343,25 +406,31 @@ function main(): void {
   let rootArg: string | null = null;
   let write = false;
   let addIds: string[] | null = null;
+
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+
     if (a === "--write") write = true;
     else if (a === "--add") {
       // The id list never starts with "--" or holds a "/", so a following flag
       // or project-root path is left for the loop instead of being swallowed.
       const next = argv[i + 1] ?? "";
       const isList = !next.startsWith("--") && !next.includes("/");
+
       if (isList) i++;
+
       addIds = (isList ? next : "")
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
     } else if (!a.startsWith("--") && rootArg === null) rootArg = a;
   }
+
   const root = resolve(rootArg ?? ".");
   const skillDir = join(root, ".claude", "skills", "init-dev-environment");
 
   let found: Detection;
+
   try {
     found = detect(root);
   } catch (err) {
@@ -372,9 +441,11 @@ function main(): void {
   const listed = skillExists ? skillToolIds(skillDir, found.ids) : null;
   const missingTools = listed ? found.tools.map((t) => t.id).filter((id) => !listed.includes(id)) : null;
   const out: Record<string, unknown> = { root, tools: found.tools, manual: found.manual, skillDir, skillExists, missingTools };
+
   if (write) {
     const wrote = found.tools.length > 0 && !skillExists;
     let skillsDirCreated = false;
+
     if (wrote) {
       try {
         skillsDirCreated = writeSkill(
@@ -387,14 +458,18 @@ function main(): void {
         return fail(`Failed to write ${skillDir}: ${(err as Error).message}`);
       }
     }
+
     out.wrote = wrote;
     out.skillsDirCreated = skillsDirCreated;
   }
+
   if (addIds) {
     const requested = new Set(addIds);
     const added = (missingTools ?? []).filter((id) => requested.has(id));
+
     if (added.length) {
       const keep = new Set([...(listed ?? []), ...added]);
+
       try {
         writeSkill(
           root,
@@ -406,8 +481,10 @@ function main(): void {
         return fail(`Failed to update ${skillDir}: ${(err as Error).message}`);
       }
     }
+
     out.added = added;
   }
+
   process.stdout.write(JSON.stringify(out, null, 2) + "\n");
 }
 

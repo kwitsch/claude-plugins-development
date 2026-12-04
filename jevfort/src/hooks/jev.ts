@@ -26,10 +26,13 @@ export type Question =
 
 /** A yes/no answer: the probability of `true`. */
 export type NoulAnswer = { type: "noul"; noul: number };
+
 /** A choice answer: the picked option with the probability of every option. */
 export type ChoiceAnswer = { type: "choice"; choice: string; probabilities: Record<string, number>; confidence: number };
+
 /** A score answer: a value along the levels with the probability of every level. */
 export type ScoreAnswer = { type: "score"; score: number; probabilities: Record<string, number>; confidence: number };
+
 /** Any answer. */
 export type Answer = NoulAnswer | ChoiceAnswer | ScoreAnswer;
 
@@ -85,10 +88,15 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
  */
 export function isAnswer(a: unknown, type: Question["type"]): a is Answer {
   if (typeof a !== "object" || a === null || (a as { type?: unknown }).type !== type) return false;
+
   const r = a as Record<string, unknown>;
+
   if (type === "noul") return finite(r["noul"]);
+
   const p = r["probabilities"];
+
   if (!finite(r["confidence"]) || typeof p !== "object" || p === null || !Object.values(p).every(finite)) return false;
+
   return type === "choice" ? typeof r["choice"] === "string" : finite(r["score"]);
 }
 
@@ -101,6 +109,7 @@ export function isAnswer(a: unknown, type: Question["type"]): a is Answer {
  */
 export function noul(answers: Record<string, Answer>, id: string): number | undefined {
   const a = answers[id];
+
   return a?.type === "noul" ? a.noul : undefined;
 }
 
@@ -113,6 +122,7 @@ export function noul(answers: Record<string, Answer>, id: string): number | unde
  */
 export function choice(answers: Record<string, Answer>, id: string): ChoiceAnswer | undefined {
   const a = answers[id];
+
   return a?.type === "choice" ? a : undefined;
 }
 
@@ -125,5 +135,6 @@ export function choice(answers: Record<string, Answer>, id: string): ChoiceAnswe
  */
 export function score(answers: Record<string, Answer>, id: string): ScoreAnswer | undefined {
   const a = answers[id];
+
   return a?.type === "score" ? a : undefined;
 }

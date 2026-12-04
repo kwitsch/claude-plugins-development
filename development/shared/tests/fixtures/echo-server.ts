@@ -19,6 +19,7 @@ core.serveMcp({
       description: "answers at once, logs a later abort",
       handler: (_args: never, signal: AbortSignal) => {
         signal.addEventListener("abort", () => process.stderr.write("fixture: watch saw late abort\n"), { once: true });
+
         return { done: true };
       },
     },
@@ -28,6 +29,7 @@ core.serveMcp({
         new Promise<Record<string, unknown>>((resolve) => {
           signal.addEventListener("abort", () => {
             process.stderr.write("fixture: slow saw abort\n");
+
             resolve({ late: true });
           }, { once: true });
         }),

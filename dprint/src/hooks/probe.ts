@@ -61,6 +61,7 @@ async function clockNow($: Engine): Promise<number> {
  */
 export function withinMs(since: number, ms: number, now: number): boolean {
   const age = now - since;
+
   return age >= 0 && age < ms;
 }
 
@@ -72,7 +73,9 @@ export function withinMs(since: number, ms: number, now: number): boolean {
  */
 export function parentOf(dir: string): string {
   const i = Math.max(dir.lastIndexOf("/"), dir.lastIndexOf("\\"));
+
   if (i > 0) return dir.slice(0, i);
+
   return i === 0 && dir.length > 1 ? dir.slice(0, 1) : "";
 }
 
@@ -89,20 +92,29 @@ export function parentOf(dir: string): string {
  */
 export async function judge($: Engine, argv: string[], cwd: string, name: string): Promise<Problem | null> {
   let r: Awaited<ReturnType<Engine["process"]["run"]>>;
+
   try {
     r = await $.process.run(argv, { cwd, timeoutMs: PROBE_TIMEOUT_MS });
   } catch {
     // shortcut: timeout and cannot-start share one text, the engine's rejection shape is not in the repo; split when it is
     return { kind: "start", text: `${name} could not start or took over ${PROBE_TIMEOUT_MS / 1000} s to answer --version` };
   }
+
   if (r.exitCode !== 0) return { kind: "exit", text: `${name} --version exited ${r.exitCode}` };
+
   const m = /^dprint (\d+)\.(\d+)\.(\d+)(-\S+)?/.exec(r.stdout.trim());
+
   if (!m) return { kind: "output", text: `${name} --version printed no dprint version` };
+
   const min = MIN_VERSION.split(".").map(Number);
   let cmp = 0;
+
   for (let i = 0; i < 3 && cmp === 0; i++) cmp = Number(m[i + 1]) - min[i];
+
   if (cmp === 0 && m[4]) cmp = -1; // a prerelease of the minimum sorts below it
+
   if (cmp >= 0) return null;
+
   return { kind: "old", text: `${name} is dprint ${m[1]}.${m[2]}.${m[3]}${m[4] ?? ""}, the plugin needs >= ${MIN_VERSION}` };
 }
 
@@ -122,41 +134,56 @@ export async function judge($: Engine, argv: string[], cwd: string, name: string
 export async function dprintProblem($: Engine, st: NoticeState): Promise<string | null> {
   // the clock is read first: the cache check and the `st.probe` assignment below stay one synchronous step, so concurrent callers still share one probe
   const now = await clockNow($);
+
   const prev = st.probe;
+
   if (prev && (prev.failedAt === undefined || withinMs(prev.failedAt, PROBE_RETRY_MS, now))) return prev.problem;
+
   const entry: Probe = {
     problem: (async () => {
       const [home, pathVar, install] = await Promise.all([$.env.get("HOME"), $.env.get("PATH"), $.env.get("DPRINT_INSTALL")]);
+
       // a HOME that does not exist would make every spawn fail and the toast blame dprint
       const cwd = home && (await $.fs.exists(home)) ? home : "/";
+
       // shortcut: existence is weaker than findDprint's executable-file check (a non-executable `dprint` earlier on PATH is picked here), upgrade when the engine offers an executable check
       // shortcut: relative PATH entries are skipped (findDprint resolves them against the MCP server's cwd, unknown here), upgrade if the hook can learn that cwd
       const candidates = (pathVar ?? "")
         .split(":")
         .filter((d) => d.startsWith("/"))
         .map((d) => `${d.replace(/\/+$/, "")}/dprint`);
+
       const found = await Promise.all(candidates.map((p) => $.fs.exists(p)));
+
       let pick = candidates.find((_, i) => found[i]);
       // the official installer puts dprint in ${DPRINT_INSTALL:-$HOME/.dprint}/bin (as findDprint looks)
       const fallback = install ? `${install.replace(/\/+$/, "")}/bin/dprint` : home ? `${home}/.dprint/bin/dprint` : "";
+
       if (!pick && fallback && (await $.fs.exists(fallback))) pick = fallback;
+
       if (pick) return (await judge($, [pick, "--version"], cwd, pick))?.text ?? null;
+
       // `--` keeps npx from reading --version as its own flag once --no is given; --prefer-offline: npx checks a
       // name-only spec against the registry's latest, which offline or after a new release fails a cached dprint
       const npx = await judge($, ["npx", "--no", "--prefer-offline", "--", "dprint", "--version"], cwd, "npx");
+
       // `npx --no` exits non-zero when nothing is cached; every other cause keeps its own text
       return npx?.kind === "exit" ? NOT_INSTALLED : (npx?.text ?? null);
     })(),
   };
+
   // a rejected chain (env.get, fs.exists) is retried like a failed one, never cached for good
   const fail = async () => {
     entry.failedAt = await clockNow($);
   };
+
   entry.problem.then((problem) => {
     if (problem === null) st.dprintRuns = true;
     else void fail();
   }, fail);
+
   st.probe = entry;
+
   return entry.problem;
 }
 
@@ -173,25 +200,39 @@ export async function dprintProblem($: Engine, st: NoticeState): Promise<string 
  */
 export async function warnIfNoDprint($: Engine, st: NoticeState, dir: string): Promise<void> {
   const recentlyShown = (now: number) => st.shownAt !== undefined && withinMs(st.shownAt, TOAST_MS, now);
+
   // handled even when skipped below: a Bash call in this dir does not ask again
   if (dir) st.lastDir = dir;
+
   // before the config walk: these events cost no filesystem work
   if (!dir || st.dprintRuns || recentlyShown(await clockNow($))) return;
+
   const sep = dir.includes("\\") && !dir.includes("/") ? "\\" : "/";
   let found = false;
+
   for (let d = dir; d && !found; d = parentOf(d)) {
     const base = d.endsWith(sep) ? d : d + sep;
+
     const [git, ...configs] = await Promise.all([".git", ...CONFIG_NAMES].map((n) => $.fs.exists(base + n)));
+
     found = configs.some(Boolean);
+
     if (git) break; // repository or worktree root: never search above it
   }
+
   if (!found) return; // the project does not use dprint: nothing to warn about, nothing spawned
+
   const problem = await dprintProblem($, st);
+
   if (problem === null) return; // before the dedupe, so a dir whose probe succeeds never takes a slot
+
   // the clock is read first: the check and the stamp stay one synchronous step, so a concurrent event cannot toast between them
   const now = await clockNow($);
+
   if (recentlyShown(now)) return; // a concurrent event may have toasted while the probe ran
+
   st.shownAt = now;
+
   $.ui.toast(`dprint: ${dir} (or a parent up to the git root) has a dprint config but ${problem}; run /dprint:dprint init`, { timeoutMs: TOAST_MS });
 }
 
@@ -212,12 +253,15 @@ export async function warnIfNoDprint($: Engine, st: NoticeState, dir: string): P
 export async function resultingCwd($: Engine, e: unknown, r: unknown): Promise<string> {
   const ev = e as { tool?: string; tool_response?: WorktreeResult } | null | undefined;
   const key = ev?.tool === "ExitWorktree" ? "restoredCwd" : ev?.tool === "EnterWorktree" ? "worktreePath" : null;
+
   if (key !== null) {
     for (const x of [ev?.tool_response, (r as { result?: WorktreeResult } | null | undefined)?.result, r as WorktreeResult | null | undefined]) {
       const dir = x?.[key];
+
       if (typeof dir === "string" && dir) return dir;
     }
   }
+
   return $.session.cwd();
 }
 
@@ -233,8 +277,10 @@ export async function resultingCwd($: Engine, e: unknown, r: unknown): Promise<s
  */
 export async function afterSessionCwd($: Engine, st: NoticeState, e: unknown, next: Next): Promise<unknown> {
   const r = await next(e);
+
   // resultingCwd is async, so even a synchronous engine throw inside it lands in .catch
   void resultingCwd($, e, r).then((dir) => warnIfNoDprint($, st, dir)).catch(() => {});
+
   return r;
 }
 
@@ -250,7 +296,9 @@ export async function afterSessionCwd($: Engine, st: NoticeState, e: unknown, ne
  */
 export async function afterBash($: Engine, st: NoticeState, e: unknown, next: Next): Promise<unknown> {
   const r = await next(e);
+
   // after a successful probe no check can toast: skip even the session.cwd call on every Bash call
   if (!st.dprintRuns) void resultingCwd($, e, r).then((dir) => (dir === st.lastDir ? undefined : warnIfNoDprint($, st, dir))).catch(() => {});
+
   return r;
 }

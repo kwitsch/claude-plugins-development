@@ -29,5 +29,6 @@ export const QUESTION: Record<string, Record<string, unknown>> = {
 export const one = (type: string, over: Record<string, unknown> = {}) => {
   const { instructions, criteria, ...input } = over;
   const question = { ...QUESTION[type], ...("instructions" in over ? { instructions } : {}), ...("criteria" in over ? { criteria } : {}) };
+
   return { tool: TOOL("request"), state: STATE, questions: [question], ...input };
 };

@@ -121,10 +121,14 @@ export const STATE_CAP = 5000;
  */
 export function capSet<K, V>(map: Map<K, V>, key: K, value: V): void {
   map.delete(key);
+
   map.set(key, value);
+
   while (map.size > STATE_CAP) {
     const oldest = map.keys().next();
+
     if (oldest.done) break;
+
     map.delete(oldest.value);
   }
 }
@@ -378,6 +382,7 @@ function isExecutableFile(p: string): boolean {
   } catch {
     return false;
   }
+
   return isFile(p);
 }
 
@@ -411,41 +416,60 @@ function isFile(p: string): boolean {
  */
 export function onPath(tool: string): boolean {
   const cached = probeCache.get(tool);
+
   if (cached !== undefined) return cached;
+
   probeStore ??= { hits: {}, misses: {} };
+
   const known = probeStore.hits[tool];
+
   if (typeof known === "string" && path.isAbsolute(known)) {
     if (isExecutableFile(path.join(known, tool))) {
       probeCache.set(tool, true);
+
       return true;
     } // gone or no longer executable: probe PATH again
   }
+
   const at = probeStore.misses[tool];
+
   if (typeof at === "number") {
     const age = Date.now() - at;
+
     if (age >= 0 && age < PROBE_MISS_TTL_MS) {
       // a future-dated miss (clock jump, synced data dir) counts as expired
       probeCache.set(tool, false);
+
       return false;
     }
   }
+
   let foundDir: string | null = null;
+
   for (const dir of (process.env.PATH || "").split(path.delimiter)) {
     if (!dir) continue;
+
     if (isExecutableFile(path.join(dir, tool))) {
       foundDir = dir;
+
       break;
     }
   }
+
   // a hit through a relative PATH entry depends on the cwd: memoize it for this process only
   if (foundDir === null || path.isAbsolute(foundDir)) {
     Reflect.deleteProperty(probeStore.hits, tool);
+
     Reflect.deleteProperty(probeStore.misses, tool);
+
     if (foundDir === null) probeStore.misses[tool] = Date.now();
     else probeStore.hits[tool] = foundDir;
   }
+
   const found = foundDir !== null;
+
   probeCache.set(tool, found);
+
   return found;
 }
 
@@ -505,14 +529,21 @@ function killGroup(pgid: number, sig: NodeJS.Signals): void {
  */
 function installSignalHandler(): void {
   if (groupSignalHandlerInstalled) return;
+
   groupSignalHandlerInstalled = true;
+
   const onSignal = (sig: NodeJS.Signals): void => {
     for (const pgid of liveGroups) killGroup(pgid, "SIGKILL");
+
     liveGroups.clear();
+
     for (const s of GROUP_KILL_SIGNALS) process.removeListener(s, onSignal);
+
     process.kill(process.pid, sig);
   };
+
   for (const s of GROUP_KILL_SIGNALS) process.on(s, onSignal);
+
   process.on("exit", () => {
     for (const pgid of liveGroups) killGroup(pgid, "SIGKILL");
   });
@@ -552,74 +583,111 @@ function installSignalHandler(): void {
  */
 export function spawnGroup(cmd: string, argv: readonly string[], opts: SpawnSyncOptionsWithStringEncoding): Promise<SpawnSyncReturns<string>> {
   installSignalHandler();
+
   const maxBuffer = opts.maxBuffer ?? MAX_BUFFER_BYTES;
   const timeout = opts.timeout ?? SPAWN_TIMEOUT_MS;
+
   return new Promise((resolve) => {
     const sig = callCtx.getStore()?.signal;
+
     if (sig?.aborted) {
       resolve({ pid: 0, output: [null, "", ""] as unknown as string[], stdout: "", stderr: "", status: null, signal: null, error: Object.assign(new Error(`spawnGroup ${cmd}: ECANCELED`), { code: "ECANCELED" }) });
+
       return;
     }
+
     let error: Error | undefined;
     let done = false;
     let killTimer: NodeJS.Timeout | undefined;
     let child: ChildProcess;
+
     try {
       child = spawn(cmd, [...argv], { cwd: opts.cwd, env: opts.env, stdio: ["ignore", "pipe", "pipe"], detached: true });
     } catch (e) {
       error = e instanceof Error ? e : new Error(String(e));
+
       resolve({ pid: 0, output: [null, "", ""] as unknown as string[], stdout: "", stderr: "", status: null, signal: null, error });
+
       return;
     }
+
     const pid = child.pid; // undefined when the spawn failed: never signalled
+
     if (pid !== undefined) liveGroups.add(pid);
+
     const kill = (): void => {
       if (pid === undefined || killTimer) return;
+
       killGroup(pid, "SIGTERM");
+
       killTimer = setTimeout(() => {
         killGroup(pid, "SIGKILL");
+
         // `close` waits for every pipe holder, also one outside the group: settle with what was collected
         killTimer = setTimeout(() => {
           child.stdout?.destroy();
+
           child.stderr?.destroy();
+
           finish(null, "SIGKILL", Buffer.concat(out).toString("utf8"), Buffer.concat(err).toString("utf8"));
         }, SETTLE_GRACE_MS);
       }, KILL_GRACE_MS);
     };
+
     const fail = (code: string): void => {
       error ??= Object.assign(new Error(`spawnGroup ${cmd}: ${code}`), { code });
+
       kill();
     };
+
     const onAbort = (): void => fail("ECANCELED");
+
     sig?.addEventListener("abort", onAbort, { once: true });
+
     const timer = setTimeout(() => fail("ETIMEDOUT"), timeout);
     const out: Buffer[] = [];
     const err: Buffer[] = [];
+
     /** Collect one stream's chunks up to `maxBuffer`; past it, ENOBUFS once and discard the rest. */
     const collect = (chunks: Buffer[]): (chunk: Buffer) => void => {
       let total = 0;
+
       return (chunk) => {
         if (total > maxBuffer) return;
+
         total += chunk.length;
+
         if (total > maxBuffer) fail("ENOBUFS");
         else chunks.push(chunk);
       };
     };
+
     child.stdout?.on("data", collect(out));
+
     child.stderr?.on("data", collect(err));
+
     const finish = (status: number | null, signal: NodeJS.Signals | null, stdout: string, stderr: string): void => {
       if (done) return;
+
       done = true;
+
       clearTimeout(timer);
+
       sig?.removeEventListener("abort", onAbort);
+
       if (killTimer) clearTimeout(killTimer);
+
       if (pid !== undefined) liveGroups.delete(pid);
+
       resolve({ pid: pid ?? 0, output: [null, stdout, stderr] as unknown as string[], stdout, stderr, status, signal, error });
     };
+
     child.on("error", (e) => {
       error = e;
+
       finish(null, null, "", "");
     });
+
     child.on("close", (status, signal) => finish(status, signal, Buffer.concat(out).toString("utf8"), Buffer.concat(err).toString("utf8")));
   });
 }
@@ -638,10 +706,13 @@ export function spawnGroup(cmd: string, argv: readonly string[], opts: SpawnSync
 async function spawnBin(bin: string, argv: string[], spawnOpts: SpawnSyncOptionsWithStringEncoding): Promise<SpawnSyncReturns<string> | null> {
   // Bin dir first on PATH, as npx does: oxlint finds tsgolint only on PATH or in the spawn cwd's node_modules/.bin.
   const PATH = process.env.PATH ? path.dirname(bin) + path.delimiter + process.env.PATH : path.dirname(bin);
+
   const result = await spawnGroup(bin, argv, { ...spawnOpts, env: { ...process.env, PATH } });
+
   // Spawn failure (ENOENT/EACCES) lets the caller fall back; a timeout keeps its result (no second budget). The code is
   // checked, not `signal`: a child that traps SIGTERM exits normally, so ETIMEDOUT arrives with signal null.
   const code = result.error && "code" in result.error ? result.error.code : undefined;
+
   return code === "ENOENT" || code === "EACCES" ? null : result;
 }
 
@@ -686,34 +757,45 @@ async function runNpx(name: string, npmSpec: string, argv: string[], spawnOpts: 
       timeout: NPX_SPAWN_TIMEOUT_MS,
       env: { ...(spawnOpts.env ?? process.env), npm_config_update_notifier: "false", npm_config_fund: "false", npm_config_audit: "false" },
     });
+
   // npx runs a node_modules/.bin/<name> from its cwd up to / before its cache (npm 11.19.1 localFileExists): leave that to npx.
   const rel = path.join("node_modules", ".bin", name);
+
   if (walkToRoot(String(spawnOpts.cwd), (d) => path.join(d, rel) !== failed && configExists(d, rel))) return npx();
+
   // libnpmexec's cache key: sha512 hex of the sorted, newline-joined spec list, first 16 chars (one bare spec hashes as itself).
   const key = createHash("sha512").update(npmSpec).digest("hex").slice(0, 16);
   const dir = path.join(process.env.npm_config_cache || process.env.NPM_CONFIG_CACHE || path.join(homedir(), ".npm"), "_npx", key);
   const stamp = path.resolve(process.env.CLAUDE_PLUGIN_DATA || tmpdir(), `npx-refreshed-${key}`);
   let fresh = false;
+
   try {
     const age = Date.now() - lstatSync(stamp).mtimeMs;
+
     fresh = age >= 0 && age < NPX_REFRESH_MS; // a future mtime (clock jump, synced data dir) must not stay fresh
   } catch {
     /* no stamp yet: one npx run checks the registry first */
   }
+
   // An npx install in progress holds concurrency.lock; a half-replaced tree could crash with exit 1, a false finding.
   if (fresh && !existsSync(path.join(dir, "concurrency.lock"))) {
     const cached = await spawnBin(path.join(dir, rel), argv, { ...spawnOpts, timeout: NPX_SPAWN_TIMEOUT_MS });
+
     if (cached) return cached;
   }
+
   const result = await npx();
+
   if (!result.error) {
     try {
       mkdirSync(path.dirname(stamp), { recursive: true });
+
       writeFileSync(stamp, "");
     } catch {
       /* unwritable data dir: the next lint goes through npx again */
     }
   }
+
   return result;
 }
 
@@ -738,8 +820,11 @@ async function runNpx(name: string, npmSpec: string, argv: string[], spawnOpts: 
  */
 async function runLintTool(tool: LintTool, argv: string[], spawnOpts: SpawnSyncOptionsWithStringEncoding, local: string | null): Promise<SpawnSyncReturns<string>> {
   const viaLocal = local ? await spawnBin(local, argv, spawnOpts) : null;
+
   if (viaLocal) return viaLocal;
+
   if (tool.npmSpec && !onPath(tool.name)) return runNpx(tool.name, tool.npmSpec, argv, spawnOpts, local);
+
   // spawnAs decouples "which binary name gates PATH-availability /
   // selectLintTool matching" (tool.name -- probed by onPath/selectLintTool)
   // from "which binary + args are actually spawned". Only the rust chain's
@@ -750,6 +835,7 @@ async function runLintTool(tool: LintTool, argv: string[], spawnOpts: SpawnSyncO
   // to `cargo check` on rustup's "not installed" error.)
   const spawnName = tool.spawnAs?.name ?? tool.name;
   const spawnArgv = tool.spawnAs ? [...tool.spawnAs.args, ...argv] : argv;
+
   return spawnGroup(spawnName, spawnArgv, spawnOpts);
 }
 
@@ -769,7 +855,9 @@ const callCtx = new AsyncLocalStorage<{ t0: number; signal: AbortSignal }>();
  */
 export function runInCall<T>(signal: AbortSignal, fn: () => Promise<T>): Promise<T> {
   probeCache.clear();
+
   dirEntries.clear();
+
   return callCtx.run({ t0: performance.now(), signal }, fn);
 }
 
@@ -785,6 +873,7 @@ export const CANCELLED = "cancelled";
  */
 export function callCancelled(): boolean {
   const s = callCtx.getStore()?.signal;
+
   return s?.aborted === true && s.reason === CANCELLED;
 }
 
@@ -795,6 +884,7 @@ export function callCancelled(): boolean {
  */
 function elapsedMs(): number {
   const c = callCtx.getStore();
+
   return c ? performance.now() - c.t0 : process.uptime() * 1000;
 }
 
@@ -813,16 +903,20 @@ function elapsedMs(): number {
 export function configExists(dir: string, name: string, prefilter: boolean = dir.startsWith("/mnt/")): boolean {
   if (prefilter) {
     let names = dirEntries.get(dir);
+
     if (names === undefined) {
       try {
         names = new Set(readdirSync(dir).map((n) => n.toUpperCase()));
       } catch {
         names = null; // x without r, or gone: no prefilter, existsSync per name as before
       }
+
       dirEntries.set(dir, names);
     }
+
     if (names && !names.has(name.split("/", 1)[0].toUpperCase())) return false;
   }
+
   return existsSync(path.join(dir, name));
 }
 
@@ -851,14 +945,21 @@ function anyConfigExists(dir: string, names: readonly string[]): boolean {
  */
 function walkUpToCwd(fileDir: string, cwd: string, checkDir: (dir: string) => string | null): string | null {
   let dir = fileDir;
+
   for (;;) {
     const found = checkDir(dir);
+
     if (found) return found;
+
     if (dir === cwd) break;
+
     const parent = path.dirname(dir);
+
     if (parent === dir) break; // filesystem root safety
+
     dir = parent;
   }
+
   return null;
 }
 
@@ -874,6 +975,7 @@ function walkUpToCwd(fileDir: string, cwd: string, checkDir: (dir: string) => st
  */
 function localBin(name: string, fileDir: string, cwd: string): string | null {
   const rel = path.join("node_modules", ".bin", name);
+
   return walkUpToCwd(fileDir, cwd, (dir) => (!outside(path.relative(cwd, dir)) && configExists(dir, rel) ? path.join(dir, rel) : null));
 }
 
@@ -889,10 +991,12 @@ function localBin(name: string, fileDir: string, cwd: string): string | null {
  */
 export function resolveCheckstyleConfig(fileDir: string, cwd: string): string | null {
   const candidates = ["checkstyle.xml", ".checkstyle.xml", path.join("config", "checkstyle", "checkstyle.xml")];
+
   return walkUpToCwd(fileDir, cwd, (dir) => {
     for (const rel of candidates) {
       if (configExists(dir, rel)) return path.join(dir, rel);
     }
+
     return null;
   });
 }
@@ -911,6 +1015,7 @@ export function resolveCheckstyleConfig(fileDir: string, cwd: string): string | 
 export function resolveCargoManifest(fileDir: string, cwd: string): string | null {
   return walkUpToCwd(fileDir, cwd, (dir) => {
     const p = path.join(dir, "Cargo.toml");
+
     return configExists(dir, "Cargo.toml") ? p : null;
   });
 }
@@ -930,13 +1035,17 @@ export function resolveCargoManifest(fileDir: string, cwd: string): string | nul
 export function resolveTsconfig(fileDir: string, cwd: string): string | null {
   return walkUpToCwd(fileDir, cwd, (dir) => {
     const p = path.join(dir, "tsconfig.json");
+
     if (!configExists(dir, "tsconfig.json")) return null;
+
     let text: string;
+
     try {
       text = readFileSync(p, "utf8");
     } catch {
       return null; // unreadable -- treat as absent, keep climbing
     }
+
     return !looksLikeSolutionStyleTsconfig(text) ? p : null;
   });
 }
@@ -976,8 +1085,10 @@ export function resolveOxlintConfig(fileDir: string, cwd: string): string | null
     for (const n of [...OXLINT_CONFIG_FILENAMES, ...ESLINT_CONFIG_FILENAMES]) {
       if (configExists(dir, n)) return path.join(dir, n);
     }
+
     return null;
   });
+
   return hit && OXLINT_CONFIG_FILENAMES.includes(path.basename(hit)) ? hit : null;
 }
 
@@ -991,9 +1102,11 @@ export function resolveOxlintConfig(fileDir: string, cwd: string): string | null
  */
 export function oxlintConfigTypeChecks(configPath: string): boolean {
   if (!configPath.endsWith(".json") && !configPath.endsWith(".jsonc")) return false;
+
   try {
     const text = stripTrailingCommas(stripJsonComments(readFileSync(configPath, "utf8")));
     const cfg = JSON.parse(text) as { options?: { typeCheck?: unknown } } | null;
+
     return cfg?.options?.typeCheck === true;
   } catch {
     return false; // unreadable or malformed -> keep tsc
@@ -1015,39 +1128,61 @@ function stripJsonComments(text: string): string {
   let out = "";
   let i = 0;
   let inString = false;
+
   while (i < text.length) {
     const c = text[i];
+
     if (inString) {
       if (c === "\\") {
         out += c + (text[i + 1] ?? "");
+
         i += 2;
+
         continue;
       }
+
       if (c === "\"") inString = false;
+
       out += c;
+
       i++;
+
       continue;
     }
+
     if (c === "\"") {
       inString = true;
+
       out += c;
+
       i++;
+
       continue;
     }
+
     if (c === "/" && text[i + 1] === "/") {
       while (i < text.length && text[i] !== "\n") i++;
+
       continue;
     }
+
     if (c === "/" && text[i + 1] === "*") {
       i += 2;
+
       while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
+
       i += 2; // skip past "*/"
+
       out += " ";
+
       continue;
     }
+
     out += c;
+
     i++;
   }
+
   return out;
 }
 
@@ -1061,24 +1196,33 @@ function stripJsonComments(text: string): string {
 export function stripTrailingCommas(text: string): string {
   let out = "";
   let inString = false;
+
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
+
     if (inString) {
       if (c === "\\") {
         out += c + (text[i + 1] ?? "");
+
         i++;
+
         continue;
       }
+
       if (c === "\"") inString = false;
     } else if (c === "\"") {
       inString = true;
     } else if (c === ",") {
       let j = i + 1;
+
       while (j < text.length && /\s/.test(text[j])) j++;
+
       if (text[j] === "}" || text[j] === "]") continue;
     }
+
     out += c;
   }
+
   return out;
 }
 
@@ -1107,10 +1251,15 @@ export function stripTrailingCommas(text: string): string {
 export function looksLikeSolutionStyleTsconfig(text: string): boolean {
   const stripped = stripJsonComments(text);
   const hasReferences = /"references"\s*:/.test(stripped);
+
   if (!hasReferences) return false;
+
   const hasInclude = /"include"\s*:/.test(stripped);
+
   if (hasInclude) return false;
+
   const filesMatch = stripped.match(/"files"\s*:\s*\[([^\]]*)\]/);
+
   return !!filesMatch && filesMatch[1].trim() === "";
 }
 
@@ -1142,13 +1291,16 @@ export function hashPath(p: string): string {
  */
 export function tsBuildInfoPathFor(tsconfigPath: string): string {
   let resolved: string;
+
   try {
     resolved = realpathSync(tsconfigPath);
   } catch {
     resolved = path.resolve(tsconfigPath);
   }
+
   const hash = hashPath(resolved).slice(0, 8);
   const dataDir = process.env.CLAUDE_PLUGIN_DATA || tmpdir();
+
   return path.resolve(dataDir, `tsc-buildinfo-${hash}.json`);
 }
 
@@ -1172,17 +1324,24 @@ const YAMLLINT_CONFIG_FILENAMES = [".yamllint", ".yamllint.yaml", ".yamllint.yml
  */
 export function hasProjectYamllintConfig(cwd: string): boolean {
   let dir = path.resolve(cwd);
+
   try {
     dir = realpathSync(dir); // yamllint walks `..` from its real cwd (abspath('.') is getcwd()); $HOME stays as written, as in yamllint
   } catch {
     // missing cwd: walk the lexical path
   }
+
   const home = path.resolve(homedir());
+
   for (;;) {
     if (anyConfigExists(dir, YAMLLINT_CONFIG_FILENAMES)) return true;
+
     if (dir === home) return false;
+
     const parent = path.dirname(dir);
+
     if (parent === dir) return false; // filesystem root
+
     dir = parent;
   }
 }
@@ -1197,9 +1356,11 @@ export function hasProjectYamllintConfig(cwd: string): boolean {
  */
 export function hasUserGlobalYamllintConfig(): boolean {
   const env = process.env;
+
   const p = env.YAMLLINT_CONFIG_FILE !== undefined
     ? env.YAMLLINT_CONFIG_FILE.replace(/^~(?=$|\/)/, homedir())
     : path.join(env.XDG_CONFIG_HOME ?? path.join(homedir(), ".config"), "yamllint", "config");
+
   return isFile(p);
 }
 
@@ -1262,14 +1423,18 @@ const MARKDOWNLINT_CLASSIC_CONFIG_FILENAMES = [".markdownlint.jsonc", ".markdown
  */
 function hasMarkdownlintRc(spawnCwd: string): boolean {
   let real = spawnCwd;
+
   try {
     real = realpathSync(spawnCwd); // the child's process.cwd() is the real path, so run-con's walk climbs the real parents
   } catch {
     // missing cwd: walk the lexical path
   }
+
   if (anyConfigExists(real, MARKDOWNLINT_CLASSIC_CONFIG_FILENAMES) || walkToRoot(real, (d) => configExists(d, ".markdownlintrc"))) return true;
+
   const home = homedir();
   const env = process.env.markdownlint_config;
+
   return [...(env ? [path.resolve(real, env)] : []), path.join(home, ".config", "markdownlint", "config"), path.join(home, ".config", "markdownlint"), path.join(home, ".markdownlint", "config"), path.join(home, ".markdownlintrc"), "/etc/markdownlint/config", "/etc/markdownlintrc"].some(isFile); // run-con reads files only; ~/.config/markdownlint is often the dir holding `config`
 }
 
@@ -1323,13 +1488,16 @@ function hasStylelintConfig(fileDir: string, cwd: string): boolean {
    */
   const hasKey = (dir: string): boolean => {
     if (!configExists(dir, "package.json")) return false;
+
     const pkg = path.join(dir, "package.json");
+
     try {
       return (JSON.parse(readFileSync(pkg, "utf8")) as { stylelint?: unknown } | null)?.stylelint != null;
     } catch {
       return true; // unreadable or invalid: run stylelint and let classifyExit decide
     }
   };
+
   /**
    * Whether `d` holds a stylelint config file name or a `package.json` with the key.
    *
@@ -1337,8 +1505,11 @@ function hasStylelintConfig(fileDir: string, cwd: string): boolean {
    * @returns True when stylelint would find a config there.
    */
   const found = (d: string): boolean => anyConfigExists(d, STYLELINT_CONFIG_FILENAMES) || hasKey(d);
+
   if (walkToRoot(fileDir, found) || walkToRoot(cwd, found)) return true;
+
   const home = homedir();
+
   return [process.env.XDG_CONFIG_HOME || path.join(home, ".config"), path.join(home, "Library", "Preferences")].some((d) => existsSync(path.join(d, "stylelint")));
 }
 
@@ -1361,15 +1532,21 @@ const MARKDOWNLINT_NO_LINE_LENGTH_CONFIG = "{\n  \"MD013\": false\n}\n";
  */
 function markdownlintNoLineLengthConfigPath(): string {
   const file = path.resolve(process.env.CLAUDE_PLUGIN_DATA || tmpdir(), MARKDOWNLINT_NO_LINE_LENGTH_CONFIG_NAME);
+
   try {
     if (readFileSync(file, "utf8") === MARKDOWNLINT_NO_LINE_LENGTH_CONFIG) return file;
   } catch {
     /* absent or unreadable: (re)write below */
   }
+
   mkdirSync(path.dirname(file), { recursive: true });
+
   const tmp = `${file}.${process.pid}.tmp`;
+
   writeFileSync(tmp, MARKDOWNLINT_NO_LINE_LENGTH_CONFIG);
+
   renameSync(tmp, file);
+
   return file;
 }
 
@@ -1392,15 +1569,19 @@ function markdownlintNoLineLengthConfigPath(): string {
 export function buildArgv(tool: LintTool, resolvedFile: string, cwd: string, manifest?: string | null, spawnCwd: string = cwd): string[] {
   const dir = path.dirname(resolvedFile);
   const argv = tool.args.slice();
+
   if (tool.needsCheckstyleConfig) {
     argv.push("-c", resolveCheckstyleConfig(dir, cwd) ?? "/google_checks.xml");
   }
+
   if (tool.guardYamlLineLength && !hasProjectYamllintConfig(cwd) && !hasUserGlobalYamllintConfig()) {
     argv.push("-d", YAMLLINT_NO_LINE_LENGTH_CONFIG_DATA);
   }
+
   if (tool.guardMarkdownLineLength && !(tool.name === "markdownlint" ? hasMarkdownlintRc(spawnCwd) : hasProjectMarkdownlintConfig(dir))) {
     argv.push("--config", markdownlintNoLineLengthConfigPath());
   }
+
   // cargo clippy/check take no positional target. Resolve the nearest
   // Cargo.toml and emit --manifest-path <path> as a cargo option -- inserted
   // BEFORE any `--` separator so it stays a cargo flag, never a post-`--`
@@ -1409,13 +1590,18 @@ export function buildArgv(tool: LintTool, resolvedFile: string, cwd: string, man
   // runChainLint gate no-ops it before spawning.
   if (tool.manifestPath) {
     const resolved = manifest !== undefined ? manifest : resolveCargoManifest(dir, cwd);
+
     if (resolved) {
       const sep = argv.indexOf("--");
+
       argv.splice(sep === -1 ? argv.length : sep, 0, "--manifest-path", resolved);
     }
+
     return argv;
   }
+
   argv.push(tool.targetsDir ? dir : fileArg(tool, resolvedFile, spawnCwd));
+
   return argv;
 }
 
@@ -1435,6 +1621,7 @@ export function buildArgv(tool: LintTool, resolvedFile: string, cwd: string, man
  */
 function fileArg(tool: Pick<LintTool, "name">, fp: string, spawnCwd: string): string {
   if (tool.name === "yamllint") return `./${path.relative(spawnCwd, fp)}`;
+
   return tool.name === "markdownlint-cli2" ? `:${fp}` : fp;
 }
 
@@ -1450,6 +1637,7 @@ function fileArg(tool: Pick<LintTool, "name">, fp: string, spawnCwd: string): st
  */
 export function classifyExit(toolName: string, status: number | null): "clean" | "issues" | "skip" {
   if (status === null) return "skip"; // killed by signal (timeout) or spawn error
+
   switch (toolName) {
     case "shellcheck": // 0 clean, 1 issues, 2/3/4 file-not-found/bad-invocation/bad-options
     case "ktlint": // 0 clean, 1 issues (lint-only mode; --format's quirk doesn't apply here)
@@ -1461,7 +1649,9 @@ export function classifyExit(toolName: string, status: number | null): "clean" |
     case "markdownlint-cli2": // 0 clean, 1 issues, 2 tool problem/failure
     case "markdownlint": // 0 clean, 1 issues, 2/3/4 tool-side failures (bad -o/-r/malformed config)
       if (status === 0) return "clean";
+
       if (status === 1) return "issues";
+
       return "skip";
     case "go": // go vet: 0 clean, non-zero = "problem reported OR erroneous invocation" (Go's
       // own docs don't separate the two); accepted -- see `.claude/rules/hook-design.md`.
@@ -1470,7 +1660,9 @@ export function classifyExit(toolName: string, status: number | null): "clean" |
       // 0 clean, 2 real lint violation, else crash/misconfig (skip) --
       // verified against stylelint.io/user-guide/usage/cli.
       if (status === 0) return "clean";
+
       if (status === 2) return "issues";
+
       return "skip";
     case "tsc":
       // 0 clean, 1 OR 2 real problem, else skip -- verified EMPIRICALLY, not
@@ -1494,7 +1686,9 @@ export function classifyExit(toolName: string, status: number | null): "clean" |
       // behavior, not the enum -- re-verify whenever the installed tsc major
       // version changes materially and findings stop surfacing.
       if (status === 0) return "clean";
+
       if (status === 1 || status === 2) return "issues";
+
       return "skip";
     case "phpstan":
       // 0 clean (phpstan.org/user-guide/command-line-usage, quoted: "Exit code 0
@@ -1509,7 +1703,9 @@ export function classifyExit(toolName: string, status: number | null): "clean" |
       // path (exit 1, not 2) confirmed directly against Psalm's own source
       // (src/Psalm/Internal/CliUtils.php).
       if (status === 0) return "clean";
+
       if (status === 2) return "issues";
+
       return "skip";
     // "cargo-clippy" here is the identity used for PATH-probing/selection only
     // (see REGISTRY's rust chain) -- the selected entry is actually spawned as
@@ -1541,15 +1737,22 @@ export function classifyExit(toolName: string, status: number | null): "clean" |
 export function classifyCheckstyleOutput(stdout: string): { status: "clean" | "issues" | "skip"; text: string } {
   const lines = String(stdout ?? "").split(/\r?\n/);
   let lastIdx = lines.length - 1;
+
   while (lastIdx >= 0 && lines[lastIdx].trim() === "") lastIdx--;
+
   if (lastIdx < 0 || lines[lastIdx].trim() !== "Audit done.") return { status: "skip", text: "" };
+
   let firstIdx = 0;
+
   while (firstIdx < lines.length && lines[firstIdx].trim() === "") firstIdx++;
+
   const skipFirst = firstIdx < lines.length && lines[firstIdx].trim() === "Starting audit...";
+
   const body = lines
     .slice(skipFirst ? firstIdx + 1 : firstIdx, lastIdx)
     .join("\n")
     .trim();
+
   return body ? { status: "issues", text: body } : { status: "clean", text: "" };
 }
 
@@ -1564,8 +1767,11 @@ export function classifyCheckstyleOutput(stdout: string): { status: "clean" | "i
  */
 export function truncate(text: string, max = MAX_CONTEXT_CHARS): string {
   const collapsed = text.replace(/\n{3,}/g, "\n\n").trim();
+
   if (collapsed.length <= max) return collapsed;
+
   const last = collapsed.charCodeAt(max - 1);
+
   return collapsed.slice(0, last >= 0xd800 && last <= 0xdbff ? max - 1 : max) + "\n… (truncated)";
 }
 
@@ -1590,14 +1796,19 @@ function selectLintTool(chain: LintTool[], fileDir: string, cwd: string): { tool
   for (const tool of chain) {
     if (onPath(tool.name)) return { tool, local: null };
   }
+
   for (const tool of chain) {
     const local = tool.npmSpec ? localBin(tool.name, fileDir, cwd) : null;
+
     if (local) return { tool, local };
   }
+
   if (!onPath("npx")) return null;
+
   for (const tool of chain) {
     if (tool.npmSpec) return { tool, local: null };
   }
+
   return null;
 }
 
@@ -1656,7 +1867,9 @@ function chainTarget(tool: ChainPlan["tool"], manifest: string | null | undefine
  */
 function planChainLint(lang: LangEntry, resolved: string, cwd: string): ChainPlan | null {
   const sel = selectLintTool(lang.chain, path.dirname(resolved), cwd);
+
   if (!sel) return null;
+
   const { tool } = sel;
   // Gate cargo runs on a resolvable manifest: a stray .rs outside any Cargo
   // project is a silent no-op, not a spurious "could not find Cargo.toml"
@@ -1665,8 +1878,10 @@ function planChainLint(lang: LangEntry, resolved: string, cwd: string): ChainPla
   // doing an existsSync per level, so re-resolving it for the same
   // file/cwd pair would repeat that walk for no new answer.
   let manifest: string | null = null;
+
   if (tool.manifestPath) {
     manifest = resolveCargoManifest(path.dirname(resolved), cwd);
+
     if (!manifest) return null;
   }
 
@@ -1675,6 +1890,7 @@ function planChainLint(lang: LangEntry, resolved: string, cwd: string): ChainPla
   const argv = buildArgv(tool, resolved, cwd, manifest, spawnCwd);
   // Compile-heavy cargo tools get their own budget (mirrors TSC_SPAWN_TIMEOUT_MS).
   const timeout = tool.manifestPath ? CARGO_SPAWN_TIMEOUT_MS : SPAWN_TIMEOUT_MS;
+
   return { tool, local: sel.local, argv, spawnCwd, timeout, manifest };
 }
 
@@ -1694,9 +1910,13 @@ const CLIPPY_MISSING_RE = /'cargo-clippy' is not installed for/;
  */
 async function runPlan(plan: ChainPlan, argv: string[], resolved: string, cwd: string): Promise<{ tool: LintTool; result: SpawnSyncReturns<string> }> {
   const spawnOpts = buildSpawnOpts(plan.spawnCwd, plan.timeout);
+
   const result = await runLintTool(plan.tool, argv, spawnOpts, plan.local);
+
   const next = REGISTRY.rust.chain[REGISTRY.rust.chain.indexOf(plan.tool) + 1];
+
   if (plan.tool.name !== "cargo-clippy" || !next || result.error || result.signal || result.status === 0 || !CLIPPY_MISSING_RE.test(result.stderr ?? "") || !onPath(next.name)) return { tool: plan.tool, result };
+
   return { tool: next, result: await runLintTool(next, buildArgv(next, resolved, cwd, plan.manifest, plan.spawnCwd), spawnOpts, null) };
 }
 
@@ -1710,16 +1930,22 @@ async function runPlan(plan: ChainPlan, argv: string[], resolved: string, cwd: s
  */
 function chainOutcome(tool: LintTool, result: SpawnSyncReturns<string> | null): { verdict: "clean" | "issues" | "skip"; text: string } | null {
   if (!result || result.error || result.signal) return null;
+
   let verdict: "clean" | "issues" | "skip";
   let text: string;
+
   if (tool.classify === "output") {
     const out = classifyCheckstyleOutput(result.stdout);
+
     verdict = out.status;
+
     text = out.text;
   } else {
     verdict = classifyExit(tool.name, result.status);
+
     text = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
   }
+
   return { verdict, text };
 }
 
@@ -1748,18 +1974,27 @@ function chainOutcome(tool: LintTool, result: SpawnSyncReturns<string> | null): 
 async function runChainLint(lang: LangEntry, resolved: string, cwd: string, rel: string, coalesce = false, session = ""): Promise<ChainResult> {
   const none = NO_CHAIN;
   const plan = planChainLint(lang, resolved, cwd);
+
   if (!plan) return none;
+
   const { argv, timeout, spawnCwd, manifest } = plan;
   let tool = plan.tool;
+
   const spawnTool = async (): Promise<SpawnSyncReturns<string>> => {
     const ran = await runPlan(plan, argv, resolved, cwd);
+
     tool = ran.tool;
+
     return ran.result;
   };
+
   // Directory- and crate-scoped tools check the whole package/crate: one run per FileChanged burst covers every file.
   const key = coalesce ? (tool.targetsDir ? hashPath(`${tool.name}:${path.dirname(resolved)}`) : manifest ? hashPath(`${tool.name}:${manifest}`) : null) : null;
+
   const result = key ? await coalesceProjectCheck(key, resolved, timeout, spawnTool, session) : await spawnTool();
+
   const outcome = chainOutcome(tool, result);
+
   if (!outcome) return none;
 
   // Cargo entries are neither file-scoped nor targetsDir: the natural target
@@ -1767,9 +2002,12 @@ async function runChainLint(lang: LangEntry, resolved: string, cwd: string, rel:
   // gate above guarantees `manifest` is non-null here.
   const target = chainTarget(tool, manifest, cwd, resolved);
   const { verdict, text } = outcome;
+
   if (verdict === "skip") return none;
+
   // cargo prints paths relative to the crate (or workspace) root, go tools get the package dir, the rest run in cwd.
   const base = manifest ? path.dirname(manifest) : tool.targetsDir ? path.dirname(resolved) : spawnCwd;
+
   return { ran: true, finding: verdict === "issues" ? { tool: tool.name, target, text, base } : null };
 }
 
@@ -1790,6 +2028,7 @@ const TSC_SOURCE_DIAGNOSTIC_RE = /\.(?:ts|tsx|mts|cts)[:(]\d+/;
 /** ANSI SGR escape sequences (colour codes), stripped before matching tool output. */
 // eslint-disable-next-line no-control-regex -- stripping ANSI SGR sequences from colorized tool output
 const ANSI_SGR_RE = /\x1b\[[0-9;]*m/g;
+
 /**
  * Whether tsc's output holds a diagnostic anchored to a real source file (see TSC_SOURCE_DIAGNOSTIC_RE).
  *
@@ -1798,6 +2037,7 @@ const ANSI_SGR_RE = /\x1b\[[0-9;]*m/g;
  */
 export function tscOutputHasSourceDiagnostic(text: string): boolean {
   const plain = text.replace(ANSI_SGR_RE, "");
+
   return TSC_SOURCE_DIAGNOSTIC_RE.test(plain);
 }
 
@@ -1822,9 +2062,11 @@ export function tscOutputHasSourceDiagnostic(text: string): boolean {
  */
 async function runTypeCheck(resolved: string, cwd: string, coalesce = false, session = ""): Promise<Finding | null> {
   const tsconfigPath = resolveTsconfig(path.dirname(resolved), cwd);
+
   if (!tsconfigPath) return null;
 
   const cachePath = tsBuildInfoPathFor(tsconfigPath);
+
   try {
     mkdirSync(path.dirname(cachePath), { recursive: true });
   } catch {
@@ -1837,13 +2079,19 @@ async function runTypeCheck(resolved: string, cwd: string, coalesce = false, ses
   // existing npx idiom's correctness unverified for this specific tool).
   const localTsc = path.join(cwd, "node_modules", ".bin", "tsc");
   const bin = onPath("tsc") ? "tsc" : existsSync(localTsc) ? localTsc : null;
+
   if (!bin) return null;
+
   const spawnTsc = (): Promise<SpawnSyncReturns<string>> => spawnGroup(bin, ["--noEmit", "--incremental", "--tsBuildInfoFile", cachePath, "-p", tsconfigPath], buildSpawnOpts(cwd, TSC_SPAWN_TIMEOUT_MS));
+
   const result = coalesce ? await coalesceProjectCheck(hashPath(`tsc:${tsconfigPath}`), resolved, TSC_SPAWN_TIMEOUT_MS, spawnTsc, session) : await spawnTsc();
+
   if (!result || result.error || result.signal) return null;
+
   if (classifyExit("tsc", result.status) !== "issues") return null;
 
   const text = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+
   // Exit 1 alone doesn't distinguish a real source diagnostic from a pure
   // project/config-loading failure under TS7's native compiler (see
   // classifyExit's "tsc" case) -- exit 2 always meant a real diagnostic
@@ -1884,35 +2132,50 @@ export function scopedTarget(cwd: string, file: string, scratchpad?: string, roo
   try {
     const fp = path.resolve(cwd, file);
     const ext = path.extname(fp).toLowerCase();
+
     if (!EXT_MAP[ext] && !TYPE_CHECK_EXTS.has(ext)) return null;
+
     // fast pass: a lexical scratchpad hit skips lstat/realpath; a miss still meets the real-path check below
     if (scratchpad && path.isAbsolute(scratchpad) && !outside(path.relative(path.resolve(scratchpad), fp))) return null;
+
     let real: string;
+
     if (roots?.dirs) {
       // A non-symlink lstat hit proves existence and makes realish(dirname)/basename equal realish(fp).
       const st = lstatSync(fp, { throwIfNoEntry: false });
+
       if (!st) return null;
+
       if (st.isSymbolicLink()) {
         real = realish(fp);
       } else {
         const dir = path.dirname(fp);
         let dirReal = roots.dirs.get(dir);
+
         if (dirReal === undefined) {
           dirReal = realish(dir);
+
           roots.dirs.set(dir, dirReal);
         }
+
         real = path.join(dirReal, path.basename(fp));
       }
     } else {
       real = realish(fp);
     }
+
     const rel = path.relative(roots?.cwd ?? realish(cwd), real);
+
     if (rel === "" || outside(rel) || isExcludedPath(rel)) return null;
+
     if (scratchpad) {
       const rs = roots ? roots.scratchpad ?? realish(scratchpad) : realish(scratchpad);
+
       if (real === rs || real.startsWith(rs + path.sep)) return null;
     }
+
     if (!roots?.dirs && !existsSync(fp)) return null;
+
     return { fp, real };
   } catch {
     return null;
@@ -1928,9 +2191,12 @@ export function scopedTarget(cwd: string, file: string, scratchpad?: string, roo
 function postToolScope(args: PostToolUseHookInput): { fp: string; real: string } | null {
   try {
     if (args?.tool_response?.success === false) return null;
+
     const cwd = typeof args?.cwd === "string" ? args.cwd : "";
     const fp = args?.tool_input?.file_path;
+
     if (!cwd || typeof fp !== "string" || !fp) return null;
+
     return scopedTarget(cwd, fp, scratchpadOf(args));
   } catch {
     return null;
@@ -1959,33 +2225,46 @@ export function resolveLintTarget(args: PostToolUseHookInput): string | null {
  */
 export function editRanges(args: PostToolUseHookInput): Array<[number, number]> | null {
   const patch = args?.tool_response?.structuredPatch;
+
   if (args?.tool_name !== "Edit" || !Array.isArray(patch)) return null;
+
   const ranges: Array<[number, number]> = [];
+
   for (const h of patch as Array<{ newStart?: unknown; lines?: unknown }>) {
     if (typeof h?.newStart !== "number" || !Array.isArray(h.lines)) return null;
+
     let cur = h.newStart - 1;
     let start = -1;
     let deleted = false;
+
     const flush = (): void => {
       if (start !== -1) ranges.push([start, cur - 1]);
       else if (deleted) ranges.push([Math.max(cur - 1, 0), Math.max(cur, 0)]);
+
       start = -1;
+
       deleted = false;
     };
+
     for (const l of h.lines as unknown[]) {
       const c = typeof l === "string" ? l[0] : " ";
+
       if (c === "+") {
         if (start === -1) start = cur;
+
         cur++;
       } else if (c === "-") deleted = true;
       else if (c !== "\\") {
         // context line; `\ No newline at end of file` is not a line
         flush();
+
         cur++;
       }
     }
+
     flush();
   }
+
   return ranges;
 }
 
@@ -2019,6 +2298,7 @@ export function settleWaitMs(uptimeMs: number = elapsedMs(), idleMs = 0): number
   const raw = process.env.UNIVERSAL_LINT_SETTLE_MS;
   const n = raw === undefined || raw.trim() === "" ? Number.NaN : Number(raw);
   const base = Number.isFinite(n) && n >= 0 ? n : isHeadless() ? 0 : SETTLE_MS;
+
   return Math.max(0, Math.min(base - idleMs, HOOK_TIMEOUT_MS - 1000 - uptimeMs));
 }
 
@@ -2044,21 +2324,30 @@ export interface EditHunk {
  */
 export function editHunks(args: PostToolUseHookInput): EditHunk[] | null {
   const patch = args?.tool_response?.structuredPatch;
+
   if (args?.tool_name !== "Edit" || !Array.isArray(patch)) return null;
+
   const hunks: EditHunk[] = [];
+
   for (const h of patch as Array<{ oldStart?: unknown; newStart?: unknown; lines?: unknown }>) {
     if (typeof h?.oldStart !== "number" || typeof h.newStart !== "number" || !Array.isArray(h.lines)) return null;
+
     const map: number[] = [];
     let next = h.newStart - 1;
+
     for (const l of h.lines as unknown[]) {
       const c = typeof l === "string" ? l[0] : " ";
+
       if (c === "\\") continue; // `\ No newline at end of file` is not a line
+
       if (c === "-") map.push(-1);
       else if (c === "+") next++;
       else map.push(next++);
     }
+
     hunks.push({ oldStart: h.oldStart, oldLines: map.length, newStart: h.newStart, newLines: next - (h.newStart - 1), map });
   }
+
   return hunks;
 }
 
@@ -2071,15 +2360,21 @@ export function editHunks(args: PostToolUseHookInput): EditHunk[] | null {
  */
 export function carryLine(line: number, hunks: readonly EditHunk[]): number | null {
   let shift = 0;
+
   for (const h of hunks) {
     const start = h.oldLines === 0 ? h.oldStart : h.oldStart - 1; // a hunk without old lines names the line before it
+
     if (line < start) break;
+
     if (line < start + h.oldLines) {
       const n = h.map[line - start];
+
       return n < 0 ? null : n;
     }
+
     shift += h.newLines - h.oldLines;
   }
+
   return line + shift;
 }
 
@@ -2122,66 +2417,95 @@ const PARSE_ERROR_RE = /pars(?:e|ing) error|syntax ?error|unexpected (?:token|en
  */
 export function gateFinding(finding: Finding, ranges: Array<[number, number]> | null, resolved: string): Finding | null {
   const seen = new Map<string, boolean>();
+
   /** Memoized `existsSync` for this call (the filesystem is stable within one call). */
   const exists = (abs: string): boolean => {
     let found = seen.get(abs);
+
     if (found === undefined) {
       found = existsSync(abs);
+
       seen.set(abs, found);
     }
+
     return found;
   };
+
   const hit = (line: number): "hit" | "miss" => (ranges === null || ranges.some(([s, e]) => s <= line - 1 && line - 1 <= e) ? "hit" : "miss");
+
   const classify = (raw: string): "hit" | "miss" | "foreign" | null => {
     const plain = raw.replace(ANSI_SGR_RE, "");
+
     if (finding.tool === "shellcheck" && !SHELLCHECK_GCC_RE.test(plain)) {
       // tty format echoes the source line and fix without a gutter (`curl 127.0.0.1:8080`): only the header is a location
       const sc = LOC_SHELLCHECK_RE.exec(plain);
+
       return sc?.groups ? hit(Number(sc.groups.line)) : null;
     }
+
     if (CODE_FRAME_RE.test(plain)) return null; // a source line in a code frame: `ok.pow(2` is no location
+
     const row = LOC_ROW_RE.exec(plain); // a stylish row first: its message text can look like `foo.bar(3)`
+
     if (row?.groups) return hit(Number(row.groups.line));
+
     const a = LOC_PATH_RE.exec(plain);
+
     if (a?.groups) {
       const p = path.normalize(a.groups.path);
       const abs = path.resolve(finding.base, p);
       // Suffix fallback only when the base-resolved path is not a real file, so a same-named other file stays foreign.
       // The pure endsWith test goes first so foreign paths never stat the filesystem.
       const own = abs === resolved || (!path.isAbsolute(p) && resolved.endsWith(path.sep + p) && !exists(abs));
+
       return own ? hit(Number(a.groups.line)) : "foreign";
     }
+
     const b = LOC_SHELLCHECK_RE.exec(plain);
+
     return b?.groups ? hit(Number(b.groups.line)) : null;
   };
 
   let located = false;
   let reportable = false;
   const kept: string[] = [];
+
   for (const para of finding.text.split(/\n\s*\n/)) {
     const lines = para.split("\n");
     const kinds = lines.map(classify);
     const starts = kinds.flatMap((k, i) => (k === null ? [] : [i]));
+
     if (starts.length === 0) {
       kept.push(para);
+
       continue;
     }
+
     located = true;
+
     const out = lines.slice(0, starts[0]);
     let any = false;
     const preambleParse = PARSE_ERROR_RE.test(out.join("\n"));
+
     starts.forEach((start, n) => {
       const seg = lines.slice(start, starts[n + 1] ?? lines.length);
+
       if (kinds[start] === "miss" && !(preambleParse || PARSE_ERROR_RE.test(seg.join("\n")))) return;
+
       out.push(...seg);
+
       any = true;
     });
+
     if (any) {
       kept.push(out.join("\n"));
+
       reportable = true;
     }
   }
+
   if (!located) return finding;
+
   return reportable ? { ...finding, text: kept.join("\n\n") } : null;
 }
 
@@ -2221,20 +2545,29 @@ function digest(data: string | Buffer): string {
  */
 export function writtenContent(args: PostToolUseHookInput): string | null {
   if (args?.tool_name === "Write") return typeof args.tool_input?.content === "string" ? args.tool_input.content : null;
+
   const original = args?.tool_response?.originalFile;
   const patch = args?.tool_response?.structuredPatch;
+
   if (args?.tool_name !== "Edit" || typeof original !== "string" || !Array.isArray(patch)) return null;
+
   const src = original.match(/[^\n]*\n|[^\n]+$/g) ?? []; // lines with their own terminator
   let out = "";
   let i = 0;
+
   for (const h of patch as Array<{ oldStart?: unknown; lines?: unknown }>) {
     if (typeof h?.oldStart !== "number" || !Array.isArray(h.lines) || !h.lines.every((l) => typeof l === "string")) return null;
+
     const lines = h.lines;
     const old = lines.filter((l) => l[0] === " " || l[0] === "-").length;
     const start = old === 0 ? h.oldStart : h.oldStart - 1; // a hunk without old lines names the line before it
+
     if (start < i || start + old > src.length) return null;
+
     out += src.slice(i, start).join("");
+
     i = start;
+
     lines.forEach((l, k) => {
       if (l[0] === " ") out += src[i++];
       else if (l[0] === "-") i++;
@@ -2242,6 +2575,7 @@ export function writtenContent(args: PostToolUseHookInput): string | null {
       else if (l[0] === "+") out += l.slice(1) + (lines[k + 1]?.startsWith("\\") ? "" : "\n");
     });
   }
+
   return out + src.slice(i).join("");
 }
 
@@ -2350,6 +2684,7 @@ let lastPrune = 0;
  */
 export function ownerOf(args: PostToolUseHookInput | undefined): string {
   const part = (v: unknown): string => (typeof v === "string" ? v : "");
+
   return hashPath(`${part(args?.session_id)}\0${part(args?.agent_id)}`).slice(0, 16);
 }
 
@@ -2395,14 +2730,20 @@ export function recordEdit(
 ): EditRecord | null {
   try {
     const now = Date.now();
+
     if (now - lastPrune >= JOURNAL_PRUNE_MS || now < lastPrune) {
       lastPrune = now;
+
       for (const n of journal.keys()) if (now - Number(n.split("-")[2]) > PENDING_TTL_MS) journal.delete(n);
     }
+
     const key = hashPath(real);
     const name = `${key}-${String(journalSeq++).padStart(12, "0")}-${String(now).padStart(15, "0")}-${owner}.json`;
+
     journal.set(name, { hunks, ranges: ranges ?? null, digest: written === undefined ? fileDigest(fp) : written, before: before ?? null, fp, cwd });
+
     activity.set(owner, now);
+
     return { key, name };
   } catch {
     return null;
@@ -2419,6 +2760,7 @@ export function recordEdit(
  */
 function journalTail(rec: EditRecord | null): string | null {
   if (!rec) return null;
+
   return [...journal.keys()].filter((n) => n.startsWith(`${rec.key}-`)).sort().at(-1) ?? null;
 }
 
@@ -2442,7 +2784,9 @@ function recordNames(key: string, owner: string): string[] {
 function readRecords(names: readonly string[]): PendingRecord[] {
   return names.map((n) => {
     const r = journal.get(n);
+
     if (!r) throw new Error("record gone");
+
     return r;
   });
 }
@@ -2473,24 +2817,32 @@ function clearRecords(names: readonly string[]): void {
  */
 export function pendingRanges(recs: readonly PendingRecord[], d0: string | null): Array<[number, number]> | null {
   if (recs.length === 1) return Array.isArray(recs[0].ranges) ? recs[0].ranges : null;
+
   let lines: Array<[number, number]> | null = [];
   let prev: string | null | undefined;
+
   for (const r of recs) {
     const chained: boolean = prev === undefined || (prev !== null && r.before === prev);
+
     if (lines === null || !chained || !Array.isArray(r.hunks) || !Array.isArray(r.ranges)) lines = null;
     else {
       const hunks = r.hunks;
       const carried: Array<[number, number]> = [];
+
       for (const [s, e] of lines) {
         for (let l = s; l <= e; l++) {
           const n = carryLine(l, hunks);
+
           if (n !== null) carried.push([n, n]);
         }
       }
+
       lines = [...carried, ...r.ranges];
     }
+
     prev = r.digest;
   }
+
   return typeof prev === "string" && prev === d0 ? lines : null;
 }
 
@@ -2505,6 +2857,7 @@ export function pendingRanges(recs: readonly PendingRecord[], d0: string | null)
  */
 function pendingUnion(rec: EditRecord | null, owner: string, d0: string | null, fallback: Array<[number, number]> | null): Array<[number, number]> | null {
   if (!rec) return fallback;
+
   return pendingRanges(readRecords(recordNames(rec.key, owner)), d0);
 }
 
@@ -2518,6 +2871,7 @@ function pendingUnion(rec: EditRecord | null, owner: string, d0: string | null, 
  */
 function settleClean(rec: EditRecord | null, owner: string, unchanged: boolean): void {
   if (!rec || !unchanged) return;
+
   clearRecords(recordNames(rec.key, owner).filter((n) => n <= rec.name));
 }
 
@@ -2546,18 +2900,29 @@ function settleClean(rec: EditRecord | null, owner: string, unchanged: boolean):
  */
 export async function settleFindings(findings: Finding[], resolved: string, rec: EditRecord | null, d0: string | null, d1: string | null, owner: string = ownerOf(undefined)): Promise<Finding[]> {
   if (findings.length === 0 || !rec || d0 === null) return findings;
+
   if (d0 !== d1) return [];
+
   let names: string[];
+
   for (;;) {
     names = recordNames(rec.key, owner);
+
     if (names.at(-1) !== rec.name) return []; // a newer edit owns the report, or the own record is already covered
+
     const left = settleWaitMs(undefined, Date.now() - lastActivity(owner));
+
     if (left <= 0) break;
+
     await sleep(Math.min(left, SETTLE_POLL_MS));
   }
+
   if (digestOrNull(resolved) !== d0) return [];
+
   if (!journal.delete(rec.name)) return []; // the claim: false when a sweep took the record first
+
   clearRecords(names);
+
   return findings;
 }
 
@@ -2579,15 +2944,19 @@ function chainEntryFor(resolved: string, cwd: string): { entry: LangEntry | null
   const noJstsConfig = lang === "jsts" && !oxlintConfig && !walkToRoot(path.dirname(resolved), (d) => anyConfigExists(d, ESLINT_CONFIG_FILENAMES));
   // No stylelint config (stylelint's own search places, see hasStylelintConfig): stylelint would only exit 78 (skip), so no chain lint.
   const noCssConfig = lang === "css" && !hasStylelintConfig(path.dirname(resolved), cwd);
+
   if (!lang || noJstsConfig || noCssConfig) return { entry: null, oxlintConfig };
+
   // -c makes the detected config oxlint's root: oxlint ignores a nested
   // oxlint.config.ts and rejects options.typeAware in a nested config otherwise.
   const entry = oxlintConfig ? { chain: REGISTRY.oxlint.chain.map((t) => ({ ...t, args: [...t.args, "-c", oxlintConfig] })) } : REGISTRY[lang];
+
   return { entry, oxlintConfig };
 }
 
 /** Outcome of `runChainLint`; see there. */
 type ChainResult = { ran: boolean; finding: Finding | null };
+
 const NO_CHAIN: ChainResult = { ran: false, finding: null };
 
 /**
@@ -2632,20 +3001,27 @@ async function lintResolved(resolved: string, cwd: string, ranges: Array<[number
   const chainP: Promise<ChainResult> = entry ? runChainLint(entry, resolved, cwd, rel, coalesce, session) : Promise.resolve(NO_CHAIN);
   let chain: ChainResult;
   let tsResult: Finding | null = null;
+
   // tsc needed even when the chain runs fine (no oxlint typeCheck config): start it at once.
   if (tscNeeded(typeCheckEligible, oxlintConfig, true)) {
     // tsc does not depend on the chain outcome: run both at once (each keeps its own timeout).
     [chain, tsResult] = await Promise.all([chainP, runTypeCheck(resolved, cwd, coalesce, session)]);
   } else {
     chain = await chainP;
+
     if (tscNeeded(typeCheckEligible, oxlintConfig, chain.ran)) tsResult = await runTypeCheck(resolved, cwd, coalesce, session);
   }
+
   const findings: Finding[] = [];
+
   if (chain.finding) findings.push(chain.finding);
+
   if (tsResult) findings.push(tsResult);
+
   // Gate before truncate() so the context budget is spent on in-range text.
   return findings.flatMap((f) => {
     const g = gateFinding(f, ranges, resolved);
+
     return g ? [g] : [];
   });
 }
@@ -2660,6 +3036,7 @@ async function lintResolved(resolved: string, cwd: string, ranges: Array<[number
  */
 function formatFindings(kept: Finding[], hookEventName: string, label: string): HookResult {
   if (kept.length === 0) return {};
+
   // truncate() is applied per-finding first (so a single finding's own text
   // is capped exactly as before this change), then AGAIN over the joined
   // whole -- two per-finding-capped blocks can still together exceed
@@ -2668,6 +3045,7 @@ function formatFindings(kept: Finding[], hookEventName: string, label: string): 
   // case (already <= MAX_CONTEXT_CHARS from its own inner truncate()), so
   // single-finding output is unchanged from before this change.
   const blocks = kept.map((f) => `${f.tool} found issues in ${f.target}:\n${truncate(f.text)}`);
+
   return {
     hookSpecificOutput: {
       hookEventName,
@@ -2693,28 +3071,39 @@ function formatFindings(kept: Finding[], hookEventName: string, label: string): 
 export async function lintFileHandler(args: PostToolUseHookInput, scoped: { fp: string; real: string } | null = postToolScope(args)): Promise<HookResult> {
   try {
     const resolved = scoped?.fp;
+
     if (!scoped || !resolved) return {};
+
     const ranges = editRanges(args);
+
     if (ranges?.length === 0) return {}; // the Edit changed nothing
+
     const original = args.tool_response?.originalFile;
     const before = typeof original === "string" ? digest(original) : null;
     // the tool's content, not the disk: a change landing before this hook must not be folded into the edit's record
     const wc = writtenContent(args);
     const owner = ownerOf(args);
     const rec = recordEdit(resolved, scoped.real, editHunks(args), before, wc === null ? null : digest(wc), owner, ranges, args.cwd);
+
     // a subagent's edit: no lint now, SubagentStop reports to that agent (without a journal the lint below still runs, fail open)
     if (rec && typeof args.agent_id === "string" && args.agent_id) return {};
+
     // a line break the patch does not count shifts the linter's lines: no gate (report whole-file)
     const odd = hasForeignLineBreak(resolved);
     const d0 = digestOrNull(resolved);
     const t0 = journalTail(rec);
+
     // `await` inside the try is load-bearing: a rejected promise must land in the catch (fail open).
     const kept = await lintResolved(resolved, args.cwd, odd ? null : pendingUnion(rec, owner, d0, ranges), "PostToolUse");
+
     // a client cancel killed the linter: its (empty) result covers nothing, so the record stays for the Stop sweep
     if (callCancelled()) return {};
+
     // a record journaled during the lint (A->B->A) counts as a change
     const d1 = journalTail(rec) === t0 ? digestOrNull(resolved) : null;
+
     if (kept.length === 0) settleClean(rec, owner, d0 !== null && d0 === d1);
+
     return formatFindings(await settleFindings(kept, resolved, rec, d0, d1, owner), "PostToolUse", "universal-lint");
   } catch {
     return {};
@@ -2742,23 +3131,32 @@ export async function sweepHandler(args: PostToolUseHookInput): Promise<HookResu
   try {
     const ev = args.hook_event_name === "SubagentStop" ? "SubagentStop" : "Stop";
     const owner = ownerOf(args);
+
     if (stopAlreadyBlocked(args)) return {};
+
     pruneActivity();
+
     const groups = new Map<string, string[]>();
+
     for (const n of [...journal.keys()].sort()) {
       if (!n.endsWith(`-${owner}.json`)) continue;
+
       const key = n.split("-")[0];
+
       groups.set(key, [...(groups.get(key) ?? []), n]);
     }
+
     const files = [...groups.values()];
     const found: Finding[][] = files.map(() => []);
     /** Every file's records this sweep claimed: restored when the call is cancelled, also for files that finished before the cancel. */
     const claims: Array<{ names: readonly string[]; recs: readonly PendingRecord[] }> = [];
     let next = 0;
+
     /** One lane of the pool: takes the next file until none is left. */
     const lane = async (): Promise<void> => {
       while (next < files.length && !callCancelled()) {
         const i = next++;
+
         try {
           found[i] = await sweepFile(files[i], args, claims);
         } catch {
@@ -2766,14 +3164,20 @@ export async function sweepHandler(args: PostToolUseHookInput): Promise<HookResu
         }
       }
     };
+
     await Promise.all(Array.from({ length: Math.min(FILE_CHANGED_SLOTS, files.length) }, lane));
+
     // cancelled by the client: nothing is reported or blocked and every claim goes back (also of the files that finished), the next stop sweeps them
     if (callCancelled()) {
       restoreClaims(claims);
+
       return {};
     }
+
     const out = formatFindings(found.flat(), ev, "universal-lint");
+
     if (out.hookSpecificOutput) markBlocked(owner);
+
     return out;
   } catch {
     return {};
@@ -2798,26 +3202,38 @@ function pruneActivity(): void {
  */
 async function sweepFile(names: readonly string[], args: PostToolUseHookInput, claims: Array<{ names: readonly string[]; recs: readonly PendingRecord[] }>): Promise<Finding[]> {
   let recs: PendingRecord[] | null = null;
+
   try {
     recs = readRecords(names);
   } catch {
     // a record claimed or pruned meanwhile: the file cannot be named, its records are dropped below
   }
+
   const last = recs?.at(-1);
   const known = typeof last?.fp === "string" && typeof last.cwd === "string";
+
   if (known && elapsedMs() >= slotDeadlineMs(path.extname(last.fp).toLowerCase())) return []; // no time left: stays pending
+
   if (!journal.delete(names[names.length - 1])) throw new Error("claimed"); // the claim: a held lint took it first
+
   clearRecords(names);
+
   if (recs) claims.push({ names, recs }); // kept until the whole sweep commits: a cancel puts every claim back
+
   if (!recs || !known) return [];
+
   const s = scopedTarget(last.cwd, last.fp, scratchpadOf(args));
+
   if (!s) return [];
+
   let ranges: Array<[number, number]> | null = null;
+
   try {
     if (!hasForeignLineBreak(s.fp)) ranges = pendingRanges(recs, digestOrNull(s.fp));
   } catch {
     // malformed hunks: the whole file
   }
+
   return lintResolved(s.fp, last.cwd, ranges, "PostToolUse");
 }
 
@@ -2863,29 +3279,38 @@ function restoreClaims(claims: ReadonlyArray<{ names: readonly string[]; recs: r
  */
 export async function lintFilesHandler(cwd: string, files: readonly string[]): Promise<string[]> {
   let roots: { cwd: string };
+
   try {
     roots = { cwd: realish(cwd) };
   } catch {
     return []; // unresolvable cwd: nothing is in scope
   }
+
   const scoped = new Set<string>();
+
   for (const file of files) {
     const s = scopedTarget(cwd, file, undefined, roots);
+
     if (s) scoped.add(s.fp);
   }
 
   // Plan every file; group key = tool, local bin, spawn cwd and argv (minus the file target for file-scoped tools).
   const oxlintConfigs = new Map<string, string | null>();
   const groups = new Map<string, Array<{ fp: string; plan: ChainPlan }>>();
+
   for (const fp of scoped) {
     try {
       const { entry, oxlintConfig } = chainEntryFor(fp, cwd);
       const plan = entry ? planChainLint(entry, fp, cwd) : null;
+
       oxlintConfigs.set(fp, oxlintConfig);
+
       if (!plan) continue;
+
       const fileScoped = isFileScoped(plan.tool);
       const key = [plan.tool.name, plan.local ?? "", plan.spawnCwd, ...(fileScoped ? plan.argv.slice(0, -1) : plan.argv)].join("\0");
       const group = groups.get(key);
+
       if (group) group.push({ fp, plan });
       else groups.set(key, [{ fp, plan }]);
     } catch {
@@ -2895,31 +3320,45 @@ export async function lintFilesHandler(cwd: string, files: readonly string[]): P
 
   const ran = new Set<string>();
   const chainBlocks: string[] = [];
+
   type Outcome = (NonNullable<ReturnType<typeof chainOutcome>> & { tool: LintTool }) | null;
+
   const spawnPlan = async (plan: ChainPlan, argv: string[], fp: string): Promise<Outcome> => {
     const { tool, result } = await runPlan(plan, argv, fp, cwd);
+
     const out = chainOutcome(tool, result);
+
     return out && { ...out, tool };
   };
+
   const record = (members: Array<{ fp: string; plan: ChainPlan }>, out: Outcome): void => {
     if (!out || out.verdict === "skip") return;
+
     for (const m of members) ran.add(m.fp);
+
     if (out.verdict !== "issues") return;
+
     const { tool } = out;
     const { manifest } = members[0].plan;
     const targets = new Set(members.map(({ fp }) => chainTarget(tool, manifest, cwd, fp)));
+
     // One block now carries up to BATCH_MAX_FILES files: keep the old per-file budget so later files' findings are not cut.
     chainBlocks.push(`universal-lint: ${tool.name} found issues in ${[...targets].join(", ")}:\n${truncate(out.text, MAX_CONTEXT_CHARS * members.length)}`);
   };
+
   for (const group of groups.values()) {
     const { plan } = group[0];
     const fileScoped = isFileScoped(plan.tool);
     const step = fileScoped ? BATCH_MAX_FILES : group.length;
+
     for (let i = 0; i < group.length; i += step) {
       const chunk = group.slice(i, i + step);
+
       try {
         const argv = fileScoped ? [...plan.argv.slice(0, -1), ...chunk.map((m) => fileArg(plan.tool, m.fp, plan.spawnCwd))] : plan.argv;
+
         const out = await spawnPlan(plan, argv, chunk[0].fp);
+
         // Per-file fail-open: one unparsable or pathological file, a tool crash, kill or timeout must not drop the other files' findings.
         if ((!out || out.verdict === "skip") && fileScoped && chunk.length > 1) {
           for (const m of chunk) {
@@ -2940,24 +3379,31 @@ export async function lintFilesHandler(cwd: string, files: readonly string[]): P
 
   // tsc once per tsconfig, with the first listed file it governs.
   const tsFirst = new Map<string, string>();
+
   for (const [fp, oxlintConfig] of oxlintConfigs) {
     try {
       if (!tscNeeded(TYPE_CHECK_EXTS.has(path.extname(fp).toLowerCase()), oxlintConfig, ran.has(fp))) continue;
+
       const tsconfig = resolveTsconfig(path.dirname(fp), cwd);
+
       if (tsconfig && !tsFirst.has(tsconfig)) tsFirst.set(tsconfig, fp);
     } catch {
       // fail open: drop this file only
     }
   }
+
   const tscBlocks: string[] = [];
+
   for (const fp of tsFirst.values()) {
     try {
       const f = await runTypeCheck(fp, cwd);
+
       if (f) tscBlocks.push(`universal-lint: ${f.tool} found issues in ${f.target}:\n${truncate(f.text)}`);
     } catch {
       // fail open: drop this tsconfig's block only
     }
   }
+
   return [...chainBlocks, ...tscBlocks];
 }
 
@@ -2975,10 +3421,14 @@ const slotWaiters: Array<(release: () => void) => void> = [];
  */
 function slotRelease(): () => void {
   let done = false;
+
   return () => {
     if (done) return;
+
     done = true;
+
     const next = slotWaiters.shift();
+
     if (next) next(slotRelease()); // the slot passes on: slotsHeld is unchanged
     else slotsHeld--;
   };
@@ -2997,10 +3447,14 @@ function slotRelease(): () => void {
 export async function acquireSlot(untilMs: number): Promise<(() => void) | null> {
   if (slotsHeld < FILE_CHANGED_SLOTS) {
     slotsHeld++;
+
     return slotRelease();
   }
+
   const left = untilMs - elapsedMs();
+
   if (left <= 0) return null;
+
   return new Promise((resolve) => {
     /**
      * Hands the slot to this waiter: stops its give-up timer and resolves with the release function.
@@ -3009,13 +3463,18 @@ export async function acquireSlot(untilMs: number): Promise<(() => void) | null>
      */
     const waiter = (release: () => void): void => {
       clearTimeout(timer);
+
       resolve(release);
     };
+
     const timer = setTimeout(() => {
       const i = slotWaiters.indexOf(waiter);
+
       if (i >= 0) slotWaiters.splice(i, 1);
+
       resolve(null);
     }, Math.min(left, 2 ** 31 - 1));
+
     slotWaiters.push(waiter);
   });
 }
@@ -3040,11 +3499,16 @@ const gitWaiting: Array<() => void> = [];
 export async function admitGit(): Promise<() => void> {
   if (gitActive >= GIT_GATE_MAX) await new Promise<void>((resolve) => gitWaiting.push(resolve));
   else gitActive++;
+
   let done = false;
+
   return () => {
     if (done) return;
+
     done = true;
+
     const next = gitWaiting.shift();
+
     if (next) next(); // the spawn passes on: gitActive is unchanged
     else gitActive--;
   };
@@ -3059,21 +3523,27 @@ export async function admitGit(): Promise<() => void> {
  */
 function gitDirOf(dir: string): string | null {
   let found: string | null = null;
+
   try {
     walkToRoot(dir, (d) => {
       const dotGit = path.join(d, ".git");
+
       if (!existsSync(dotGit)) return false;
+
       if (statSync(dotGit).isDirectory()) found = dotGit;
       else {
         const m = /^gitdir:(.*)$/m.exec(readFileSync(dotGit, "utf8"));
         const named = m?.[1]?.trim();
+
         if (named) found = path.resolve(d, named);
       }
+
       return true;
     });
   } catch {
     return null;
   }
+
   return found;
 }
 
@@ -3108,28 +3578,40 @@ const projectLast = new Map<string, number>();
 export async function coalesceProjectCheck(key: string, file: string, reserveMs: number, run: () => Promise<SpawnSyncReturns<string>>, session = ""): Promise<SpawnSyncReturns<string> | null> {
   const stampKey = `${key}\0${session}`;
   let changed: number;
+
   try {
     // statSync: a symlinked file's target is what the check reads; ctime: copies can preserve an old mtime.
     changed = statSync(file).ctimeMs;
   } catch {
     return await run();
   }
+
   /** Whether a completed run of this session started after `file` last changed (a future-dated stamp never covers). */
   const covered = (): boolean => {
     const t = projectLast.get(stampKey);
+
     return t !== undefined && t > changed && t <= Date.now();
   };
+
   for (;;) {
     if (covered()) return null;
+
     if (!projectLocks.has(key)) break;
+
     if (elapsedMs() >= FILE_CHANGED_BUDGET_MS - reserveMs) return await run();
+
     await sleep(100);
   }
+
   projectLocks.add(key);
+
   try {
     const start = Date.now();
+
     const r = await run();
+
     if (!r.error && !r.signal) projectLast.set(stampKey, start);
+
     return r;
   } finally {
     projectLocks.delete(key);
@@ -3174,20 +3656,29 @@ export function slotDeadlineMs(ext: string): number {
 export async function fileChangedHandler(args: PostToolUseHookInput): Promise<HookResult> {
   try {
     if (args?.event === "unlink") return {};
+
     const cwd = args?.cwd;
     const file = args?.file_path;
+
     if (typeof cwd !== "string" || !cwd || typeof file !== "string" || !file) return {};
+
     const s = scopedTarget(cwd, file, scratchpadOf(args));
+
     if (!s) return {};
+
     const recorded = written.get(s.real);
+
     if (recorded !== undefined) {
       if (recorded === fileDigest(s.fp)) return {};
+
       written.delete(s.real); // stale: a later restore of the old bytes must lint
     }
+
     // The content changed outside Write/Edit (never for the digest-matched echo above): a whole-file edit for the
     // settle window, journaled before the first await (the generation marker of a concurrent lint); a git skip deletes it again.
     const owner = ownerOf(args);
     const rec = recordEdit(s.fp, s.real, null, undefined, undefined, owner, null, cwd);
+
     /**
      * Skips the lint for a git verdict and deletes this call's own record, so the Stop sweep does not lint the file either.
      *
@@ -3195,26 +3686,36 @@ export async function fileChangedHandler(args: PostToolUseHookInput): Promise<Ho
      */
     const skip = (): HookResult => {
       if (rec) journal.delete(rec.name);
+
       return {};
     };
+
     const gitDir = gitDirOf(path.dirname(s.real));
     const gitEnd = Date.now() + GIT_TIMEOUT_MS; // one deadline for the lock wait and git status
+
     // git writes the worktree under index.lock, then commits the index and moves HEAD: a status before that sees its writes as changes
     while (gitDir !== null && existsSync(path.join(gitDir, "index.lock"))) {
       if (callCtx.getStore()?.signal.aborted) return {};
+
       if (Date.now() >= gitEnd) break;
+
       await sleep(100);
     }
+
     const releaseGit = await admitGit();
+
     try {
       // the permit may have been granted late: a call that was cancelled or ran into its deadline meanwhile spawns nothing (its record stays pending)
       if (callCtx.getStore()?.signal.aborted) return {};
+
       const { stdout } = await execFileAsync("git", ["--no-optional-locks", "--literal-pathspecs", "status", "--porcelain", "--untracked-files=normal", "--ignored=matching", "--", s.real], {
         cwd: path.dirname(s.real), // git maps a lexical path through an in-repo symlinked dir to a path not in the index
         encoding: "utf8",
         timeout: Math.max(1, gitEnd - Date.now()),
       });
+
       if (stdout === "" || stdout.startsWith("!!")) return skip();
+
       // a stopped merge or rebase: unmerged and staged-only files are git's content; worktree changes (` M`, `MM`, `??`) still lint
       if (gitDir !== null && /^(?:DD|AU|UD|UA|DU|AA|UU|[MADRC] )$/.test(stdout.slice(0, 2)) && ["MERGE_HEAD", "rebase-merge", "rebase-apply"].some((n) => existsSync(path.join(gitDir, n)))) return skip();
     } catch {
@@ -3222,26 +3723,37 @@ export async function fileChangedHandler(args: PostToolUseHookInput): Promise<Ho
     } finally {
       releaseGit();
     }
+
     const release = await acquireSlot(slotDeadlineMs(path.extname(s.fp).toLowerCase()));
+
     if (release === null) {
       process.stderr.write(`universal-lint: FileChanged: no lint slot free in time, ${s.fp} not linted\n`);
+
       return {};
     }
+
     let kept: Finding[] = [];
     let d0: string | null = null;
     let d1: string | null = null;
+
     try {
       d0 = digestOrNull(s.fp);
+
       const t0 = journalTail(rec);
+
       kept = await lintResolved(s.fp, cwd, null, "FileChanged", typeof args.session_id === "string" ? args.session_id : "");
+
       // a client cancel killed the linter: its record stays for the Stop sweep
       if (callCancelled()) return {};
+
       // a record journaled during the lint (A->B->A) counts as a change
       if (journalTail(rec) === t0) d1 = digestOrNull(s.fp);
+
       if (kept.length === 0) settleClean(rec, owner, d0 !== null && d0 === d1);
     } finally {
       release();
     }
+
     // The hold comes after the slot release: a held finding must not keep one of the K slots busy.
     return formatFindings(await settleFindings(kept, s.fp, rec, d0, d1, owner), "FileChanged", "universal-lint (changed outside Write/Edit)");
   } catch {
@@ -3262,6 +3774,7 @@ export async function fileChangedHandler(args: PostToolUseHookInput): Promise<Ho
  */
 export function watchList(cwd: string, scratchpad?: string): string[] {
   let out: string;
+
   try {
     out = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], {
       cwd,
@@ -3273,23 +3786,32 @@ export function watchList(cwd: string, scratchpad?: string): string[] {
   } catch {
     return [];
   }
+
   let roots: { cwd: string; scratchpad?: string; dirs: Map<string, string> };
+
   try {
     roots = { cwd: realish(cwd), scratchpad: scratchpad ? realish(scratchpad) : undefined, dirs: new Map() };
   } catch {
     return [];
   }
+
   // Set: unmerged index entries are listed once per stage. Returns as soon as WATCH_LIMIT is exceeded: the rest is not scoped.
   const list = new Set<string>();
+
   for (const rel of out.split("\0")) {
     if (!rel) continue;
+
     const fp = scopedTarget(cwd, rel, scratchpad, roots)?.fp;
+
     if (fp) list.add(fp);
+
     if (list.size > WATCH_LIMIT) {
       process.stderr.write(`universal-lint: watch list: more than ${WATCH_LIMIT} files, FileChanged linting off for this cwd\n`);
+
       return [];
     }
   }
+
   return [...list];
 }
 
@@ -3303,10 +3825,15 @@ export function watchList(cwd: string, scratchpad?: string): string[] {
 export function watchPathsHandler(args: PostToolUseHookInput): { hookSpecificOutput?: { hookEventName: string; watchPaths: string[] } } {
   try {
     const ev = typeof args?.hook_event_name === "string" ? args.hook_event_name : "";
+
     if (ev !== "SessionStart" && ev !== "CwdChanged") return {};
+
     const cwd = typeof args.new_cwd === "string" && args.new_cwd ? args.new_cwd : args.cwd;
+
     if (typeof cwd !== "string" || !cwd) return {};
+
     const list = watchList(cwd, scratchpadOf(args));
+
     return list.length > 0 ? { hookSpecificOutput: { hookEventName: ev, watchPaths: list } } : {};
   } catch {
     return {};
@@ -3322,10 +3849,13 @@ export function watchPathsHandler(args: PostToolUseHookInput): { hookSpecificOut
  */
 export function stopAlreadyBlocked(args: PostToolUseHookInput): boolean {
   const owner = ownerOf(args);
+
   if (args.stop_hook_active !== true) {
     blocked.delete(owner);
+
     return false;
   }
+
   return blocked.has(owner);
 }
 
@@ -3346,6 +3876,8 @@ export function markBlocked(owner: string): void {
  */
 export async function editedHandler(args: PostToolUseHookInput): Promise<HookResult> {
   const scoped = postToolScope(args);
+
   recordWrittenFor(scoped, args);
+
   return lintFileHandler(args, scoped);
 }

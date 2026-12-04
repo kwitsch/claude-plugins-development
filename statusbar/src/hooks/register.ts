@@ -20,6 +20,7 @@ type RateLimit = {
   /** How much of it is used, 0-100. */
   percentUsed: number;
 };
+
 /** What `$.session.usage()` resolves. */
 type Usage = {
   /** The context fill. */
@@ -34,6 +35,7 @@ type Usage = {
   /** The account's rate-limit windows; absent when Claude Code has none. */
   rateLimits?: readonly RateLimit[];
 };
+
 /** The part of the engine interface `$` this module uses. */
 type Engine = {
   /** The session's directory and usage. */
@@ -56,12 +58,16 @@ type Engine = {
     invalidate(event: "ui.render"): void;
   };
 };
+
 /** A `ui.render` event of the StatusLine site; `props.text` is the status line command's output. */
 type RenderEvent = { props: { text?: string } & Record<string, unknown> };
+
 /** Continues the hook chain with an event. */
 type Next<E, R> = (e: E) => Promise<R>;
+
 /** A function hook taking event `E` and resolving `R`. */
 type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
+
 /** The `on` the engine passes to `register`, one overload per hooked event. */
 type On = {
   /** Arms the timer and draws the first line. */
@@ -88,9 +94,13 @@ let generation = 0;
 /** Forgets the session's state at `session.start` and `session.end`: stops the timer, drops the line and any running refresh. */
 function reset(): void {
   generation++;
+
   timer?.cancel();
+
   timer = undefined;
+
   shown = undefined;
+
   busy = false;
 }
 
@@ -102,17 +112,24 @@ function reset(): void {
  */
 async function refresh($: Engine): Promise<void> {
   if (busy) return;
+
   busy = true;
+
   const gen = generation;
+
   try {
     const [cwd, u] = await Promise.all([$.session.cwd(), $.session.usage()]);
+
     const git = await gitBranch(cwd, { exists: (path) => $.fs.exists(path), read: (path) => $.fs.read(path) });
+
     const c = u.context;
     const context = c.percent ?? (c.window ? ((c.tokens ?? 0) / c.window) * 100 : undefined);
     const used = (kind: string): number | undefined => u.rateLimits?.find((r) => r.kind === kind)?.percentUsed;
     const line = statusLine({ cwd, isGit: git.isGit, branch: git.branch, context, fiveHour: used("five_hour"), sevenDay: used("seven_day") });
+
     if (gen === generation && line !== shown) {
       shown = line;
+
       $.ui.invalidate("ui.render");
     }
   } catch {
@@ -133,7 +150,9 @@ async function refresh($: Engine): Promise<void> {
  */
 const redraw: Hook<unknown, unknown> = async ($, e, next) => {
   const r = await next(e);
+
   await refresh($);
+
   return r;
 };
 
@@ -145,22 +164,32 @@ const redraw: Hook<unknown, unknown> = async ($, e, next) => {
 export const register = (on: On): void => {
   on("session.start", async function sessionStart($, e, next) {
     const r = await next(e);
+
     reset();
+
     try {
       timer = $.clock.every(10_000, () => void refresh($));
     } catch {
       // the hook never throws after next; the next trigger redraws
     }
+
     await refresh($);
+
     return r;
   });
+
   on("session.end", async function sessionEnd(_$, e, next) {
     const r = await next(e);
+
     reset();
+
     return r;
   });
+
   on("turn.complete", redraw);
+
   on("session.measure", redraw);
+
   on("ui.render", { component: "StatusLine" }, function render($, e, next) {
     return shown === undefined ? next(e) : next({ ...e, props: { ...e.props, text: shown } });
   });

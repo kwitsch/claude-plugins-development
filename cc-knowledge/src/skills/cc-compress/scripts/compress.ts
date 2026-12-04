@@ -44,7 +44,9 @@ const OUTER_FENCE_REGEX = /^\s*(`{3,}|~{3,})[^\n]*\n(.*)\n\1\s*$/s;
  */
 function splitFrontmatter(text: string): { frontmatter: string; body: string } {
   const m = text.match(FRONTMATTER_REGEX);
+
   if (m) return { frontmatter: m[1], body: m[2] };
+
   return { frontmatter: "", body: text };
 }
 
@@ -56,6 +58,7 @@ function splitFrontmatter(text: string): { frontmatter: string; body: string } {
  */
 function stripLlmWrapper(text: string): string {
   const m = text.match(OUTER_FENCE_REGEX);
+
   return m ? m[2] : text;
 }
 
@@ -84,10 +87,15 @@ const SENSITIVE_NAME_TOKENS = ["secret", "credential", "password", "passwd", "ap
  */
 function isSensitivePath(filepath: string): boolean {
   const name = basename(filepath);
+
   if (SENSITIVE_BASENAME_REGEX.test(name)) return true;
+
   const parts = filepath.split(sep).map((p) => p.toLowerCase());
+
   if (parts.some((p) => SENSITIVE_PATH_COMPONENTS.has(p))) return true;
+
   const lowered = name.toLowerCase().replace(/[_\-\s.]/g, "");
+
   return SENSITIVE_NAME_TOKENS.some((tok) => lowered.includes(tok));
 }
 
@@ -101,6 +109,7 @@ function isSensitivePath(filepath: string): boolean {
  */
 function shouldCompress(filepath: string): boolean {
   if (basename(filepath).toLowerCase().endsWith(".original.md")) return false;
+
   return extname(filepath).toLowerCase() === ".md";
 }
 
@@ -118,17 +127,21 @@ function shouldCompress(filepath: string): boolean {
  */
 function isGitRecoverable(filepath: string): boolean {
   const dir = dirname(filepath);
+
   try {
     execFileSync("git", ["-C", dir, "ls-files", "--error-unmatch", "--", filepath], { stdio: "ignore" });
   } catch {
     return false; // untracked, or not inside a git repo at all
   }
+
   let status: string;
+
   try {
     status = execFileSync("git", ["-C", dir, "status", "--porcelain", "--", filepath], { encoding: "utf8" });
   } catch {
     return false;
   }
+
   return status.trim() === "";
 }
 
@@ -151,6 +164,7 @@ function backupPathFor(filepath: string, backupRoot: string): string {
   const parentName = basename(dir);
   const hash = createHash("sha256").update(dir).digest("hex").slice(0, 8);
   const stem = basename(filepath, extname(filepath));
+
   return resolve(backupRoot, `${parentName}-${hash}`, `${stem}.original.md`);
 }
 
@@ -170,6 +184,7 @@ function callClaude(prompt: string): string {
     maxBuffer: 10 * 1024 * 1024,
     timeout: CLAUDE_TIMEOUT_MS,
   });
+
   return stripLlmWrapper(result.trim());
 }
 
@@ -207,6 +222,7 @@ ${original}
  */
 function buildFixPrompt(original: string, compressed: string, errors: string[]): string {
   const errorsStr = errors.map((e) => `- ${e}`).join("\n");
+
   return `You are fixing a caveman-compressed markdown file. Specific validation errors were found.
 
 CRITICAL RULES:
@@ -291,30 +307,45 @@ function extractCodeBlocks(text: string): string[] {
   const blocks: string[] = [];
   const lines = text.split("\n");
   let i = 0;
+
   while (i < lines.length) {
-    const open = (lines[i]).match(FENCE_OPEN_REGEX);
+    const open = lines[i].match(FENCE_OPEN_REGEX);
+
     if (!open) {
       i++;
+
       continue;
     }
+
     const fenceChar = open[2][0];
     const fenceLen = open[2].length;
     const blockLines = [lines[i]];
+
     i++;
+
     let closed = false;
+
     while (i < lines.length) {
-      const close = (lines[i]).match(FENCE_OPEN_REGEX);
+      const close = lines[i].match(FENCE_OPEN_REGEX);
+
       if (close && close[2][0] === fenceChar && close[2].length >= fenceLen && close[3].trim() === "") {
         blockLines.push(lines[i]);
+
         closed = true;
+
         i++;
+
         break;
       }
+
       blockLines.push(lines[i]);
+
       i++;
     }
+
     if (closed) blocks.push(blockLines.join("\n"));
   }
+
   return blocks;
 }
 
@@ -359,7 +390,9 @@ function countBullets(text: string): number {
  */
 function extractInlineCodes(text: string, codeBlocks: string[]): string[] {
   let stripped = text;
+
   for (const block of codeBlocks) stripped = stripped.split(block).join("");
+
   return [...stripped.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 }
 
@@ -399,31 +432,39 @@ function validate(origText: string, compText: string): Validation {
 
   const h1 = extractHeadings(origText);
   const h2 = extractHeadings(compText);
+
   if (h1.length !== h2.length) errors.push(`Heading count mismatch: ${h1.length} vs ${h2.length}`);
+
   if (!headingsEqual(h1, h2)) warnings.push("Heading text/order changed");
 
   const c1 = extractCodeBlocks(origText);
   const c2 = extractCodeBlocks(compText);
+
   if (!arraysEqual(c1, c2)) errors.push("Code blocks not preserved exactly");
 
   const u1 = extractUrls(origText);
   const u2 = extractUrls(compText);
+
   if (u1.size !== u2.size || [...u1].some((u) => !u2.has(u))) {
     const lost = [...u1].filter((u) => !u2.has(u));
     const added = [...u2].filter((u) => !u1.has(u));
+
     errors.push(`URL mismatch: lost=${JSON.stringify(lost)}, added=${JSON.stringify(added)}`);
   }
 
   const p1 = extractPaths(origText);
   const p2 = extractPaths(compText);
+
   if (p1.size !== p2.size || [...p1].some((p) => !p2.has(p))) {
     const lost = [...p1].filter((p) => !p2.has(p));
     const added = [...p2].filter((p) => !p1.has(p));
+
     warnings.push(`Path mismatch: lost=${JSON.stringify(lost)}, added=${JSON.stringify(added)}`);
   }
 
   const b1 = countBullets(origText);
   const b2 = countBullets(compText);
+
   if (b1 > 0 && Math.abs(b1 - b2) / b1 > 0.15) {
     warnings.push(`Bullet count changed too much: ${b1} -> ${b2}`);
   }
@@ -431,19 +472,29 @@ function validate(origText: string, compText: string): Validation {
   const ic1 = extractInlineCodes(origText, c1);
   const ic2 = extractInlineCodes(compText, c2);
   const count1 = new Map<string, number>();
+
   for (const c of ic1) count1.set(c, (count1.get(c) ?? 0) + 1);
+
   const count2 = new Map<string, number>();
+
   for (const c of ic2) count2.set(c, (count2.get(c) ?? 0) + 1);
+
   const sameCounts = count1.size === count2.size && [...count1.entries()].every(([code, n]) => count2.get(code) === n);
+
   if (!sameCounts) {
     const lost: string[] = [];
+
     for (const [code, count] of count1.entries()) {
       const other = count2.get(code);
+
       if (other === undefined) lost.push(code);
       else if (other < count) lost.push(`${code} (lost ${count - other} of ${count} occurrences)`);
     }
+
     const added = [...count2.keys()].filter((c) => !count1.has(c));
+
     if (lost.length) errors.push(`Inline code lost: ${JSON.stringify(lost)}`);
+
     if (added.length) warnings.push(`Inline code added: ${JSON.stringify(added)}`);
   }
 
@@ -467,20 +518,27 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
   filepath = resolve(filepath);
 
   let stat: Stats;
+
   try {
     stat = statSync(filepath);
   } catch {
     console.log(`File not found: ${filepath}`);
+
     return 1;
   }
+
   if (!stat.isFile()) {
     console.log(`File not found: ${filepath}`);
+
     return 1;
   }
+
   if (stat.size > MAX_FILE_SIZE) {
     console.log(`File too large to compress safely (max 500KB): ${filepath}`);
+
     return 1;
   }
+
   if (isSensitivePath(filepath)) {
     console.log(
       `Refusing to compress ${filepath}: filename looks sensitive `
@@ -488,65 +546,91 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
         + "Compression sends file contents to the Anthropic API. "
         + "Rename the file if this is a false positive.",
     );
+
     return 1;
   }
+
   if (!shouldCompress(filepath)) {
     console.log("Skipping: not a markdown file");
+
     return 0;
   }
+
   if (!confirmed && !isGitRecoverable(filepath)) {
     console.log(`Not git-recoverable: ${filepath} is untracked or has uncommitted changes.`);
+
     console.log("The session-temp backup would be the only rollback path if compression proceeds.");
+
     console.log("Re-run with --confirmed to proceed anyway.");
+
     return 3;
   }
 
   console.log(`Processing: ${filepath}`);
+
   const originalText = readFileSync(filepath, "utf8");
+
   if (!originalText.trim()) {
     console.log("Refusing to compress: file is empty or whitespace-only.");
+
     return 1;
   }
 
   const backupPath = backupPathFor(filepath, backupRoot);
+
   if (existsSync(backupPath)) {
     console.log(`Backup file already exists: ${backupPath}`);
+
     console.log("The original backup may contain important content.");
+
     console.log("Aborting to prevent data loss. Remove or rename the backup file to proceed.");
+
     return 1;
   }
 
   const { frontmatter, body } = splitFrontmatter(originalText);
+
   if (frontmatter) {
     console.log(`Detected YAML frontmatter (${frontmatter.length} chars) — preserving verbatim`);
   }
+
   if (!body.trim()) {
     console.log("Refusing to compress: body is empty after frontmatter removal.");
+
     return 1;
   }
 
   console.log("Compressing with claude --print...");
+
   let compressedBody: string;
+
   try {
     compressedBody = callClaude(buildCompressPrompt(body));
   } catch (err) {
     const e = err as ProcessError;
+
     if (e.code === "ENOENT") {
       console.log("claude CLI not found on PATH. Original file is untouched.");
     } else {
       console.log(`claude --print failed: ${e.stderr || e.message}`);
     }
+
     return 1;
   }
 
   if (!compressedBody || !compressedBody.trim()) {
     console.log("Compression aborted: claude returned an empty response.");
+
     console.log("Original file is untouched (no backup created).");
+
     return 1;
   }
+
   if (compressedBody.trim() === body.trim()) {
     console.log("Compression aborted: output is identical to input.");
+
     console.log("Original file is untouched (no backup created).");
+
     return 1;
   }
 
@@ -556,47 +640,65 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
   let compressed = frontmatter + compressedBody;
   let attempt = 1;
   let result = validate(originalText, compressed);
+
   console.log(`Validation attempt ${attempt}`);
 
   while (!result.isValid && attempt < MAX_RETRIES) {
     console.log("Validation failed:");
+
     for (const e of result.errors) console.log(`   - ${e}`);
+
     console.log("Fixing with claude --print...");
+
     let fixed: string;
+
     try {
       fixed = callClaude(buildFixPrompt(originalText, compressed, result.errors));
     } catch (err) {
       const e = err as ProcessError;
+
       console.log(`claude --print failed during fix: ${e.stderr || e.message}`);
+
       console.log("Original file is untouched (no backup created).");
+
       return 2;
     }
+
     // Re-pin the ORIGINAL frontmatter: the fix prompt sends the full file
     // (frontmatter included) and asks the model to leave everything else
     // as-is, but a second LLM pass over YAML frontmatter is not a guarantee
     // — re-split the fix response and keep only its body.
     compressed = frontmatter + splitFrontmatter(fixed).body;
+
     attempt++;
+
     console.log(`Validation attempt ${attempt}`);
+
     result = validate(originalText, compressed);
   }
 
   if (!result.isValid) {
     console.log("Validation failed:");
+
     for (const e of result.errors) console.log(`   - ${e}`);
+
     console.log("Failed after retries — original untouched (no backup created)");
+
     return 2;
   }
 
   console.log("Validation passed");
+
   if (result.warnings.length) {
     console.log("Warnings (non-blocking):");
+
     for (const w of result.warnings) console.log(`   - ${w}`);
   }
 
   const finalContent = originalText.endsWith("\n") && !compressed.endsWith("\n") ? compressed + "\n" : compressed;
 
   mkdirSync(dirname(backupPath), { recursive: true });
+
   // Exclusive create (O_EXCL via 'wx'), not a plain write: closes the gap
   // between the early existsSync check (before the claude round trip) and
   // this write — two concurrent runs on the same file would otherwise both
@@ -606,28 +708,42 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
     writeFileSync(backupPath, originalText, { flag: "wx" });
   } catch (err) {
     const e = err as ProcessError;
+
     if (e.code === "EEXIST") {
       console.log(`Backup file already exists: ${backupPath}`);
+
       console.log("Another compression of this file may be running concurrently.");
+
       console.log("Aborting to prevent data loss.");
+
       return 1;
     }
+
     throw err;
   }
+
   const backupReadback = readFileSync(backupPath, "utf8");
+
   if (backupReadback !== originalText) {
     console.log(`Backup write verification failed: ${backupPath}`);
+
     console.log("In-memory original differs from on-disk backup. Aborting before touching the input file.");
+
     try {
       unlinkSync(backupPath);
     } catch {
       /* best-effort cleanup */
     }
+
     return 1;
   }
+
   writeFileSync(filepath, finalContent);
+
   console.log(`Compressed: ${filepath}`);
+
   console.log(`Original:   ${backupPath}`);
+
   return 0;
 }
 
@@ -638,14 +754,18 @@ function main(): void {
   const args = process.argv.slice(2);
   const confirmed = args.includes("--confirmed");
   const [filepath, backupRoot] = args.filter((a) => a !== "--confirmed");
+
   if (!filepath || !backupRoot) {
     console.log("Usage: compress.mjs <filepath> <backup-root-dir> [--confirmed]");
+
     process.exit(1);
   }
+
   try {
     process.exit(compressFile(filepath, backupRoot, confirmed));
   } catch (err) {
     console.log(`Error: ${(err as Error).message}`);
+
     process.exit(1);
   }
 }

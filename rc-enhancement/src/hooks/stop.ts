@@ -34,22 +34,30 @@ const endsInQuestion = (answer: string): boolean => {
     .filter((l) => !l.trimStart().startsWith(">"))
     .join("\n")
     .trim();
+
   const last = text.split(/\n\s*\n/).pop() ?? "";
+
   return /\?(\s|$)/.test(last);
 };
 
 let raw = "";
+
 process.stdin.setEncoding("utf8");
+
 process.stdin.on("data", (chunk: string) => {
   raw += chunk;
 });
+
 process.stdin.on("end", () => {
   let input: StopInput = {};
+
   try {
     input = JSON.parse(raw) as StopInput;
   } catch {
     // An unreadable payload never blocks: the hook fails open.
   }
+
   if (input.stop_hook_active === true || input.agent_id !== undefined || typeof input.last_assistant_message !== "string") return;
+
   if (endsInQuestion(input.last_assistant_message)) process.stdout.write(JSON.stringify({ decision: "block", reason: REASON }));
 });

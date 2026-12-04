@@ -69,6 +69,7 @@ export function searchTerms(prompt: string): string {
   // Dotted first: JS alternation is leftmost-first, the setup script's grep -oE leftmost-longest.
   const idents = (text.match(/[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+|[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+|[A-Za-z][A-Za-z0-9]*[a-z0-9][A-Z][A-Za-z0-9]*/g) ?? []).map((w) => w.toLowerCase());
   const words = text.toLowerCase().replace(/[^a-z0-9_]+/g, " ").split(" ").filter((w) => /^[a-z_][a-z0-9_]{2,}$/.test(w) && !STOPWORDS.has(w));
+
   return [...new Set([...idents, ...words])].slice(0, 5).join(" ");
 }
 
@@ -95,11 +96,15 @@ export function shouldNudge(call: SearchCall): boolean {
   const command = str(call.command);
   const check = `${command} ${str(call.description)}`;
   let search = false;
+
   if (call.tool === "Grep" || call.tool === "Glob") search = true;
   else if (call.tool === "Bash") search = !GRAPHMIND_CMD.test(command) && SEARCH_CMD.test(command);
   else if (call.tool === "Agent") search = call.subagent_type === "Explore" || /search|find|explore|locate|where is|which file/i.test(str(call.prompt));
+
   if (!search) return false;
+
   if (/all (usages|occurrences|references|instances)|find all|list all|exhaustive/i.test(check)) return false;
+
   return !/\s-[a-zA-Z]*c|\|\s*wc\s|\|\s*sort\s|\|\s*uniq\s/.test(check);
 }
 
@@ -152,27 +157,37 @@ export type Fitted = {
 export function fit(head: string, blocks: Block[], max: number = MAX_CHARS): Fitted {
   let text = head;
   const whole = new Set<string>();
+
   for (const b of blocks) {
     const body = b.lines.join("\n").trimEnd();
+
     if (!body) continue;
+
     const block = b.title ? `${b.title}\n${body}\n\n` : `${body}\n\n`;
     const room = max - text.length;
+
     if (block.length <= room) {
       text += block;
+
       for (const l of b.lines) whole.add(l);
     } else if (room > 300) {
       // drop a high surrogate the cut split from its pair (emoji): a lone one breaks the JSON the API gets
       const kept = block.slice(0, room - 60).replace(/[\uD800-\uDBFF]$/, "");
       // a line made it in whole when it ends inside the cut, even if its newline was cut off
       let end = b.title ? b.title.length + 1 : 0;
+
       for (const l of b.lines) {
         end += l.length;
+
         if (end <= kept.length) whole.add(l);
+
         end += 1;
       }
+
       text += `${kept}\n[graphmind: cut to fit the hook output limit]\n`;
     }
   }
+
   return { text, whole };
 }
 
@@ -199,12 +214,15 @@ export type GmTools = {
 export function resolveTools(tools: readonly { name: string }[]): GmTools | undefined {
   const find = (suffix: string): string | undefined => {
     const hits = tools.map((t) => t.name).filter((n) => /^mcp__.*graphmind.*__gm_/.test(n) && n.endsWith(`__gm_${suffix}`));
+
     return hits.find((n) => n.includes("plugin_graphmind-helper")) ?? hits[0];
   };
+
   const status = find("status");
   const map = find("map");
   const memoryList = find("memory_list");
   const search = find("search");
+
   return status && map && memoryList && search ? { status, map, memoryList, search } : undefined;
 }
 

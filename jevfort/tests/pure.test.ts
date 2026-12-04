@@ -15,6 +15,7 @@ test("the request tool name of the mod tests equals JEV_REQUEST of src/hooks/jev
 
 test("the band words: 1 minute left reads <1m, 2 read 1m, 59 read 58m, none is cold", async () => {
   const { cacheLabel } = await import("../src/hooks/cache.ts");
+
   expect(cacheLabel(1)).toBe("cache <1m");
   expect(cacheLabel(2)).toBe("cache 1m");
   expect(cacheLabel(59)).toBe("cache 58m");
@@ -23,15 +24,19 @@ test("the band words: 1 minute left reads <1m, 2 read 1m, 59 read 58m, none is c
 
 test("mentionedPaths scans a 400 KB text full of quotes and paths in bounded time", async () => {
   const { mentionedPaths } = await import("../src/hooks/candidates.ts");
+
   const t0 = Date.now();
+
   expect(mentionedPaths(["\"abc\" a/b.ts ".repeat(30000)])).toEqual(["a/b.ts"]);
   expect(Date.now() - t0).toBeLessThan(500);
 });
 
 test("pickCandidate takes at exactly the threshold, not below it, and not without a probability", async () => {
   const { pickCandidate } = await import("../src/hooks/policy.ts");
+
   const cands = [{ key: "read a", label: "a" }] as never;
   const ans = (probabilities: Record<string, number>) => ({ type: "choice", choice: "read a", probabilities, confidence: 0.9 }) as never;
+
   expect(pickCandidate(ans({ "read a": 0.85 }), cands, 0.85)).toBeDefined();
   expect(pickCandidate(ans({ "read a": 0.84 }), cands, 0.85)).toBeUndefined();
   expect(pickCandidate(ans({}), cands, 0.85)).toBeUndefined();
@@ -40,8 +45,10 @@ test("pickCandidate takes at exactly the threshold, not below it, and not withou
 
 test("compactInstructions keeps at 2.2 and drops below 0.8, with an unanswered item neither", async () => {
   const { compactInstructions } = await import("../src/hooks/compact.ts");
+
   const items = ["a", "b", "c", "d", "e", "f"].map((label) => ({ id: label, label, result: "" })) as never;
   const text = compactInstructions(items, [2.2, 2.19, 0.8, 0.79, undefined, 0]) as string;
+
   expect(text).toContain("from: a.");
   expect(text).toContain("dropped: d; f.");
   expect(compactInstructions(items, [2.19, 0.8, undefined, 1, 1.5, 2])).toBeUndefined();
@@ -49,5 +56,6 @@ test("compactInstructions keeps at 2.2 and drops below 0.8, with an unanswered i
 
 test("SWITCH_AT is 0.85", async () => {
   const { SWITCH_AT } = await import("../src/hooks/agents.ts");
+
   expect(SWITCH_AT).toBe(0.85);
 });

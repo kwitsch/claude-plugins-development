@@ -27,6 +27,7 @@ describe("parseInput", () => {
 
   it("cuts by code point, never inside a surrogate pair", () => {
     const cut = parseInput({ task: "x", subsystems: ["😀".repeat(MAX_SUBSYSTEM_CHARS + 5)] });
+
     expect(cut).toBe(`x\n${"😀".repeat(MAX_SUBSYSTEM_CHARS)}`);
   });
 
@@ -81,7 +82,9 @@ describe("textOf", () => {
 describe("the calibrated question", () => {
   it("puts the task first and every description in the model prompt", () => {
     const prompt = modelPrompt("the task");
+
     expect(prompt.startsWith("Task:\nthe task\n")).toBe(true);
+
     for (const s of SIZES) expect(prompt).toContain(`${s}: ${OPTIONS[s]}`);
   });
 });

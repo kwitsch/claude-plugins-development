@@ -20,45 +20,58 @@ const envBackup: Record<string, string | undefined> = {};
  */
 function setEnv(k: string, v: string): void {
   if (!(k in envBackup)) envBackup[k] = process.env[k];
+
   process.env[k] = v;
 }
 
 afterEach(() => {
   vi.restoreAllMocks();
+
   vi.resetModules();
+
   for (const [k, v] of Object.entries(envBackup)) {
     if (v === undefined) Reflect.deleteProperty(process.env, k);
     else process.env[k] = v;
+
     Reflect.deleteProperty(envBackup, k);
   }
+
   setDeadline(Infinity);
+
   for (const d of made.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
 describe("run()", () => {
   test("a deadline in the past throws DeadlineError and spawns nothing", () => {
     const dir = mkdtempSync(join(tmpdir(), "tf-mergeable-"));
+
     made.push(dir);
+
     const marker = join(dir, "touched");
+
     setDeadline(0, () => 1);
+
     expect(() => run(process.execPath, ["-e", `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "x")`])).toThrow(DeadlineError);
     expect(existsSync(marker)).toBe(false);
   });
 
   test("without a deadline the command runs and succeeds", () => {
     const r = run(process.execPath, ["-e", ""]);
+
     expect(r.ok).toBe(true);
     expect(r.code).toBeUndefined();
   });
 
   test("a missing program reports ENOENT and is not ok", () => {
     const r = run("taskflow-no-such-program-4711", []);
+
     expect(r.ok).toBe(false);
     expect(r.code).toBe("ENOENT");
   });
 
   test("stdout and stderr are captured: stdout without trailing newlines, stderr trimmed", () => {
     const r = run(process.execPath, ["-e", "process.stdout.write('out\\n\\n'); process.stderr.write(' err \\n'); process.exitCode = 3"]);
+
     expect(r.ok).toBe(false);
     expect(r.out).toBe("out");
     expect(r.err).toBe("err");
@@ -68,13 +81,16 @@ describe("run()", () => {
 
   test("left < the spawn cap: the timeout is capped to the time left and its ETIMEDOUT is a DeadlineError", () => {
     setDeadline(100, () => 0, 200);
+
     expect(() => run(process.execPath, hang)).toThrow(DeadlineError);
   });
 
   test("left >= the spawn cap (also exactly equal): the cap applies and its ETIMEDOUT is an ordinary failure", () => {
     for (const at of [10_000, 200]) {
       setDeadline(at, () => 0, 200);
+
       const r = run(process.execPath, hang);
+
       expect(r.ok).toBe(false);
       expect(r.code).toBe("ETIMEDOUT");
     }
@@ -113,48 +129,67 @@ describe("a deadline during the conflict merge", () => {
    */
   function conflictRun(trigger: string, hangOn: string, mergeHead: boolean): { err: unknown; calls: string[][] } {
     const dir = mkdtempSync(join(tmpdir(), "tf-mergeable-"));
+
     made.push(dir);
+
     for (const n of ["gh", "git"]) {
       writeFileSync(join(dir, n), STUB);
+
       chmodSync(join(dir, n), 0o755);
     }
+
     const log = join(dir, "log");
+
     writeFileSync(log, "");
+
     setEnv("PATH", dir);
+
     setEnv("STUB_LOG", log);
+
     setEnv("STUB_HANG", hangOn);
+
     setEnv("STUB_MERGE_HEAD", mergeHead ? "1" : "0");
+
     setEnv("SHIP_MERGE_POLL_RETRIES", "1");
+
     setEnv("SHIP_MERGE_POLL_INTERVAL", "0");
+
     const calls = (): string[][] =>
       readFileSync(log, "utf8")
         .split("\n")
         .filter(Boolean)
         .map((l) => JSON.parse(l) as string[]);
+
     setDeadline(1_000_000, () => (calls().some((c) => c[0] === trigger) ? 1_000_000 - 100 : 0));
+
     let err: unknown;
+
     try {
       ensureMergeable("github", "feature", "main", "7");
     } catch (e) {
       err = e;
     }
+
     return { err, calls: calls() };
   }
 
   test("git merge killed by the deadline: the merge in progress is aborted, then the DeadlineError is rethrown", () => {
     const { err, calls } = conflictRun("fetch", "merge", true);
+
     expect(err).toBeInstanceOf(DeadlineError);
     expect(calls).toContainEqual(["merge", "--abort"]);
   });
 
   test("no MERGE_HEAD: nothing to abort", () => {
     const { err, calls } = conflictRun("fetch", "merge", false);
+
     expect(err).toBeInstanceOf(DeadlineError);
     expect(calls).not.toContainEqual(["merge", "--abort"]);
   });
 
   test("git push killed after a finished merge: the unpushed merge commit is named and nothing is aborted", () => {
     const { err, calls } = conflictRun("merge", "push", false);
+
     expect(err).toBeInstanceOf(DeadlineError);
     expect((err as DeadlineError).note).toContain("abc1234");
     expect(calls).not.toContainEqual(["merge", "--abort"]);
@@ -164,29 +199,44 @@ describe("a deadline during the conflict merge", () => {
 describe("ship-pr.ts with an already-passed deadline", () => {
   test("prints exactly one blocked JSON line", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tf-mergeable-"));
+
     made.push(dir);
+
     const title = join(dir, "title");
     const body = join(dir, "body");
+
     writeFileSync(title, "T\n");
+
     writeFileSync(body, "B\n");
+
     // the first Date.now() sets the deadline; every later read is 1e12 ms past it
     const spy = vi.spyOn(Date, "now");
+
     spy.mockReturnValueOnce(0).mockReturnValue(1e12);
+
     const argv = process.argv;
+
     process.argv = ["node", "ship-pr", "feature", "main", "--title-file", title, "--body-file", body];
+
     const written: string[] = [];
+
     vi.spyOn(process.stdout, "write").mockImplementation((c: string | Uint8Array) => {
       written.push(String(c));
+
       return true;
     });
+
     try {
       await import("../src/bin/ship-pr.ts");
     } finally {
       process.argv = argv;
       process.exitCode = undefined;
     }
+
     expect(written).toHaveLength(1);
+
     const res = JSON.parse(written[0]) as { status: string; detail: string };
+
     expect(res.status).toBe("blocked");
     expect(res.detail).toContain("deadline");
   });

@@ -45,6 +45,7 @@ describe("lensLines", () => {
 
   it("keeps a name of MAX_LENS_NAME_CHARS code points and cuts one longer", () => {
     const kept = "n".repeat(MAX_LENS_NAME_CHARS);
+
     expect(lensLines(`## Lens: ${kept}\n_End of lens: ${kept}_\n`)).toEqual({ lensHeaders: [kept], lensFooters: [kept] });
     expect(lensLines(`## Lens: ${kept}z\n_End of lens: ${kept}z_\n`)).toEqual({ lensHeaders: [kept], lensFooters: [kept] });
   });
@@ -52,13 +53,17 @@ describe("lensLines", () => {
   it("cuts by code point, never inside a surrogate pair", () => {
     const name = `${"a".repeat(MAX_LENS_NAME_CHARS - 1)}😀b`;
     const want = `${"a".repeat(MAX_LENS_NAME_CHARS - 1)}😀`;
+
     expect(lensLines(`## Lens: ${name}\n`).lensHeaders).toEqual([want]);
   });
 
   it("keeps MAX_LENSES entries per list and drops the rest", () => {
     const text = (n: number) => Array.from({ length: n }, (_, i) => `## Lens: l${i}\n_End of lens: l${i}_`).join("\n");
+
     expect(lensLines(text(MAX_LENSES)).lensHeaders).toHaveLength(MAX_LENSES);
+
     const cut = lensLines(text(MAX_LENSES + 1));
+
     expect(cut.lensHeaders).toHaveLength(MAX_LENSES);
     expect(cut.lensFooters).toHaveLength(MAX_LENSES);
     expect(cut.lensHeaders.at(-1)).toBe(`l${MAX_LENSES - 1}`);

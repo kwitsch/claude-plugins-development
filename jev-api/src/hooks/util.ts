@@ -99,6 +99,7 @@ export function isType(v: unknown): v is QuestionType {
  */
 export function message(err: unknown): string {
   if (err instanceof Error) return err.message;
+
   try {
     return String(err);
   } catch {
@@ -145,6 +146,7 @@ export function questionId(i: number): string {
  */
 export async function untilAbort(p: Promise<unknown>, signal: AbortSignal): Promise<void> {
   let onAbort: (() => void) | undefined;
+
   try {
     await Promise.race([
       p,
@@ -152,6 +154,7 @@ export async function untilAbort(p: Promise<unknown>, signal: AbortSignal): Prom
         if (signal.aborted) resolve();
         else {
           onAbort = resolve;
+
           signal.addEventListener("abort", onAbort, { once: true });
         }
       }),

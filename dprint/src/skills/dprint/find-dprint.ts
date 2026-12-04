@@ -35,6 +35,7 @@ const probes = new Map<string, { ok: Promise<boolean>; failedAt?: number }>();
 function isExecutableFile(p: string): boolean {
   try {
     accessSync(p, constants.X_OK);
+
     return statSync(p).isFile();
   } catch {
     return false;
@@ -50,9 +51,12 @@ function isExecutableFile(p: string): boolean {
 function onPath(name: string): string | null {
   for (const dir of (process.env.PATH ?? "").split(":")) {
     if (!dir) continue;
+
     const p = resolve(dir, name);
+
     if (isExecutableFile(p)) return p;
   }
+
   return null;
 }
 
@@ -64,21 +68,27 @@ function onPath(name: string): string | null {
  */
 async function runProbe(npx: string): Promise<boolean> {
   let why: string;
+
   try {
     const { stdout } = await promisify(execFile)(npx, [...NPX_DPRINT, "--version"], {
       encoding: "utf8",
       timeout: NPX_PROBE_TIMEOUT_MS,
     });
+
     const out = stdout.trim();
+
     if (/^dprint \d/.test(out)) return true;
+
     why = `unexpected output ${JSON.stringify(out)}`;
   } catch (e) {
     // the message spans lines (command, then npm's stderr); the diagnostic stays one line
     why = (e instanceof Error ? e.message : String(e)).replace(/\s+/g, " ").trim();
   }
+
   process.stderr.write(
     `find-dprint: no dprint on PATH or in $DPRINT_INSTALL/bin (default ~/.dprint/bin), and '${npx} --yes dprint --version' failed (${why}); treating dprint as not installed\n`,
   );
+
   return false;
 }
 
@@ -95,12 +105,17 @@ function probeNpx(npx: string): Promise<boolean> {
   const hit = probes.get(npx);
   // a failure stamped in the future (the wall clock stepped back) counts as expired
   const age = hit?.failedAt === undefined ? 0 : Date.now() - hit.failedAt;
+
   if (hit && (hit.failedAt === undefined || (age >= 0 && age < NPX_RETRY_MS))) return hit.ok;
+
   const entry: { ok: Promise<boolean>; failedAt?: number } = { ok: runProbe(npx) };
+
   void entry.ok.then((ok) => {
     if (!ok) entry.failedAt = Date.now();
   });
+
   probes.set(npx, entry);
+
   return entry.ok;
 }
 
@@ -113,6 +128,7 @@ function probeNpx(npx: string): Promise<boolean> {
  */
 export function dprintArgv(cmd: string[], args: string[]): [string, string[]] {
   const [file, ...pre] = cmd;
+
   return [file, [...pre, ...args]];
 }
 
@@ -130,10 +146,15 @@ export function dprintArgv(cmd: string[], args: string[]): [string, string[]] {
  */
 export async function findDprint(): Promise<string[] | null> {
   const bin = onPath("dprint");
+
   if (bin) return [bin];
+
   // the official installer puts dprint in ${DPRINT_INSTALL:-$HOME/.dprint}/bin
   const fallback = join(process.env.DPRINT_INSTALL || join(homedir(), ".dprint"), "bin", "dprint");
+
   if (isExecutableFile(fallback)) return [fallback];
+
   const npx = onPath("npx");
+
   return npx && (await probeNpx(npx)) ? [npx, ...NPX_DPRINT] : null;
 }

@@ -23,6 +23,7 @@ describe("parseQuestion", () => {
 
   it("noul: no criteria gives a question without a criteria field", () => {
     const q = parseQuestion("noul", "Is it?", undefined);
+
     expect(q).toEqual({ type: "noul", instructions: "Is it?" });
     expect("criteria" in (q as object)).toBe(false);
   });
@@ -40,7 +41,9 @@ describe("parseQuestion", () => {
 
   it("choice: one option and the maximum number of options are accepted", () => {
     expect(parseQuestion("choice", "Pick", { a: "first" })).toEqual({ type: "choice", instructions: "Pick", criteria: { a: "first" } });
+
     const most = parseQuestion("choice", "Pick", options(MAX_OPTIONS));
+
     expect(typeof most).toBe("object");
     expect(Object.keys((most as { criteria: object }).criteria)).toHaveLength(MAX_OPTIONS);
   });
@@ -86,6 +89,7 @@ describe("parseInput", () => {
 
   it("returns the state and the questions in input order, without an overflow field when the call names none", () => {
     const r = parseInput({ tool: TOOL, state: "text", questions: [{ type: "choice", instructions: "Pick", criteria: { a: "first" } }, noul] });
+
     expect(r).toEqual({ state: "text", questions: [{ type: "choice", instructions: "Pick", criteria: { a: "first" } }, { type: "noul", instructions: "Is it?" }] });
     expect("overflow" in (r as object)).toBe(false);
   });

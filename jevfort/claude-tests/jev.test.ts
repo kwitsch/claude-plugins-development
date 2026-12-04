@@ -16,13 +16,17 @@ const jev = (name: string) => ({ name, description: name, mcp: true });
 async function stepWith($: Runner, on: Parameters<typeof setup>[0], tools: readonly string[]) {
   const { sent, calls } = setup(on, { messages: [user("add a retry")], jev: byId({ effort: scored(1.6), mechanical: mech(0.1) }), tools: tools.map(jev) });
   const seen: { effort?: string }[] = [];
+
   claudeBeneath(on, seen);
+
   await drain($.turn.step(step));
+
   return { sent, calls, effort: seen[0]?.effort };
 }
 
 test("the needed tool is jev-api's request: a listing with it lets step 0 ask Jev", async ($, on) => {
   const { sent, effort } = await stepWith($, on, [REQUEST_TOOL]);
+
   expect(ids(sent)).toEqual(["effort", "mechanical"]);
   expect(effort).toBe("medium");
 });
@@ -41,6 +45,7 @@ for (
 ) {
   test(name, async ($, on) => {
     const { calls, effort } = await stepWith($, on, tools);
+
     expect(calls()).toBe(0);
     expect(effort).toBe("high");
   });
@@ -48,9 +53,12 @@ for (
 
 // A hook that consults jevMissing: the scratchpad allow is only given while jev-api's request is listed.
 const SCRATCH = "/tmp/claude-1000/-proj/sid-1/scratchpad/x.md";
+
 async function writeDecision($: Runner, on: Parameters<typeof setup>[0], tools: string[]) {
   setup(on, { messages: [], jev: () => undefined, tools: tools.map(jev) });
+
   on("tool.check", beneathCheck({ decision: "ask" }));
+
   return ((await $.tool.check({ tool: "Write", input: { file_path: SCRATCH }, tool_use_id: "toolu_jm" })) as { decision: string }).decision;
 }
 

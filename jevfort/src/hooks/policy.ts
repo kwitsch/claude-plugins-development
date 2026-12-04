@@ -20,7 +20,9 @@ export function nextActionQuestion(candidates: readonly Candidate[]): Question {
   const criteria: Record<string, string> = {
     [CLAUDE]: "Something not listed: writing or editing code, composing a different command, answering or explaining to the user, planning, or any step that needs judgment.",
   };
+
   for (const c of candidates) criteria[c.key] = c.description;
+
   return {
     type: "choice",
     instructions: [
@@ -62,12 +64,15 @@ export const taskEndQuestion: Question = {
  */
 export function pickCandidate(answer: ChoiceAnswer | undefined, candidates: readonly Candidate[], threshold: number): Candidate | undefined {
   if (!answer || answer.choice === CLAUDE) return undefined;
+
   if ((answer.probabilities[answer.choice] ?? 0) < threshold) return undefined;
+
   return candidates.find((c) => c.key === answer.choice);
 }
 
 /** A thinking-effort level. */
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+
 /** The effort levels, lowest first. */
 export const EFFORT_ORDER: Effort[] = ["low", "medium", "high", "xhigh", "max"];
 
@@ -83,6 +88,7 @@ export function isEffort(v: unknown): v is Effort {
 
 /** The model families the estimate knows, cheapest first. */
 export type EstimateModel = "haiku" | "sonnet" | "opus" | "fable";
+
 /** The model families, cheapest first. */
 export const ESTIMATE_MODELS: readonly EstimateModel[] = ["haiku", "sonnet", "opus", "fable"];
 /**
@@ -117,8 +123,10 @@ export function effortLevel(score: number, cuts: readonly number[] = EFFORT_CUTS
   const s = Math.min(Math.max(score, 0), 4);
   // The segment's upper end; s <= 4 always finds one, and a score of 0 uses the first segment.
   const i = Math.max(1, x.findIndex((v) => s <= v));
+
   return y[i - 1] + ((s - x[i - 1]) / (x[i] - x[i - 1])) * (y[i] - y[i - 1]);
 }
+
 /** What the estimate needs besides the prompt. */
 export type EstimateBounds = {
   /** The model family that will run the prompt; it does not change the estimate (the model bias was removed in 0.9.0). */
@@ -130,6 +138,7 @@ export type EstimateBounds = {
   /** Highest effort Jev's estimate may give. */
   maxEffort: Effort;
 };
+
 /** The estimate and why: Jev's score, the mechanical shortcut, or the fallback to the default. */
 export type Estimate = {
   /** The effort to use. */
@@ -157,6 +166,7 @@ export function modelFamily(id: string): EstimateModel | undefined {
  */
 export function inBandRange(level: Effort, range: { minEffort: Effort; maxEffort: Effort }): boolean {
   const i = EFFORT_ORDER.indexOf(level);
+
   return i >= EFFORT_ORDER.indexOf(range.minEffort) && i <= EFFORT_ORDER.indexOf(range.maxEffort);
 }
 
@@ -169,6 +179,7 @@ export function inBandRange(level: Effort, range: { minEffort: Effort; maxEffort
  */
 export function bounds(min: unknown, max: unknown): { minEffort: Effort; maxEffort: Effort } | undefined {
   if (!isEffort(min) || !isEffort(max) || EFFORT_ORDER.indexOf(min) > EFFORT_ORDER.indexOf(max)) return undefined;
+
   return { minEffort: min, maxEffort: max };
 }
 
@@ -187,9 +198,12 @@ export function bounds(min: unknown, max: unknown): { minEffort: Effort; maxEffo
  */
 export function estimateEffort(effort: ScoreAnswer | undefined, mechanical: number | undefined, b: EstimateBounds, cuts: readonly number[] = EFFORT_CUTS): Estimate {
   if (mechanical !== undefined && mechanical >= MECHANICAL_FROM) return { effort: b.minEffort, source: "mechanical" };
+
   if (!effort || !Number.isFinite(effort.score)) return { effort: b.defaultEffort, source: "fallback" };
+
   const i = Math.round(effortLevel(effort.score, cuts));
   const clamped = Math.min(Math.max(i, EFFORT_ORDER.indexOf(b.minEffort)), EFFORT_ORDER.indexOf(b.maxEffort));
+
   return { effort: EFFORT_ORDER[clamped], source: "jev" };
 }
 
@@ -242,15 +256,23 @@ export const mechanicalQuestion: Question = {
 export function inScratchpad(file: string, sessionId: string, roots: readonly string[]): boolean {
   // A backslash is a separator and a leading `//` a network path to Win32: both could leave the scratchpad after the lexical check.
   if (!file.startsWith("/") || file.startsWith("//") || file.includes("\\") || !sessionId) return false;
+
   const segs = file.split("/");
+
   if (segs.includes("..")) return false;
+
   const path = `/${segs.filter((seg) => seg !== "" && seg !== ".").join("/")}`;
+
   // shortcut: lexical containment only. A symlink inside the scratchpad, or a pre-made `claude-<digits>` dir under a shared /tmp, can point elsewhere; upgrade when $.fs offers realpath/lstat.
   for (const root of roots) {
     const prefix = `${root.replace(/\/+$/, "")}/`;
+
     if (prefix === "/" || !path.startsWith(prefix)) continue;
+
     const rest = path.slice(prefix.length).split("/");
+
     if (rest.length >= 5 && /^claude-\d+$/.test(rest[0]) && rest[2] === sessionId && rest[3] === "scratchpad") return true;
   }
+
   return false;
 }

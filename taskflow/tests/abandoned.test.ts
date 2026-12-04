@@ -38,7 +38,9 @@ function fakeEngine(fs: Engine["fs"]): Engine {
  */
 function toolCallHook() {
   const hooks = new Map<string, (...args: unknown[]) => Promise<unknown>>();
+
   register(((event: string, hook: (...args: unknown[]) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
+
   return (...args: [Engine, Record<string, unknown>, AbortSignal]) => hooks.get("tool.call")?.(args[0], args[1], Object.assign(async () => ({}), { signal: args[2] }));
 }
 
@@ -47,18 +49,26 @@ it("an abandoned get-environment call answers a refusal and caches nothing: the 
   const exists = vi.fn(async () => false);
   const $ = fakeEngine({ exists, read: async () => "", stat: async () => Promise.reject(new Error("ENOENT")) });
   const ctl = new AbortController();
+
   ctl.abort();
+
   expect(await call($, { tool: GET_ENVIRONMENT }, ctl.signal)).toEqual({ deny: "get-environment: the call was abandoned" });
+
   const before = exists.mock.calls.length;
+
   expect(before).toBeGreaterThan(0);
+
   expect(await call($, { tool: GET_ENVIRONMENT }, new AbortController().signal)).toEqual({ result: JSON.stringify(ALL_FALSE) });
+
   expect(exists.mock.calls.length).toBeGreaterThan(before);
 });
 
 it("an abandoned check-file call answers a refusal", async () => {
   const $ = fakeEngine({ exists: async () => true, read: async () => "## Lens: a\n", stat: async () => ({ kind: "file", size: 11 }) });
   const ctl = new AbortController();
+
   ctl.abort();
+
   expect(await toolCallHook()($, { tool: CHECK_FILE, path: "/s/x.md", lenses: true }, ctl.signal)).toEqual({ deny: "check-file: the call was abandoned" });
 });
 
@@ -66,10 +76,13 @@ it("without a numeric stat size nothing is read and the call is refused", async 
   const live = new AbortController().signal;
   // The engine may omit size (or answer a non-number) at runtime; the typed fake reaches that only through unknown.
   const stats = [async () => ({ kind: "file" }), async () => ({ kind: "file", size: "9" })] as unknown as Engine["fs"]["stat"][];
+
   for (const stat of stats) {
     const read = vi.fn(async () => "x");
     const $ = fakeEngine({ exists: async () => true, read, stat });
+
     for (const lenses of [true, false]) expect(await toolCallHook()($, { tool: CHECK_FILE, path: "/s/a.md", lenses }, live)).toEqual({ deny: "check-file: file size unknown" });
+
     expect(read).not.toHaveBeenCalled();
   }
 });

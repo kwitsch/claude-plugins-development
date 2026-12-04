@@ -6,6 +6,7 @@ import path from "node:path";
 import { formatPre as sourceFormatPre } from "../../src/mcp/handlers.ts";
 
 process.env.HOME = mkdtempSync(path.join(tmpdir(), "uf-home-"));
+
 delete process.env.CLAUDE_CONFIG_DIR;
 
 /** A hook result with every field present: a test that reads one on a `{}` result fails its assertion. */

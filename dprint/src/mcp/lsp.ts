@@ -128,13 +128,19 @@ export class DprintLsp {
    */
   format(uri: string, text: string): Promise<string | null> {
     clearTimeout(this.idle);
+
     this.active++;
+
     const run = this.queue.then(() => this.formatNow(uri, text));
+
     const tail = run.catch(() => {}).then(() => { // a failed call must not block the next one
       this.active--;
+
       if (this.queue === tail) this.idle = setTimeout(() => this.dispose(), this.idleMs).unref();
     });
+
     this.queue = tail;
+
     return run;
   }
 
@@ -143,11 +149,16 @@ export class DprintLsp {
    */
   dispose(): void {
     clearTimeout(this.idle);
+
     this.resetBuf(); // a big last reply must not stay pinned in a client without a child
+
     const child = this.child;
+
     this.child = null;
     this.ready = null;
+
     child?.kill();
+
     this.failPending(new Error("dprint lsp disposed")); // the exit handler ignores a disposed child
   }
 
@@ -157,6 +168,7 @@ export class DprintLsp {
    */
   close(): void {
     this.closed = true;
+
     this.dispose();
   }
 
@@ -168,8 +180,10 @@ export class DprintLsp {
   private failPending(err: Error): void {
     for (const p of this.pending.values()) {
       clearTimeout(p.timer);
+
       p.reject(err);
     }
+
     this.pending.clear();
   }
 
@@ -186,27 +200,35 @@ export class DprintLsp {
    */
   private async formatNow(uri: string, text: string): Promise<string | null> {
     if (this.closed) throw new Error("dprint lsp: client closed");
+
     const now = Date.now();
+
     if (now - (this.failedAt.get(uri) ?? 0) < COOLDOWN_MS) {
       throw new Error("dprint lsp: cooling down after a timeout");
     }
+
     try {
       await this.start();
     } catch (e) {
       this.noteTimeout(uri, e, now); // an initialize timeout starts the cooldown too
+
       throw e;
     }
+
     this.notify("textDocument/didOpen", {
       textDocument: { uri, languageId: "", version: 1, text },
     });
+
     try {
       const edits = await this.request<TextEdit[] | null>(
         "textDocument/formatting",
         { textDocument: { uri }, options: FORMAT_OPTIONS },
       );
+
       return edits && edits.length > 0 ? applyTextEdits(text, edits) : null;
     } catch (e) {
       this.noteTimeout(uri, e, now);
+
       throw e;
     } finally {
       this.notify("textDocument/didClose", { textDocument: { uri } });
@@ -222,7 +244,9 @@ export class DprintLsp {
    */
   private noteTimeout(uri: string, e: unknown, now: number): void {
     if (!(e instanceof TimeoutError)) return;
+
     for (const [u, t] of this.failedAt) if (now - t >= COOLDOWN_MS) this.failedAt.delete(u);
+
     this.failedAt.set(uri, Date.now());
   }
 
@@ -234,31 +258,49 @@ export class DprintLsp {
    */
   private async start(): Promise<void> {
     if (this.ready) return this.ready;
+
     if (Date.now() < this.noDprintUntil) throw new Error("dprint not found");
+
     const cmd = await findDprint();
+
     if (this.closed) throw new Error("dprint lsp: client closed"); // closed while the lookup (an npx probe) ran
+
     if (this.ready) return this.ready; // another caller started the child while the lookup (an npx probe) ran
+
     if (!cmd) {
       this.noDprintUntil = Date.now() + NOT_FOUND_RETRY_MS;
+
       throw new Error("dprint not found");
     }
+
     // via npx the child is npx; killing it also ends the dprint lsp it started (checked: npx -> sh -> dprint)
     const child = spawn(...dprintArgv(cmd, ["lsp"]), { cwd: this.cwd, stdio: "pipe" });
+
     this.child = child;
+
     this.resetBuf();
+
     child.stdin.on("error", () => {}); // EPIPE after a crash; the crash itself surfaces via exit/error
+
     child.stderr.on("data", (d: Buffer) => process.stderr.write(d));
+
     child.stdout.on("data", (d: Buffer) => {
       if (this.child === child) this.onData(d); // a replaced child's late bytes must not corrupt the new buffer
     });
+
     const dead = (err: Error) => {
       if (this.child !== child) return;
+
       this.child = null;
       this.ready = null;
+
       this.failPending(err);
     };
+
     child.on("error", (e) => dead(e));
+
     child.on("exit", (code, signal) => dead(new Error(`dprint lsp exited (${code ?? signal})`)));
+
     const ready = this.request("initialize", {
       processId: process.pid,
       rootUri: pathToFileURL(this.cwd).href,
@@ -267,10 +309,13 @@ export class DprintLsp {
       () => this.notify("initialized", {}),
       (e: unknown) => {
         if (this.child === child) this.dispose();
+
         throw e;
       },
     );
+
     this.ready = ready;
+
     return ready;
   }
 
@@ -281,37 +326,54 @@ export class DprintLsp {
    */
   private onData(chunk: Buffer): void {
     this.chunks.push(chunk);
+
     this.pendingLen += chunk.length;
+
     if (this.pendingLen < this.need) return; // a big body arrives in many chunks: join once, not per chunk
+
     this.buf = Buffer.concat([this.buf, ...this.chunks]);
     this.chunks = [];
     this.pendingLen = 0;
     this.need = 0;
+
     for (;;) {
       const sep = this.buf.indexOf("\r\n\r\n");
+
       if (sep === -1) return;
+
       const len = /content-length:\s*(\d+)/i.exec(
         this.buf.subarray(0, sep).toString("ascii"),
       )?.[1];
+
       if (len === undefined) {
         this.broken();
+
         return;
       }
+
       const end = sep + 4 + Number(len);
+
       if (this.buf.length < end) {
         this.need = end - this.buf.length;
+
         return;
       }
+
       const body = this.buf.subarray(sep + 4, end).toString("utf8");
+
       // an empty view would pin the whole buffer the reply was assembled in
       this.buf = end === this.buf.length ? Buffer.alloc(0) : this.buf.subarray(end);
+
       let msg: unknown;
+
       try {
         msg = JSON.parse(body);
       } catch {
         this.broken();
+
         return;
       }
+
       if (typeof msg === "object" && msg !== null) this.onMessage(msg);
     }
   }
@@ -330,6 +392,7 @@ export class DprintLsp {
    */
   private broken(): void {
     this.resetBuf();
+
     this.dispose();
   }
 
@@ -341,15 +404,23 @@ export class DprintLsp {
    */
   private onMessage(msg: RpcMessage): void {
     if (msg.id === undefined || msg.id === null) return; // server notification
+
     if (msg.method !== undefined) {
       this.send({ jsonrpc: "2.0", id: msg.id, result: null }); // server->client request
+
       return;
     }
+
     if (typeof msg.id !== "number") return; // not one of ours: this client only sends numeric ids
+
     const p = this.pending.get(msg.id);
+
     if (!p) return;
+
     this.pending.delete(msg.id);
+
     clearTimeout(p.timer);
+
     if (msg.error) {
       p.reject(
         new Error(
@@ -374,15 +445,21 @@ export class DprintLsp {
     if (!this.child) {
       return Promise.reject(new Error("dprint lsp is not running"));
     }
+
     const id = this.nextId++;
+
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
+
         reject(new TimeoutError(`dprint lsp: ${method} timed out`));
+
         this.dispose(); // detach now, not on the async exit: the next queued format() must respawn
       }, this.timeoutMs);
+
       // the result is trusted to match T: dprint answers per the LSP spec for `method`
       this.pending.set(id, { resolve: (v) => resolve(v as T), reject, timer });
+
       this.send({ jsonrpc: "2.0", id, method, params });
     });
   }
@@ -404,6 +481,7 @@ export class DprintLsp {
    */
   private send(msg: unknown): void {
     const body = Buffer.from(JSON.stringify(msg), "utf8");
+
     this.child?.stdin.write(
       Buffer.concat([
         Buffer.from(`Content-Length: ${body.length}\r\n\r\n`, "ascii"),
@@ -429,15 +507,21 @@ export class DprintLsp {
  */
 export function applyTextEdits(text: string, edits: TextEdit[]): string {
   const starts = [0];
+
   for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) {
     starts.push(i + 1);
   }
+
   const offset = (p: { line: number; character: number }) => {
     if (p.line >= starts.length) return text.length;
+
     let lineEnd = p.line + 1 < starts.length ? starts[p.line + 1] - 1 : text.length;
+
     if (p.line + 1 < starts.length && text[lineEnd - 1] === "\r") lineEnd--; // CRLF: the line ends before the "\r"
+
     return Math.min(starts[p.line] + p.character, lineEnd); // LSP: past the line end means the line end
   };
+
   const spans = edits
     .map((e, i) => ({
       s: offset(e.range.start),
@@ -446,12 +530,17 @@ export function applyTextEdits(text: string, edits: TextEdit[]): string {
       i,
     }))
     .sort((x, y) => x.s - y.s || x.i - y.i); // same start: array order, so inserts land as listed
+
   const parts: string[] = [];
   let pos = 0;
+
   for (const { s, e, t } of spans) {
     parts.push(text.slice(pos, s), t);
+
     pos = e;
   }
+
   parts.push(text.slice(pos));
+
   return parts.join("");
 }

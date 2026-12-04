@@ -19,7 +19,9 @@ test("update-cc-references is user-only (disable-model-invocation: true)", () =>
 
 test("update-cc-references allowed-tools include fetch + edit + release tools, runs refresh.ts and ships its reference", () => {
   const tools = MAINT_FM.data["allowed-tools"] ?? "";
+
   for (const tool of ["Workflow", "Read", "Edit", "Write", "Glob", "Bash"]) expect(tools, tool).toContain(tool);
+
   expect(tools).not.toMatch(/Skill|WebSearch/);
   expect(MAINT.split("\n").length - 1).toBeLessThan(150);
   expect(MAINT.split("node ${CLAUDE_SKILL_DIR}/refresh.ts").length - 1).toBeGreaterThanOrEqual(2);
@@ -41,7 +43,9 @@ test("cc-reference-validator is local-path-only, no WebFetch fallback", () => {
 
 test("update-cc-references covers the new targets and files", () => {
   const hint = MAINT_FM.data["argument-hint"] ?? "";
+
   for (const tok of ["commands", "mcp", "plugins", "memory", "settings"]) expect(hint, tok).toContain(tok);
+
   for (const f of ["commands", "mcp", "mcp-managed", "plugins", "memory", "settings"]) expect(SOURCES_TEXT, f).toContain(`claude-code-${f}.reference.md`);
 });
 
@@ -95,9 +99,11 @@ test("dispatch-cc-references-update launch line pins fixed model haiku and effor
 
 test("dispatch-cc-references-update payload starts with the slash command and cuts a timestamped fix branch", () => {
   expect(DISPATCH).toContain("fix/refresh-cc-references-<target>-$(date +%Y%m%d-%H%M%S)");
+
   // the line right after the heredoc opener must be the slash command
   const lines = DISPATCH.split("\n");
   const i = lines.indexOf("  cat << 'DISPATCH_CC_REFERENCES_PROMPT_EOF'");
+
   expect(i).toBeGreaterThan(-1);
   expect(lines[i + 1]).toBe("/update-cc-references <target>");
 });
@@ -138,6 +144,7 @@ test("cc-reference-validator agent exists and is read-only", () => {
 
 test("cc-reference-validator encodes the adversarial verdict discipline", () => {
   expect(VALIDATOR).toMatch(/verbatim/i);
+
   for (const verdict of ["CONFIRMED", "REJECTED", "UNVERIFIABLE"]) expect(VALIDATOR).toContain(verdict);
 });
 

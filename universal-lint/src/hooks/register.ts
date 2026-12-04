@@ -138,9 +138,13 @@ type Answer = {
  */
 async function callOnce($: Engine, st: State, tool: string, args: Record<string, unknown>): Promise<Answer | undefined> {
   st.server ??= (await $.mcp.connect("lint")).server;
+
   const r = await $.mcp.call(st.server, tool, { ...args, key: st.keys.get(String(args.session_id)) });
+
   const text = r?.content?.[0]?.text;
+
   if (r?.isError || typeof text !== "string") throw new Error("no answer");
+
   return JSON.parse(text) as Answer;
 }
 
@@ -155,29 +159,40 @@ async function callOnce($: Engine, st: State, tool: string, args: Record<string,
  */
 async function callKeyed($: Engine, st: State, tool: string, args: Record<string, unknown>): Promise<Answer | undefined> {
   const sid = String(args.session_id);
+
   try {
     for (let round = 0; round < 2; round++) {
       const sent = st.keys.get(sid);
+
       const a = await callOnce($, st, tool, args);
+
       if (typeof a?.key !== "string") {
         // a stale key (the server respawned): a parallel call may have fetched the new one meanwhile, this answer is only the neutral rejection
         if (st.keys.get(sid) !== sent && st.keys.has(sid)) continue;
+
         return a;
       }
+
       // the newest entry; past `MAX_KEYS` ids the oldest goes
       st.keys.delete(sid);
+
       st.keys.set(sid, a.key);
+
       for (const old of st.keys.keys()) {
         if (st.keys.size <= MAX_KEYS) break;
+
         st.keys.delete(old);
       }
+
       // the server's view: `true` always wins, `false` only fills an unknown
       if (a.headless === true) st.headless = true;
       else if (st.headless === undefined && a.headless === false) st.headless = false;
     }
+
     return undefined;
   } catch {
     st.server = undefined;
+
     return undefined;
   }
 }
@@ -195,12 +210,17 @@ async function callKeyed($: Engine, st: State, tool: string, args: Record<string
  */
 async function call($: Engine, st: State, tool: string, args: Record<string, unknown>): Promise<Answer | undefined> {
   const sid = String(args.session_id);
+
   for (let first = st.shakes.get(sid); first && !st.keys.has(sid); first = st.shakes.get(sid)) await first;
+
   const run = callKeyed($, st, tool, args);
+
   if (!st.keys.has(sid)) {
     st.shakes.set(sid, run);
+
     void run.finally(() => st.shakes.get(sid) === run && st.shakes.delete(sid));
   }
+
   return run;
 }
 
@@ -212,42 +232,59 @@ async function call($: Engine, st: State, tool: string, args: Record<string, unk
 export const register = (on: On): void => {
   // State lives here, not at module level: the test kit reloads only this entry.
   const st: State = { server: undefined, keys: new Map(), shakes: new Map(), headless: undefined, gen: 0, waiting: false };
+
   on("session.start", async function onSessionStart($, e, next) {
     st.gen++;
+
     st.waiting = false;
     st.server = undefined;
     st.headless = undefined;
+
     const r = await next(e);
+
     try {
       const ep = await $.env.get("CLAUDE_CODE_ENTRYPOINT");
+
       if (typeof ep === "string") st.headless = ep.startsWith("sdk");
     } catch {
       // unknown: the server's key answer is the second source
     }
+
     try {
       await call($, st, "next_report", { session_id: await $.session.id(), wait_ms: 0 });
     } catch {
       // no key yet: the next call asks again
     }
+
     return r;
   });
+
   on("session.end", async function onSessionEnd(_$, e, next) {
     st.gen++;
+
     st.waiting = false;
+
     return next(e);
   });
+
   // A prompt typed by the person ends the idle window (the hook runs for typed and queued prompts, live 2.1.332, managed;
   // the mod's own `$.prompt.submit` does not pass through it): a wake loop scheduled or sleeping between polls stops.
   on("prompt.submit", async function onPrompt(_$, e, next) {
     st.gen++;
+
     st.waiting = false;
+
     return next(e);
   });
+
   on("tool.call", { tool: ["Write", "Edit"] }, async function onEdit($, e, next) {
     const r = await next(e);
+
     if (next.signal?.aborted || !r || r.deny !== undefined || r.isError) return r;
+
     try {
       const [cwd, session_id] = await Promise.all([$.session.cwd(), $.session.id()]);
+
       const a = await call($, st, "file_edited", {
         cwd,
         session_id,
@@ -257,28 +294,39 @@ export const register = (on: On): void => {
         tool_input: { file_path: e.file_path, content: typeof r.result?.content === "string" ? r.result.content : e.content },
         tool_response: { structuredPatch: r.result?.structuredPatch, originalFile: r.result?.originalFile },
       });
+
       if (typeof a?.context === "string" && a.context !== "" && !next.signal?.aborted) return { ...r, context: [...(r.context ?? []), a.context] };
     } catch {
       // fail open: the tool result goes back unchanged
     }
+
     return r;
   });
+
   on("turn.complete", async function onTurnComplete($, e, next) {
     const r = await next(e);
+
     // a pending $.mcp.call keeps `claude -p` alive: poll only when the session is known to be interactive
     if (!e.agentId && !st.waiting && st.headless === false) {
       st.waiting = true;
+
       const gen = st.gen;
+
       $.clock.after(0, async function wake() {
         try {
           for (;;) {
             if (gen !== st.gen) return; // a prompt came in before this poll: the idle window is over
+
             const a = await call($, st, "next_report", { session_id: await $.session.id() });
+
             if (gen !== st.gen) return;
+
             if (a?.state === "ready") {
               await $.prompt.submit({ text: WAKE_TEXT });
+
               return;
             }
+
             if (a?.state !== "timeout") return;
           }
         } catch {
@@ -288,6 +336,7 @@ export const register = (on: On): void => {
         }
       });
     }
+
     return r;
   });
 };

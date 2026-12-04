@@ -84,6 +84,7 @@ type RpcRequest = {
 export function readManifestVersion(from: string): string {
   try {
     const manifest = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", from), "utf8")) as { version?: unknown };
+
     return typeof manifest.version === "string" ? manifest.version : "0.0.0";
   } catch {
     return "0.0.0";
@@ -98,7 +99,9 @@ export function readManifestVersion(from: string): string {
  */
 function requestedVersion(params: RpcRequest["params"]): unknown {
   const meta = params?._meta;
+
   if (typeof meta !== "object" || meta === null) return undefined;
+
   return (meta as Record<string, unknown>)[VERSION_META_KEY];
 }
 
@@ -134,11 +137,14 @@ export function serveMcp(opts: ServeOptions): void {
     // a request is modern when it names a protocol version in `_meta` (every 2026-07-28 request must) or is
     // `server/discover`; anything else (`initialize`, bare requests) is served as 2025-11-25
     const modern = version !== undefined || method === "server/discover";
+
     if (version !== undefined && version !== MODERN_PROTOCOL) {
       return fail(id, -32022, "Unsupported protocol version", { supported: [MODERN_PROTOCOL], requested: version });
     }
+
     /** Answer `id`; a modern answer gets `resultType` and, for list-like results, the cache hint. */
     const reply = (result: DiscoverResult | ListToolsResult | CallToolResult | Record<string, never>, cached = false) => ok(id, modern ? { resultType: "complete", ...(cached ? CACHE_HINT : {}), ...result } : result);
+
     switch (method) {
       case "initialize":
         // spec: answer with a version this server supports (the client then accepts or disconnects), never echo the request
@@ -150,7 +156,9 @@ export function serveMcp(opts: ServeOptions): void {
       case "notifications/cancelled": {
         // an unknown or finished request id is ignored (the spec allows a cancel to race the answer)
         const target = params?.requestId;
+
         if (typeof target === "string" || typeof target === "number") inflight.get(target)?.abort();
+
         return;
       }
       case "ping":
@@ -162,18 +170,25 @@ export function serveMcp(opts: ServeOptions): void {
         }, true);
       case "tools/call": {
         const toolName = params?.name;
+
         if (typeof toolName !== "string" || !Object.hasOwn(TOOLS, toolName)) {
           return fail(id, -32602, `unknown tool: ${String(toolName)}`);
         }
+
         const args = params?.arguments ?? {};
+
         if (typeof args !== "object" || args === null || Array.isArray(args)) {
           return fail(id, -32602, "arguments must be an object");
         }
+
         // a cancelled call stops being waited for and gets no answer (spec); handler work already past its last
         // abort check finishes in the background, its result is dropped
         const call = new AbortController();
+
         if (id !== undefined) inflight.set(id, call);
+
         let result: Record<string, unknown> | undefined;
+
         try {
           result = await Promise.race([
             // trust boundary: the object's shape is the hooks.json template that typed this tool's input; the handler checks every field
@@ -185,10 +200,13 @@ export function serveMcp(opts: ServeOptions): void {
         } finally {
           if (id !== undefined) inflight.delete(id);
         }
+
         if (call.signal.aborted || result === undefined) {
           process.stderr.write(`[${SERVER_NAME}] cancelled tools/call ${String(id)} (${toolName})\n`);
+
           return;
         }
+
         return reply({ content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result });
       }
       default:
@@ -205,45 +223,67 @@ export function serveMcp(opts: ServeOptions): void {
    */
   const onLine = (line: string): void => {
     const trimmed = line.trim();
+
     if (!trimmed) return;
+
     let msg: unknown;
+
     try {
       msg = JSON.parse(trimmed);
     } catch {
       process.stderr.write(`[${SERVER_NAME}] non-JSON line ignored\n`);
+
       return;
     }
+
     if (typeof msg !== "object" || msg === null || Array.isArray(msg)) {
       process.stderr.write(`[${SERVER_NAME}] non-object message ignored\n`);
+
       return;
     }
+
     const req: RpcRequest = msg;
+
     handle(req).catch((e: unknown) => {
       process.stderr.write(`[${SERVER_NAME}] handler crash: ${e instanceof Error ? e.stack : String(e)}\n`);
+
       // a request (has an id) must always get a response, or the client hangs
       if (req.id !== undefined) fail(req.id, -32603, `internal error: ${errMsg(e)}`);
     });
   };
+
   // Lines end at "\n" only (stdio framing): readline also breaks at U+2028/U+2029, which JSON carries raw inside strings.
   // Each chunk is searched alone and the unfinished line is kept as parts, joined once per line: searching or appending
   // to one growing string copies all of it on every chunk (quadratic: about 3 s for a 20 MB message).
   let parts: string[] = [];
+
   process.stdin.setEncoding("utf8");
+
   process.stdin.on("data", (chunk: string) => {
     let rest = chunk;
+
     for (let i = rest.indexOf("\n"); i >= 0; i = rest.indexOf("\n")) {
       const line = parts.join("") + rest.slice(0, i);
+
       parts = [];
+
       rest = rest.slice(i + 1);
+
       onLine(line.endsWith("\r") ? line.slice(0, -1) : line);
     }
+
     if (rest) parts.push(rest);
   });
+
   process.stdin.on("end", () => {
     const tail = parts.join("");
+
     parts = [];
+
     if (tail) onLine(tail);
+
     opts.onClose?.();
+
     process.exit(0);
   });
 }

@@ -44,6 +44,7 @@ export const START = { source: "startup", cwd: "/proj", surface: "terminal", isI
 export const one = (type: string, over: Record<string, unknown> = {}) => {
   const { instructions, criteria, ...input } = over;
   const question = { ...QUESTION[type], ...("instructions" in over ? { instructions } : {}), ...("criteria" in over ? { criteria } : {}) };
+
   return { tool: TOOL("request"), state: STATE, questions: [question], ...input };
 };
 
@@ -58,5 +59,6 @@ export const one = (type: string, over: Record<string, unknown> = {}) => {
  */
 export const call = async ($: Runner, type: string, input: Record<string, unknown> = {}): Promise<Result> => {
   const r = (await $.tool.call(one(type, input))) as Result;
+
   return r.deny === undefined ? r : { ...r, deny: r.deny.replace(/; fallback: [\s\S]*$/, "") };
 };

@@ -27,7 +27,9 @@ export function envValue(name: string, w: { home?: string; path?: string; config
  */
 export function processOut(argv: readonly string[], w: { priority?: string; search?: string } = {}): string {
   if (argv[1] === "memory" && argv[2] === "list") return w.priority ?? ">> p\n★ aaaaaaaa [decision] always use X\n";
+
   if (argv[2] === "search") return w.search ?? "bbbbbbbb [pattern] about foo_bar\n";
+
   return "";
 }
 
@@ -40,7 +42,10 @@ export function processOut(argv: readonly string[], w: { priority?: string; sear
  */
 export function mcpText(tool: string, w: { map?: string; recent?: string } = {}): string {
   if (tool.endsWith("__gm_status")) return "Project: p\nGraph: 1 symbols";
+
   if (tool.endsWith("__gm_map")) return w.map ?? ">> map\n  top file";
+
   if (tool.endsWith("__gm_memory_list")) return w.recent ?? ">> 1\n  [decision] recent one (id: x)";
+
   return "  foo [Function] a.ts:1";
 }

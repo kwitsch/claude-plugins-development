@@ -15,9 +15,11 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src")
 
 plainTest("registers exactly session.start and tool.call for Bash, EnterWorktree and ExitWorktree", () => {
   const out: { event: string; matcher: unknown; hook: unknown }[] = [];
+
   register((event: string, a: unknown, b?: unknown) => {
     out.push(b === undefined ? { event, matcher: undefined, hook: a } : { event, matcher: a, hook: b });
   });
+
   assert.deepEqual(
     out.map(({ event, matcher }) => ({ event, matcher })),
     [
@@ -27,6 +29,7 @@ plainTest("registers exactly session.start and tool.call for Bash, EnterWorktree
       { event: "tool.call", matcher: { tool: "ExitWorktree" } },
     ],
   );
+
   for (const h of out) assert.equal(typeof h.hook, "function");
 });
 
@@ -44,15 +47,26 @@ plainTest("the probe constants, MIN_VERSION and version regex equal the shared s
   const find = read("skills/dprint/find-dprint.ts");
   const check = read("skills/dprint/check-dprint.ts");
   const num = (src, name) => new RegExp(`const ${name} = ([\\d_]+);`).exec(src)?.[1];
+
   assert.ok(num(find, "NPX_PROBE_TIMEOUT_MS"));
+
   assert.equal(num(notice, "PROBE_TIMEOUT_MS"), num(find, "NPX_PROBE_TIMEOUT_MS"));
+
   assert.ok(num(find, "NPX_RETRY_MS"));
+
   assert.equal(num(notice, "PROBE_RETRY_MS"), num(find, "NPX_RETRY_MS"));
+
   const min = (src) => /^(?:export )?const MIN_VERSION = "([0-9.]+)";$/m.exec(src)?.[1];
+
   assert.ok(min(check));
+
   assert.equal(min(notice), min(check));
+
   const versionRe = "/^dprint (\\d+)\\.(\\d+)\\.(\\d+)(-\\S+)?/";
+
   assert.ok(check.includes(versionRe) && notice.includes(versionRe), "version regex");
+
   assert.ok(find.includes("[\"--yes\", \"dprint\"]") && notice.includes("[\"npx\", \"--no\", \"--prefer-offline\", \"--\", \"dprint\", \"--version\"]"), "npx argv (notice never downloads)");
+
   assert.ok(find.includes("join(homedir(), \".dprint\")") && notice.includes("${home}/.dprint/bin/dprint") && find.includes("process.env.DPRINT_INSTALL") && notice.includes("DPRINT_INSTALL"), "home path");
 });

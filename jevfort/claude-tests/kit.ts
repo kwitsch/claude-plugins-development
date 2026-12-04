@@ -22,12 +22,17 @@ export const SINGLE_TOOLS = ["noul", "choice", "score"].map((t) => ({ name: TOOL
 
 /** One question of a request call as the fake saw it: its id (its instructions when unknown), its input, the call's `state` (JSON text) and the call's index (0 for the first request call). */
 export type Asked = { id: string; type: string; instructions: string; state: string; criteria?: unknown; timeout?: unknown; call: number };
+
 /** The fake Jev, called once per request question: the answer object, a raw result string (the whole request result), a number (an HTTP error status: the request denies), `undefined` (a neutral answer), or a Promise that never settles (no answer). */
 export type Jev = (q: Asked) => Record<string, unknown> | string | number | undefined | Promise<never>;
+
 export type Msg = { role: "user" | "assistant"; text: string; toolUses: Record<string, unknown>[]; toolResults?: Record<string, unknown>[] };
+
 export type Chunk = { kind: string; [k: string]: unknown };
+
 /** The test's `$` (the kit does not export its type): `$.<ns>.<event>` fires an event. */
 export type Runner = TestApi;
+
 /** The options of `setup`: the messages, Jev's answers and what the environment holds; `wrapMocks` lets `over` reach the clock and store stubs (see {@link overridable}). */
 export type SetupOpts = { messages: Msg[]; jev: Jev; cwd?: () => string; files?: string[]; links?: string[]; packageJson?: object | string; makefile?: string; env?: Record<string, string>; store?: Record<string, unknown>; existsDenied?: boolean; statHangs?: boolean; locks?: string[]; sizes?: Record<string, number>; tools?: { name: string; description: string; mcp: boolean }[] | null; wrapMocks?: boolean };
 
@@ -67,21 +72,29 @@ export const beneathCheck = (answer: Record<string, unknown>): Hook => (_$, e) =
  */
 export function overridable(testOn: On, wrapMocks = false) {
   const overrides = new Map<string, Hook>();
+
   const on = ((event: string, ...rest: unknown[]) => {
     const fn = rest.at(-1) as Hook;
+
     // A streaming hook (turn.step, process.spawn) must stay an async generator: it takes no override.
     if (fn.constructor.name === "AsyncGeneratorFunction") return testOn(event, ...(rest as [never]));
+
     const wrapped: Hook = (a, e, next) => {
       const over = overrides.get(event);
+
       // The `next` an override gets runs the stub below it and keeps the hook's own `signal`.
       return over ? over(a, e, Object.assign((x: Record<string, unknown>) => fn(a, x, next), { to: next.to, origin: next.origin, event: next.event, signal: next.signal }) as typeof next) : fn(a, e, next);
     };
+
     return rest.length === 1 ? testOn(event, wrapped) : testOn(event, rest[0] as Record<string, unknown>, wrapped);
   }) as On;
+
   const over = (event: string, fn: Hook) => {
     if (!wrapMocks && /^(clock|store)\./.test(event)) throw new Error(`over("${event}") needs the wrapMocks option: that stub belongs to a kit mock`);
+
     overrides.set(event, fn);
   };
+
   return { on, mockOn: wrapMocks ? on : testOn, over };
 }
 
@@ -102,58 +115,91 @@ export function setup(testOn: On, opts: SetupOpts) {
   const { on, mockOn, over } = overridable(testOn, opts.wrapMocks);
   // Not `mock.env`: the engine's kit copies its variables, and the tests change `env` between calls.
   const env = opts.env ?? {};
+
   on("env.get", (_$, e) => ({ value: Object.hasOwn(env, String(e.name)) ? env[String(e.name)] : undefined }));
+
   mock.store(mockOn, opts.store ?? {});
+
   const clock = mock.clock(mockOn);
+
   on("session.messages", () => {
     reads++;
+
     return { value: [...opts.messages] };
   });
+
   on("session.cwd", () => ({ value: opts.cwd?.() ?? CWD }));
+
   on("session.id", () => ({ value: SID }));
+
   // `existsDenied` refuses every `fs.exists` probe, as a hook above or the engine may; `locks` are the project's lock files.
   on("fs.exists", (_$, e) => (opts.existsDenied ? { deny: "EACCES" } : { value: (Boolean(opts.packageJson) && e.path === `${CWD}/package.json`) || (opts.locks ?? []).some((f) => e.path === `${CWD}/${f}`) }));
+
   on("fs.stat", (_$, e) => {
     statted.push(String(e.path));
+
     if (opts.statHangs) return new Promise<never>(() => {});
+
     const isLink = (opts.links ?? []).includes(String(e.path));
+
     return isLink || (opts.files ?? []).includes(String(e.path)) ? { value: { kind: "file", size: opts.sizes?.[String(e.path)] ?? 100, mtimeMs: 0, isLink } } : { deny: "ENOENT" };
   });
+
   on("fs.read", (_$, e) => {
     if (opts.makefile !== undefined && e.path === `${CWD}/Makefile`) return { value: opts.makefile };
+
     return opts.packageJson && e.path === `${CWD}/package.json` ? { value: typeof opts.packageJson === "string" ? opts.packageJson : JSON.stringify(opts.packageJson) } : { deny: "ENOENT" };
   });
+
   on("ui.status", () => ({ value: undefined }));
+
   // `tools: null` makes the listing fail.
   on("tool.list", () => (opts.tools === null ? { deny: "tool.list failed" } : { value: opts.tools ?? JEV_TOOLS }));
+
   on("tool.call", async (_$, e) => {
     if (e.tool !== REQUEST_TOOL) return { result: "tool output" };
+
     // Counted before the deny: a call at an unlisted tool records no question in `sent`, so `calls()` is the only trace that the mod asked.
     const call = requestCalls++;
+
     // As the engine: a tool that is not listed is unknown, so the mod's call rejects.
     if (opts.tools === null || (opts.tools !== undefined && !opts.tools.some((t) => t.name === REQUEST_TOOL))) throw new Error(`unknown tool ${REQUEST_TOOL}`);
+
     const asked = (e.questions as { type: string; instructions: string; criteria?: unknown }[]).map((b): Asked => ({ ...b, id: questionId(b.instructions) ?? b.instructions, state: String(e.state), timeout: e.timeout, call }));
+
     sent.push(...asked);
+
     const answers = await Promise.all(asked.map(async (q) => opts.jev(q)));
+
     // `{ __deny: text }` makes the request deny with that text (an error body of any size).
     const denied = answers.find((a) => typeof a === "object" && a !== null && "__deny" in a) as { __deny: string } | undefined;
+
     if (denied) return { deny: denied.__deny };
+
     const status = answers.find((a) => typeof a === "number");
+
     if (status !== undefined) return { deny: `request: HTTP ${status}` };
+
     const raw = answers.find((a) => typeof a === "string");
+
     return { result: raw ?? JSON.stringify(answers.map((a, i) => a ?? NEUTRAL[asked[i].type])) };
   });
+
   return { sent, clock, statted, over, calls: () => requestCalls, reads: () => reads };
 }
 
 // Stubs beneath the mod: the turn's end, and the prompts submitted through it (their texts).
 export function followUps(on: On) {
   const submitted: string[] = [];
+
   on("turn.complete", () => ({ text: "" }));
+
   on("prompt.submit", (_$, e) => {
     submitted.push(String(e.text));
+
     return { text: String(e.text) };
   });
+
   return submitted;
 }
 
@@ -191,6 +237,7 @@ export const ids = (sent: Asked[]) => sent.map((q) => q.id);
  * @returns The state object.
  */
 export const stateOf = (sent: Asked[], i: number) => JSON.parse(sent[i].state) as { request: string; previous_reply?: string; effort?: string; delta?: Record<string, unknown>[] };
+
 /**
  * A fake Jev answering by question id, one answer set per request call (one `askJev`) in call order.
  *
@@ -200,14 +247,18 @@ export const stateOf = (sent: Asked[], i: number) => JSON.parse(sent[i].state) a
  */
 export const inOrder = (...rounds: (Record<string, Record<string, unknown>> | number)[]): Jev => (q) => {
   const round = rounds[Math.min(q.call, rounds.length - 1)];
+
   return typeof round === "number" ? round : round[q.id];
 };
 
 export async function drain(stream: AsyncGenerator<unknown, unknown>) {
   const chunks: Chunk[] = [];
+
   for (;;) {
     const n = await stream.next();
+
     if (n.done) return { chunks, result: n.value };
+
     chunks.push(n.value as Chunk);
   }
 }
@@ -215,8 +266,11 @@ export async function drain(stream: AsyncGenerator<unknown, unknown>) {
 export function claudeBeneath(on: On, seen: unknown[]) {
   on("turn.step", async function*(_$, e) {
     seen.push(e);
+
     yield { kind: "text", index: 0, text: "from claude" };
+
     yield { kind: "stop", stopReason: "end_turn", usage: null };
+
     return { turnId: e.turnId, index: e.index, answer: "from claude", toolUses: [], stopReason: "end_turn", usage: null };
   });
 }
@@ -232,15 +286,23 @@ export function claudeBeneath(on: On, seen: unknown[]) {
  */
 export function effortOf(on: On) {
   const logged: string[] = [];
+
   on("ui.log", (_$, e) => (logged.push(String(e.text)), { value: undefined }));
+
   claudeBeneath(on, []);
+
   let n = 0;
+
   return async ($: Runner, over: Partial<typeof step> = {}) => {
     const before = logged.length;
+
     await drain($.turn.step({ ...step, turnId: `e${n++}`, ...over }));
+
     // Only what this step logged: an earlier step's line must not answer for a step that logged none.
     let m: RegExpExecArray | null = null;
+
     for (const line of logged.slice(before)) m = /→ (\S+) · (\w+)/.exec(line) ?? m;
+
     return { effort: m?.[1], source: m?.[2] };
   };
 }
@@ -265,8 +327,10 @@ export function sessionStubs(on: On): void {
 export const BAND = { plugin: "jevfort", component: "AbovePrompt", props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80 }, surface: "terminal" };
 /** What a hook beneath jevfort draws in the band: seen when jevfort passes. */
 export const BENEATH = { type: "Text", props: {}, children: ["beneath"] };
+
 /** The part of a mounted site the band helpers read. */
 export type Site = { find(q: { type?: string; text?: string | RegExp; key?: string }): Promise<{ props: Record<string, unknown> } | undefined> };
+
 /**
  * The props of the band's Text for one effort level.
  *
@@ -275,6 +339,7 @@ export type Site = { find(q: { type?: string; text?: string | RegExp; key?: stri
  * @returns Its props (`bold`, `color`, `dimColor`), or `undefined` when not drawn.
  */
 export const levelProps = async (ui: Site, level: string) => (await ui.find({ type: "Text", text: new RegExp(`^${level} $`) }))?.props;
+
 /**
  * The label of the band's Auto button.
  *

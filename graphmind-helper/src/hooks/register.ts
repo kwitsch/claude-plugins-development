@@ -20,6 +20,7 @@ type ToolInfo = {
   /** The tool's full name. */
   name: string;
 };
+
 /** A `tool.call` result. */
 type ToolResult = {
   /** Why the call was denied. */
@@ -33,6 +34,7 @@ type ToolResult = {
   /** Context for the model added by a hook. */
   context?: unknown;
 } & Record<string, unknown>;
+
 /** The part of the engine interface `$` this module uses. */
 type Engine = {
   /** Time. */
@@ -54,13 +56,16 @@ type Engine = {
   /** User interface. */
   ui: { toast(text: string, options?: { timeoutMs?: number }): void };
 };
+
 /** Continues the hook chain with an event. */
 type Next<E, R> = ((e: E) => Promise<R>) & {
   /** Aborts when the dispatch is abandoned (interrupt, a hook above settled first, budget). */
   signal?: AbortSignal;
 };
+
 /** A function hook taking event `E` and resolving `R`. */
 type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
+
 /** A `prompt.submit` event. */
 type PromptEvent = {
   /** Set for a slash command. */
@@ -74,8 +79,10 @@ type PromptEvent = {
   /** Who submitted the prompt. */
   origin?: { kind?: string };
 } & Record<string, unknown>;
+
 /** A `tool.call` event; the tool's input fields sit on the event itself. */
 type ToolCall = SearchCall;
+
 /** A `session.compact` event (only the fields read here). */
 type CompactEvent = {
   /** Who compacts: `manual`, `auto`, `plugin` or `precompute` (installs nothing). */
@@ -83,6 +90,7 @@ type CompactEvent = {
   /** Set for a subagent's or fork's own transcript; absent for the main conversation. */
   agentId?: string;
 } & Record<string, unknown>;
+
 /** The `on` the engine passes to `register`, one overload per hooked event. */
 type On = {
   (event: "session.start" | "session.end", hook: Hook<unknown, unknown>): void;
@@ -153,11 +161,16 @@ function fresh(): State {
  */
 function textOf(r: ToolResult): string | undefined {
   if (r.deny !== undefined || r.isError === true) return undefined;
+
   // An empty text is no answer either (falls through to the parts).
   if (typeof r.text === "string" && r.text !== "") return r.text;
+
   if (typeof r.result === "string") return r.result || undefined;
+
   if (!Array.isArray(r.result)) return undefined;
+
   const parts = (r.result as unknown[]).map((p) => (p && typeof p === "object" && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).filter((t) => t !== "");
+
   // A result without any text part is no answer (an empty status must not make a project look registered).
   return parts.length ? parts.join("\n") : undefined;
 }
@@ -185,13 +198,19 @@ async function callText($: Engine, tool: string, cwd: string, input: Record<stri
  */
 async function graphmindBin($: Engine, now: number): Promise<string | undefined> {
   if (state.bin) return state.bin;
+
   if (state.binMissAt !== undefined && now - state.binMissAt < NEGATIVE_TTL_MS) return undefined;
+
   const [home, pathVar] = await Promise.all([$.env.get("HOME"), $.env.get("PATH")]);
+
   const candidates = binaryPaths(pathVar, home);
+
   // shortcut: the engine's stat has no mode bits, so a non-executable file still counts here; the wrapper checks X_OK.
   const found = await Promise.all(candidates.map((p) => $.fs.stat(p).then((s) => s.kind !== "dir", () => false)));
+
   state.bin = candidates.find((_, i) => found[i]);
   state.binMissAt = state.bin ? undefined : now;
+
   return state.bin;
 }
 
@@ -207,6 +226,7 @@ async function graphmindBin($: Engine, now: number): Promise<string | undefined>
 async function cli($: Engine, bin: string, args: string[], cwd: string): Promise<string> {
   try {
     const r = await $.process.run([bin, ...args], { cwd, timeoutMs: RUN_MS });
+
     return r.exitCode === 0 ? r.stdout : "";
   } catch {
     return "";
@@ -221,17 +241,24 @@ async function cli($: Engine, bin: string, args: string[], cwd: string): Promise
  */
 async function setupWired($: Engine): Promise<boolean> {
   if (state.wired !== undefined) return state.wired;
+
   let wired = false;
+
   try {
     const [home, configDir] = await Promise.all([$.env.get("HOME"), $.env.get("CLAUDE_CONFIG_DIR")]);
+
     const dir = configDir || (home ? `${home}/.claude` : "");
     const file = dir ? `${dir}/settings.json` : "";
+
     if (file && await $.fs.exists(file)) {
       const text = await $.fs.read(file);
+
       wired = SETUP_SCRIPTS.some((s) => text.includes(s));
     }
   } catch { /* unreadable settings: not wired */ }
+
   state.wired = wired;
+
   return wired;
 }
 
@@ -244,10 +271,14 @@ async function setupWired($: Engine): Promise<boolean> {
  */
 async function graphmindTools($: Engine, now: number): Promise<GmTools | undefined> {
   if (state.tools && now - state.tools.at < TOOLS_TTL_MS) return state.tools.tools;
+
   if (state.toolsMissAt !== undefined && now - state.toolsMissAt < NEGATIVE_TTL_MS) return undefined;
+
   const tools = resolveTools(await $.tool.list().catch(() => []));
+
   state.tools = tools ? { at: now, tools } : undefined;
   state.toolsMissAt = tools ? undefined : now;
+
   return tools;
 }
 
@@ -275,17 +306,25 @@ type Usable = {
  */
 async function usable($: Engine): Promise<Usable | undefined> {
   if (await setupWired($)) return undefined;
+
   const now = await $.clock.now();
+
   const [bin, tools, cwd] = await Promise.all([graphmindBin($, now), graphmindTools($, now), $.session.cwd()]);
+
   if (!bin || !tools) return undefined;
+
   const known = state.ready.get(cwd);
   let status: string | undefined;
+
   if (known && (known.status !== undefined || now - known.at < NEGATIVE_TTL_MS)) status = known.status;
   else {
     status = await callText($, tools.status, cwd);
+
     if (state.ready.size > 20) state.ready.clear();
+
     state.ready.set(cwd, { status, at: now });
   }
+
   return status === undefined ? undefined : { bin, tools, cwd, now, status };
 }
 
@@ -301,14 +340,18 @@ async function usable($: Engine): Promise<Usable | undefined> {
  */
 async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promise<string[]> {
   if (!isRecallable(prompt)) return [];
+
   const use = await usable($);
+
   if (!use) return [];
+
   const { bin, tools, cwd, now, status } = use;
 
   const terms = searchTerms(prompt);
   const last = terms ? state.searched.get(terms) : undefined;
   const search = terms !== "" && (last === undefined || now - last >= SEARCH_TTL_MS);
   const briefing = !state.briefed;
+
   // The calls do not depend on each other: all go out at once. --no-recall: an automatic search on every prompt is not a sign the entry matters (graphmind issue #112).
   const [priorityRaw, memoryRaw, code, map, recent] = await Promise.all([
     cli($, bin, ["memory", "list", "--priority", "--limit", "20", "--max-chars", "250"], cwd),
@@ -317,21 +360,28 @@ async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promi
     briefing ? callText($, tools.map, cwd, { limit: 20 }) : undefined,
     briefing ? callText($, tools.memoryList, cwd, { limit: 10 }) : undefined,
   ]);
+
   // An abandoned dispatch (interrupt, a hook above settled first, budget) delivers nothing: commit no state, so the next prompt gets what this one lost.
   if (signal?.aborted) return [];
+
   state.turns++;
+
   const checkpoint = state.turns % CHECKPOINT_EVERY === 0
     ? `[graphmind checkpoint — prompt ${state.turns}] Review the last ${CHECKPOINT_EVERY} prompts. Call gm_session_analyze with an array of facts (decisions, conventions, bugs, constraints) that emerged — it batch-saves and deduplicates in one call. Use priority=true for facts needed every session.\n\n`
     : "";
+
   if (search) {
     if (state.searched.size > 50) state.searched.clear();
+
     state.searched.set(terms, now);
   }
+
   // Only entries: an empty store prints "No priority memories found." without an id, which would never be marked shown.
   const priority = listing(priorityRaw).filter((l) => entryId(l) !== undefined);
   // A search hit that is a priority entry is already shown or offered in the priority block (the setup's drop_shown).
   const pids = new Set(priority.flatMap((l) => entryId(l) ?? []));
   const skip = new Set([...state.shown, ...pids]);
+
   const found: Block[] = search
     ? [
       { title: "[graphmind memory] Relevant:", lines: listing(memoryRaw).filter((l) => !l.startsWith("!") && !skip.has(entryId(l) ?? "")).slice(0, 5) },
@@ -341,8 +391,10 @@ async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promi
 
   let head = checkpoint;
   let blocks: Block[];
+
   if (briefing) {
     head = `[graphmind] Project indexed and ready. Use MCP tools (gm_search, gm_fn, gm_deps, gm_map, gm_outline, gm_query) for code exploration.\n\n${checkpoint}`;
+
     blocks = [
       { title: "Project status:", lines: status.split("\n").slice(0, 10) },
       { title: "Structure:", lines: (map ?? "").split("\n").slice(0, 20) },
@@ -358,11 +410,15 @@ async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promi
   // The setup sends the briefing (SessionStart) and the recall (UserPromptSubmit) as two outputs, each with its own budget.
   const out = fit(head, blocks);
   const rec = briefing ? fit("", found).text.trimEnd() : "";
+
   for (const l of priority) {
     const id = entryId(l);
+
     if (id && out.whole.has(l)) state.shown.add(id);
   }
+
   state.briefed = true;
+
   return [out.text.trimEnd(), rec].filter(Boolean);
 }
 
@@ -377,10 +433,13 @@ async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promi
  */
 async function onSessionStart($: Engine, e: unknown, next: Next<unknown, unknown>): Promise<unknown> {
   state = fresh();
+
   const r = await next(e);
+
   void $.clock.now().then((now) => graphmindBin($, now)).then((bin) => {
     if (!bin) $.ui.toast("graphmind-helper: the graphmind binary was not found (PATH, ~/.graphmind/bin, ~/.local/bin, /usr/local/bin); the plugin's recall, nudge and MCP server stay off until it is installed (https://github.com/aouicher/graphmind)", { timeoutMs: TOAST_MS });
   }).catch(() => {});
+
   return r;
 }
 
@@ -395,6 +454,7 @@ async function onSessionStart($: Engine, e: unknown, next: Next<unknown, unknown
  */
 async function onSessionEnd(_$: Engine, e: unknown, next: Next<unknown, unknown>): Promise<unknown> {
   state = { ...fresh(), bin: state.bin, wired: state.wired };
+
   return next(e);
 }
 
@@ -410,10 +470,14 @@ async function onSessionEnd(_$: Engine, e: unknown, next: Next<unknown, unknown>
  */
 async function onSessionCompact(_$: Engine, e: CompactEvent, next: Next<CompactEvent, unknown>): Promise<unknown> {
   const r = await next(e);
+
   // A precompute installs nothing, a subagent's compaction is not the main conversation, a skip leaves it as it is.
   const skipped = r !== null && typeof r === "object" && (r as { skip?: unknown }).skip !== undefined;
+
   if (e.trigger === "precompute" || e.agentId !== undefined || skipped) return r;
+
   state = { ...fresh(), bin: state.bin, wired: state.wired, tools: state.tools, ready: state.ready };
+
   return r;
 }
 
@@ -428,7 +492,9 @@ async function onSessionCompact(_$: Engine, e: CompactEvent, next: Next<CompactE
  */
 async function onPromptSubmit($: Engine, e: PromptEvent, next: Next<PromptEvent, unknown>): Promise<unknown> {
   if (e.origin?.kind === "plugin" || e.isMeta || e.command) return next(e);
+
   const added = await recallFor($, e.text, next.signal).catch(() => []);
+
   return next(added.length ? { ...e, context: [...(e.context ?? []), ...added] } : e);
 }
 
@@ -443,13 +509,18 @@ async function onPromptSubmit($: Engine, e: PromptEvent, next: Next<PromptEvent,
  */
 async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResult>): Promise<ToolResult> {
   const r = await next(e);
+
   if (state.nudged || !shouldNudge(e)) return r;
+
   try {
     if (!(await usable($))) return r;
+
     // Parallel searches all pass the first check while `usable` is awaited: only the first one nudges.
     // An abandoned dispatch delivers nothing, so it must not spend the nudge.
     if (next.signal?.aborted || state.nudged) return r;
+
     state.nudged = true;
+
     return { ...r, context: [...(Array.isArray(r.context) ? r.context as unknown[] : []), NUDGE] };
   } catch {
     return r;
@@ -463,8 +534,12 @@ async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResul
  */
 export const register = (on: On): void => {
   on("session.start", onSessionStart);
+
   on("session.end", onSessionEnd);
+
   on("session.compact", onSessionCompact);
+
   on("prompt.submit", onPromptSubmit);
+
   on("tool.call", onToolCall);
 };

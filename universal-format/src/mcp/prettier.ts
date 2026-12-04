@@ -36,6 +36,7 @@ const BUNDLED_PLUGIN_LOADERS = {
   php: () => loadPhp().then(asPlugin),
   shell: () => loadShell().then(asPlugin),
 };
+
 /** Name of a bundled plugin. */
 type BundledPluginName = keyof typeof BUNDLED_PLUGIN_LOADERS;
 
@@ -54,7 +55,9 @@ const MARKDOWN_TOKEN = /\b(?:md|markdown)\b/i;
  */
 export function bundledPluginsFor(lang: string, src = ""): BundledPluginName[] {
   const all = Object.keys(BUNDLED_PLUGIN_LOADERS) as BundledPluginName[];
+
   if (lang === "markdown" || (MARKDOWN_HOSTS.has(lang) && MARKDOWN_TOKEN.test(src))) return all;
+
   return all.filter((name) => name === lang);
 }
 
@@ -63,6 +66,7 @@ export function bundledPluginsFor(lang: string, src = ""): BundledPluginName[] {
 // (stdout is the JSON-RPC channel); only the affected language then fails open.
 process.on("unhandledRejection", (reason: unknown) => {
   const msg = (reason instanceof Error ? reason.message : String(reason)).split("\n")[0];
+
   process.stderr.write(`[universal-format] background plugin init failed; that language will fail open: ${msg}\n`);
 });
 
@@ -101,23 +105,31 @@ const projectConfigCache = new Map<string, boolean>();
  */
 export function hasPrettierProjectConfig(fileDir: string): boolean {
   const cached = projectConfigCache.get(fileDir);
+
   if (cached !== undefined) return cached;
+
   const result = walkToRoot(fileDir, (dir) => {
     if (PRETTIER_CONFIG_FILENAMES.some((name) => existsSync(path.join(dir, name)))) return true;
+
     try {
       const pkg: unknown = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
+
       if (typeof pkg === "object" && pkg !== null && Object.hasOwn(pkg, "prettier")) return true;
     } catch {
       // missing, unreadable or invalid: treated as absent
     }
+
     try {
       if (/^prettier\s*:/m.test(readFileSync(path.join(dir, "package.yaml"), "utf8"))) return true;
     } catch {
       // missing or unreadable: treated as absent
     }
+
     return false;
   });
+
   projectConfigCache.set(fileDir, result);
+
   return result;
 }
 
@@ -132,7 +144,9 @@ export function hasPrettierProjectConfig(fileDir: string): boolean {
  */
 export function shouldOverridePrintWidth(file: string, cwd: string): boolean {
   if (hasPrettierProjectConfig(path.dirname(file))) return false;
+
   const ec = resolveEditorconfig(file, cwd, { unbounded: true });
+
   return !(ec.found && typeof ec.props.max_line_length === "number");
 }
 
@@ -146,19 +160,24 @@ export function shouldOverridePrintWidth(file: string, cwd: string): boolean {
  */
 export function resolveConfigPlugins(plugins: unknown, cwd: string): unknown[] | null {
   if (!Array.isArray(plugins)) return null;
+
   const req = createRequire(path.join(cwd, "package.json"));
   const out: unknown[] = [];
+
   for (const entry of plugins as unknown[]) {
     if (typeof entry !== "string" || path.isAbsolute(entry)) {
       out.push(entry);
+
       continue;
     }
+
     try {
       out.push(req.resolve(entry));
     } catch {
       return null;
     }
   }
+
   return out;
 }
 
@@ -175,16 +194,23 @@ export function resolveConfigPlugins(plugins: unknown, cwd: string): unknown[] |
 export async function formatInProcess(src: string, filePath: string, cwd: string, lang: string): Promise<string> {
   // a copy: prettier caches the resolved config, a mutation would leak into every later file with the same config
   const config: prettier.Options = { ...(await prettier.resolveConfig(filePath, { editorconfig: true })) };
+
   let projectPlugins: NonNullable<prettier.Options["plugins"]> = [];
+
   if (Array.isArray(config.plugins)) {
     const resolved = resolveConfigPlugins(config.plugins, cwd);
+
     if (resolved === null) return src;
+
     projectPlugins = resolved as NonNullable<prettier.Options["plugins"]>;
   }
+
   // a finite width prettier resolved itself is the project's (an `.editorconfig` section glob the own resolver cannot match)
   if ((lang === "json" || lang === "yaml") && !Number.isFinite(config.printWidth ?? NaN) && shouldOverridePrintWidth(filePath, cwd)) config.printWidth = 99999; // prettier rejects Infinity
+
   // bundled plugins last: a project config naming the same plugin cannot leave prettier without a parser
   const bundled = await Promise.all(bundledPluginsFor(lang, src).map((name) => BUNDLED_PLUGIN_LOADERS[name]()));
+
   return await prettier.format(src, { ...config, plugins: [...projectPlugins, ...bundled], filepath: filePath });
 }
 
@@ -195,6 +221,7 @@ export async function formatInProcess(src: string, filePath: string, cwd: string
  */
 export function clearPrettierConfigCaches(): void {
   projectConfigCache.clear();
+
   try {
     void prettier.clearConfigCache();
   } catch {
@@ -226,13 +253,17 @@ const PRETTIER_IGNORE_FILENAME = ".prettierignore";
 function readIgnoreState(cwd: string): IgnoreState {
   const verdicts = new Map<string, boolean>();
   const file = path.join(cwd, PRETTIER_IGNORE_FILENAME);
+
   if (!existsSync(file)) return { hasRules: false, verdicts };
+
   let text = "";
+
   try {
     text = readFileSync(file, "utf8");
   } catch {
     return { hasRules: true, verdicts };
   }
+
   return { hasRules: text.split(/\r?\n/).some((line) => line !== "" && !line.startsWith("#")), verdicts };
 }
 
@@ -247,16 +278,24 @@ function readIgnoreState(cwd: string): IgnoreState {
 export async function isPrettierIgnored(filePath: string, cwd: string): Promise<boolean> {
   try {
     let state = ignoreCache.get(cwd);
+
     if (state === undefined) {
       state = readIgnoreState(cwd);
+
       ignoreCache.set(cwd, state);
     }
+
     if (!state.hasRules) return false;
+
     const memo = state.verdicts.get(filePath);
+
     if (memo !== undefined) return memo;
+
     // getFileInfo discovers no ignore file by itself; a missing one is tolerated
     const info = await prettier.getFileInfo(filePath, { ignorePath: [path.join(cwd, PRETTIER_IGNORE_FILENAME)] });
+
     state.verdicts.set(filePath, info.ignored);
+
     return info.ignored;
   } catch {
     return false;

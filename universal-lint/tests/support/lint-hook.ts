@@ -8,7 +8,9 @@ import { afterAll } from "vitest";
 
 /** One scratch root for the whole test file, removed when it finishes. */
 const ROOT = mkdtempSync(path.join(tmpdir(), "universal-lint-test-"));
+
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
+
 /** Counter giving every `makeEnv` its own directory. */
 let counter = 0;
 
@@ -45,13 +47,19 @@ export function makeEnv(): LintEnv {
   const home = path.join(base, "home");
   const data = path.join(base, "data");
   const cwd = path.join(base, "proj");
+
   for (const d of [bin, home, cwd]) mkdirSync(d, { recursive: true });
+
   for (const t of ["bash", "node", "git"]) {
     const src = spawnSync("sh", ["-c", `command -v ${t}`], { encoding: "utf8" }).stdout.trim();
+
     if (src) symlinkSync(src, path.join(bin, t));
   }
+
   const record = path.join(base, "record");
+
   writeFileSync(record, "");
+
   const env: LintEnv = {
     bin,
     home,
@@ -60,13 +68,18 @@ export function makeEnv(): LintEnv {
     record,
     file(rel, content = "") {
       const p = path.join(cwd, rel);
+
       mkdirSync(path.dirname(p), { recursive: true });
+
       writeFileSync(p, content);
+
       return p;
     },
     stub(name, ...lines) {
       const p = path.join(bin, name);
+
       writeFileSync(p, ["#!/usr/bin/env bash", ...lines, ""].join("\n"));
+
       chmodSync(p, 0o755);
     },
     recStub(name, exitCode) {
@@ -74,5 +87,6 @@ export function makeEnv(): LintEnv {
     },
     lines: () => readFileSync(record, "utf8").split("\n").filter(Boolean),
   };
+
   return env;
 }

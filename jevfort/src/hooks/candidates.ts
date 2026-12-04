@@ -39,6 +39,7 @@ const UNSAFE_WORD = /^(?:(?:auto)?fix|write|format|update|u|watch|dev|serve|ui|o
 export function isSafeScript(name: string): boolean {
   return SCRIPT_HEAD.test(name) && !name.split(/[:_-]|(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/).some((w) => UNSAFE_WORD.test(w.toLowerCase()));
 }
+
 /**
  * Built-in CLI commands the command list can report as user commands but the Skill tool refuses (`/diff` did).
  * Failed skills are also blocklisted at run time.
@@ -70,20 +71,27 @@ export function mentionedPaths(texts: readonly string[], seen: Set<string> = new
   for (const text of texts) {
     const spans = [...text.matchAll(QUOTED)].map((q) => [q.index, q.index + q[0].length] as const);
     let si = 0;
+
     for (const m of text.matchAll(PATH)) {
       const p = m[1];
       const start = m.index + m[0].length - p.length;
+
       // A match that follows exactly one word inside a quoted span is the tail of a name with a space (`"docs/my notes.md"`),
       // not a path of its own; a quote whose first word is a path head without extension (`"docs/my new notes.md"`) is one name, one whose first word is a full path (`"src/a.ts and src/b.ts"`) is not; a longer quote (`"fix the bug in src/app.ts"`) still names its path.
       // shortcut: `"fix src/app.ts"` (one word, then a path) is skipped too, an ambiguous case; refine if users quote that.
       // Matches come in ascending order and spans do not overlap, so a moving index finds the one candidate span.
       while (si < spans.length && spans[si][1] <= start) si++;
+
       const [a, b] = spans[si] ?? [0, 0];
+
       if (start > a && start < b && /^(\S+\s+|\S*\/[^\s.]*\s.*\s)$/.test(text.slice(a + 1, start))) continue;
+
       if (/^\d/.test(p) || /^https?:/.test(p) || p.includes("..")) continue;
+
       seen.add(p);
     }
   }
+
   return [...seen];
 }
 
@@ -95,10 +103,13 @@ export function mentionedPaths(texts: readonly string[], seen: Set<string> = new
  */
 export function quotedTerms(text: string): string[] {
   const seen = new Set<string>();
+
   for (const m of text.matchAll(QUOTED)) {
     const term = (m[1] ?? m[2] ?? "").trim();
+
     if (term.length >= 3 && !term.includes("'") && !/^[\w./@~-]+\.[A-Za-z]{1,8}$/.test(term)) seen.add(term);
   }
+
   return [...seen].slice(0, MAX_SEARCHES);
 }
 
@@ -150,10 +161,15 @@ type Call = { tool: string; input: Record<string, unknown> };
  */
 export function sameCall(a: Call, b: Call): boolean {
   if (a.tool !== b.tool) return false;
+
   if (a.tool === "Read") return a.input.file_path === b.input.file_path;
+
   if (a.tool === "Bash") return String(a.input.command).trim() === String(b.input.command).trim();
+
   if (a.tool === "Skill") return a.input.skill === b.input.skill;
+
   if (a.tool === "ToolSearch") return a.input.query === b.input.query;
+
   return false;
 }
 
@@ -175,6 +191,7 @@ export const bash = (command: string, description: string): Candidate => ({
 export const AUTH_TOOL = /__(authenticate|complete_authentication)$/;
 /** How many related skills or tools a turn may be offered. */
 const MAX_RELATED = 8;
+
 /** Words too common in prompts and skill descriptions to show a relation. */
 const STOPWORDS = new Set(
   ("the and for with this that these those when what which where how why who any all can could would should will "
@@ -194,11 +211,15 @@ const STOPWORDS = new Set(
  */
 export function words(text: string): Set<string> {
   const out = new Set<string>();
+
   for (const w of text.normalize("NFC").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u)) {
     if (w.length < 3 || STOPWORDS.has(w) || /^\d+$/.test(w)) continue;
+
     const stem = w.replace(/(ing|ed|es|e|s)$/, "");
+
     out.add(stem.length >= 3 && !w.endsWith("ss") ? stem : w);
   }
+
   return out;
 }
 
@@ -213,16 +234,22 @@ export function words(text: string): Set<string> {
  */
 export function relevant<T extends { name: string; description: string }>(prompt: string, items: readonly T[]): T[] {
   const want = words(prompt);
+
   if (!want.size) return [];
+
   const scored = items.map((item) => {
     const name = words(item.name.replace(/^mcp__/, "").replace(/[_:]+/g, " "));
     const desc = words(item.description);
     let score = 0;
+
     // The item's few words, not the prompt's: a pasted log has 100k distinct words (prompt x items took 1.7 s at 2 MB). A word in both name and description counts once, as 2.
     for (const w of name) if (want.has(w)) score += 2;
+
     for (const w of desc) if (want.has(w) && !name.has(w)) score += 1;
+
     return { item, score };
   });
+
   return scored
     .filter((s) => s.score >= 2)
     .sort((a, b) => b.score - a.score)
@@ -242,15 +269,21 @@ export function relevant<T extends { name: string; description: string }>(prompt
  */
 export function dedupeSkills<T extends { name: string }>(skills: readonly T[]): T[] {
   const bare = new Set(skills.filter((s) => !s.name.includes(":")).map((s) => s.name));
+
   const base = (n: string) => {
     const b = n.slice(n.lastIndexOf(":") + 1);
+
     return bare.has(b) ? b : n;
   };
+
   const byBase = new Map<string, T>();
+
   for (const s of skills) {
     const kept = byBase.get(base(s.name));
+
     if (!kept || (kept.name.includes(":") && !s.name.includes(":"))) byBase.set(base(s.name), s);
   }
+
   return skills.filter((s) => byBase.get(base(s.name)) === s);
 }
 

@@ -101,6 +101,7 @@ type Unknown = { ext: string; fileCount: number };
  */
 function scanExtensions(root: string): Map<string, number> {
   const counts = new Map<string, number>();
+
   /**
    * Walks one directory.
    *
@@ -109,26 +110,36 @@ function scanExtensions(root: string): Map<string, number> {
    */
   const walk = (dir: string, parentName: string): void => {
     let entries: Dirent[];
+
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch {
       return;
     }
+
     for (const e of entries) {
       const name = e.name;
+
       if (e.isDirectory()) {
         if (PRUNE_NAMES.has(name)) continue;
+
         if (parentName === ".claude" && (name === "worktrees" || name === "agent-memory")) continue;
+
         walk(join(dir, name), name);
       } else if (e.isFile()) {
         const i = name.lastIndexOf(".");
+
         if (i <= 0) continue; // no dot, or dotfile whose only dot is leading
+
         const ext = ("." + name.slice(i + 1)).toLowerCase();
+
         counts.set(ext, (counts.get(ext) ?? 0) + 1);
       }
     }
   };
+
   walk(root, basename(root));
+
   return counts;
 }
 
@@ -141,9 +152,11 @@ function scanExtensions(root: string): Map<string, number> {
  */
 function readLspJson(file: string): LspFile {
   if (!existsSync(file)) return { exists: false, config: {}, raw: "" };
+
   try {
     const raw = readFileSync(file, "utf8");
     const parsed = JSON.parse(raw) as unknown;
+
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       // Valid JSON but not a plain object (array/string/number/null) is just as
       // unusable as malformed JSON for our purposes: fail closed the same way
@@ -151,6 +164,7 @@ function readLspJson(file: string): LspFile {
       // on --fix/--apply.
       throw new Error(`expected a JSON object at the top level, got ${Array.isArray(parsed) ? "an array" : parsed === null ? "null" : `a ${typeof parsed}`}`);
     }
+
     return { exists: true, config: parsed as LspConfig, raw };
   } catch (err) {
     return fail(`Malformed .lsp.json at ${file}: ${(err as Error).message}`);
@@ -173,6 +187,7 @@ function mergeLegacyRoot(pluginConfig: LspConfig, legacyConfig: LspConfig, legac
   // Shallow copy is enough: the merged result is only read until applyProposals
   // deep-clones it before mutating.
   const clone: LspConfig = { ...pluginConfig };
+
   for (const [server, block] of Object.entries(legacyConfig)) {
     if (!Object.prototype.hasOwnProperty.call(clone, server)) {
       clone[server] = block;
@@ -180,6 +195,7 @@ function mergeLegacyRoot(pluginConfig: LspConfig, legacyConfig: LspConfig, legac
       fail(`Conflicting "${server}" server in both ${legacyPath} and ${pluginPath} — reconcile manually; nothing written`);
     }
   }
+
   return clone;
 }
 
@@ -192,15 +208,21 @@ function mergeLegacyRoot(pluginConfig: LspConfig, legacyConfig: LspConfig, legac
 function coverage(config: LspConfig): { covered: Set<string>; claimedBy: Map<string, string> } {
   const covered = new Set<string>();
   const claimedBy = new Map<string, string>();
+
   for (const [server, block] of Object.entries(config)) {
     if (!block || typeof block !== "object") continue;
+
     const map = block.extensionToLanguage as unknown;
+
     if (!map || typeof map !== "object") continue;
+
     for (const ext of Object.keys(map)) {
       covered.add(ext);
+
       if (!claimedBy.has(ext)) claimedBy.set(ext, server);
     }
   }
+
   return { covered, claimedBy };
 }
 
@@ -215,8 +237,10 @@ function coverage(config: LspConfig): { covered: Set<string>; claimedBy: Map<str
 function loadCatalog(): Map<string, CatalogHit> {
   const catalog = JSON.parse(readFileSync(new URL("./lsp-map.json", import.meta.url), "utf8")) as Record<string, CatalogServer | string>;
   const byExt = new Map<string, CatalogHit>();
+
   for (const canon of Object.values(catalog)) {
     if (!canon || typeof canon !== "object" || !canon.extensionToLanguage) continue;
+
     for (const [ext, languageId] of Object.entries(canon.extensionToLanguage)) {
       byExt.set(ext, {
         server: canon.server,
@@ -226,6 +250,7 @@ function loadCatalog(): Map<string, CatalogHit> {
       });
     }
   }
+
   return byExt;
 }
 
@@ -241,9 +266,12 @@ function loadCatalog(): Map<string, CatalogHit> {
 function buildPlan(counts: Map<string, number>, covered: Set<string>, config: LspConfig, catalog: Map<string, CatalogHit>): { proposals: Proposal[]; unknown: Unknown[] } {
   const proposals: Proposal[] = [];
   const unknown: Unknown[] = [];
+
   for (const [ext, fileCount] of counts) {
     if (covered.has(ext)) continue;
+
     const hit = catalog.get(ext);
+
     if (hit) {
       proposals.push({
         ext,
@@ -257,6 +285,7 @@ function buildPlan(counts: Map<string, number>, covered: Set<string>, config: Ls
       unknown.push({ ext, fileCount });
     }
   }
+
   /**
    * Orders by file count, descending, then by extension.
    *
@@ -265,8 +294,11 @@ function buildPlan(counts: Map<string, number>, covered: Set<string>, config: Ls
    * @returns The comparison result.
    */
   const byCount = (a: Unknown, b: Unknown): number => b.fileCount - a.fileCount || a.ext.localeCompare(b.ext);
+
   proposals.sort(byCount);
+
   unknown.sort(byCount);
+
   return { proposals, unknown };
 }
 
@@ -292,16 +324,21 @@ function applyProposals(
   const createdServers: string[] = [];
   const mergedIntoServers: string[] = [];
   const conflictsSkipped: string[] = [];
+
   for (const p of proposals) {
     if (!targetSet.has(p.ext)) continue;
+
     // Defensive: a proposal is by definition uncovered, but re-check so a
     // target already claimed is never double-written.
     if (claimedBy.has(p.ext)) {
       conflictsSkipped.push(p.ext);
+
       continue;
     }
+
     if (!p.newServer) {
       const block = result[p.server];
+
       // A structurally-invalid existing entry (string/number/null instead of
       // a server-config object — silently skipped at LSP-runtime per the
       // cc-reference doc, and tolerated the same way by coverage() above)
@@ -309,31 +346,41 @@ function applyProposals(
       if (!block || typeof block !== "object" || Array.isArray(block)) {
         fail(`Malformed .lsp.json: existing "${p.server}" entry is not a server config object`);
       }
+
       if (block.extensionToLanguage != null && typeof block.extensionToLanguage !== "object") {
         fail(`Malformed .lsp.json: existing "${p.server}.extensionToLanguage" is not an object`);
       }
+
       block.extensionToLanguage ||= {};
+
       block.extensionToLanguage[p.ext] = p.languageId;
+
       if (!mergedIntoServers.includes(p.server)) mergedIntoServers.push(p.server);
+
       applied.push(p.ext);
     } else {
       if (!Object.prototype.hasOwnProperty.call(result, p.server)) {
         const canon = (catalog.get(p.ext) as CatalogHit).canonical;
+
         result[p.server] = {
           command: canon.command,
           args: canon.args,
           extensionToLanguage: {},
           startupTimeout: canon.startupTimeout,
         };
+
         createdServers.push(p.server);
       }
+
       // Scoped to exactly what was applied — never the catalog server's
       // other sibling extensions the caller didn't target.
       // (the block exists here: it was found above or created just before)
       result[p.server].extensionToLanguage![p.ext] = p.languageId;
+
       applied.push(p.ext);
     }
   }
+
   return {
     result,
     applied,
@@ -351,6 +398,7 @@ function applyProposals(
  */
 function fail(msg: string): never {
   console.error(msg);
+
   process.exit(1);
 }
 
@@ -360,12 +408,15 @@ function main(): void {
   let rootArg = ".";
   let mode = "audit";
   let applyExts: string[] = [];
+
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+
     if (a === "--fix") {
       mode = "fix";
     } else if (a === "--apply") {
       mode = "apply";
+
       applyExts = (argv[++i] ?? "")
         .split(",")
         .map((s) => s.trim())
@@ -374,6 +425,7 @@ function main(): void {
       if (rootArg === ".") rootArg = a;
     }
   }
+
   const root = resolve(rootArg);
   const pluginDir = join(root, ".claude", "skills", "lsp");
   const pluginLsp = join(pluginDir, ".lsp.json");
@@ -393,11 +445,13 @@ function main(): void {
   if (legacy.exists && plugin.exists && realpathSync(legacyLsp) === realpathSync(pluginLsp)) {
     fail(`${pluginLsp} resolves to the same file as ${legacyLsp} — replace the link with a regular file; nothing written`);
   }
+
   // A folder that holds a plain skill (SKILL.md, no manifest) stops loading as that
   // skill once the manifest is added, so refuse before anything is read or written.
   if (!existsSync(manifest) && existsSync(join(pluginDir, "SKILL.md"))) {
     fail(`${pluginDir} already holds a plain skill (SKILL.md) without .claude-plugin/plugin.json — creating the lsp plugin there would stop that skill loading; rename it; nothing written`);
   }
+
   // An existing plugin .lsp.json without a manifest is never loaded; write modes create the manifest.
   const manifestMissing = plugin.exists && !existsSync(manifest);
   const base = legacy.exists ? mergeLegacyRoot(plugin.config, legacy.config, legacyLsp, pluginLsp) : plugin.config;
@@ -406,6 +460,7 @@ function main(): void {
   const { covered, claimedBy } = coverage(base);
 
   let catalog: Map<string, CatalogHit>;
+
   try {
     catalog = loadCatalog();
   } catch (err) {
@@ -431,6 +486,7 @@ function main(): void {
         2,
       ) + "\n",
     );
+
     return;
   }
 
@@ -438,26 +494,35 @@ function main(): void {
   const { result, applied, createdServers, mergedIntoServers, conflictsSkipped } = applyProposals(base, claimedBy, proposals, validExt, catalog);
 
   const needsWrite = applied.length > 0 || legacy.exists;
+
   if (needsWrite || manifestMissing) {
     mkdirSync(dirname(manifest), { recursive: true });
+
     if (!existsSync(manifest)) writeFileSync(manifest, JSON.stringify(MANIFEST, null, 2) + "\n");
   }
+
   if (needsWrite) {
     // Order matters: manifest (above) -> .lsp.json -> readback -> delete legacy root (last).
     const trailing = !plugin.exists || plugin.raw.endsWith("\n") ? "\n" : "";
+
     writeFileSync(pluginLsp, JSON.stringify(result, null, 2) + trailing);
+
     // Readback verification: re-parse and confirm every applied ext resolves.
     let back: LspConfig;
+
     try {
       back = JSON.parse(readFileSync(pluginLsp, "utf8")) as LspConfig;
     } catch (err) {
       return fail(`Readback parse failed after write: ${(err as Error).message}`);
     }
+
     const backCovered = coverage(back).covered;
+
     // `covered` already holds every pre-existing ext (plugin and legacy root).
     for (const ext of [...covered, ...applied]) {
       if (!backCovered.has(ext)) fail(`Post-write assertion failed: ${ext} not resolvable after write`);
     }
+
     if (legacy.exists) {
       try {
         unlinkSync(legacyLsp); // final action: only reached after the verified plugin write

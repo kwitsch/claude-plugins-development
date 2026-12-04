@@ -117,33 +117,44 @@ export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
   const apply = (stored: unknown): void => {
     const v = isRecord(stored) ? stored["v"] : undefined;
     const ok = typeof v === "number" && Number.isFinite(v) && v >= MIN_DENSITY && v <= MAX_DENSITY;
+
     k.persisted = ok ? v : DEFAULT_DENSITY;
+
     const n = isRecord(stored) ? stored["n"] : undefined;
     const count = typeof n === "number" && Number.isInteger(n) && n > 0 ? n : 0;
+
     // a late or retried read holding more samples than learned meanwhile wins: few samples never overwrite it
     if (ok && (k.samples === 0 || k.samples < count)) {
       k.density = v;
       k.samples = count;
     }
   };
+
   /** A refused read is not cached: the next call reads again; until then learn() must not overwrite the unknown value. */
   const failed = (): void => {
     k.persisted = Number.NaN;
     k.loaded = undefined;
   };
+
   k.loaded ??= (async () => {
     let timer: { cancel(): void } | undefined;
+
     try {
       // a sync throw must become a rejection: k.loaded is assigned only after this IIFE returns, so a sync failure would be memoized
       const read = new Promise((resolve) => resolve($.store.get(DENSITY_KEY)));
+
       const late = new Promise<undefined>((resolve) => {
         timer = $.clock.after(STORE_WAIT_MS, () => resolve(undefined));
       });
+
       let timedOut = false;
+
       const stored = await Promise.race([read, late.then(() => (timedOut = true, undefined))]);
+
       if (timedOut) {
         // a slow store still holds the real statistic: unknown until read, so learn() must not overwrite it; a late answer still counts
         k.persisted = Number.NaN;
+
         read.then(apply, failed);
       } else apply(stored);
     } catch {
@@ -153,6 +164,7 @@ export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
       timer?.cancel();
     }
   })();
+
   return k.loaded;
 }
 
@@ -167,13 +179,20 @@ export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
  */
 export function learn($: Engine, k: Knowledge, chars: number, tokens: unknown): void {
   if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens < MIN_SAMPLE_TOKENS) return;
+
   const sample = chars / (tokens - PROMPT_OVERHEAD_TOKENS);
+
   if (!Number.isFinite(sample)) return;
+
   k.density = (1 - DENSITY_ALPHA) * k.density + DENSITY_ALPHA * Math.min(MAX_DENSITY, Math.max(MIN_DENSITY, sample));
   k.samples += 1;
+
   if (Number.isNaN(k.persisted)) return;
+
   if (Math.abs(k.density - k.persisted) / k.persisted <= PERSIST_DELTA) return;
+
   k.persisted = k.density;
+
   try {
     // not awaited: a statistic must not hold an answer; a failing store only loses it
     void Promise.resolve($.store.set(DENSITY_KEY, { v: k.density, n: k.samples })).catch(() => undefined);
@@ -191,6 +210,7 @@ export function learn($: Engine, k: Knowledge, chars: number, tokens: unknown): 
 export function timeBudgetTokens(timeoutMs: number): number {
   const a = LATENCY_LINEAR_MS * LATENCY_MARGIN;
   const b = LATENCY_QUADRATIC_MS * LATENCY_MARGIN;
+
   return Math.max(MIN_BUDGET_TOKENS, Math.floor((-a + Math.sqrt(a * a + 4 * b * timeoutMs)) / (2 * b)));
 }
 
@@ -215,14 +235,19 @@ export function estimateTokens(chars: number, density: number): number {
  */
 export function cutState(state: string, keep: number): string {
   if (state.length <= keep) return state;
+
   const headLength = Math.round(keep * HEAD_SHARE);
   const tailLength = keep - headLength;
   let head = state.slice(0, headLength);
   const last = head.charCodeAt(head.length - 1);
+
   if (last >= 0xd800 && last <= 0xdbff) head = head.slice(0, -1); // not a lone high surrogate
+
   let tail = tailLength > 0 ? state.slice(-tailLength) : "";
   const first = tail.charCodeAt(0);
+
   if (first >= 0xdc00 && first <= 0xdfff) tail = tail.slice(1); // not a lone low surrogate
+
   return `${head}\n[... ${state.length - head.length - tail.length} characters omitted ...]\n${tail}`;
 }
 
@@ -268,6 +293,7 @@ export function aimHundreds(chars: number): number {
  */
 export function tooBigError(refused: TooBig["tooBig"], budget: number): ToolResult {
   const aim = aimHundreds(stateForBudget(Math.min(budget, refused.limit), refusedDensity(refused), refused.questionsChars));
+
   return fail(`state too large for System One: the request has ${refused.tokens} tokens, the limit is ${refused.limit}; shorten the state to about ${aim} characters`);
 }
 
@@ -283,7 +309,9 @@ export function tooBigError(refused: TooBig["tooBig"], budget: number): ToolResu
  */
 export function preflightError(estimate: number, budget: number, limit: number, timeoutMs: number, aim: number): ToolResult {
   if (budget >= limit) return fail(`state too large for System One: at least ${estimate} tokens, the limit is ${limit}; shorten the state to about ${aimHundreds(aim)} characters`);
+
   // At the floor the timeout allows fewer tokens than the budget, so neither the budget nor a size taken from it fits: only a longer timeout helps.
   if (budget <= MIN_BUDGET_TOKENS) return fail(`state too large for the timeout of ${timeoutMs / 1000} s: at least ${estimate} tokens; raise the timeout (at most ${MAX_TIMEOUT_S} s)`);
+
   return fail(`state too large for the timeout of ${timeoutMs / 1000} s: at least ${estimate} tokens, about ${budget} fit; shorten the state to about ${aimHundreds(aim)} characters or raise the timeout (at most ${MAX_TIMEOUT_S} s)`);
 }

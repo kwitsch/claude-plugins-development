@@ -40,6 +40,7 @@ const contextRows: [string, number | undefined, string][] = [
   ["81", 81, `${R}${CTX} 81%${X}`],
   ["NaN", Number.NaN, `${CTX} 0%`],
 ];
+
 for (const [label, context, seg] of contextRows) {
   test(`context ${label}`, () => {
     expect(statusLine({ ...BASE, context })).toBe(`${HEAD} | ${seg} | ${H5} 0%`);
@@ -56,6 +57,7 @@ const fiveRows: [string, number | undefined, string][] = [
   ["90", 90, `${R}${H5} 90%${X}`],
   ["Infinity", Number.POSITIVE_INFINITY, `${H5} 0%`],
 ];
+
 for (const [label, fiveHour, seg] of fiveRows) {
   test(`5h ${label}`, () => {
     expect(statusLine({ ...BASE, fiveHour })).toBe(`${HEAD} | ${CTX} 0% | ${seg}`);
@@ -71,6 +73,7 @@ const sevenRows: [string, number | undefined, string][] = [
   ["89", 89, `${Y}${D7} 89%${X}`],
   ["90", 90, `${R}${D7} 90%${X}`],
 ];
+
 for (const [label, sevenDay, seg] of sevenRows) {
   test(`7d ${label}`, () => {
     expect(statusLine({ ...BASE, sevenDay })).toBe(`${HEAD} | ${CTX} 0% | ${H5} 0%${seg ? ` | ${seg}` : ""}`);
@@ -93,6 +96,7 @@ const folderRows: [string, LineInput, string][] = [
     `${HEAD} | ${G}${CTX} 42%${X} | ${Y}${H5} 85%${X} | ${R}${D7} 95%${X}`,
   ],
 ];
+
 for (const [label, input, line] of folderRows) {
   test(`line: ${label}`, () => {
     expect(statusLine(input)).toBe(line);
@@ -111,7 +115,9 @@ function memFs(files: Map<string, string>, failRead?: string): GitFs {
     exists: async (path) => files.has(path) || [...files.keys()].some((k) => k.startsWith(`${path}/`)),
     read: async (path) => {
       const text = files.get(path);
+
       if (path === failRead || text === undefined) throw new Error(`ENOENT: ${path}`);
+
       return text;
     },
   };
@@ -138,6 +144,7 @@ const gitRows: [string, string, [string, string][], string | undefined, { isGit:
   ["POSIX backslash is no separator", "/w/a\\b", [["/w/a/.git/HEAD", "ref: refs/heads/main\n"]], undefined, { isGit: false, branch: "" }],
   [".git at the root", "/a", [["/.git/HEAD", "ref: refs/heads/root\n"]], undefined, { isGit: true, branch: "root" }],
 ];
+
 for (const [label, cwd, files, failRead, expected] of gitRows) {
   test(`gitBranch: ${label}`, async () => {
     expect(await gitBranch(cwd, memFs(new Map(files), failRead))).toEqual(expected);

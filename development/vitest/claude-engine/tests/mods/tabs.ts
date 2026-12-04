@@ -3,13 +3,18 @@ import type { On } from "../../index.ts";
 
 export function register(on: On) {
   let tab = "one";
+
   on("ui.render", { component: "Pane", requestId: "hello-tabs" }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e);
+
     const count = Number((await $.store.get("count")) ?? 0);
+
     const press = (fn: () => unknown) => async () => {
       await fn();
+
       $.ui.invalidate("ui.render");
     };
+
     return Box({
       flexDirection: "column",
       children: [

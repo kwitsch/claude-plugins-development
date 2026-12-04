@@ -58,6 +58,7 @@ function roundHalfEven(x: number): number {
   const f = Math.floor(x);
   const d = x - f;
   const r = d > 0.5 ? f + 1 : d < 0.5 ? f : f % 2 === 0 ? f : f + 1;
+
   return r === 0 ? 0 : r;
 }
 
@@ -116,26 +117,37 @@ export function statusLine(input: LineInput): string {
   const trimmed = stripSep(input.cwd);
   const folder = trimmed.slice(lastSep(trimmed) + 1) || input.cwd;
   const parts = [paint(input.isGit ? undefined : RED, `${FOLDER} ${folder}`)];
+
   if (input.isGit && input.branch !== "") parts.push(`${BRANCH} ${input.branch}`);
+
   const context = finite(input.context);
+
   if (context === undefined) {
     parts.push(`${CONTEXT} 0%`);
   } else {
     const p = roundHalfEven(context);
+
     parts.push(paint(p <= 60 ? GREEN : p <= 80 ? YELLOW : RED, `${CONTEXT} ${p}%`));
   }
+
   const five = finite(input.fiveHour);
+
   if (five === undefined) {
     parts.push(`${FIVE_HOUR} 0%`);
   } else {
     const p = roundHalfEven(five);
+
     parts.push(paint(p >= 90 ? RED : p >= 80 ? YELLOW : GREEN, `${FIVE_HOUR} ${p}%`));
   }
+
   const seven = finite(input.sevenDay);
+
   if (seven !== undefined) {
     const p = roundHalfEven(seven);
+
     if (p >= 80) parts.push(paint(p >= 90 ? RED : YELLOW, `${SEVEN_DAY} ${p}%`));
   }
+
   return parts.join(" | ");
 }
 
@@ -153,14 +165,18 @@ const HEADS = "ref: refs/heads/";
  */
 async function headBranch(fs: GitFs, path: string): Promise<string> {
   let text: string;
+
   try {
     text = await fs.read(path);
   } catch {
     // shortcut: an unreadable HEAD shows as a repo without a branch, as the script's git call would print nothing
     return "";
   }
+
   const head = text.endsWith("\n") ? text.slice(0, -1) : text;
+
   if (head.startsWith(HEADS)) return head.slice(HEADS.length);
+
   return HASH.test(head) ? head.slice(0, 7) : "";
 }
 
@@ -176,21 +192,30 @@ async function headBranch(fs: GitFs, path: string): Promise<string> {
  */
 export async function gitBranch(cwd: string, fs: GitFs): Promise<{ isGit: boolean; branch: string }> {
   let dir = stripSep(cwd);
+
   for (;;) {
     const dotGit = `${dir}/.git`;
     let head: string | undefined;
+
     if (await fs.exists(`${dotGit}/HEAD`)) {
       head = `${dotGit}/HEAD`;
     } else if (await fs.exists(dotGit)) {
       const line = (await fs.read(dotGit)).split("\n").find((l) => l.startsWith("gitdir:"));
+
       if (line === undefined) return { isGit: false, branch: "" };
+
       const target = stripSep(line.slice("gitdir:".length).trim());
       const absolute = target.startsWith("/") || target.startsWith("\\") || /^[A-Za-z]:[/\\]/.test(target);
+
       head = `${absolute ? target : `${dir}/${target}`}/HEAD`;
     }
+
     if (head !== undefined) return { isGit: true, branch: await headBranch(fs, head) };
+
     const i = lastSep(dir);
+
     if (i < 0) return { isGit: false, branch: "" };
+
     dir = dir.slice(0, i);
   }
 }

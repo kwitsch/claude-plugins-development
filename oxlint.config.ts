@@ -3,7 +3,6 @@ import landmines from "@interfere/landmines/configs/all.json" with { type: "json
 import { defineConfig, type OxlintConfig } from "oxlint";
 
 const debt = {
-  "landmines/padding-between-statements": "off", // 13869
   "landmines/no-comments": "off", // 3866
   "curly": "off", // 1544
   "landmines/no-explicit-return-types": "off", // 950

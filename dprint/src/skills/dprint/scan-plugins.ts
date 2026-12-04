@@ -47,6 +47,7 @@ interface ScanResult {
  */
 function stripJsonc(text: string): string {
   const keep = (m: string) => (m[0] === "\"" ? m : "");
+
   return text
     .replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, keep)
     .replace(/"(?:\\.|[^"\\])*"|,(?=\s*[\]}])/g, keep);
@@ -62,6 +63,7 @@ function stripJsonc(text: string): string {
 function inConfig(p: RefPlugin, entries: string[]): boolean {
   const prefix = `https://plugins.dprint.dev/${p.id}-`;
   const npm = p.npm;
+
   return entries.some(
     (e) =>
       (e.startsWith(prefix) && /^(v?\d|latest\.)/.test(e.slice(prefix.length)))
@@ -83,8 +85,11 @@ function inConfig(p: RefPlugin, entries: string[]): boolean {
  */
 function fileType(path: string, names: Set<string>): string | null {
   const base = path.slice(path.lastIndexOf("/") + 1);
+
   if (names.has(base)) return base;
+
   const dot = base.lastIndexOf(".");
+
   return dot > 0 ? "." + base.slice(dot + 1) : null;
 }
 
@@ -97,37 +102,49 @@ function fileType(path: string, names: Set<string>): string | null {
 function scan(args: string[]): ScanResult {
   if (args.length > 0) {
     process.stderr.write("usage: node scan-plugins.mjs (takes no arguments)\n");
+
     return { code: 2, status: "error", config: "-", lines: [] };
   }
+
   const cwd = process.cwd();
   const cfg = findConfig(cwd);
+
   if (cfg === null) {
     return { code: 11, status: "noconfig", config: "-", lines: [] };
   }
+
   // the header carries only the config's name (never a path: it is space-delimited); an ancestor's config is noted on stderr
   const config = cfg.name;
   const configPath = join(cfg.dir, cfg.name);
+
   if (cfg.dir !== resolve(cwd)) {
     process.stderr.write(`scan-plugins: config found above the cwd: ${configPath}\n`);
   }
 
   let entries: string[];
+
   try {
     const raw = readFileSync(configPath, "utf8");
+
     // dprint itself rejects a UTF-8 BOM ("Unexpected token on line 1 column 1"), so a config with one is no config
     if (raw.startsWith("\uFEFF")) throw new Error("starts with a UTF-8 BOM, which dprint rejects");
+
     // a non-object config (e.g. `null`) throws on the member access below -> reported as unreadable
     const parsed = JSON.parse(stripJsonc(raw)) as {
       plugins?: unknown;
       extends?: unknown;
     };
+
     const plugins = parsed.plugins;
+
     if (plugins !== undefined && !Array.isArray(plugins)) {
       throw new Error("\"plugins\" is not an array");
     }
+
     entries = ((plugins ?? []) as unknown[]).filter(
       (e): e is string => typeof e === "string",
     );
+
     if (parsed.extends !== undefined) {
       process.stderr.write(
         `scan-plugins: ${config} uses "extends"; plugins of extended configs are not checked\n`,
@@ -135,11 +152,14 @@ function scan(args: string[]): ScanResult {
     }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+
     process.stderr.write(`scan-plugins: cannot read ${config}: ${msg}\n`);
+
     return { code: 2, status: "error", config, lines: [] };
   }
 
   let files: string[];
+
   try {
     const out = execFileSync(
       "git",
@@ -152,14 +172,18 @@ function scan(args: string[]): ScanResult {
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
+
     files = out.split("\0").filter((f) => f !== "");
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+
     process.stderr.write(`scan-plugins: 'git ls-files' failed: ${msg}\n`);
+
     return { code: 2, status: "error", config, lines: [] };
   }
 
   let ref: RefPlugin[];
+
   try {
     // bundled, hand-maintained reference data (shape checked by its tests), not user input
     ref = (
@@ -169,43 +193,58 @@ function scan(args: string[]): ScanResult {
     ).plugins;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+
     process.stderr.write(
       `scan-plugins: cannot read dprint-plugins.json: ${msg}\n`,
     );
+
     return { code: 2, status: "error", config, lines: [] };
   }
 
   const candidates = new Map<string, RefPlugin[]>();
   const names = new Set<string>();
+
   const add = (key: string, p: RefPlugin) => {
     const list = candidates.get(key);
+
     if (list) list.push(p);
     else candidates.set(key, [p]);
   };
+
   for (const p of ref) {
     for (const x of p.extensions) add("." + x, p);
+
     for (const n of p.fileNames ?? []) {
       names.add(n);
+
       add(n, p);
     }
   }
 
   const counts = new Map<string, number>();
+
   for (const f of files) {
     const t = fileType(f, names);
+
     if (t !== null) counts.set(t, (counts.get(t) ?? 0) + 1);
   }
 
   const found: { type: string; n: number; ids: string[] }[] = [];
+
   for (const [type, n] of counts) {
     const c = candidates.get(type);
+
     if (c === undefined || c.some((p) => inConfig(p, entries))) continue;
+
     found.push({ type, n, ids: c.map((p) => p.id) });
   }
+
   found.sort((a, b) => b.n - a.n || (a.type < b.type ? -1 : 1));
+
   const lines = found.map(
     (x) => `type=${x.type} files=${x.n} candidates=${x.ids.join(",")}`,
   );
+
   return {
     code: lines.length ? 10 : 0,
     status: lines.length ? "missing" : "ok",
@@ -218,9 +257,11 @@ function scan(args: string[]): ScanResult {
 const r = scan(process.argv.slice(2));
 /** Count printed as `missing=`; `-` when the scan did not get that far. */
 const missing = r.code === 0 || r.code === 10 ? String(r.lines.length) : "-";
+
 process.stdout.write(
   [`status=${r.status} config=${r.config} missing=${missing}`, ...r.lines].join(
     "\n",
   ) + "\n",
 );
+
 process.exitCode = r.code; // not process.exit(): never truncate multi-line stdout on a pipe

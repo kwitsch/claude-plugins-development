@@ -61,12 +61,17 @@ export function buildState(task: string, subsystems: readonly string[]): string 
  */
 export function parseInput(input: Record<string, unknown>): string | { error: string } {
   const task = input["task"];
+
   if (typeof task !== "string" || task.trim() === "") return { error: "task must be a non-blank string" };
+
   if (task.length > MAX_TASK_CHARS) return { error: `task is longer than ${MAX_TASK_CHARS} characters` };
+
   const subs = input["subsystems"];
+
   if (subs !== undefined && (!Array.isArray(subs) || subs.length > MAX_SUBSYSTEMS || subs.some((s) => typeof s !== "string" || s.trim() === ""))) {
     return { error: `subsystems must be at most ${MAX_SUBSYSTEMS} non-blank strings` };
   }
+
   // A generated focus text may run long: cut it by code point (never inside a surrogate pair), do not refuse the call (a refusal drops the skill to its uncalibrated own reasoning).
   return buildState(task, ((subs as string[] | undefined) ?? []).map((s) => Array.from(s).slice(0, MAX_SUBSYSTEM_CHARS).join("")));
 }
@@ -87,16 +92,23 @@ export type Pick = {
  */
 export function readAnswer(text: string): Pick | undefined {
   let list: unknown;
+
   try {
     list = JSON.parse(text);
   } catch {
     return undefined;
   }
+
   const a: unknown = Array.isArray(list) ? list[0] : undefined;
+
   if (typeof a !== "object" || a === null) return undefined;
+
   const { type, choice, probabilities } = a as Record<string, unknown>;
+
   if (type !== "choice" || typeof choice !== "string" || !isSize(choice) || typeof probabilities !== "object" || probabilities === null) return undefined;
+
   const p = (probabilities as Record<string, unknown>)[choice];
+
   // `confidence` of a choice answer is a different, lower number: the calibration is on the probability
   return typeof p === "number" && Number.isFinite(p) ? { size: choice, probability: p } : undefined;
 }
@@ -135,6 +147,7 @@ export function modelPrompt(state: string): string {
  */
 export function readModelSize(text: string): Size | undefined {
   const m = /^(XL|S|M|L)\b/.exec(text.trim());
+
   return m ? (m[1] as Size) : undefined;
 }
 
@@ -146,9 +159,14 @@ export function readModelSize(text: string): Size | undefined {
  */
 export function textOf(r: ToolResult): string | undefined {
   if (r.deny !== undefined || r.isError === true) return undefined;
+
   if (typeof r.text === "string" && r.text !== "") return r.text;
+
   if (typeof r.result === "string") return r.result || undefined;
+
   if (!Array.isArray(r.result)) return undefined;
+
   const parts = (r.result as unknown[]).map((p) => (typeof p === "object" && p !== null && typeof (p as { text?: unknown }).text === "string" ? (p as { text: string }).text : "")).filter((t) => t !== "");
+
   return parts.length ? parts.join("\n") : undefined;
 }

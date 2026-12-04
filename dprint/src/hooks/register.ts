@@ -28,15 +28,19 @@ import type { NoticeState, On } from "./types.js";
 export const register = (on: On): void => {
   // State lives here, not at module level: the test kit reloads only this entry, and an inlined helper keeps no state.
   const st: NoticeState = { shownAt: undefined, probe: null, dprintRuns: false, lastDir: undefined };
+
   on("session.start", async function onSessionStart($, e, next) {
     return afterSessionCwd($, st, e, next);
   });
+
   on("tool.call", { tool: "Bash" }, async function onBash($, e, next) {
     return afterBash($, st, e, next);
   });
+
   on("tool.call", { tool: "EnterWorktree" }, async function onEnterWorktree($, e, next) {
     return afterSessionCwd($, st, e, next);
   });
+
   on("tool.call", { tool: "ExitWorktree" }, async function onExitWorktree($, e, next) {
     return afterSessionCwd($, st, e, next);
   });

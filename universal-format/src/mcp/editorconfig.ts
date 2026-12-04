@@ -39,7 +39,9 @@ export type Invocation = { argv: string[] } | { skip: true };
  */
 export function buildInvocation(tool: FormatTool, opts: { hasNativeConfig?: boolean; editorconfig?: EditorConfigProps | null } = {}): Invocation {
   const { hasNativeConfig = false, editorconfig = null } = opts;
+
   if (tool.strategy !== "mapped" || hasNativeConfig || !editorconfig || !Object.hasOwn(MAPPERS, tool.name)) return { argv: tool.base.slice() };
+
   return MAPPERS[tool.name](tool.base, editorconfig);
 }
 
@@ -47,24 +49,35 @@ export function buildInvocation(tool: FormatTool, opts: { hasNativeConfig?: bool
 const MAPPERS: Record<string, (base: string[], ec: EditorConfigProps) => Invocation> = {
   ruff(base, ec) {
     const argv = base.slice();
+
     if (typeof ec.max_line_length === "number") argv.push("--line-length", String(ec.max_line_length));
+
     if (ec.indent_style === "tab" || ec.indent_style === "space") argv.push("--config", `format.indent-style='${ec.indent_style}'`);
+
     // `indent-width` is a top-level ruff setting: `format.indent-width` is rejected (exit 2, no output)
     if (typeof ec.indent_size === "number") argv.push("--config", `indent-width=${ec.indent_size}`);
+
     return { argv };
   },
   black(base, ec) {
     if (ec.indent_style === "tab") return { skip: true }; // black is fixed at 4 spaces
+
     const argv = base.slice();
+
     if (typeof ec.max_line_length === "number") argv.push("--line-length", String(ec.max_line_length));
+
     return { argv };
   },
   rustfmt(base, ec) {
     const argv = base.slice();
+
     if (typeof ec.max_line_length === "number") argv.push("--config", `max_width=${ec.max_line_length}`);
+
     if (ec.indent_style === "tab") argv.push("--config", "hard_tabs=true");
     else if (ec.indent_style === "space") argv.push("--config", "hard_tabs=false");
+
     if (typeof ec.indent_size === "number") argv.push("--config", `tab_spaces=${ec.indent_size}`);
+
     return { argv };
   },
 };
@@ -79,26 +92,38 @@ const MAPPERS: Record<string, (base: string[], ec: EditorConfigProps) => Invocat
  */
 export function findNativeConfig(fileDir: string, cwd: string, entries: (string | { file: string; section: string })[]): boolean {
   let dir = fileDir;
+
   for (;;) {
     for (const entry of entries) {
       if (typeof entry === "string") {
         if (existsSync(path.join(dir, entry))) return true;
+
         continue;
       }
+
       const p = path.join(dir, entry.file);
+
       if (!existsSync(p)) continue;
+
       let text = "";
+
       try {
         text = readFileSync(p, "utf8");
       } catch {
         // unreadable: treated as absent
       }
+
       const escaped = entry.section.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
       if (new RegExp("^\\s*\\[" + escaped + "(\\.[^\\]]*)?\\]", "m").test(text)) return true;
     }
+
     if (dir === cwd) return false;
+
     const parent = path.dirname(dir);
+
     if (parent === dir) return false;
+
     dir = parent;
   }
 }
@@ -118,34 +143,48 @@ export function resolveEditorconfig(file: string, cwd: string, opts: { unbounded
   /** The files found, nearest first. */
   const parsed: ParsedEditorconfig[] = [];
   let dir = path.dirname(file);
+
   for (;;) {
     const p = path.join(dir, ".editorconfig");
+
     if (existsSync(p)) {
       let text: string | undefined;
+
       try {
         text = readFileSync(p, "utf8");
       } catch {
         // unreadable: treated as absent
       }
+
       if (text !== undefined) {
         const pf = parseEditorconfig(text);
+
         parsed.push(pf);
+
         if (pf.root) break;
       }
     }
+
     if (!unbounded && dir === cwd) break;
+
     const parent = path.dirname(dir);
+
     if (parent === dir) break;
+
     dir = parent;
   }
+
   if (parsed.length === 0) return { found: false, props: {} };
+
   const raw: Record<string, string> = {};
+
   // farthest first, so the nearer file wins
   for (const pf of parsed.slice().reverse()) {
     for (const section of pf.sections) {
       if (matchGlob(section.glob, basename)) Object.assign(raw, section.props);
     }
   }
+
   return { found: true, props: normalizeProps(raw) };
 }
 
@@ -160,25 +199,38 @@ export function parseEditorconfig(text: string): ParsedEditorconfig {
   let root = false;
   const sections: ParsedEditorconfig["sections"] = [];
   let current: ParsedEditorconfig["sections"][number] | null = null;
+
   for (const line of String(text).split(/\r?\n/)) {
     const s = line.trim();
+
     if (!s || s.startsWith("#") || s.startsWith(";")) continue;
+
     const sec = /^\[(.*)\]$/.exec(s);
+
     if (sec) {
       current = { glob: sec[1].trim(), props: {} };
+
       sections.push(current);
+
       continue;
     }
+
     const eq = s.indexOf("=");
+
     if (eq === -1) continue;
+
     const key = s.slice(0, eq).trim().toLowerCase();
     const value = s.slice(eq + 1).trim();
+
     if (!current) {
       if (key === "root") root = value.toLowerCase() === "true";
+
       continue;
     }
+
     current.props[key] = value;
   }
+
   return { root, sections };
 }
 
@@ -202,24 +254,33 @@ export function matchGlob(glob: string, basename: string): boolean {
  */
 function globToRegExp(glob: string): RegExp | null {
   if (glob.includes("/") || glob.includes("[") || glob.includes("]") || glob.includes("!")) return null;
+
   if (/\{[^}]*\.\.[^}]*\}/.test(glob)) return null; // brace range {1..9}
+
   const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   let re = "";
+
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i];
+
     if (c === "*") {
       if (glob[i + 1] === "*") {
         re += ".*";
+
         i++;
       } else re += "[^/]*";
     } else if (c === "?") re += ".";
     else if (c === "{") {
       const end = glob.indexOf("}", i);
+
       if (end === -1) return null;
+
       re += "(?:" + glob.slice(i + 1, end).split(",").map(escape).join("|") + ")";
+
       i = end;
     } else re += escape(c);
   }
+
   return new RegExp("^" + re + "$");
 }
 
@@ -232,20 +293,29 @@ function globToRegExp(glob: string): RegExp | null {
  */
 function normalizeProps(raw: Record<string, string>): EditorConfigProps {
   const out: EditorConfigProps = {};
+
   /** A positive integer, else undefined. */
   const positive = (v: string): number | undefined => {
     const n = Number(v);
+
     return Number.isInteger(n) && n > 0 ? n : undefined;
   };
+
   if (raw.indent_style) out.indent_style = raw.indent_style.toLowerCase();
+
   if (raw.indent_size !== undefined) {
     const size = raw.indent_size.toLowerCase() === "tab" ? "tab" : positive(raw.indent_size);
+
     if (size !== undefined) out.indent_size = size;
   }
+
   if (raw.max_line_length !== undefined && raw.max_line_length.toLowerCase() !== "off") {
     const n = positive(raw.max_line_length);
+
     if (n !== undefined) out.max_line_length = n;
   }
+
   if (raw.end_of_line) out.end_of_line = raw.end_of_line.toLowerCase();
+
   return out;
 }

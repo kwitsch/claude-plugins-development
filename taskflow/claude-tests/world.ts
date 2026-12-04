@@ -12,10 +12,13 @@ export type Runner = TestApi;
 
 /** What jev-api's tool answers: a result text or a refusal. */
 export type Jev = { result: string } | { deny: string };
+
 /** What the plain model answers. */
 export type Model = { value: { isAnswered: true; text: string; usage: Record<string, number> } } | { value: { isAnswered: false; reason: string } };
+
 /** What one CLI run answers. */
 export type Run = { exitCode: number; stdout: string };
+
 /** One transcript row, as `$.session.messages` answers it. */
 export type SessionMessage = { role: string; text: string };
 
@@ -112,6 +115,7 @@ export const failed: Model = { value: { isAnswered: false, reason: "boom" } };
 export function jevAnswer(choice: string, probability: number): string {
   const rest = (1 - probability) / 3;
   const probabilities = Object.fromEntries(SIZES.map((s) => [s, s === choice ? probability : rest]));
+
   return JSON.stringify([{ type: "choice", choice, confidence: probability / 2, probabilities }]);
 }
 
@@ -138,63 +142,102 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
   const dirs = w.dirs ?? [];
   const refused = { deny: "blocked" };
   const clock = mock.clock(on);
+
   on("tool.register", async (_$, e) => {
     specs.push(e);
+
     return { value: { tool: `mcp__taskflow__${String(e.name)}` } };
   });
+
   on("tool.call", (_$, e) => {
     if (e.tool !== JEV_REQUEST) return { result: "other" };
+
     jevCalls.push(e);
+
     return opts.jev ?? { deny: "request: not installed" };
   });
+
   // allow, not ask: a test's own $.tool.call passes tool.check first, and ask denies it (no user to ask)
   on("tool.check", () => ({ decision: "allow" }));
+
   on("model.complete", (_$, e) => {
     asked.push(e);
+
     return opts.model ?? failed;
   });
+
   on("ui.log", () => ({ value: undefined }));
+
   on("session.start", async (_$, e) => ({ cwd: e.cwd }));
+
   on("tool.list", () => (w.refuse ? refused : { value: (w.tools ?? []).map((name) => ({ name, description: "", mcp: true })) }));
+
   on("env.get", (_$, e) => (w.refuse ? refused : { value: env[String(e.name)] }));
+
   on("session.cwd", () => (w.refuse ? refused : { value: w.cwd ?? "/proj" }));
+
   on("session.id", () => (w.refuse || w.refuseId ? refused : { value: w.sessionId ?? "s1" }));
+
   on("session.messages", async () => {
     await w.messagesGate;
+
     return w.refuse ? refused : { value: w.messages ?? [] };
   });
+
   on("fs.exists", (_$, e) => {
     const p = String(e.path);
+
     fsCalls.push(`exists ${p}`);
+
     return w.refuse ? refused : { value: Object.hasOwn(files, p) || dirs.includes(p) };
   });
+
   on("fs.read", (_$, e) => {
     const p = String(e.path);
+
     fsCalls.push(`read ${p}`);
+
     if (w.hangRead) return new Promise(() => {});
+
     return !w.refuse && Object.hasOwn(files, p) ? { value: files[p] } : { deny: "ENOENT" };
   });
+
   on("fs.stat", async (_$, e) => {
     const p = String(e.path);
+
     fsCalls.push(`stat ${p}`);
+
     if (w.refuse) return { deny: "ENOENT" };
+
     if ((w.bins ?? []).includes(p)) {
       await w.binGate;
+
       return { value: { kind: "file", size: 1 } };
     }
+
     if (dirs.includes(p)) return { value: { kind: "dir", size: 0 } };
+
     if (Object.hasOwn(files, p)) return { value: { kind: "file", size: w.sizes?.[p] ?? new TextEncoder().encode(files[p]).length } };
+
     return { deny: "ENOENT" };
   });
+
   on("process.run", (_$, e) => {
     const argv = [...(e.argv as string[])];
+
     runs.push(argv);
+
     inits.push(e.init);
+
     if (w.refuse) return refused;
+
     if (argv[1] === "which") return w.which === "hang" ? new Promise(() => {}) : { value: { ...(w.which ?? { exitCode: 1, stdout: "" }), stderr: "" } };
+
     if (argv[1] === "auth") return w.auth === "hang" ? new Promise(() => {}) : { value: { ...(w.auth ?? { exitCode: 1, stdout: "" }), stderr: "" } };
+
     return { value: { ...(w.usage ?? { exitCode: 0, stdout: "{}" }), stderr: "" } };
   });
+
   return { specs, jevCalls, asked, runs, inits, fsCalls, clock };
 }
 

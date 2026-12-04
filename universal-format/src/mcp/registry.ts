@@ -127,6 +127,7 @@ export const REGISTRY: Record<string, LangEntry> = {
         // without --edition rustfmt parses stdin as Rust 2015
         extraArgs: (file, base) => {
           const edition = cargoEdition(path.dirname(file), base);
+
           return edition ? ["--edition", edition] : [];
         },
         stdinArgs: () => [],
@@ -147,21 +148,30 @@ export const REGISTRY: Record<string, LangEntry> = {
  */
 export function cargoEdition(fileDir: string, base: string): string {
   let dir = fileDir;
+
   for (;;) {
     const manifest = path.join(dir, "Cargo.toml");
+
     if (existsSync(manifest)) {
       let text = "";
+
       try {
         text = readFileSync(manifest, "utf8");
       } catch {
         // unreadable manifest: keep walking
       }
+
       const m = /^\s*edition\s*=\s*"(\d{4})"/m.exec(text);
+
       if (m) return m[1];
     }
+
     if (dir === base) return "";
+
     const parent = path.dirname(dir);
+
     if (parent === dir) return "";
+
     dir = parent;
   }
 }
@@ -177,12 +187,16 @@ export function cargoEdition(fileDir: string, base: string): string {
  */
 export function resolveInvocation(tool: FormatTool, file: string, cwd: string): Invocation {
   if (tool.strategy !== "mapped") return buildInvocation(tool);
+
   const hasNativeConfig = findNativeConfig(path.dirname(file), cwd, tool.nativeConfig ?? []);
   let editorconfig: EditorConfigProps | null = null;
+
   if (!hasNativeConfig) {
     const ec = resolveEditorconfig(file, cwd);
+
     if (ec.found) editorconfig = ec.props;
   }
+
   return buildInvocation(tool, { hasNativeConfig, editorconfig });
 }
 
@@ -197,9 +211,13 @@ export function resolveInvocation(tool: FormatTool, file: string, cwd: string): 
 export function selectFormatter(chain: FormatTool[], file: string, cwd: string): { tool: FormatTool; argv: string[] } | null {
   for (const tool of chain) {
     if (!onPath(tool.name)) continue;
+
     const inv = resolveInvocation(tool, file, cwd);
+
     if ("skip" in inv) continue;
+
     return { tool, argv: [...inv.argv, ...(tool.extraArgs?.(file, cwd) ?? []), ...tool.stdinArgs(file)] };
   }
+
   return null;
 }

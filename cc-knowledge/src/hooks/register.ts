@@ -56,6 +56,7 @@ export function register(on: On): void {
   // Reroute a claude-code-guide dispatch to the cc-reference-grounded expert; every other call passes untouched.
   on("tool.call", { tool: ["Agent", "Task"] }, function reroute(_$, e, next) {
     const subagent_type = rerouteType(e.subagent_type);
+
     return next(subagent_type === e.subagent_type ? e : { ...e, subagent_type });
   });
 }

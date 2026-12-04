@@ -15,6 +15,7 @@ import { type PostToolUseHookInput, watchPathsHandler } from "./lint-core.js";
 
 try {
   const r = watchPathsHandler((await json(process.stdin)) as PostToolUseHookInput);
+
   if (r.hookSpecificOutput) process.stdout.write(JSON.stringify(r));
 } catch {
   // fail open: no output, exit 0

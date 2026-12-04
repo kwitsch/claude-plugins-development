@@ -14,6 +14,7 @@ import { type Answer, createHandlers, type ToolArgs } from "./handlers.js";
 
 /** The handlers and their shared state, one set per server process. */
 const h = createHandlers();
+
 /** The five tools, by name. */
 const TOOLS: Record<string, ToolDef<ToolArgs, Answer>> = {
   file_edited: {

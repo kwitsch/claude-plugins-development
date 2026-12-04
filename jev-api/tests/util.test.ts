@@ -83,6 +83,7 @@ describe("question keys", () => {
     const a = { type: "noul" as const, instructions: "A?" };
     const b = { type: "score" as const, instructions: "B", criteria: ["low", "high"] };
     const body = questionsBody([a, b]);
+
     expect(Object.keys(body)).toEqual(["q0", "q1"]);
     expect(body["q0"]).toBe(a);
     expect(body["q1"]).toBe(b);
@@ -94,7 +95,9 @@ describe("untilAbort", () => {
   it("settles with the wait when it settles first and removes its abort listener", async () => {
     const ctl = new AbortController();
     const removed = vi.spyOn(ctl.signal, "removeEventListener");
+
     await untilAbort(Promise.resolve("done"), ctl.signal);
+
     expect(removed).toHaveBeenCalledTimes(1);
     expect(removed.mock.calls[0]?.[0]).toBe("abort");
   });
@@ -102,7 +105,9 @@ describe("untilAbort", () => {
   it("ends at the abort although the wait never settles", async () => {
     const ctl = new AbortController();
     const done = untilAbort(new Promise(() => {}), ctl.signal);
+
     ctl.abort();
+
     await expect(done).resolves.toBeUndefined();
   });
 

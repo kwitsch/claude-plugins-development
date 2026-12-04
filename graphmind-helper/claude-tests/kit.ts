@@ -84,38 +84,62 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
   const clock = mock.clock(on);
   const files = w.files ?? [BIN];
   const settings = w.settingsPath ?? SETTINGS;
+
   on("env.get", (_$, e) => ({ value: envValue(String(e.name), w) }));
+
   on("session.cwd", () => ({ value: CWD }));
+
   on("fs.exists", (_$, e) => ({ value: files.includes(String(e.path)) || w.dirs?.includes(String(e.path)) || (w.settings !== undefined && e.path === settings) }));
+
   on("fs.stat", (_$, e) => (files.includes(String(e.path)) ? { value: { kind: "file", size: 1, mtimeMs: 0 } } : w.dirs?.includes(String(e.path)) ? { value: { kind: "dir", size: 0, mtimeMs: 0 } } : { deny: "ENOENT" }));
+
   on("fs.read", (_$, e) => (e.path === settings && w.settings !== undefined ? { value: w.settings } : { deny: "ENOENT" }));
+
   on("tool.list", () => ({ value: w.tools ?? OWN }));
+
   on("process.run", (_$, e) => {
     const argv = [...(e.argv as string[])];
+
     runs.push(argv);
+
     return { value: { exitCode: 0, stdout: processOut(argv, w), stderr: "" } };
   });
+
   on("ui.toast", (_$, e) => {
     toasts.push(String(e.text));
+
     return { value: undefined };
   });
+
   on("session.start", async () => ({ cwd: CWD }));
+
   on("session.end", async () => ({ sessionId: "s" }));
+
   on("session.compact", async () => (w.compactSkip ? { skip: "not now" } : { messages: [{ role: "user", text: "summary", toolUses: [] }] }));
+
   on("prompt.submit", (_$, e) => {
     prompts.push({ context: e.context as readonly string[] | undefined });
+
     return { text: String(e.text) };
   });
+
   on("tool.call", (_$, e, next) => {
     const tool = String(e.tool);
+
     if (!tool.startsWith("mcp__")) return { result: "tool output" };
+
     calls.push({ ...e, tool });
+
     if (tool.endsWith("__gm_status") && w.unregistered) return { deny: "Project is not registered" };
+
     if (tool.endsWith("__gm_status") && w.emptyStatus) return { result: [], text: "" };
+
     const text = mcpText(tool, w);
+
     // The shape of a real MCP tool result (live, Claude Code 2.1.325): text parts under `result` and the joined text.
     return tool.includes("graphmind") ? { result: [{ type: "text", text }], text } : next(e);
   });
+
   return { prompts, toasts, calls, runs, clock };
 }
 

@@ -9,6 +9,7 @@ const FIXTURE = readFileSync(new URL("./fixtures/coderabbit-usage.json", import.
 
 describe("listedTools", () => {
   const none = { jevApi: false, graphmind: false };
+
   const rows: [string, string[], { jevApi: boolean; graphmind: boolean }][] = [
     ["nothing listed", [], none],
     ["jev-api only", ["mcp__jev-api__request"], { ...none, jevApi: true }],
@@ -17,6 +18,7 @@ describe("listedTools", () => {
     ["both among others", ["Read", "mcp__jev-api__request", "advisor", "mcp__graphmind__gm_search", "mcp__other__x"], { jevApi: true, graphmind: true }],
     ["similar names do not count", ["mcp__jev-api__request_x", "advisor2", "mcp__graphmind__gm_fn"], none],
   ];
+
   for (const [name, names, want] of rows) test(name, () => expect(listedTools(names)).toEqual(want));
 
   test("TOOL_NAMES are the names the existing probes use, without the advisor", () => {
@@ -32,12 +34,14 @@ describe("advisorConfigured", () => {
     ["malformed first scope, set in the next", ["{", "{\"advisorModel\":\"opus\"}"], true],
     ["missing files and no key", [undefined, "{}"], false],
   ];
+
   for (const [name, texts, want] of rows) test(name, () => expect(advisorConfigured(texts)).toBe(want));
 });
 
 describe("pluginEnabled", () => {
   /** One settings text with the given `enabledPlugins` entries. */
   const s = (entries: Record<string, unknown>) => JSON.stringify({ enabledPlugins: entries });
+
   const rows: [string, (string | undefined)[], boolean][] = [
     ["enabled in the only scope", [s({ "ponytail@m": true })], true],
     ["the most specific scope with an entry decides: local false beats project true", [s({ "ponytail@m": false }), s({ "ponytail@m": true })], false],
@@ -52,6 +56,7 @@ describe("pluginEnabled", () => {
     ["no entry anywhere", [s({}), undefined, "null"], false],
     ["no settings at all", [], false],
   ];
+
   for (const [name, texts, want] of rows) test(name, () => expect(pluginEnabled(texts, "ponytail")).toBe(want));
 
   /** chisle uses the same rule (its user settings hold `"chisle@chisle": true`). */
@@ -60,6 +65,7 @@ describe("pluginEnabled", () => {
     ["chisle disabled locally although the project enables it", [s({ "chisle@chisle": false }), s({ "chisle@chisle": true })], false],
     ["a name that only starts with chisle does not count", [s({ "chisle-extra@m": true })], false],
   ];
+
   for (const [name, texts, want] of chisleRows) test(name, () => expect(pluginEnabled(texts, "chisle")).toBe(want));
 });
 
@@ -72,6 +78,7 @@ describe("binaryCandidates", () => {
     ["no PATH, no home", undefined, undefined, []],
     ["no PATH, a home", undefined, "/home/u", ["/home/u/.local/bin/coderabbit"]],
   ];
+
   for (const [name, pathVar, home, want] of rows) test(name, () => expect(binaryCandidates("coderabbit", pathVar, home)).toEqual(want));
 });
 
@@ -86,6 +93,7 @@ describe("coderabbitAuthenticated", () => {
     ["empty output", "", false],
     ["garbage", "not json at all", false],
   ];
+
   for (const [name, stdout, want] of rows) test(name, () => expect(coderabbitAuthenticated(stdout)).toBe(want));
 });
 
@@ -114,13 +122,18 @@ const inReview = (k: string, scope: boolean): boolean => (scope || /review/i.tes
  */
 function exhaust(v: unknown, scope = false): unknown {
   if (Array.isArray(v)) return v.map((x) => exhaust(x, scope));
+
   if (typeof v !== "object" || v === null) return v;
+
   const o = v as Record<string, unknown>;
   const limitKey = Object.keys(o).find((k) => inReview(k, scope) && typeof o[k] === "number" && LIMIT.test(k) && !USED.test(k) && o[k] > 0);
+
   return Object.fromEntries(
     Object.entries(o).map(([k, x]) => {
       if (inReview(k, scope) && typeof x === "number" && REMAINING.test(k)) return [k, 0];
+
       if (inReview(k, scope) && typeof x === "number" && USED.test(k) && limitKey !== undefined) return [k, o[limitKey]];
+
       return [k, exhaust(x, inReview(k, scope))];
     }),
   );
@@ -164,6 +177,7 @@ describe("coderabbitAllowanceLeft", () => {
     ["garbage means unknown", "rate limited, try later", true],
     ["empty output means unknown", "", true],
   ];
+
   for (const [name, stdout, want] of rows) test(name, () => expect(coderabbitAllowanceLeft(stdout)).toBe(want));
 });
 
@@ -187,5 +201,6 @@ describe("compactionMark", () => {
     ["an assistant row with the prefix does not count", [assistant(one)], "0:"],
     ["a user row with the prefix later in its text does not count", [user(`quoted: ${COMPACTION_PREFIX}`)], "0:"],
   ];
+
   for (const [name, input, want] of rows) test(name, () => expect(compactionMark(input)).toBe(want));
 });

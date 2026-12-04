@@ -77,18 +77,23 @@ type Stop = {
 function stopOn($: Engine, ms: number, signal: AbortSignal): Stop {
   let timer: { cancel(): void } | undefined;
   let onAbort: (() => void) | undefined;
+
   const stop = new Promise<"timeout" | "aborted">((resolve) => {
     timer = $.clock.after(ms, () => resolve("timeout"));
+
     if (signal.aborted) resolve("aborted");
     else {
       onAbort = () => resolve("aborted");
+
       signal.addEventListener("abort", onAbort, { once: true });
     }
   });
+
   return {
     stop,
     done: () => {
       timer?.cancel();
+
       if (onAbort) signal.removeEventListener("abort", onAbort);
     },
   };
@@ -120,14 +125,21 @@ const ABANDONED = { kind: "error", code: "aborted", message: "the call was aband
 function fetchViaEngine($: Engine, timeoutMs: number, signal: AbortSignal): DoFetch {
   return async (url, init) => {
     let wait: Stop | undefined;
+
     try {
       const request = $.http.fetch(url, init);
+
       request.catch(() => undefined); // a late rejection after the timeout or an abort won must not go unhandled
+
       // The engine does not stop a hook's request when its dispatch is abandoned: answer at once instead of lingering.
       wait = stopOn($, timeoutMs, signal);
+
       const res = await Promise.race([request, wait.stop]);
+
       if (res === "timeout") throw named("TimeoutError", `timeout after ${timeoutMs}ms`);
+
       if (res === "aborted") throw named("AbortError", ABANDONED["message"]);
+
       return { status: res.status, text: res.text };
     } finally {
       wait?.done();
@@ -158,7 +170,9 @@ export async function now($: Engine): Promise<number> {
  */
 function logOutage($: Engine, link: Link, reason: string): void {
   if (link.logged) return;
+
   link.logged = true;
+
   try {
     // not awaited: a log call that never settles must not hold a request
     void Promise.resolve($.ui.log(`jev-api: HTTP server not available, using $.http.fetch: ${reason}`)).catch(() => undefined);
@@ -176,7 +190,9 @@ function logOutage($: Engine, link: Link, reason: string): void {
  */
 async function markDown($: Engine, link: Link, reason: string): Promise<void> {
   link.server = undefined;
+
   link.retryAt = (await now($)) + RETRY_CONNECT_MS;
+
   logOutage($, link, reason);
 }
 
@@ -190,23 +206,32 @@ async function markDown($: Engine, link: Link, reason: string): Promise<void> {
  */
 async function ensureServer($: Engine, link: Link): Promise<string | undefined> {
   if (link.server !== undefined) return link.server;
+
   if ((await now($)) < link.retryAt) return undefined;
+
   link.connecting ??= (async () => {
     let reason = "not connected";
     let timer: { cancel(): void } | undefined;
     let started = false; // the connect call was made: a TypeError after this is a failed connect, not a missing API
+
     try {
       const connect = Promise.resolve($.mcp.connect(SERVER_KEY));
+
       started = true;
+
       connect.catch(() => undefined); // a late rejection after the wait must not go unhandled
+
       const late = new Promise<undefined>((resolve) => {
         timer = $.clock.after(CONNECT_WAIT_MS, () => resolve(undefined));
       });
+
       const c = await Promise.race([connect, late]);
+
       if (c === undefined) reason = `no answer within ${CONNECT_WAIT_MS} ms`;
       else if (c.isConnected && typeof c.server === "string" && c.server !== "") {
         link.server = c.server;
         link.logged = false; // a later outage is a new one
+
         return c.server;
       } else reason = c.message ?? reason;
     } catch (err) {
@@ -215,17 +240,22 @@ async function ensureServer($: Engine, link: Link): Promise<string | undefined> 
       // engine's static check refuses that, also in code inlined into register.js.)
       if (!started && err instanceof TypeError) {
         link.retryAt = Number.MAX_SAFE_INTEGER;
+
         return undefined;
       }
+
       reason = message(err);
     } finally {
       timer?.cancel();
     }
+
     await markDown($, link, reason);
+
     return undefined;
   })().finally(() => {
     link.connecting = undefined;
   });
+
   return link.connecting;
 }
 
@@ -237,14 +267,19 @@ async function ensureServer($: Engine, link: Link): Promise<string | undefined> 
  */
 function readOutcome(r: McpResult | null | undefined): Outcome | undefined {
   if (!isRecord(r)) return undefined;
+
   const t = Array.isArray(r.content) ? (r.content as unknown[]).find((c) => isRecord(c) && c["type"] === "text" && typeof c["text"] === "string") : undefined;
   const text = isRecord(t) ? (t["text"] as string) : undefined;
   const sc = isRecord(r.structuredContent) ? r.structuredContent : text === undefined ? undefined : json(text);
+
   if (isRecord(sc)) {
     if (sc["kind"] === "ok" && typeof sc["status"] === "number" && typeof sc["text"] === "string") return sc as unknown as Outcome;
+
     if (sc["kind"] === "http" && typeof sc["status"] === "number") return sc as unknown as Outcome;
+
     if (sc["kind"] === "error" && typeof sc["code"] === "string" && typeof sc["message"] === "string") return sc as unknown as Outcome;
   }
+
   // The server names its own tool in an input error (`request: <why>`): the model-visible tool has the same name now, so the prefix is not repeated.
   return r.isError === true && text !== undefined ? { kind: "error", code: "network", message: text.replace(/^request: /, "") } : undefined;
 }
@@ -264,6 +299,7 @@ function readOutcome(r: McpResult | null | undefined): Outcome | undefined {
  */
 async function callServer($: Engine, server: string, callId: string, state: string, questionsObject: Record<string, unknown>, timeoutMs: number, signal: AbortSignal): Promise<Outcome | { down: string }> {
   let wait: Stop | undefined;
+
   /** Tells the server to abort this request; called at most once, by whichever of the guard and the abandonment wins the race. The answer is not awaited and its failure does not matter. */
   const cancel = (): void => {
     try {
@@ -272,22 +308,31 @@ async function callServer($: Engine, server: string, callId: string, state: stri
       // best effort
     }
   };
+
   try {
     const call = new Promise<McpResult>((resolve) => resolve($.mcp.call(server, "request", { callId, state, questions: questionsObject, timeoutMs }))).then(
       (value) => ({ value }),
       (error: unknown) => ({ error }),
     );
+
     wait = stopOn($, timeoutMs + SERVER_GUARD_MS, signal); // `timeout` here is the guard
+
     const r = await Promise.race([call, wait.stop]);
+
     if (r === "timeout") {
       cancel();
+
       return timedOut(timeoutMs);
     }
+
     if (r === "aborted") {
       cancel();
+
       return ABANDONED;
     }
+
     if ("error" in r) return { down: message(r.error) };
+
     return readOutcome(r.value) ?? { down: "the server's answer was not usable" };
   } finally {
     wait?.done();
@@ -310,31 +355,49 @@ async function callServer($: Engine, server: string, callId: string, state: stri
  */
 export async function sendOutcome($: Engine, link: Link, env: HttpEnv, state: string, questionsObject: Record<string, unknown>, timeoutMs: number, signal: AbortSignal): Promise<Outcome> {
   const started = await now($);
+
   // the shared connect runs on in the background when the call is abandoned or out of time
   const gate = stopOn($, timeoutMs, signal);
+
   const server = await Promise.race([ensureServer($, link), gate.stop]).finally(() => gate.done());
+
   if (server === "timeout") return timedOut(timeoutMs);
+
   if (server === "aborted") return ABANDONED;
+
   if (server !== undefined) {
     // a call id the server can tell apart from every other one of this session and of earlier ones; the counter moves
     // before the await, or calls that run side by side would read the same number
     const n = ++link.counter;
+
     const callId = `${(await now($)).toString(36)}-${n}`;
+
     // after the await: a dispatch abandoned while the clock was read sends nothing
     if (signal.aborted) return ABANDONED;
+
     // the request gets only the time the connect step left
     const left = timeoutMs - ((await now($)) - started);
+
     if (signal.aborted) return ABANDONED;
+
     if (left < 1) return timedOut(timeoutMs);
+
     const outcome = await callServer($, server, callId, state, questionsObject, Math.round(left), signal);
+
     if (!("down" in outcome)) return outcome;
+
     await markDown($, link, outcome.down);
   }
+
   // after every await above: an abandoned dispatch sends nothing, the fetch cannot be cancelled
   if (signal.aborted) return ABANDONED;
+
   // the fallback gets only the time the connect and request steps left, not the whole timeout again
   const left = timeoutMs - ((await now($)) - started);
+
   if (signal.aborted) return ABANDONED;
+
   if (left < 1) return timedOut(timeoutMs);
+
   return sendRequest(env, state, questionsObject, fetchViaEngine($, Math.round(left), signal));
 }

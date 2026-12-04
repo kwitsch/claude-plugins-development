@@ -21,8 +21,10 @@ import { lintFilesHandler } from "../../hooks/lint-core.js";
 
 /** The list file named on the command line. */
 const listFile = process.argv[2];
+
 if (!listFile) {
   console.error("usage: lint-files.mjs <listfile>");
+
   process.exit(2);
 }
 
@@ -32,8 +34,10 @@ if (!listFile) {
  * the hook's payload cwd, and a real-path root would reject them as outside it.
  */
 let cwd = process.cwd();
+
 try {
   const pwd = process.env.PWD;
+
   if (pwd && isAbsolute(pwd) && realpathSync(pwd) === cwd) cwd = pwd;
 } catch {
   // stale or unreadable PWD: keep the real cwd
@@ -58,12 +62,14 @@ const real = process.cwd();
 function abs(p: string): string {
   const a = resolve(cwd, p);
   const rel = relative(real, a);
+
   // a first part such as `..lib` is inside, only `..` itself leaves the real cwd
   return cwd !== real && rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel) ? join(cwd, rel) : a;
 }
 
 /** One findings block per tool run; empty on any throw or rejection (fail open, matching the hook). */
 let blocks: string[];
+
 try {
   blocks = await lintFilesHandler(cwd, paths.map(abs));
 } catch {
@@ -74,6 +80,8 @@ if (blocks.length === 0) {
   console.log("universal-lint: no findings.");
 } else {
   console.log(blocks.join("\n\n"));
+
   console.log(`\nuniversal-lint: ${blocks.length} block(s) with findings.`);
 }
+
 process.exit(0);

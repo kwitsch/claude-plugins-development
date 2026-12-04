@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { aimHundreds, CUT_MARGIN_TOKENS, cutState, estimateTokens, isTooBig, LATENCY_LINEAR_MS, LATENCY_MARGIN, LATENCY_QUADRATIC_MS, learn, MAX_DENSITY, MIN_BUDGET_TOKENS, MIN_DENSITY, MIN_SAMPLE_TOKENS, preflightError, PROMPT_OVERHEAD_TOKENS, refusedDensity, stateForBudget, timeBudgetTokens, tooBigError } from "../src/hooks/size.ts";
 
 type Engine = Parameters<typeof learn>[0];
+
 type Knowledge = Parameters<typeof learn>[1];
 
 /** A knowledge record at density 3 whose stored value is also 3. */
@@ -12,15 +13,19 @@ const fresh = (): Knowledge => ({ density: 3, persisted: 3, samples: 0, nctx: 32
 /** A fake `$` that records every store write; `broken` makes the write throw synchronously. */
 function fakeStore(broken = false) {
   const sets: [string, unknown][] = [];
+
   const $ = {
     store: {
       set(key: string, value: unknown): Promise<unknown> {
         if (broken) throw new Error("store exploded");
+
         sets.push([key, value]);
+
         return Promise.resolve();
       },
     },
   } as unknown as Engine;
+
   return { $, sets };
 }
 
@@ -39,9 +44,13 @@ describe("learn", () => {
   it("ignores a prompt below the sample size and a token count that is not a number", () => {
     const { $, sets } = fakeStore();
     const k = fresh();
+
     learn($, k, 100_000, MIN_SAMPLE_TOKENS - 1);
+
     learn($, k, 100_000, "1000");
+
     learn($, k, 100_000, Number.NaN);
+
     expect(k).toEqual(fresh());
     expect(sets).toEqual([]);
   });
@@ -49,7 +58,9 @@ describe("learn", () => {
   it("folds a sample at the sample size into the density with the newest sample weighted 0.2", () => {
     const { $ } = fakeStore();
     const k = fresh();
+
     learn($, k, charsAt(4, MIN_SAMPLE_TOKENS), MIN_SAMPLE_TOKENS);
+
     expect(k.density).toBeCloseTo(3.2, 10);
     expect(k.samples).toBe(1);
   });
@@ -57,26 +68,36 @@ describe("learn", () => {
   it("clamps a sample above the highest density", () => {
     const { $ } = fakeStore();
     const k = fresh();
+
     learn($, k, charsAt(100, 1000), 1000);
+
     expect(k.density).toBeCloseTo(0.8 * 3 + 0.2 * MAX_DENSITY, 10);
   });
 
   it("clamps a sample below the lowest density", () => {
     const { $ } = fakeStore();
     const k = fresh();
+
     learn($, k, 0, 1000);
+
     expect(k.density).toBeCloseTo(0.8 * 3 + 0.2 * MIN_DENSITY, 10);
   });
 
   it("writes the density to the store only once it moved more than a tenth from the stored value", () => {
     const { $, sets } = fakeStore();
     const k = fresh();
+
     learn($, k, charsAt(4, 1000), 1000); // 3.2: 6.7 % from 3
+
     expect(sets).toEqual([]);
     expect(k.persisted).toBe(3);
+
     learn($, k, charsAt(4, 1000), 1000); // 3.36: 12 % from 3
+
     expect(sets).toHaveLength(1);
+
     const [key, value] = sets[0] ?? [];
+
     expect(key).toBe("density");
     expect((value as { v: number; n: number }).v).toBeCloseTo(3.36, 10);
     expect((value as { v: number; n: number }).n).toBe(2);
@@ -86,7 +107,9 @@ describe("learn", () => {
   it("never writes while the stored value is unknown, but still learns", () => {
     const { $, sets } = fakeStore();
     const k = { ...fresh(), persisted: Number.NaN };
+
     learn($, k, charsAt(100, 1000), 1000);
+
     expect(sets).toEqual([]);
     expect(k.density).toBeCloseTo(4, 10);
   });
@@ -94,6 +117,7 @@ describe("learn", () => {
   it("survives a store whose write throws", () => {
     const { $ } = fakeStore(true);
     const k = fresh();
+
     expect(() => learn($, k, charsAt(100, 1000), 1000)).not.toThrow();
     expect(k.samples).toBe(1);
   });
@@ -106,6 +130,7 @@ describe("timeBudgetTokens", () => {
   it("is the largest token count whose modelled latency fits the timeout", () => {
     for (const timeoutMs of [5000, 20_000, 30_000]) {
       const t = timeBudgetTokens(timeoutMs);
+
       expect(latency(t)).toBeLessThanOrEqual(timeoutMs);
       expect(latency(t + 1)).toBeGreaterThan(timeoutMs);
     }
@@ -135,6 +160,7 @@ describe("estimates and cuts", () => {
 
   it("cutState never leaves half a surrogate pair at either cut", () => {
     const state = "😀".repeat(10); // 20 UTF-16 units
+
     expect(cutState(state, 5)).toBe("😀\n[... 16 characters omitted ...]\n😀"); // head 3 units -> 2, tail 2
     expect(cutState(state, 3)).toBe("😀\n[... 18 characters omitted ...]\n"); // tail 1 unit (a low surrogate) -> dropped
   });

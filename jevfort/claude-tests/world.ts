@@ -21,6 +21,7 @@ export function questionId(instructions: string): string | undefined {
     ["Is the user request in `request` a purely mechanical task", "mechanical"],
     ["An AI coding assistant just ended a turn.", "end"],
   ];
+
   return starts.find(([start]) => instructions.startsWith(start))?.[1];
 }
 
