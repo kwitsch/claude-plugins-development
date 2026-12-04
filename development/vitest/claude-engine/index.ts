@@ -916,7 +916,7 @@ export function createKit(cfg: EngineConfig) {
   /** The engine of the test running now: `mock.*` registers its stubs there through the `on` it is handed. */
   const engines = new WeakMap<On, Engine>();
   /** What runs each test: the config's runner, or vitest's `test`. */
-  // oxlint-disable-next-line vitest/valid-title -- the title is the caller's test name
+  // oxlint-disable-next-line vitest/valid-title, vitest/expect-expect -- the title and the body are the caller's test
   const run = cfg.runner ?? ((n: string, o: { timeout: number }, f: () => Promise<void>) => vitestTest(n, o, f));
 
   /**
