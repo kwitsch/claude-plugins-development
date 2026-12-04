@@ -9,5 +9,6 @@
     "development/shared/src/**/*.ts",
     "development/vitest/claude-engine/**/*.ts",
     "vitest.config.mts"
-  ]
+  ],
+  "exclude": ["*/src/**/*.test.ts"]
 }

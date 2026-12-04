@@ -4,9 +4,6 @@ import { defineConfig } from "oxlint";
 import type { OxlintConfig } from "oxlint";
 
 const debt = {
-  "landmines/test-dir-only-cross-functional": "off",
-  "landmines/colocated-tests": "off",
-  "landmines/declared-test-inputs": "off",
   "landmines/no-scripts-directory": "off",
   "landmines/package-scripts": "off",
   "landmines/no-github-scripts": "off",
@@ -72,6 +69,14 @@ export default defineConfig({
   },
   overrides: [
     {
+      files: ["development/vitest/claude-engine/test/**", "jev-api/test/kit-drift.test.ts", "jev-api/test/live.test.ts"],
+      rules: { "landmines/test-dir-only-cross-functional": "off" },
+    },
+    {
+      files: ["development/scripts/test/ships.test.ts", "*/vitest.config.ts"],
+      rules: { "landmines/declared-test-inputs": "off" },
+    },
+    {
       files: ["jevfort/src/hooks/register.ts"],
       rules: { "landmines/max-file-lines": "off" },
     },
@@ -80,12 +85,12 @@ export default defineConfig({
         "cc-knowledge/test/update-cc-references.test.ts",
         "development/scripts/test/ships.test.ts",
         "development/shared/test/mcp-core.test.ts",
-        "dprint/test/mcp-format.test.ts",
+        "dprint/src/mcp/mcp-format.test.ts",
       ],
       rules: { "landmines/no-cold-start-in-test": "off" },
     },
     {
-      files: ["**/*.test.ts", "*/test/**", "*/claude-tests/**"],
+      files: ["**/*.test.ts", "**/test/**", "*/claude-tests/**"],
       rules: { "landmines/no-explicit-return-types": "off" },
     },
     {
@@ -104,7 +109,7 @@ export default defineConfig({
       rules: { "vitest/no-standalone-expect": "off" },
     },
     {
-      files: ["*/test/**", "*/claude-tests/**"],
+      files: ["**/test/**", "**/*.test.ts", "*/claude-tests/**"],
       rules: relaxedInTests,
     },
   ],

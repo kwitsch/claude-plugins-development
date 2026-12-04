@@ -4,4 +4,4 @@ Path-scoped rules in `.claude/rules/`: `skill-scripts.md` (skill scripts, `findD
 
 ## Tests
 
-`test/skill.test.ts` pins the `package.json` `description`: line 3 of `assets/README.md` must equal it, and regexes fix its phrases (the toast clause, `needs node and dprint >= 0.50 on PATH or in ~/.dprint/bin, or npx).`). A changed description, also a new `MIN_VERSION` in it, needs the README line and those regexes updated.
+`src/skills/dprint/skill.test.ts` pins the `package.json` `description`: line 3 of `assets/README.md` must equal it, and regexes fix its phrases (the toast clause, `needs node and dprint >= 0.50 on PATH or in ~/.dprint/bin, or npx).`). A changed description, also a new `MIN_VERSION` in it, needs the README line and those regexes updated.

@@ -110,6 +110,12 @@ test("a test file only -> none", () => {
   expectState("p", "none");
 });
 
+test("a test file beside its module in src/ only -> none", () => {
+  change({ "p/src/a.test.ts": "export {};\n" });
+
+  expectState("p", "none");
+});
+
 test("deleting plugin/ (git-ignored build output) -> none", () => {
   change({ "p/plugin/x.mjs": null });
 

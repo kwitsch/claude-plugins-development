@@ -2,7 +2,7 @@
 paths:
   - "src/hooks/**"
   - "hooks.template.json"
-  - "test/notice.test.ts"
+  - "src/notice.test.ts"
   - "claude-tests/**"
 ---
 
@@ -13,7 +13,7 @@ A function-hooks module (early-access API): a toast when the working directory h
 ## Constraints
 
 - State belongs in `register()`, never at module level.
-- The hooks module imports nothing from the skill scripts. `probe.ts` inlines copies of `CONFIG_NAMES`, `MIN_VERSION` and check-dprint's `dprint X.Y.Z` regex; `test/notice.test.ts` fails when a copy drifts, so change both places. `claude-tests/config-names.ts` copies the config names too.
+- The hooks module imports nothing from the skill scripts. `probe.ts` inlines copies of `CONFIG_NAMES`, `MIN_VERSION` and check-dprint's `dprint X.Y.Z` regex; `src/notice.test.ts` fails when a copy drifts, so change both places. `claude-tests/config-names.ts` copies the config names too.
 - The engine's static check wants hooks as named function literals declared in the entry (a top-level helper cannot hold the state), so the entry's hooks are thin and call `afterSessionCwd`/`afterBash` in `probe.ts`.
 - Hook no `classic.*` event: a managed org's `cc-plugin-sec-default` passes them over user-tier plugins.
 - Read time through `$.clock.now()` (`clockNow`), never `Date.now()`: mod tests cannot move it.
