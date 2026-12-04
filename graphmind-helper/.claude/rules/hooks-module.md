@@ -15,14 +15,9 @@ paths:
 - Without the binary the module adds nothing (the toast explains).
 - Dedupe: the module adds nothing when the user settings (`~/.claude/settings.json`, or `$CLAUDE_CONFIG_DIR/settings.json` when that is set) name the setup's scripts (read once per conversation).
 - `$.tool.call` and `$.process.run` run in-frame (root `claude-code-hook-facts.md`): all of them are awaited inside `prompt.submit`/`tool.call`. Every failure fails open (the prompt or result passes unchanged).
-
-## Engine facts (checked live with `claude -p`, Claude Code 2.1.325)
-
-- The module loads as `graphmind-helper@inline` (events session.start, session.end, prompt.submit, tool.call); the plugin's MCP server connects as `plugin:graphmind-helper:graphmind` and `$.tool.call` reaches its tools as `mcp__plugin_graphmind-helper_graphmind__gm_*`.
 - `textOf` reads an MCP tool result in the order of root `claude-code-hook-facts.md` (a build that read only strings silently added nothing).
 - The first-prompt briefing (a `context` entry returned from `prompt.submit`) reaches the model verbatim; the nudge (`context` on a `tool.call` result) reaches it as "tool.call hook additional context".
 
 ## Live harness
 
-- Keep setup's hooks out with a temp `HOME`, a `CLAUDE_CONFIG_DIR` without them and `--setting-sources project` (see Dedupe above). Copying the credentials into a scratch config dir was refused by the auto-mode classifier, so a live re-run needs the user.
-- Live run of 0.2.3 (tsdown build, `plugin/hooks/register.js`), 2026-11-20: results and what was not exercised in [EVALUATION-2026-11-20-tsdown](../../../development/wiki/plugins/graphmind-helper/evaluations/EVALUATION-2026-11-20-tsdown.md).
+Keep setup's hooks out with a temp `HOME`, a `CLAUDE_CONFIG_DIR` without them and `--setting-sources project` (see Dedupe). Copying the credentials into a scratch config dir is refused by the auto-mode classifier, so a live re-run needs the user.

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Usage: check-plugin-layout.ts <plugin dir>
-// Fails when <plugin>/plugin/ holds a file the shipped plugin may not contain (.claude/rules/plugin-build-output.md).
+// Fails when <plugin>/plugin/ holds a file the shipped plugin may not contain.
 // An allowlist: sources, tests, CLAUDE.md or tooling files belong outside plugin/. Called by CI (pr.yml, sync.yml)
 // after the build.
 // Opt-in per plugin: `pluginBuild.assets` in <plugin dir>/package.json lists further files by exact path relative to

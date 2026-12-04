@@ -8,17 +8,7 @@ paths:
 
 # dprint skill scripts
 
-Built to `plugin/skills/dprint/`, next to the hand-written `SKILL.md`, the `*.reference.md` contracts and
-`dprint-plugins.json`:
-
-- `check-dprint.ts`: dprint detection and minimum-version check (contract: `check-dprint.reference.md`).
-- `scan-plugins.ts`: read-only scan of the project's file types against its dprint config, reads
-  `dprint-plugins.json` (contract: `scan-plugins.reference.md`).
-- `run-dprint.ts`: check/fmt dispatcher with the not-set-up gate (contract: `run-dprint.reference.md`).
-- Shared modules (also imported by `src/mcp/`), inlined into every entry that imports them (no file of their own in
-  `plugin/`): `config-names.ts` (the six dprint config file names in `CONFIG_NAMES`), `find-config.ts`, `find-dprint.ts`.
-
-## Resolution (single source; the MCP and notice rules refer here)
+## Resolution
 
 - `findDprint` (`find-dprint.ts`, async): `PATH`, then `$DPRINT_INSTALL/bin` (default `~/.dprint/bin`, the installer's target), then `npx --yes dprint` (async probe, a
   failure re-probed after 30 s). `dprintArgv` builds the spawn arguments from the returned argv prefix.

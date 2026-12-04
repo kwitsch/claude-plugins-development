@@ -9,11 +9,7 @@ paths:
 
 # `register.ts`: hooks, `$` use and engine pitfalls
 
-`hooks.template.json` is exactly `{ "mod": "./src/hooks/register.ts" }` (generated `plugin/hooks/hooks.json`: `{"modules": ["./register.js"]}`). `src/hooks/register.ts` holds
-every hook and every `$` use and imports the pure modules `./jev.js`, `./policy.js`, `./candidates.js`,
-`./context.js`, `./cache.js`, `./agents.js`, `./compact.js`, `./summarize.js` (inlined into `plugin/hooks/register.js` by the build).
-Tested by `claude-tests/register.test.ts` and its siblings, one set that runs on `src/` (`pnpm --filter jevfort test`) and on the built `register.js` (`pnpm --filter jevfort test:plugin`). Evidence for
-the shapes below: [mods-engine-verification.md](../../../development/wiki/facts/mods-engine-verification.md).
+`src/hooks/register.ts` holds every hook and every `$` use; the other `src/hooks/*.ts` modules are pure and inlined by the build.
 
 ## Engine pitfalls (change how the code must be written)
 

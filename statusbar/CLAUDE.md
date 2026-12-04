@@ -1,6 +1,6 @@
 # statusbar
 
-Mod-only plugin: `src/hooks/register.ts` (every hook and every `$` use) and the pure `src/hooks/line.ts` (`statusLine`, a 1:1 port of the user's `statusline-command.sh`; `gitBranch`, the `git -C <cwd>` lookup through `$.fs`). No bin, MCP server, cache file, settings access or `userConfig`. Decisions, rejected alternatives and live results: [drawing-the-status-line](../development/wiki/plugins/statusbar/design/drawing-the-status-line.md).
+Mod-only plugin: every hook and every `$` use is in `src/hooks/register.ts`; `src/hooks/line.ts` is pure (`statusLine`, a 1:1 port of the user's `statusline-command.sh`; `gitBranch`, the `git -C <cwd>` lookup through `$.fs`). No bin, MCP server, cache file, settings access or `userConfig`.
 
 ## Constraints
 
@@ -9,7 +9,4 @@ Mod-only plugin: `src/hooks/register.ts` (every hook and every `$` use) and the 
 - The 10 s `$.clock.every(10_000, ...)` timer is armed only in `session.start`, after cancelling the previous one.
 - `gitBranch` gets closures over `$.fs.exists` / `$.fs.read`, never `$.fs` itself (the engine rejects a bare `$.<noun>` value).
 - Every `$` call after `next` is caught; `refresh` keeps the last line on failure and skips while one runs (`busy`). No `$.process.run`, `$.tool.call` or `$.http.fetch`.
-
-## Tests
-
-`claude-tests/register.test.ts` is the one mod test set (12 tests): `pnpm test` runs it on `src/hooks/register.ts` through `@kwitsch/vitest-plugin-claude-code-mod` (`vitest.config.ts`, `portable: "error"`), `pnpm test:plugin` runs the same file, same names, on the built `plugin/` under `claude plugin test`. `tests/line.test.ts` tests the pure `statusLine` (vitest only). Constraints: [hook-tests.md](../.claude/rules/hook-tests.md).
+- Mod tests (`claude-tests/register.test.ts`) run on the source and, with the same names, on the built plugin; constraints: `.claude/rules/hook-tests.md` (root).

@@ -5,14 +5,14 @@ paths:
 
 # Rule: plugin code that reads or writes the user's files from hooks
 
-Learned in the dprint plugin (0.12 to 0.13, a long bug hunt). Every point below was a real, reproduced defect.
+Every point below was a real, reproduced defect.
 
 ## Scope and paths
 
 - Decide scope on the **real path** (`realpathSync.native`; for a missing file, its nearest existing ancestor). Keep both forms (`fp` as written, `real`) and say which one each use needs: reads and writes go through `fp`, identity keys (digests, caches, git) use `real`.
 - **Re-check right before the write**, not only at the start: a slot wait or a slow formatter (up to 30 s) is a window in which the file, or a directory above it, can become a symlink. `if (realish(fp) !== real) return` just before `writeFileSync`.
 - A list cached once per cwd (watch list, prefetch) holds stale real paths: scope every file again (`inScope`) before touching it, and apply the **current** call's exclusions (scratchpad, cwd) instead of those of the call that filled the cache. A hook call that builds shared state must carry the same fields (`cwd`, `scratchpad_dir`, ...) as the calls that use it.
-- A session started in a symlinked directory: a `command` hook's payload `cwd`, `CLAUDE_PROJECT_DIR`, `process.cwd()` and every spawned child see the real path (live 2.1.325, headless, 2026-11-15; also after a `cd` into a symlinked subdirectory); only the inherited `$PWD` keeps the symlink until the first `cd`. Paths that reach a script another way (Glob results handed to a skill driver, a path the user typed) can still carry the symlink, and a tool that searches configs upward from its cwd climbs the real parents. Pick one spelling per comparison (universal-lint: a real-path root rejected every Glob path as outside it).
+- A session started in a symlinked directory: a `command` hook's payload `cwd`, `CLAUDE_PROJECT_DIR`, `process.cwd()` and every spawned child see the real path (also after a `cd` into a symlinked subdirectory); only the inherited `$PWD` keeps the symlink until the first `cd`. Paths that reach a script another way (Glob results handed to a skill driver, a path the user typed) can still carry the symlink, and a tool that searches configs upward from its cwd climbs the real parents. Pick one spelling per comparison (universal-lint: a real-path root rejected every Glob path as outside it).
 - Never-format invariants (outside the cwd, `node_modules`, `vendor`, `.git`, the session scratchpad, `*.local.*`) are enforced in one function and tested for every hook path.
 
 ## git
@@ -37,8 +37,6 @@ Learned in the dprint plugin (0.12 to 0.13, a long bug hunt). Every point below 
 - Start/finish hook pairs (keyed by `tool_use_id`, see `.claude/rules/claude-code-tool-hook-facts.md`): entries of calls that never finish are pruned by age (longer than any call runs).
 
 ## Write/Edit content and concurrent hook processes
-
-Learned in the universal-lint bug hunt (settle window). Each point was a reproduced lost or false finding.
 
 - Take what a Write/Edit wrote from the payload (Write: `tool_input.content`; Edit: `tool_response.originalFile` with `structuredPatch` applied), never from the disk at hook time: another program can change the file between the tool and the hook, and a digest of the disk folds that change into the edit.
 - Hook processes of consecutive edits run in parallel, so state they write lands in hook order, not edit order. A record that only makes sense relative to an earlier state (diff hunks) stores the digest of the content it applies to and is chain-checked against its predecessor; a broken chain means "cannot tell" and fails open.
