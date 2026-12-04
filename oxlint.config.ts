@@ -77,15 +77,15 @@ export default defineConfig({
     },
     {
       files: [
-        "cc-knowledge/tests/update-cc-references.test.ts",
-        "development/scripts/tests/ships.test.ts",
-        "development/shared/tests/mcp-core.test.ts",
-        "dprint/tests/mcp-format.test.ts",
+        "cc-knowledge/test/update-cc-references.test.ts",
+        "development/scripts/test/ships.test.ts",
+        "development/shared/test/mcp-core.test.ts",
+        "dprint/test/mcp-format.test.ts",
       ],
       rules: { "landmines/no-cold-start-in-test": "off" },
     },
     {
-      files: ["**/*.test.ts", "*/tests/**", "*/claude-tests/**"],
+      files: ["**/*.test.ts", "*/test/**", "*/claude-tests/**"],
       rules: { "landmines/no-explicit-return-types": "off" },
     },
     {
@@ -100,11 +100,11 @@ export default defineConfig({
       rules: { "no-console": "off" },
     },
     {
-      files: ["development/vitest/claude-engine/tests/**"],
+      files: ["development/vitest/claude-engine/test/**"],
       rules: { "vitest/no-standalone-expect": "off" },
     },
     {
-      files: ["*/tests/**", "*/claude-tests/**"],
+      files: ["*/test/**", "*/claude-tests/**"],
       rules: relaxedInTests,
     },
   ],

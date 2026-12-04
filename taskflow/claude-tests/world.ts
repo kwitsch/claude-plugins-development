@@ -1,6 +1,6 @@
 import { mock } from "claude-code/testing";
 import type { On } from "claude-code/testing";
-import { failed } from "./fixtures.ts";
+import { failed } from "./world.fixture.ts";
 import { JEV_REQUEST } from "./tools.ts";
 import type { Jev, Model, World } from "./types.ts";
 
