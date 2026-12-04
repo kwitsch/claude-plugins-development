@@ -59,7 +59,7 @@ const UNREADABLE = Symbol("unreadable");
  * @param now - The clock the deadline is measured on (default `Date.now`).
  * @param spawnTimeoutMs - The per-spawn cap (default {@link SPAWN_TIMEOUT_MS}).
  */
-export function setDeadline(atMs: number, now: () => number = Date.now, spawnTimeoutMs: number = SPAWN_TIMEOUT_MS): void {
+export function setDeadline(atMs: number, now: () => number = Date.now, spawnTimeoutMs: number = SPAWN_TIMEOUT_MS) {
   deadline = atMs;
 
   clock = now;
@@ -78,7 +78,7 @@ export function setDeadline(atMs: number, now: () => number = Date.now, spawnTim
  * @throws {@link DeadlineError} when the deadline passed before the spawn, or when a spawn whose timeout was capped to
  * the time left timed out. Neither applies with `cleanup`.
  */
-export function run(cmd: string, args: Array<string>, cleanup = false): RunResult {
+export function run(cmd: string, args: Array<string>, cleanup = false) {
   const left = cleanup ? Infinity : deadline - clock();
 
   if (left <= 0) {
@@ -106,7 +106,7 @@ export function run(cmd: string, args: Array<string>, cleanup = false): RunResul
   return result;
 }
 
-function sleep(seconds: number): void {
+function sleep(seconds: number) {
   if (!Number.isFinite(seconds) || seconds <= 0) {
     return;
   }
@@ -118,7 +118,7 @@ function sleep(seconds: number): void {
   }
 }
 
-function parse(out: string): unknown {
+function parse(out: string) {
   try {
     return JSON.parse(out) as unknown;
   } catch {
@@ -126,7 +126,7 @@ function parse(out: string): unknown {
   }
 }
 
-function get(doc: unknown, key: string): unknown {
+function get(doc: unknown, key: string) {
   if (doc === null) {
     return null;
   }
@@ -138,7 +138,7 @@ function get(doc: unknown, key: string): unknown {
   return (doc as Record<string, unknown>)[key];
 }
 
-function jqAlt(v: unknown, d: string): string {
+function jqAlt(v: unknown, d: string) {
   if (v === UNREADABLE) {
     return "";
   }
@@ -150,7 +150,7 @@ function jqAlt(v: unknown, d: string): string {
   return typeof v === "string" ? v : JSON.stringify(v);
 }
 
-function retryPoll(ctx: Ctx, attempt: () => boolean, presleep = false): boolean {
+function retryPoll(ctx: Ctx, attempt: () => boolean, presleep = false) {
   for (let i = 1; i <= ctx.retries; i++) {
     if (presleep) {
       sleep(ctx.sleepSeconds);
@@ -168,7 +168,7 @@ function retryPoll(ctx: Ctx, attempt: () => boolean, presleep = false): boolean 
   return false;
 }
 
-function classifyGithubAttempt(ctx: Ctx): MergeClass | null {
+function classifyGithubAttempt(ctx: Ctx) {
   const r = run("gh", ["pr", "view", ctx.prId, "--json", "mergeable,mergeStateStatus"]);
 
   if (!r.ok || r.out === "") {
@@ -194,7 +194,7 @@ function classifyGithubAttempt(ctx: Ctx): MergeClass | null {
   return "clean";
 }
 
-function classifyGitlabAttempt(ctx: Ctx): MergeClass | null {
+function classifyGitlabAttempt(ctx: Ctx) {
   const r = run("glab", ["api", `projects/:id/merge_requests/${ctx.prId}`]);
 
   if (!r.ok || r.out === "") {
@@ -220,7 +220,7 @@ function classifyGitlabAttempt(ctx: Ctx): MergeClass | null {
   return "clean";
 }
 
-function classify(ctx: Ctx): MergeClass | "unknown" {
+function classify(ctx: Ctx) {
   const attempt = ctx.platform === "github" ? classifyGithubAttempt : classifyGitlabAttempt;
   const found: { value?: MergeClass } = {};
 
@@ -237,7 +237,7 @@ function classify(ctx: Ctx): MergeClass | "unknown" {
   return done && found.value !== undefined ? found.value : "unknown";
 }
 
-function gitlabRebaseAttempt(ctx: Ctx): boolean {
+function gitlabRebaseAttempt(ctx: Ctx) {
   const r = run("glab", ["api", `projects/:id/merge_requests/${ctx.prId}`]);
 
   if (!r.ok) {
@@ -254,7 +254,7 @@ function gitlabRebaseAttempt(ctx: Ctx): boolean {
   return jqAlt(get(doc, "rebase_in_progress"), "false") === "false";
 }
 
-function remediateBehind(ctx: Ctx): void {
+function remediateBehind(ctx: Ctx) {
   if (ctx.platform === "github") {
     if (!run("gh", ["pr", "update-branch", ctx.prId]).ok) {
       throw new ShipError(`gh pr update-branch ${ctx.prId} failed`);
@@ -272,7 +272,7 @@ function remediateBehind(ctx: Ctx): void {
   }
 }
 
-function remediateConflict(ctx: Ctx): void {
+function remediateConflict(ctx: Ctx) {
   let merged = false;
 
   try {
@@ -310,7 +310,7 @@ function remediateConflict(ctx: Ctx): void {
   }
 }
 
-function leaveCleanTree(e: DeadlineError, ctx: Ctx, merged: boolean): void {
+function leaveCleanTree(e: DeadlineError, ctx: Ctx, merged: boolean) {
   if (merged) {
     const sha = run("git", ["rev-parse", "--short", "HEAD"], true).out;
 
@@ -331,7 +331,7 @@ function leaveCleanTree(e: DeadlineError, ctx: Ctx, merged: boolean): void {
  * @returns The mergeState value.
  * @throws {@link ShipError} when remediation fails; {@link DeadlineError} when a deadline set by the caller passes.
  */
-export function ensureMergeable(platform: Platform, branch: string, base: string, prId: string): MergeState {
+export function ensureMergeable(platform: Platform, branch: string, base: string, prId: string) {
   const retriesText = process.env.SHIP_MERGE_POLL_RETRIES || "3";
   const ctx: Ctx = { platform, branch, base, prId, retries: Number(retriesText), retriesText, sleepSeconds: Number(process.env.SHIP_MERGE_POLL_INTERVAL || "5") };
   const cls = classify(ctx);

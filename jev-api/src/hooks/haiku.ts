@@ -53,7 +53,7 @@ export function hasProbabilities(v: unknown, keys: Array<string>): v is Record<s
  * @param a - The answer.
  * @returns True when the answer fits the question.
  */
-export function hasAnswerShape(q: Question, a: Record<string, unknown>): boolean {
+export function hasAnswerShape(q: Question, a: Record<string, unknown>) {
   if (a["type"] !== q.type) {
     return false;
   }
@@ -84,7 +84,7 @@ export function hasAnswerShape(q: Question, a: Record<string, unknown>): boolean
  * @param p - A probability from 0 to 1; clamped to 0.001..0.999 so the logit stays finite.
  * @returns The stretched probability; 0.5 stays 0.5.
  */
-export function stretch(p: number): number {
+export function stretch(p: number) {
   const c = Math.min(Math.max(p, 0.001), 0.999);
 
   return 1 / (1 + Math.exp(-NOUL_STRETCH * Math.log(c / (1 - c))));
@@ -96,7 +96,7 @@ export function stretch(p: number): number {
  * @param v - The number.
  * @returns The rounded number.
  */
-export function round4(v: number): number {
+export function round4(v: number) {
   return Math.round(v * 10_000) / 10_000;
 }
 
@@ -109,7 +109,7 @@ export function round4(v: number): number {
  * @param a - The answer as parsed from Haiku's reply.
  * @returns The answer as System One would give it, or undefined when it does not fit the question.
  */
-export function checkAnswer(q: Question, a: unknown): Record<string, unknown> | undefined {
+export function checkAnswer(q: Question, a: unknown) {
   if (!isRecord(a) || a["type"] !== q.type) {
     return undefined;
   }
@@ -159,7 +159,7 @@ export function checkAnswer(q: Question, a: unknown): Record<string, unknown> | 
   return { type: "score", score: round4(mean), confidence, legend: Object.fromEntries(q.criteria.map((l, i) => [i, l])), probabilities: Object.fromEntries(levels.map((l, i) => [l, round4(normalized[i])])) };
 }
 
-function nameTokens(key: string): number {
+function nameTokens(key: string) {
   let other = 0;
 
   for (let i = 0; i < key.length; i++) {
@@ -178,7 +178,7 @@ function nameTokens(key: string): number {
  * @param questions - The questions of the call.
  * @returns The `maxTokens` to ask for.
  */
-export function haikuTokens(questions: Array<Question>): number {
+export function haikuTokens(questions: Array<Question>) {
   let n = 256;
 
   for (const q of questions) {
@@ -215,6 +215,7 @@ export function haikuTokens(questions: Array<Question>): number {
  * @param signal - Aborts when the call is abandoned.
  * @returns The answers as {@link ask} returns them, or an error answer.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export async function askHaiku($: Engine, state: string, questions: Array<Question>, timeoutMs: number, signal: AbortSignal): Promise<ToolResult> {
   const ids = questions.map((_, i) => questionId(i));
   const prompt = `Text:\n${state}\n\nQuestions (JSON):\n${JSON.stringify(questionsBody(questions))}`;

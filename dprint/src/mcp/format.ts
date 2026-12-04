@@ -51,7 +51,7 @@ export function applyEdit(
   oldStr: string,
   newStr: string,
   replaceAll: boolean,
-): string | null {
+) {
   if (oldStr === "") {
     return null;
   }
@@ -184,7 +184,7 @@ export function trimToEdit(
   original: string,
   formatted: string,
   editLines: Array<[number, number]>,
-): { oldString: string; newString: string } | null {
+) {
   const split = (t: string) => t.match(/[^\n]*\n|[^\n]+/g) ?? [];
   const a = split(original);
   const b = split(formatted);
@@ -256,7 +256,7 @@ export function trimToEdit(
 
 const clients = new Map<string, DprintLsp>();
 
-const client = (cwd: string, key = cwd): DprintLsp => {
+const client = (cwd: string, key = cwd) => {
   let c = clients.get(key);
 
   if (c) {
@@ -296,7 +296,7 @@ const waitingChanges: Array<() => void> = [];
 
 const MAX_CHANGED_BYTES = 1024 * 1024;
 
-function overCap(bytes: number, fp: string): boolean {
+function overCap(bytes: number, fp: string) {
   if (bytes <= MAX_CHANGED_BYTES) {
     return false;
   }
@@ -311,15 +311,15 @@ const cwdOverrides = new Map<string, string>();
 const overrideKey = (args: {
   agent_id?: string;
   session_id?: string;
-}): string => args.agent_id || args.session_id || "";
+}) => args.agent_id || args.session_id || "";
 
 const notices = new Map<string, Set<string>>();
 
-const queueNotice = (k: string, fp: string): void => {
+const queueNotice = (k: string, fp: string) => {
   notices.set(k, (notices.get(k) ?? new Set()).add(fp));
 };
 
-const takeNotices = (k: string): Set<string> => {
+const takeNotices = (k: string) => {
   const files = notices.get(k) ?? new Set<string>();
 
   notices.delete(k);
@@ -342,7 +342,7 @@ const WATCH_EMPTY_RETRY_MS = 5 * 60_000;
 function setCwd(
   args: { agent_id?: string; session_id?: string },
   cwd: string | undefined,
-): HookResult {
+) {
   const key = overrideKey(args);
 
   if (key) {
@@ -368,7 +368,7 @@ function setCwd(
  * @param args - Hook input with `new_cwd`, `session_id` and `agent_id`.
  * @returns `{}`.
  */
-export const cwdChanged = (args: HookInput<"cwd_changed"> = {}): HookResult => setCwd(args, args.new_cwd);
+export const cwdChanged = (args: HookInput<"cwd_changed"> = {}) => setCwd(args, args.new_cwd);
 
 /**
  * PostToolUse EnterWorktree hook: CwdChanged does not fire for it, so take the worktree path from the tool
@@ -377,7 +377,7 @@ export const cwdChanged = (args: HookInput<"cwd_changed"> = {}): HookResult => s
  * @param args - Hook input with `tool_response.worktreePath`, `session_id` and `agent_id`.
  * @returns `{}`.
  */
-export const worktreeEntered = (args: HookInput<"worktree_entered"> = {}): HookResult => setCwd(args, args.tool_response?.worktreePath);
+export const worktreeEntered = (args: HookInput<"worktree_entered"> = {}) => setCwd(args, args.tool_response?.worktreePath);
 
 /**
  * PostToolUse ExitWorktree hook: switch to the cwd the session is restored to (`restoredCwd`; the cwd from
@@ -387,12 +387,12 @@ export const worktreeEntered = (args: HookInput<"worktree_entered"> = {}): HookR
  * @param args - Hook input with `tool_response.restoredCwd`, `session_id` and `agent_id`.
  * @returns `{}`.
  */
-export const worktreeExited = (args: HookInput<"worktree_exited"> = {}): HookResult => setCwd(args, args.tool_response?.restoredCwd);
+export const worktreeExited = (args: HookInput<"worktree_exited"> = {}) => setCwd(args, args.tool_response?.restoredCwd);
 
 /**
  * Kill every `dprint lsp` child (called when MCP stdin closes).
  */
-export function disposeLsp(): void {
+export function disposeLsp() {
   for (const c of clients.values()) {
     c.close();
   }
@@ -429,7 +429,7 @@ export function scopeOf(
     session_id?: string;
     scratchpad_dir?: string;
   } = {},
-): Scope | null {
+) {
   const key = overrideKey(args);
   const root = (key && cwdOverrides.get(key)) || args.cwd || "";
 
@@ -462,7 +462,7 @@ export function scopeOf(
 export function inScope(
   sc: Scope,
   file: string,
-): { fp: string; real: string } | null {
+) {
   if (!file) {
     return null;
   }
@@ -500,9 +500,9 @@ export function inScope(
 
 const written = new Map<string, string>();
 
-const digest = (text: string): string => createHash("sha256").update(text).digest("base64");
+const digest = (text: string) => createHash("sha256").update(text).digest("base64");
 
-const errText = (e: unknown): string => e instanceof Error ? e.message : String(e);
+const errText = (e: unknown) => e instanceof Error ? e.message : String(e);
 
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -513,7 +513,7 @@ const LOCK_POLL_MS = 100;
 const MERGE_STAGED = /^(?:DD|AU|UD|UA|DU|AA|UU|[MADRCT] )$/;
 const MERGE_MARKERS = ["MERGE_HEAD", "rebase-merge", "rebase-apply"];
 
-function gitDirOf(dir: string): string | null {
+function gitDirOf(dir: string) {
   for (let d = dir;; d = path.dirname(d)) {
     const dotGit = path.join(d, ".git");
     let isDir: boolean;
@@ -543,7 +543,7 @@ function gitDirOf(dir: string): string | null {
   }
 }
 
-async function isGitIgnored(fp: string): Promise<boolean> {
+async function isGitIgnored(fp: string) {
   let cwd = path.dirname(fp);
 
   while (!existsSync(cwd) && cwd !== path.dirname(cwd)) {
@@ -565,7 +565,7 @@ async function isGitIgnored(fp: string): Promise<boolean> {
  * @param args - Hook input: `cwd`, `agent_id`, `session_id`, `scratchpad_dir` and `tool_input.file_path`.
  * @returns `{}` (fail open on every error).
  */
-export function fileWritten(args: HookInput<"file_written"> = {}): HookResult {
+export function fileWritten(args: HookInput<"file_written"> = {}) {
   try {
     const sc = scopeOf(args);
     const s = sc && inScope(sc, args.tool_input?.file_path ?? "");
@@ -582,7 +582,7 @@ export function fileWritten(args: HookInput<"file_written"> = {}): HookResult {
   return {};
 }
 
-async function acquireChangeSlot(fp: string): Promise<boolean> {
+async function acquireChangeSlot(fp: string) {
   if (activeChanges < MAX_ACTIVE_CHANGES) {
     activeChanges++;
   } else if (waitingChanges.length >= MAX_WAITING_CHANGES) {
@@ -598,7 +598,7 @@ async function acquireChangeSlot(fp: string): Promise<boolean> {
   return true;
 }
 
-function releaseChangeSlot(): void {
+function releaseChangeSlot() {
   const next = waitingChanges.shift();
 
   if (next) {
@@ -608,7 +608,7 @@ function releaseChangeSlot(): void {
   }
 }
 
-async function formatOnDisk(sc: Scope, s: { fp: string; real: string }, signal?: AbortSignal): Promise<boolean> {
+async function formatOnDisk(sc: Scope, s: { fp: string; real: string }, signal?: AbortSignal) {
   try {
     if (signal?.aborted) {
       return false;
@@ -719,10 +719,10 @@ async function formatOnDisk(sc: Scope, s: { fp: string; real: string }, signal?:
   }
 }
 
-function notice(args: { cwd?: string; agent_id?: string; session_id?: string }, event: string, files: Array<string>): HookResult {
+function notice(args: { cwd?: string; agent_id?: string; session_id?: string }, event: string, files: Array<string>) {
   const sc = scopeOf(args);
 
-  const name = (p: string): string => {
+  const name = (p: string) => {
     if (!sc) {
       return p;
     }
@@ -756,7 +756,7 @@ function notice(args: { cwd?: string; agent_id?: string; session_id?: string }, 
 export async function fileChanged(
   args: HookInput<"file_changed"> = {},
   signal?: AbortSignal,
-): Promise<HookResult> {
+) {
   try {
     if (args.event === "unlink") {
       return {};
@@ -783,7 +783,7 @@ export async function fileChanged(
   return {};
 }
 
-function bashKey(args: HookInput<"bash_started"> & HookInput<"bash_finished">): string {
+function bashKey(args: HookInput<"bash_started"> & HookInput<"bash_finished">) {
   return overrideKey(args) + "\0" + (args.tool_use_id ?? "");
 }
 
@@ -793,7 +793,7 @@ function bashKey(args: HookInput<"bash_started"> & HookInput<"bash_finished">): 
  * @param args - Hook input: `cwd`, `session_id`, `agent_id` and `tool_use_id`.
  * @returns `{}`.
  */
-export function bashStarted(args: HookInput<"bash_started"> = {}): HookResult {
+export function bashStarted(args: HookInput<"bash_started"> = {}) {
   const now = Date.now();
 
   try {
@@ -816,7 +816,7 @@ export function bashStarted(args: HookInput<"bash_started"> = {}): HookResult {
   return {};
 }
 
-async function cachedWatchList(sc: Scope): Promise<Array<{ fp: string; real: string }>> {
+async function cachedWatchList(sc: Scope) {
   const hit = watchCache.get(sc.root);
 
   if (hit && !(hit.retryMs !== null && Date.now() - hit.at > hit.retryMs)) {
@@ -862,7 +862,7 @@ const STAT_SAMPLE = 16;
 
 const MTIME_SLACK_MS = { fast: 1000, slow: 5000 };
 
-function statsAreSlow(list: Array<{ fp: string }>): boolean {
+function statsAreSlow(list: Array<{ fp: string }>) {
   if (SLOW_STAT_MS < 0) {
     return true;
   }
@@ -886,6 +886,7 @@ function statsAreSlow(list: Array<{ fp: string }>): boolean {
   return (performance.now() - t0) / n > SLOW_STAT_MS;
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 async function gitChanged(root: string): Promise<((real: string) => boolean) | null> {
   try {
     const opts = { cwd: root, encoding: "utf8" as const, timeout: 10_000, maxBuffer: 64 * 1024 * 1024 };
@@ -941,7 +942,7 @@ async function gitChanged(root: string): Promise<((real: string) => boolean) | n
  * (`PostToolUse`, or `PostToolUseFailure` for a Bash call that exited non-zero).
  * @returns A PostToolUse (or PostToolUseFailure) notice naming the reformatted files, else `{}` (fail open).
  */
-export async function bashFinished(args: HookInput<"bash_finished"> = {}, signal?: AbortSignal): Promise<HookResult> {
+export async function bashFinished(args: HookInput<"bash_finished"> = {}, signal?: AbortSignal) {
   try {
     const k = overrideKey(args);
     const since = bashStart.get(bashKey(args));
@@ -1016,7 +1017,7 @@ export async function bashFinished(args: HookInput<"bash_finished"> = {}, signal
  * @param args - Hook input: `hook_event_name`, `cwd`, `agent_id` and `session_id`.
  * @returns A notice naming the files, else `{}`; each file is reported once, and only to the session/agent it was queued for.
  */
-export function drainNotices(args: HookInput<"drain_notices"> = {}): HookResult {
+export function drainNotices(args: HookInput<"drain_notices"> = {}) {
   const k = overrideKey(args);
 
   if (!args.hook_event_name) {
@@ -1028,6 +1029,7 @@ export function drainNotices(args: HookInput<"drain_notices"> = {}): HookResult 
   return files.size ? notice(args, args.hook_event_name, [...files].sort()) : {};
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 const lineCursor = (text: string): (idx: number) => number => {
   let n = 0;
   let nl = text.indexOf("\n");
@@ -1043,9 +1045,9 @@ const lineCursor = (text: string): (idx: number) => number => {
   };
 };
 
-const changed = (F: string | null, input: string): string | null => F === null || F === input || (F === "" && input !== "") ? null : F;
+const changed = (F: string | null, input: string) => F === null || F === input || (F === "" && input !== "") ? null : F;
 
-function done(updatedInput: Record<string, unknown>, fp: string): HookResult {
+function done(updatedInput: Record<string, unknown>, fp: string) {
   return {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
@@ -1075,7 +1077,7 @@ function done(updatedInput: Record<string, unknown>, fp: string): HookResult {
 export async function formatPre(
   args: HookInput<"format_pre"> = {},
   signal?: AbortSignal,
-): Promise<HookResult> {
+) {
   try {
     const ti = args.tool_input ?? {};
     const sc = scopeOf(args);
@@ -1174,6 +1176,7 @@ export async function formatPre(
       }
 
       const lineAt = lineCursor(O);
+      // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
       const editLines = occ.map((i): [number, number] => [lineAt(i), lineAt(i + oldStr.length - 1)]);
 
       const lsp = client(root);

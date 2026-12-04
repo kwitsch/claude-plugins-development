@@ -140,6 +140,7 @@ type PathScan = {
   paths: Set<string>;
 };
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 const newScan = (): PathScan => ({ steps: 0, calls: new Set(), paths: new Set() });
 
 type StatCache = Map<string, { kind: string; size: number; isLink?: boolean } | undefined>;
@@ -151,6 +152,7 @@ type TurnCache = {
   project?: Array<Candidate>;
 };
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 const newCache = (): TurnCache => ({ statted: new Map(), scan: newScan() });
 
 /** The `on` the engine passes to `register`, one overload per hooked event. */
@@ -176,20 +178,20 @@ const CACHE_TICK_MS = 15_000;
 const MAX_TAKES_PER_TURN = 3;
 const WRITE_TOOLS = new Set(["Edit", "Write", "NotebookEdit"]);
 
-function settled(base: Verdict): boolean {
+function settled(base: Verdict) {
   return base.decision === "deny" || base.decision === "allow" || (base.decision === "ask" && base.rule !== undefined);
 }
 
 const SINGLE_ACTION = 0.8;
 const REFUSED = /^(The user doesn't want to proceed with this tool use|Permission for this tool use was denied|Permission to use .*has been denied|Hook '[^']*' blocked)/s;
 // oxlint-disable-next-line unicorn/prefer-native-coercion-functions -- String(unknown) trips typescript/no-base-to-string; this wrapper is the one place
-const asText = (v: unknown): string => String(v);
+const asText = (v: unknown) => String(v);
 
 const jevPause = { until: 0, ms: 0, at: 0, error: "" };
 
 const API_TIMEOUT = /\btimeout after \d+ms\b/;
 
-function pauseAfterTimeout(startedAt: number, budgetMs: number, error: string): void {
+function pauseAfterTimeout(startedAt: number, budgetMs: number, error: string) {
   if (startedAt < jevPause.until) {
     return;
   }
@@ -200,6 +202,7 @@ function pauseAfterTimeout(startedAt: number, budgetMs: number, error: string): 
   jevPause.error = error;
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 async function askJev($: Engine, state: unknown, questions: Record<string, Question>, slow = false): Promise<JevResult> {
   const startedAt = await $.clock.now().catch(() => Date.now());
 
@@ -207,6 +210,7 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
     Object.assign(jevPause, { until: 0, ms: 0, at: 0, error: "" });
   }
 
+  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   const done = (r: JevResult): JevResult => (r.ok ? r : { ok: false, error: clip(r.error, MAX_ERROR) });
 
   if (startedAt < jevPause.until) {
@@ -223,6 +227,7 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
   const apiTimeoutS = haiku ? HAIKU_API_TIMEOUT_S : slow ? COMPACT_API_TIMEOUT_S : JEV_API_TIMEOUT_S;
   const entries = Object.entries(questions);
 
+  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   const call = (async (): Promise<Record<string, Answer>> => {
     const r = await $.tool.call({ tool: JEV_REQUEST, state: JSON.stringify(state), questions: entries.map(([, q]) => q), timeout: apiTimeoutS });
 
@@ -289,7 +294,7 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
   }
 }
 
-function deadline($: Engine, ms: number): { elapsed: Promise<undefined>; cancel(): void } {
+function deadline($: Engine, ms: number) {
   let timer: { cancel(): void } | undefined;
 
   const elapsed = new Promise<undefined>((resolve) => {
@@ -305,7 +310,7 @@ let skillList: Promise<Array<CommandInfo>> | undefined;
 let haikuPath: Promise<boolean> | undefined;
 let readBetweenTurns = false;
 
-function dropTurnReads(): void {
+function dropTurnReads() {
   readBetweenTurns = false;
 
   jevTools = undefined;
@@ -329,13 +334,13 @@ let coldCompacted = false;
 let compactQueued = false;
 let cacheTimer: { cancel(): void } | undefined;
 
-function redraw($: Engine): void {
+function redraw($: Engine) {
   try {
     $.ui.invalidate("ui.render");
   } catch {}
 }
 
-function showMinutes($: Engine, minutes: number | null): void {
+function showMinutes($: Engine, minutes: number | null) {
   if (minutes === shownMinutes) {
     return;
   }
@@ -345,7 +350,7 @@ function showMinutes($: Engine, minutes: number | null): void {
   redraw($);
 }
 
-function resetCache($: Engine): void {
+function resetCache($: Engine) {
   cacheExpires = 0;
 
   cacheTtl = "1h";
@@ -361,7 +366,7 @@ function resetCache($: Engine): void {
   redraw($);
 }
 
-async function cacheTick($: Engine, autoCompactPercent: number): Promise<void> {
+async function cacheTick($: Engine, autoCompactPercent: number) {
   if (cacheExpires <= 0 && shownMinutes === null) {
     return;
   }
@@ -393,7 +398,7 @@ async function cacheTick($: Engine, autoCompactPercent: number): Promise<void> {
   await $.command.run({ command: "compact", args: "" }).catch(() => undefined);
 }
 
-async function* cacheWatch($: Engine, original: Step, run: StepRun): StepRun {
+async function* cacheWatch($: Engine, original: Step, run: StepRun) {
   const result = yield* run;
 
   if (original.agentId === undefined && result.usage) {
@@ -415,7 +420,7 @@ async function* cacheWatch($: Engine, original: Step, run: StepRun): StepRun {
   return result;
 }
 
-async function withJevRanking($: Engine, e: CompactEvent): Promise<CompactEvent> {
+async function withJevRanking($: Engine, e: CompactEvent) {
   if ((await jevMissing($)).length) {
     return e;
   }
@@ -453,7 +458,7 @@ async function withJevRanking($: Engine, e: CompactEvent): Promise<CompactEvent>
   return added ? { ...e, instructions: e.instructions ? `${e.instructions}\n\n${added}` : added } : e;
 }
 
-function jevMissing($: Engine): Promise<Array<string>> {
+function jevMissing($: Engine) {
   if (!jevTools && !turnRunning) {
     readBetweenTurns = true;
   }
@@ -470,7 +475,7 @@ function jevMissing($: Engine): Promise<Array<string>> {
     }));
 }
 
-function jevApply($: Engine, missing: Array<string>): void {
+function jevApply($: Engine, missing: Array<string>) {
   const key = missing.join(", ");
 
   if (key === jevState && !bandStale) {
@@ -484,10 +489,11 @@ function jevApply($: Engine, missing: Array<string>): void {
   redraw($);
 }
 
-async function readTurn($: Engine, agentId?: string): Promise<TurnContext | undefined> {
+async function readTurn($: Engine, agentId?: string) {
   return turnOf(await $.session.messages(agentId ? { agentId } : {}));
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function turnOf(messages: Array<SessionMessage> | undefined): TurnContext | undefined {
   if (!Array.isArray(messages)) {
     return undefined;
@@ -496,7 +502,7 @@ function turnOf(messages: Array<SessionMessage> | undefined): TurnContext | unde
   return splitTurn(messages);
 }
 
-function previousReply(messages: Array<SessionMessage> | undefined): string | undefined {
+function previousReply(messages: Array<SessionMessage> | undefined) {
   if (!Array.isArray(messages)) {
     return undefined;
   }
@@ -512,7 +518,7 @@ function previousReply(messages: Array<SessionMessage> | undefined): string | un
   return undefined;
 }
 
-async function packageRunner($: Engine, cwd: string): Promise<string> {
+async function packageRunner($: Engine, cwd: string) {
   const locks = [["pnpm-lock.yaml", "pnpm"], ["yarn.lock", "yarn"], ["bun.lockb", "bun"], ["bun.lock", "bun"]] as const;
 
   const found = await Promise.all(locks.map(([file]) => $.fs.exists(`${cwd}/${file}`).catch(() => false)));
@@ -520,7 +526,7 @@ async function packageRunner($: Engine, cwd: string): Promise<string> {
   return locks.find((_, i) => found[i])?.[1] ?? "npm";
 }
 
-async function projectCommands($: Engine, cwd: string): Promise<Array<Candidate>> {
+async function projectCommands($: Engine, cwd: string) {
   const out: Array<Candidate> = [];
   const has = (file: string) => $.fs.exists(`${cwd}/${file}`).catch(() => false);
   const read = (file: string) => $.fs.read(`${cwd}/${file}`).catch(() => undefined);
@@ -571,7 +577,7 @@ async function projectCommands($: Engine, cwd: string): Promise<Array<Candidate>
   return out;
 }
 
-async function buildCandidates($: Engine, request: string, steps: ReadonlyArray<SessionMessage>, calls: ReadonlyArray<ToolUse>, stepIndex: number, cache: TurnCache = newCache()): Promise<Array<Candidate>> {
+async function buildCandidates($: Engine, request: string, steps: ReadonlyArray<SessionMessage>, calls: ReadonlyArray<ToolUse>, stepIndex: number, cache: TurnCache = newCache()) {
   const { statted } = cache;
 
   const cwd = await $.session.cwd();
@@ -672,6 +678,7 @@ async function buildCandidates($: Engine, request: string, steps: ReadonlyArray<
   return out.slice(0, MAX_CHOICE_OPTIONS - 1);
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 async function summarizeResult($: Engine, request: string, action: string, output: string): Promise<Summary> {
   const r = await $.model.complete({
     model: SUMMARY_MODEL,
@@ -679,6 +686,7 @@ async function summarizeResult($: Engine, request: string, action: string, outpu
     prompt: `Request: ${clip(request, 2000)}\nAction: ${action}\nOutput:\n${clip(output, 12_000)}`,
     maxTokens: 600,
     timeoutMs: 20_000,
+    // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   }).catch((error: unknown): Completion => ({ isAnswered: false, reason: String(error).slice(0, 80) }));
 
   if (!r.isAnswered) {
@@ -690,7 +698,7 @@ async function summarizeResult($: Engine, request: string, action: string, outpu
   return text ? { ok: true, text, usage: r.usage } : { ok: false, reason: "empty-reply" };
 }
 
-function offerableSkills($: Engine): Promise<Array<CommandInfo>> {
+function offerableSkills($: Engine) {
   return (skillList ??= (async () => {
     const commands = await $.command.list().catch(() => []);
 
@@ -700,14 +708,14 @@ function offerableSkills($: Engine): Promise<Array<CommandInfo>> {
   })());
 }
 
-function debugEffort($: Engine, e: Step, source: string, chosen: string | undefined): void {
+function debugEffort($: Engine, e: Step, source: string, chosen: string | undefined) {
   try {
     $.ui.log(`effort ${e.agentId ? `(agent ${e.agentId}) ` : ""}${String(e.model)}: session ${String(e.effort)} → ${chosen ?? "unchanged"} · ${source}`, { to: "debug" });
   } catch {
   }
 }
 
-async function blockSkill($: Engine, name: string): Promise<void> {
+async function blockSkill($: Engine, name: string) {
   try {
     const list = ((await $.store.get(SKILL_BLOCKLIST_KEY)) as Array<string> | undefined) ?? [];
 
@@ -720,7 +728,7 @@ async function blockSkill($: Engine, name: string): Promise<void> {
   }
 }
 
-async function contextCompact($: Engine, e: TurnEnd, ready: boolean, fromPercent: number, forcePercent: number): Promise<void> {
+async function contextCompact($: Engine, e: TurnEnd, ready: boolean, fromPercent: number, forcePercent: number) {
   if (e.agentId !== undefined || compactQueued || (fromPercent <= 0 && forcePercent <= 0)) {
     return;
   }
@@ -766,7 +774,7 @@ async function contextCompact($: Engine, e: TurnEnd, ready: boolean, fromPercent
   });
 }
 
-async function fillPercent($: Engine): Promise<number> {
+async function fillPercent($: Engine) {
   const reported = (await $.session.usage().catch(() => undefined))?.context.percent ?? 0;
 
   return Number.isFinite(reported) ? reported : 0;
@@ -778,7 +786,7 @@ async function fillPercent($: Engine): Promise<number> {
  * @param on - Registers a hook for an event.
  * @param options - The manifest's `userConfig` values.
  */
-export const register = (on: On, options: Options): void => {
+export const register = (on: On, options: Options) => {
   const routing = options.routing !== false;
   const stepEffort = options.stepEffort === true;
   const takeSteps = options.takeSteps !== false;
@@ -787,7 +795,7 @@ export const register = (on: On, options: Options): void => {
   const bypass = options.bypass !== false;
   const takeOnlyForBypass = options.takeOnlyForBypass !== false;
 
-  const threshold = (key: string, fallback: number): number => {
+  const threshold = (key: string, fallback: number) => {
     const v = options[key];
 
     return typeof v === "number" ? v : fallback;
@@ -805,7 +813,7 @@ export const register = (on: On, options: Options): void => {
   let band: { configured?: Effort; chosen?: Effort } = {};
   let autoOff = false;
 
-  on("ui.render", { component: "AbovePrompt" }, async function onRenderBand($: Engine, e: BandEvent, next: (e: BandEvent) => unknown): Promise<unknown> {
+  on("ui.render", { component: "AbovePrompt" }, async function onRenderBand($: Engine, e: BandEvent, next: (e: BandEvent) => unknown) {
     const effortRow = routing && jevState === "";
 
     if (e.props.hasSurvey || (!effortRow && shownMinutes === null)) {
@@ -863,7 +871,7 @@ export const register = (on: On, options: Options): void => {
   if (options.agentTypes !== false) {
     const offered = new Map<string, { description: string; turn: number }>();
 
-    on("agent.offer", async function onAgentOffer($: Engine, e: OfferEvent, next: Next<OfferEvent, unknown>): Promise<unknown> {
+    on("agent.offer", async function onAgentOffer($: Engine, e: OfferEvent, next: Next<OfferEvent, unknown>) {
       if ((await jevMissing($)).length) {
         return next(e);
       }
@@ -879,7 +887,7 @@ export const register = (on: On, options: Options): void => {
       return r;
     });
 
-    on("tool.call", { tool: "Agent" }, async function onAgentCall($: Engine, e: AgentCall, next: Next<AgentCall, ToolResult>): Promise<ToolResult> {
+    on("tool.call", { tool: "Agent" }, async function onAgentCall($: Engine, e: AgentCall, next: Next<AgentCall, ToolResult>) {
       if ((await jevMissing($)).length) {
         return next(e);
       }
@@ -926,7 +934,7 @@ export const register = (on: On, options: Options): void => {
     });
   }
 
-  on("session.compact", async function onCompact($: Engine, e: CompactEvent, next: Next<CompactEvent, unknown>): Promise<unknown> {
+  on("session.compact", async function onCompact($: Engine, e: CompactEvent, next: Next<CompactEvent, unknown>) {
     if (e.agentId) {
       return next(e);
     }
@@ -937,7 +945,7 @@ export const register = (on: On, options: Options): void => {
       dropTurnReads();
     }
 
-    const passOn = async (): Promise<unknown> => {
+    const passOn = async () => {
       const r = await next(ranked);
 
       if (e.trigger !== "precompute" && (r as { skip?: unknown } | undefined)?.skip === undefined) {
@@ -971,6 +979,7 @@ export const register = (on: On, options: Options): void => {
       prompt: `${transcript}\n\n---\nWrite the summary now.${focus ? `\nThe summary should keep or stress: ${focus}` : ""}`,
       maxTokens: COMPACT_MAX_TOKENS,
       timeoutMs: 240_000,
+      // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
     }).catch((error: unknown): Completion => ({ isAnswered: false, reason: String(error).slice(0, 80) }));
 
     const text = r.isAnswered ? r.text.trim() : "";
@@ -1009,7 +1018,7 @@ export const register = (on: On, options: Options): void => {
   const ownCalls = new Set<string>();
   let scratchpad: { roots: Array<string>; sid: string } | undefined;
 
-  const forgetConversation = (): void => {
+  const forgetConversation = () => {
     firstTurns.clear();
 
     band = {};
@@ -1019,7 +1028,7 @@ export const register = (on: On, options: Options): void => {
     scratchpad = undefined;
   };
 
-  on("session.start", async function onSessionStart($: Engine, e: unknown, next: Next<unknown, unknown>): Promise<unknown> {
+  on("session.start", async function onSessionStart($: Engine, e: unknown, next: Next<unknown, unknown>) {
     forgetConversation();
 
     resetCache($);
@@ -1046,7 +1055,7 @@ export const register = (on: On, options: Options): void => {
     return result;
   });
 
-  on("session.end", async function onSessionEnd($: Engine, e: unknown, next: Next<unknown, unknown>): Promise<unknown> {
+  on("session.end", async function onSessionEnd($: Engine, e: unknown, next: Next<unknown, unknown>) {
     forgetConversation();
 
     resetCache($);
@@ -1054,7 +1063,7 @@ export const register = (on: On, options: Options): void => {
     return next(e);
   });
 
-  on("turn.complete", async function onTurnComplete($: Engine, e: TurnEnd, next: Next<TurnEnd, unknown>): Promise<unknown> {
+  on("turn.complete", async function onTurnComplete($: Engine, e: TurnEnd, next: Next<TurnEnd, unknown>) {
     if (e.agentId === undefined) {
       turnRunning = false;
 
@@ -1084,7 +1093,7 @@ export const register = (on: On, options: Options): void => {
     return next(e);
   });
 
-  on("tool.call", async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResult>): Promise<ToolResult> {
+  on("tool.call", async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResult>) {
     if ((await jevMissing($)).length) {
       return next(e);
     }
@@ -1106,7 +1115,7 @@ export const register = (on: On, options: Options): void => {
     return result;
   });
 
-  on("turn.step", async function* onTurnStep($: Engine, e: Step, rawNext: (e: Step) => StepRun): StepRun {
+  on("turn.step", async function* onTurnStep($: Engine, e: Step, rawNext: (e: Step) => StepRun) {
     if (e.agentId === undefined) {
       if (!turnRunning && readBetweenTurns) {
         dropTurnReads();
@@ -1115,7 +1124,7 @@ export const register = (on: On, options: Options): void => {
       turnRunning = true;
     }
 
-    const next = (request: Step): StepRun => cacheWatch($, e, rawNext(request));
+    const next = (request: Step) => cacheWatch($, e, rawNext(request));
 
     if ((await jevMissing($)).length) {
       return yield* next(e);
@@ -1138,9 +1147,9 @@ export const register = (on: On, options: Options): void => {
     const messages = await $.session.messages(e.agentId ? { agentId: e.agentId } : {});
 
     const ctx = turnOf(messages);
-    const routed = (step: Step): Step => (turn.effort ? { ...step, effort: turn.effort } : step);
+    const routed = (step: Step) => (turn.effort ? { ...step, effort: turn.effort } : step);
 
-    const hold = (): boolean => {
+    const hold = () => {
       const first = firstTurns.get(e.agentId ?? "");
       const family = modelFamily(e.model);
       const held = family && !EVERY_TURN_MODELS.includes(family) && first?.effort && first.family === family && first.from === e.effort ? first.effort : undefined;
@@ -1164,7 +1173,7 @@ export const register = (on: On, options: Options): void => {
       return true;
     };
 
-    const applyEstimate = (effort: Effort, source: string): void => {
+    const applyEstimate = (effort: Effort, source: string) => {
       debugEffort($, e, `${source}${autoOff ? " · auto off" : ""}`, autoOff ? undefined : effort);
 
       turn.effort = autoOff || effort === e.effort ? undefined : effort;
@@ -1189,7 +1198,7 @@ export const register = (on: On, options: Options): void => {
     const stepModel = stepFamily && stepFallback && EVERY_TURN_MODELS.includes(stepFamily) ? { family: stepFamily, fallback: stepFallback } : undefined;
     const stepFrom = turn.seen && turn.seen <= ctx.steps.length && JSON.stringify(ctx.steps[turn.seen - 1]) === turn.seenKey ? turn.seen : 0;
 
-    const stepRouted = (r?: JevResult): Step => {
+    const stepRouted = (r?: JevResult) => {
       if (!stepModel || !r) {
         return routed(e);
       }
@@ -1398,7 +1407,7 @@ export const register = (on: On, options: Options): void => {
     return yield* next(stepRouted(r));
   });
 
-  on("tool.check", async function onToolCheck($: Engine, e: Check, next: Next<Check, Verdict>): Promise<Verdict> {
+  on("tool.check", async function onToolCheck($: Engine, e: Check, next: Next<Check, Verdict>) {
     if ((await jevMissing($)).length) {
       return next(e);
     }

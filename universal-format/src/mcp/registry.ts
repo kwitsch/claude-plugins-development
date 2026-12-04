@@ -137,7 +137,7 @@ export const REGISTRY: Record<string, LangEntry> = {
  * @param base - Where the walk ends.
  * @returns The four-digit edition, or `""` when no manifest states one.
  */
-export function cargoEdition(fileDir: string, base: string): string {
+export function cargoEdition(fileDir: string, base: string) {
   let dir = fileDir;
 
   for (;;) {
@@ -181,6 +181,7 @@ export function cargoEdition(fileDir: string, base: string): string {
  * @param cwd - The project base that bounds the config walks.
  * @returns The argv, or `skip` for a style the tool cannot honor.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function resolveInvocation(tool: FormatTool, file: string, cwd: string): Invocation {
   if (tool.strategy !== "mapped") {
     return buildInvocation(tool);
@@ -208,7 +209,7 @@ export function resolveInvocation(tool: FormatTool, file: string, cwd: string): 
  * @param cwd - The project base.
  * @returns The tool and its complete argv (project flags and stdin tail included), or null.
  */
-export function selectFormatter(chain: Array<FormatTool>, file: string, cwd: string): { tool: FormatTool; argv: Array<string> } | null {
+export function selectFormatter(chain: Array<FormatTool>, file: string, cwd: string) {
   for (const tool of chain) {
     if (!onPath(tool.name)) {
       continue;

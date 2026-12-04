@@ -27,6 +27,7 @@ type ManualHit = { command: string; evidence: Array<string> };
 
 type Detection = { tools: Array<ToolHit>; manual: Array<ManualHit>; ids: Array<string> };
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function loadCatalog(): Catalog {
   try {
     const catalog = JSON.parse(readFileSync(new URL("./tool-map.json", import.meta.url), "utf8")) as unknown;
@@ -74,7 +75,7 @@ function loadCatalog(): Catalog {
   }
 }
 
-function findSignalFiles(root: string, fileIndex: Map<string, string>): Map<string, Array<string>> {
+function findSignalFiles(root: string, fileIndex: Map<string, string>) {
   const hits = new Map<string, Array<string>>();
 
   const walk = (dir: string, parentName: string): void => {
@@ -122,7 +123,7 @@ function findSignalFiles(root: string, fileIndex: Map<string, string>): Map<stri
   return hits;
 }
 
-function readJsonObject(path: string): JsonObject | null {
+function readJsonObject(path: string) {
   if (!existsSync(path)) {
     return null;
   }
@@ -142,10 +143,10 @@ function readJsonObject(path: string): JsonObject | null {
   return parsed as JsonObject;
 }
 
-function configCommands(root: string): Array<{ command: string; source: string }> {
+function configCommands(root: string) {
   const out: Array<{ command: string; source: string }> = [];
 
-  const take = (block: unknown, source: string): void => {
+  const take = (block: unknown, source: string) => {
     if (block && typeof block === "object" && !Array.isArray(block) && typeof (block as JsonObject).command === "string") {
       out.push({ command: (block as { command: string }).command, source });
     }
@@ -173,12 +174,12 @@ function configCommands(root: string): Array<{ command: string; source: string }
   return out;
 }
 
-function detect(root: string): Detection {
+function detect(root: string) {
   const { fileIndex, commandIndex, rootFiles, ids } = loadCatalog();
   const toolEvidence = new Map<string, Array<string>>();
   const manualEvidence = new Map<string, Array<string>>();
 
-  const add = (map: Map<string, Array<string>>, key: string, item: string): void => {
+  const add = (map: Map<string, Array<string>>, key: string, item: string) => {
     const list = map.get(key) ?? [];
 
     if (!list.includes(item) && list.length < EVIDENCE_CAP) {
@@ -220,11 +221,11 @@ function detect(root: string): Detection {
   return { tools, manual, ids };
 }
 
-function render(template: string, ids: Array<string>, manual: Array<{ command: string }>): string {
+function render(template: string, ids: Array<string>, manual: Array<{ command: string }>) {
   return template.replaceAll("@@TOOLS@@", () => ids.join(" ")).replaceAll("@@MANUAL@@", () => (manual.length ? manual.map((m) => m.command).join(", ") : "none"));
 }
 
-function skillToolIds(skillDir: string, catalogIds: Array<string>): Array<string> | null {
+function skillToolIds(skillDir: string, catalogIds: Array<string>) {
   let text: string;
 
   try {
@@ -245,7 +246,7 @@ function skillToolIds(skillDir: string, catalogIds: Array<string>): Array<string
   return listed.every((id) => known.has(id)) ? listed : null;
 }
 
-function writeSkill(root: string, ids: Array<string>, manual: Array<{ command: string }>, replace: boolean): boolean {
+function writeSkill(root: string, ids: Array<string>, manual: Array<{ command: string }>, replace: boolean) {
   const skillTemplate = readFileSync(new URL("./templates/init-dev-environment/SKILL.md.tmpl", import.meta.url), "utf8");
   const installer = readFileSync(new URL("./templates/init-dev-environment/install.sh", import.meta.url));
   const skillsDir = join(root, ".claude", "skills");
@@ -264,7 +265,7 @@ function writeSkill(root: string, ids: Array<string>, manual: Array<{ command: s
     writeFileSync(join(tmp, "install.sh"), installer);
 
     if (replace) {
-      const swap = (name: string): void => {
+      const swap = (name: string) => {
         const dest = join(skillDir, name);
 
         if (existsSync(dest)) {
@@ -308,7 +309,7 @@ function fail(msg: string): never {
   process.exit(1);
 }
 
-function main(): void {
+function main() {
   const argv = process.argv.slice(2);
   let rootArg: string | null = null;
   let write = false;

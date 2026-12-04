@@ -12,7 +12,7 @@ const NPX_RETRY_MS = 30_000;
 
 const probes = new Map<string, { ok: Promise<boolean>; failedAt?: number }>();
 
-function isExecutableFile(p: string): boolean {
+function isExecutableFile(p: string) {
   try {
     accessSync(p, constants.X_OK);
 
@@ -22,7 +22,7 @@ function isExecutableFile(p: string): boolean {
   }
 }
 
-function onPath(name: string): string | null {
+function onPath(name: string) {
   for (const dir of (process.env.PATH ?? "").split(":")) {
     if (!dir) {
       continue;
@@ -38,7 +38,7 @@ function onPath(name: string): string | null {
   return null;
 }
 
-async function runProbe(npx: string): Promise<boolean> {
+async function runProbe(npx: string) {
   let why: string;
 
   try {
@@ -65,7 +65,7 @@ async function runProbe(npx: string): Promise<boolean> {
   return false;
 }
 
-function probeNpx(npx: string): Promise<boolean> {
+function probeNpx(npx: string) {
   const hit = probes.get(npx);
   const age = hit?.failedAt === undefined ? 0 : Date.now() - hit.failedAt;
 
@@ -93,6 +93,7 @@ function probeNpx(npx: string): Promise<boolean> {
  * @param args - dprint arguments (subcommand and options).
  * @returns The file to spawn and its argv (the command's own prefix, then `args`).
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function dprintArgv(cmd: Array<string>, args: Array<string>): [string, Array<string>] {
   const [file, ...pre] = cmd;
 
@@ -111,7 +112,7 @@ export function dprintArgv(cmd: Array<string>, args: Array<string>): [string, Ar
  * @returns The argv prefix to spawn without a shell (`[dprint]` or `[npx, "--yes", "dprint"]`, absolute first
  * element; build the spawn arguments with {@link dprintArgv}), or `null` when none works.
  */
-export async function findDprint(): Promise<Array<string> | null> {
+export async function findDprint() {
   const bin = onPath("dprint");
 
   if (bin) {

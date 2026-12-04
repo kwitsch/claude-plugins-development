@@ -16,7 +16,7 @@ const FRONTMATTER_REGEX = /^(---\r?\n.*?\r?\n---\r?\n)(.*)$/s;
 
 const OUTER_FENCE_REGEX = /^\s*(`{3,}|~{3,})[^\n]*\n(.*)\n\1\s*$/s;
 
-function splitFrontmatter(text: string): { frontmatter: string; body: string } {
+function splitFrontmatter(text: string) {
   const m = text.match(FRONTMATTER_REGEX);
 
   if (m) {
@@ -26,7 +26,7 @@ function splitFrontmatter(text: string): { frontmatter: string; body: string } {
   return { frontmatter: "", body: text };
 }
 
-function stripLlmWrapper(text: string): string {
+function stripLlmWrapper(text: string) {
   const m = text.match(OUTER_FENCE_REGEX);
 
   return m ? m[2] : text;
@@ -38,7 +38,7 @@ const SENSITIVE_PATH_COMPONENTS = new Set([".ssh", ".aws", ".gnupg", ".kube", ".
 
 const SENSITIVE_NAME_TOKENS = ["secret", "credential", "password", "passwd", "apikey", "accesskey", "token", "privatekey"];
 
-function isSensitivePath(filepath: string): boolean {
+function isSensitivePath(filepath: string) {
   const name = basename(filepath);
 
   if (SENSITIVE_BASENAME_REGEX.test(name)) {
@@ -56,7 +56,7 @@ function isSensitivePath(filepath: string): boolean {
   return SENSITIVE_NAME_TOKENS.some((tok) => lowered.includes(tok));
 }
 
-function shouldCompress(filepath: string): boolean {
+function shouldCompress(filepath: string) {
   if (basename(filepath).toLowerCase().endsWith(".original.md")) {
     return false;
   }
@@ -64,7 +64,7 @@ function shouldCompress(filepath: string): boolean {
   return extname(filepath).toLowerCase() === ".md";
 }
 
-function isGitRecoverable(filepath: string): boolean {
+function isGitRecoverable(filepath: string) {
   const dir = dirname(filepath);
 
   try {
@@ -84,7 +84,7 @@ function isGitRecoverable(filepath: string): boolean {
   return status.trim() === "";
 }
 
-function backupPathFor(filepath: string, backupRoot: string): string {
+function backupPathFor(filepath: string, backupRoot: string) {
   const dir = dirname(filepath);
   const parentName = basename(dir);
   const hash = createHash("sha256").update(dir).digest("hex").slice(0, 8);
@@ -93,7 +93,7 @@ function backupPathFor(filepath: string, backupRoot: string): string {
   return resolve(backupRoot, `${parentName}-${hash}`, `${stem}.original.md`);
 }
 
-function callClaude(prompt: string): string {
+function callClaude(prompt: string) {
   const result = execFileSync("claude", ["--print", "--model", "sonnet"], {
     input: prompt,
     encoding: "utf8",
@@ -104,7 +104,7 @@ function callClaude(prompt: string): string {
   return stripLlmWrapper(result.trim());
 }
 
-function buildCompressPrompt(original: string): string {
+function buildCompressPrompt(original: string) {
   return `Compress this markdown into caveman format.
 
 STRICT RULES:
@@ -122,7 +122,7 @@ ${original}
 `;
 }
 
-function buildFixPrompt(original: string, compressed: string, errors: Array<string>): string {
+function buildFixPrompt(original: string, compressed: string, errors: Array<string>) {
   const errorsStr = errors.map((e) => `- ${e}`).join("\n");
 
   return `You are fixing a caveman-compressed markdown file. Specific validation errors were found.
@@ -170,11 +170,12 @@ type Validation = {
   warnings: Array<string>;
 };
 
-function extractHeadings(text: string): Array<Heading> {
+function extractHeadings(text: string) {
+  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   return [...text.matchAll(HEADING_REGEX)].map((m): Heading => [m[1], m[2].trim()]);
 }
 
-function extractCodeBlocks(text: string): Array<string> {
+function extractCodeBlocks(text: string) {
   const blocks: Array<string> = [];
   const lines = text.split("\n");
   let i = 0;
@@ -222,19 +223,19 @@ function extractCodeBlocks(text: string): Array<string> {
   return blocks;
 }
 
-function extractUrls(text: string): Set<string> {
+function extractUrls(text: string) {
   return new Set(text.match(URL_REGEX) ?? []);
 }
 
-function extractPaths(text: string): Set<string> {
+function extractPaths(text: string) {
   return new Set(text.match(PATH_REGEX) ?? []);
 }
 
-function countBullets(text: string): number {
+function countBullets(text: string) {
   return [...text.matchAll(BULLET_REGEX)].length;
 }
 
-function extractInlineCodes(text: string, codeBlocks: Array<string>): Array<string> {
+function extractInlineCodes(text: string, codeBlocks: Array<string>) {
   let stripped = text;
 
   for (const block of codeBlocks) {
@@ -244,14 +245,15 @@ function extractInlineCodes(text: string, codeBlocks: Array<string>): Array<stri
   return [...stripped.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
 }
 
-function headingsEqual(a: Array<Heading>, b: Array<Heading>): boolean {
+function headingsEqual(a: Array<Heading>, b: Array<Heading>) {
   return a.length === b.length && a.every((h, i) => h[0] === b[i][0] && h[1] === b[i][1]);
 }
 
-function arraysEqual(a: Array<string>, b: Array<string>): boolean {
+function arraysEqual(a: Array<string>, b: Array<string>) {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function validate(origText: string, compText: string): Validation {
   const errors: Array<string> = [];
   const warnings: Array<string> = [];
@@ -346,7 +348,7 @@ function validate(origText: string, compText: string): Validation {
 
 type ProcessError = { code?: string; stderr?: string; message: string };
 
-function compressFile(filepath: string, backupRoot: string, confirmed: boolean): number {
+function compressFile(filepath: string, backupRoot: string, confirmed: boolean) {
   filepath = resolve(filepath);
 
   let stat: Stats;
@@ -572,7 +574,7 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean):
   return 0;
 }
 
-function main(): void {
+function main() {
   const args = process.argv.slice(2);
   const confirmed = args.includes("--confirmed");
   const [filepath, backupRoot] = args.filter((a) => a !== "--confirmed");

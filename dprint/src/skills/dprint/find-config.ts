@@ -25,7 +25,7 @@ export type FoundConfig = {
  * @param dir - Directory to start from.
  * @returns The config found, or `null` when none exists up to that root (the filesystem root outside git).
  */
-export function findConfig(dir: string): FoundConfig | null {
+export function findConfig(dir: string) {
   const key = path.resolve(dir);
   const hit = cache.get(key);
 
@@ -54,7 +54,7 @@ export function findConfig(dir: string): FoundConfig | null {
 
 const cache = new Map<string, FoundConfig>();
 
-function walk(start: string): FoundConfig | null {
+function walk(start: string) {
   for (let d = start;; d = path.dirname(d)) {
     for (const name of CONFIG_NAMES) {
       if (existsSync(path.join(d, name))) {

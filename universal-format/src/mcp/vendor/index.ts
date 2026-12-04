@@ -5,14 +5,14 @@ export * as prettier from "prettier";
  *
  * @returns The plugin's module namespace.
  */
-export const loadJava = (): Promise<unknown> => import("prettier-plugin-java");
+export const loadJava = () => import("prettier-plugin-java");
 
 /**
  * Loads `@prettier/plugin-php`.
  *
  * @returns The plugin's module namespace.
  */
-export const loadPhp = (): Promise<unknown> => import("@prettier/plugin-php");
+export const loadPhp = () => import("@prettier/plugin-php");
 
 /**
  * Loads prettier-plugin-sh. sh-syntax needs Go's `wasm_exec` runtime on `globalThis`; its own side-effect import is
@@ -20,4 +20,4 @@ export const loadPhp = (): Promise<unknown> => import("@prettier/plugin-php");
  *
  * @returns The plugin's module namespace.
  */
-export const loadShell = (): Promise<unknown> => Promise.all([import("sh-syntax/vendors/wasm_exec.cjs"), import("prettier-plugin-sh")]).then(([, ns]) => ns);
+export const loadShell = () => Promise.all([import("sh-syntax/vendors/wasm_exec.cjs"), import("prettier-plugin-sh")]).then(([, ns]) => ns);

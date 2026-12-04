@@ -11,7 +11,7 @@ import { isOptionalString, isOverflow, isRecord, isText, isType } from "./util.j
  * @param criteria - The type's criteria, as given.
  * @returns The question, or the error message (no request is sent).
  */
-export function parseQuestion(type: QuestionType, instructions: unknown, criteria: unknown): Question | string {
+export function parseQuestion(type: QuestionType, instructions: unknown, criteria: unknown) {
   if (!isText(instructions)) {
     return "instructions must be a non-empty string";
   }
@@ -69,6 +69,7 @@ export function parseQuestion(type: QuestionType, instructions: unknown, criteri
  * @returns The state, the questions and the overflow mode the call named (undefined: the option decides), or the error
  * message (no request is sent); a question's error names it, `questions[<i>]: ...`.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function parseInput(e: ToolCall): { state: string; questions: Array<Question>; overflow?: Overflow } | string {
   const { state } = e;
 

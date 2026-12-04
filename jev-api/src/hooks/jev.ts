@@ -33,6 +33,7 @@ function isFailed(answer: ToolResult | TooBig | Failed): answer is Failed {
  * @returns The answers as a JSON array in question order, an error answer prefixed with the tool name, the server's
  * refusal of a prompt over its context window ({@link TooBig}), or an HTTP error status ({@link Failed}).
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export async function ask($: Engine, state: string, questions: Array<Question>, env: Env, timeoutMs: number, signal: AbortSignal, questionsChars: number, onSample: (chars: number, tokens: unknown) => void, link: Link): Promise<ToolResult | TooBig | Failed> {
   const ids = questions.map((_, i) => questionId(i));
   const questionsObject = questionsBody(questions);
@@ -96,12 +97,12 @@ export async function ask($: Engine, state: string, questions: Array<Question>, 
  * @param link - The transport state, passed on to every request.
  * @returns The tool result.
  */
-export async function answerJev($: Engine, input: { state: string; questions: Array<Question> }, mode: Overflow, env: Env, timeoutMs: number, signal: AbortSignal, know: Knowledge, link: Link): Promise<ToolResult> {
+export async function answerJev($: Engine, input: { state: string; questions: Array<Question> }, mode: Overflow, env: Env, timeoutMs: number, signal: AbortSignal, know: Knowledge, link: Link) {
   const questionsChars = JSON.stringify(questionsBody(input.questions)).length;
 
   const started = await now($);
 
-  const takeOver = async (why: string): Promise<ToolResult> => {
+  const takeOver = async (why: string) => {
     const left = timeoutMs - ((await now($)) - started);
 
     if (signal.aborted) {

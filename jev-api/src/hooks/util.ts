@@ -47,7 +47,7 @@ export function isOptionalString(v: unknown): v is string | undefined {
  * @param reviver - Optional `JSON.parse` reviver; its third argument carries a primitive's source text where the engine supports it.
  * @returns The parsed value, or undefined when the text is not JSON (valid JSON never parses to undefined).
  */
-export function json(text: string, reviver?: (key: string, value: unknown, context?: { source?: string }) => unknown): unknown {
+export function json(text: string, reviver?: (key: string, value: unknown, context?: { source?: string }) => unknown) {
   try {
     return JSON.parse(text, reviver) as unknown;
   } catch {
@@ -61,6 +61,7 @@ export function json(text: string, reviver?: (key: string, value: unknown, conte
  * @param reason - What went wrong.
  * @returns The error answer for the model.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function fail(reason: string): ToolResult {
   return { deny: `${TOOL}: ${reason}` };
 }
@@ -71,7 +72,7 @@ export function fail(reason: string): ToolResult {
  * @param v - The value to test (a tool input field or an option).
  * @returns The seconds, or undefined for anything else.
  */
-export function seconds(v: unknown): number | undefined {
+export function seconds(v: unknown) {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(v, MAX_TIMEOUT_S) : undefined;
 }
 
@@ -91,7 +92,7 @@ export function isType(v: unknown): v is QuestionType {
  * @param err - What was thrown or rejected.
  * @returns Its message, or the value as text.
  */
-export function message(err: unknown): string {
+export function message(err: unknown) {
   if (err instanceof Error) {
     return err.message;
   }
@@ -119,7 +120,7 @@ export function isText(v: unknown): v is string {
  * @param questions - The questions, in input order.
  * @returns The `questions` object of the request body (the answers come back under the same keys).
  */
-export function questionsBody(questions: Array<Question>): Record<string, Question> {
+export function questionsBody(questions: Array<Question>) {
   return Object.fromEntries(questions.map((q, i) => [questionId(i), q]));
 }
 
@@ -129,7 +130,7 @@ export function questionsBody(questions: Array<Question>): Record<string, Questi
  * @param i - The question's index.
  * @returns `q<i>`.
  */
-export function questionId(i: number): string {
+export function questionId(i: number) {
   return `q${i}`;
 }
 
@@ -140,7 +141,7 @@ export function questionId(i: number): string {
  * @param signal - Aborts when the call is abandoned.
  * @returns Settles like `p`, or at the abort, whichever comes first; the abort listener is removed either way.
  */
-export async function untilAbort(p: Promise<unknown>, signal: AbortSignal): Promise<void> {
+export async function untilAbort(p: Promise<unknown>, signal: AbortSignal) {
   let onAbort: (() => void) | undefined;
 
   try {

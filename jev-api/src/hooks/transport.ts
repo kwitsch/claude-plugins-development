@@ -36,7 +36,7 @@ export type Link = {
  *
  * @returns The link.
  */
-export function newLink(): Link {
+export function newLink() {
   return { server: undefined, retryAt: 0, counter: 0, logged: false, connecting: undefined };
 }
 
@@ -45,7 +45,7 @@ type Stop = {
   done(): void;
 };
 
-function stopOn($: Engine, ms: number, signal: AbortSignal): Stop {
+function stopOn($: Engine, ms: number, signal: AbortSignal) {
   let timer: { cancel(): void } | undefined;
   let onAbort: (() => void) | undefined;
 
@@ -73,12 +73,14 @@ function stopOn($: Engine, ms: number, signal: AbortSignal): Stop {
   };
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function timedOut(ms: number): Outcome {
   return { kind: "error", code: "timeout", message: `timeout after ${ms}ms` };
 }
 
 const ABANDONED = { kind: "error", code: "aborted", message: "the call was abandoned" } as const satisfies Outcome;
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function fetchViaEngine($: Engine, timeoutMs: number, signal: AbortSignal): DoFetch {
   return async (url, init) => {
     let wait: Stop | undefined;
@@ -114,7 +116,7 @@ function fetchViaEngine($: Engine, timeoutMs: number, signal: AbortSignal): DoFe
  * @param $ - The engine.
  * @returns Milliseconds since the epoch.
  */
-export async function now($: Engine): Promise<number> {
+export async function now($: Engine) {
   try {
     return await $.clock.now();
   } catch {
@@ -122,7 +124,7 @@ export async function now($: Engine): Promise<number> {
   }
 }
 
-function logOutage($: Engine, link: Link, reason: string): void {
+function logOutage($: Engine, link: Link, reason: string) {
   if (link.logged) {
     return;
   }
@@ -136,7 +138,7 @@ function logOutage($: Engine, link: Link, reason: string): void {
   }
 }
 
-async function markDown($: Engine, link: Link, reason: string): Promise<void> {
+async function markDown($: Engine, link: Link, reason: string) {
   link.server = undefined;
 
   link.retryAt = (await now($)) + RETRY_CONNECT_MS;
@@ -144,7 +146,7 @@ async function markDown($: Engine, link: Link, reason: string): Promise<void> {
   logOutage($, link, reason);
 }
 
-async function ensureServer($: Engine, link: Link): Promise<string | undefined> {
+async function ensureServer($: Engine, link: Link) {
   if (link.server !== undefined) {
     return link.server;
   }
@@ -216,6 +218,7 @@ function isOutcome(sc: Record<string, unknown>): sc is Outcome & Record<string, 
   return sc["kind"] === "error" && typeof sc["code"] === "string" && typeof sc["message"] === "string";
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function readOutcome(r: McpResult | null | undefined): Outcome | undefined {
   if (!isRecord(r)) {
     return undefined;
@@ -232,10 +235,10 @@ function readOutcome(r: McpResult | null | undefined): Outcome | undefined {
   return r.isError === true && text !== undefined ? { kind: "error", code: "network", message: text.replace(/^request: /, "") } : undefined;
 }
 
-async function callServer($: Engine, server: string, callId: string, state: string, questionsObject: Record<string, unknown>, timeoutMs: number, signal: AbortSignal): Promise<Outcome | { down: string }> {
+async function callServer($: Engine, server: string, callId: string, state: string, questionsObject: Record<string, unknown>, timeoutMs: number, signal: AbortSignal) {
   let wait: Stop | undefined;
 
-  const cancel = (): void => {
+  const cancel = () => {
     try {
       // oxlint-disable-next-line landmines/no-silent-catch -- fire-and-forget cancel: nothing to do when it fails
       void Promise.resolve($.mcp.call(server, "cancel", { callId })).catch(() => undefined);
@@ -291,7 +294,7 @@ async function callServer($: Engine, server: string, callId: string, state: stri
  * @param signal - Aborts when the call is abandoned.
  * @returns The outcome; never rejects.
  */
-export async function sendOutcome($: Engine, link: Link, env: HttpEnv, state: string, questionsObject: Record<string, unknown>, timeoutMs: number, signal: AbortSignal): Promise<Outcome> {
+export async function sendOutcome($: Engine, link: Link, env: HttpEnv, state: string, questionsObject: Record<string, unknown>, timeoutMs: number, signal: AbortSignal) {
   const started = await now($);
 
   const gate = stopOn($, timeoutMs, signal);

@@ -9,7 +9,7 @@ import { loadJava, loadPhp, loadShell, prettier } from "./vendor/index.js";
 /** Version of the bundled prettier. */
 export const BUNDLED_PRETTIER_VERSION: string = String(prettier.version);
 
-function asPlugin(ns: unknown): prettier.Plugin {
+function asPlugin(ns: unknown) {
   return ((ns as { default?: unknown }).default ?? ns) as prettier.Plugin;
 }
 
@@ -33,6 +33,7 @@ const MARKDOWN_TOKEN = /\b(?:md|markdown)\b/i;
  * @param src - The source text; only read for a Markdown host.
  * @returns The plugin names.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function bundledPluginsFor(lang: string, src = ""): Array<BundledPluginName> {
   const all = Object.keys(BUNDLED_PLUGIN_LOADERS) as Array<BundledPluginName>;
 
@@ -81,7 +82,7 @@ const projectConfigCache = new Map<string, boolean>();
  * @param fileDir - The directory of the file being formatted.
  * @returns True when a config was found.
  */
-export function hasPrettierProjectConfig(fileDir: string): boolean {
+export function hasPrettierProjectConfig(fileDir: string) {
   const cached = projectConfigCache.get(fileDir);
 
   if (cached !== undefined) {
@@ -126,7 +127,7 @@ export function hasPrettierProjectConfig(fileDir: string): boolean {
  * @param cwd - The project base.
  * @returns True when `printWidth` should be lifted.
  */
-export function shouldOverridePrintWidth(file: string, cwd: string): boolean {
+export function shouldOverridePrintWidth(file: string, cwd: string) {
   if (hasPrettierProjectConfig(path.dirname(file))) {
     return false;
   }
@@ -144,7 +145,7 @@ export function shouldOverridePrintWidth(file: string, cwd: string): boolean {
  * @param cwd - The project base.
  * @returns The rewritten entries, or null when the value is no array or an entry cannot be resolved (the caller then leaves the file alone).
  */
-export function resolveConfigPlugins(plugins: unknown, cwd: string): Array<unknown> | null {
+export function resolveConfigPlugins(plugins: unknown, cwd: string) {
   if (!Array.isArray(plugins)) {
     return null;
   }
@@ -179,7 +180,7 @@ export function resolveConfigPlugins(plugins: unknown, cwd: string): Array<unkno
  * @param lang - The language key.
  * @returns The formatted text; `src` unchanged when a plugin the project's config names cannot be resolved.
  */
-export async function formatInProcess(src: string, filePath: string, cwd: string, lang: string): Promise<string> {
+export async function formatInProcess(src: string, filePath: string, cwd: string, lang: string) {
   const config: prettier.Options = { ...(await prettier.resolveConfig(filePath, { editorconfig: true })) };
 
   let projectPlugins: NonNullable<prettier.Options["plugins"]> = [];
@@ -208,7 +209,7 @@ export async function formatInProcess(src: string, filePath: string, cwd: string
  * Write/Edit has landed on disk, never per format. Leaves the ignore cache alone: a config write cannot change what
  * is ignored.
  */
-export function clearPrettierConfigCaches(): void {
+export function clearPrettierConfigCaches() {
   projectConfigCache.clear();
 
   try {
@@ -226,7 +227,7 @@ const ignoreCache = new Map<string, IgnoreState>();
 
 const PRETTIER_IGNORE_FILENAME = ".prettierignore";
 
-function readIgnoreState(cwd: string): IgnoreState {
+function readIgnoreState(cwd: string) {
   const verdicts = new Map<string, boolean>();
   const file = path.join(cwd, PRETTIER_IGNORE_FILENAME);
 
@@ -253,7 +254,7 @@ function readIgnoreState(cwd: string): IgnoreState {
  * @param cwd - The base directory.
  * @returns True when the path is ignored.
  */
-export async function isPrettierIgnored(filePath: string, cwd: string): Promise<boolean> {
+export async function isPrettierIgnored(filePath: string, cwd: string) {
   try {
     let state = ignoreCache.get(cwd);
 
@@ -288,7 +289,7 @@ export async function isPrettierIgnored(filePath: string, cwd: string): Promise<
  *
  * @param cwd - The base directory.
  */
-export function primePrettierIgnoreCache(cwd: string): void {
+export function primePrettierIgnoreCache(cwd: string) {
   try {
     ignoreCache.set(cwd, readIgnoreState(cwd));
   } catch {

@@ -223,7 +223,7 @@ const freeze = (o: unknown): void => {
   }
 };
 
-const frozen = <T>(v: T): T => {
+const frozen = <T>(v: T) => {
   let c = v;
 
   try {
@@ -247,9 +247,9 @@ const fits = (matcher: Data | undefined, e: unknown): boolean =>
     return isData(m) ? isData(v) && fits(m, v) : v === m;
   });
 
-const selects = (pattern: string, event: string): boolean => pattern === event || pattern === "*" || (pattern.endsWith(".*") && event.startsWith(pattern.slice(0, -1)));
+const selects = (pattern: string, event: string) => pattern === event || pattern === "*" || (pattern.endsWith(".*") && event.startsWith(pattern.slice(0, -1)));
 
-const parseOn = (event: string, a: HookFn | Data, b?: HookFn): { fn: HookFn; matcher: Data | undefined } => {
+const parseOn = (event: string, a: HookFn | Data, b?: HookFn) => {
   const fn = b ?? a;
 
   if (typeof fn !== "function") {
@@ -259,9 +259,9 @@ const parseOn = (event: string, a: HookFn | Data, b?: HookFn): { fn: HookFn; mat
   return { fn, matcher: b === undefined || typeof a === "function" ? undefined : a };
 };
 
-const isAssertion = (err: unknown): boolean => isData(err) && (err.name === "AssertionError" || err.matcherResult !== undefined);
+const isAssertion = (err: unknown) => isData(err) && (err.name === "AssertionError" || err.matcherResult !== undefined);
 
-const message = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 const textOf = (n: unknown): string => {
   const children: Array<unknown> = isData(n) && Array.isArray(n.children) ? n.children : [];
@@ -285,11 +285,11 @@ const nodes = (n: unknown, out: Array<UiElement> = []): Array<UiElement> => {
   return out;
 };
 
-const matches = (n: UiElement, q: Query): boolean =>
+const matches = (n: UiElement, q: Query) =>
   (q.type === undefined || n.type === q.type) && (q.key === undefined || n.props?.key === q.key)
   && (q.text === undefined || (isRegExp(q.text) ? q.text.test(textOf(n)) : textOf(n).includes(q.text)));
 
-const handle = (n: UiElement, name: string, ...args: Array<unknown>): unknown => {
+const handle = (n: UiElement, name: string, ...args: Array<unknown>) => {
   const f = n.props[name];
 
   return isCallable(f) ? f(...args) : undefined;
@@ -298,7 +298,7 @@ const handle = (n: UiElement, name: string, ...args: Array<unknown>): unknown =>
 const elements = new Proxy({}, {
   get: (_, type) =>
     typeof type === "string"
-      ? (props: Data = {}): UiElement => {
+      ? (props: Data = {}) => {
         const { children, ...rest } = props;
 
         return { type, props: rest, children: children === undefined ? [] : [children].flat() };
@@ -324,6 +324,7 @@ class Engine {
     this.cfg = cfg;
   }
 
+  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   stubOn = (event: string, a: HookFn | Data, b?: HookFn): Registration => {
     if (this.started) {
       throw new Error(`on("${event}") after the test first called $`);
@@ -361,7 +362,7 @@ class Engine {
       list.forEach((p, idx) => {
         const bare = new Set<string>();
 
-        p.register((event: string, a: HookFn | Data, b?: HookFn): Registration => {
+        p.register((event: string, a: HookFn | Data, b?: HookFn) => {
           const { fn, matcher } = parseOn(event, a, b);
 
           if (matcher === undefined) {
@@ -384,7 +385,7 @@ class Engine {
     return this.loading;
   }
 
-  report(hook: Hook, err: unknown): void {
+  report(hook: Hook, err: unknown) {
     const where = hook.plugin === "test" ? `the test's ${hook.event} hook` : `${hook.plugin}'s ${hook.event} hook`;
 
     this.reported.push(`in ${where}: ${message(err)}`);
@@ -394,7 +395,7 @@ class Engine {
     }
   }
 
-  chain(event: string, e: Data, caller?: Caller): Array<Hook> {
+  chain(event: string, e: Data, caller?: Caller) {
     const plugins = this.hooks.filter((h) => {
       if (!selects(h.event, event) || !fits(h.matcher, e)) {
         return false;
@@ -414,7 +415,7 @@ class Engine {
     return [...plugins, ...this.stubs.filter((h) => selects(h.event, event) && fits(h.matcher, e))];
   }
 
-  bottom(event: string, e: Data): unknown {
+  bottom(event: string, e: Data) {
     if (event === "ui.invalidate") {
       for (const m of this.mounts) {
         if (e.event === "ui.render") {
@@ -432,11 +433,11 @@ class Engine {
     throw new Error(`no implementation for ${event}`);
   }
 
-  dispatch(event: string, input: Data, ctx: Ctx): Promise<unknown> | AsyncGenerator<unknown, unknown> {
+  dispatch(event: string, input: Data, ctx: Ctx) {
     const hooks = this.chain(event, input, ctx.caller);
     const signal = ctx.signal ?? new AbortController().signal;
     const bottom = ctx.bottom ?? ((e: Data) => this.bottom(event, e));
-    const nextFor = (i: number, called: { value: boolean }, sig = signal, below = signal): Next => Object.assign((e2: Data) => (called.value = true, step(i + 1, e2, below)), { origin: ctx.origin, event, signal: sig });
+    const nextFor = (i: number, called: { value: boolean }, sig = signal, below = signal) => Object.assign((e2: Data) => (called.value = true, step(i + 1, e2, below)), { origin: ctx.origin, event, signal: sig });
 
     const stream = async function*(this: Engine, i: number, e: Data, _sig?: AbortSignal): AsyncGenerator<unknown, unknown> {
       this.activity++;
@@ -473,6 +474,7 @@ class Engine {
 
     const step = STREAMING.has(event)
       ? stream.bind(this)
+      // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
       : async (i: number, e: Data, sig = signal): Promise<unknown> => {
         this.activity++;
 
@@ -536,8 +538,8 @@ class Engine {
     return step(0, input);
   }
 
-  engine(): TestApi {
-    const fire = (event: string, input: Data): Promise<unknown> | AsyncGenerator<unknown, unknown> => {
+  engine() {
+    const fire = (event: string, input: Data) => {
       if (OPS.has(event)) {
         throw new Error(`$.${event} is a mods API call: a test cannot fire it, trigger it through a mod`);
       }
@@ -571,12 +573,12 @@ class Engine {
     }) as TestApi;
   }
 
-  api(hook: Hook): { $: HookApi; end: () => boolean } {
+  api(hook: Hook) {
     let running = true;
     const caller: Caller = { plugin: hook.plugin, idx: hook.idx, hook, active: () => running };
     const origin = Object.freeze({ plugin: hook.plugin, tier: hook.tier });
 
-    const call = async (event: string, input: Data, signal?: AbortSignal): Promise<unknown> => {
+    const call = async (event: string, input: Data, signal?: AbortSignal) => {
       await this.load();
 
       const r: unknown = await this.dispatch(event, input, { origin, caller, signal });
@@ -596,7 +598,7 @@ class Engine {
       throw err;
     };
 
-    const input = (event: string, args: Array<unknown>): Data => {
+    const input = (event: string, args: Array<unknown>) => {
       const names = POSITIONAL[event];
 
       if (!names) {
@@ -612,7 +614,7 @@ class Engine {
       return out;
     };
 
-    const timer = (event: string, ms: number, fn: () => unknown, repeat: boolean): Timer => {
+    const timer = (event: string, ms: number, fn: () => unknown, repeat: boolean) => {
       const ctl = new AbortController();
 
       (async () => {
@@ -666,6 +668,7 @@ class Engine {
     return { $, end: () => (running = false) };
   }
 
+  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   async mount(e: Data): Promise<Mounted> {
     const site: Site = { e, tree: undefined, drawing: Promise.resolve(), mounted: true, redraw: () => undefined };
 
@@ -711,7 +714,7 @@ class Engine {
     };
   }
 
-  async control(event: string, target: { plugin: unknown; requestId?: unknown; key: string }, type: string, act: (n: UiElement) => unknown, site?: Site): Promise<unknown> {
+  async control(event: string, target: { plugin: unknown; requestId?: unknown; key: string }, type: string, act: (n: UiElement) => unknown, site?: Site) {
     const sites = site ? [site] : [...this.mounts].filter((s) => s.e.plugin === target.plugin && (target.requestId === undefined || s.e.requestId === target.requestId));
 
     await Promise.all(sites.map((s) => s.drawing));
@@ -765,7 +768,7 @@ export function createKit(cfg: EngineConfig) {
 
   function test(name: string, body: Body): void;
   function test(name: string, opts: TestOptions, body: Body): void;
-  function test(name: string, a: TestOptions | Body, b?: Body): void {
+  function test(name: string, a: TestOptions | Body, b?: Body) {
     const opts = typeof a === "function" ? {} : a;
     const body = typeof a === "function" ? a : b;
 
@@ -794,7 +797,7 @@ export function createKit(cfg: EngineConfig) {
     });
   }
 
-  const engineOf = (on: On): Engine => {
+  const engineOf = (on: On) => {
     const e = engines.get(on);
 
     if (!e) {

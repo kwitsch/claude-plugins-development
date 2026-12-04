@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { findConfig } from "./find-config.js";
 import { dprintArgv, findDprint } from "./find-dprint.js";
 
-async function run(args: Array<string>): Promise<number> {
+async function run(args: Array<string>) {
   const sub = args[0];
 
   if (

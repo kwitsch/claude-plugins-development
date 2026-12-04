@@ -10,6 +10,7 @@ export const CLAUDE = "claude";
  * @param candidates - The actions Jev may take.
  * @returns The question.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function nextActionQuestion(candidates: ReadonlyArray<Candidate>): Question {
   const criteria: Record<string, string> = {
     [CLAUDE]: "Something not listed: writing or editing code, composing a different command, answering or explaining to the user, planning, or any step that needs judgment.",
@@ -58,7 +59,7 @@ export const taskEndQuestion: Question = {
  * @param threshold - The minimum probability of the pick.
  * @returns The candidate to take, or `undefined`.
  */
-export function pickCandidate(answer: ChoiceAnswer | undefined, candidates: ReadonlyArray<Candidate>, threshold: number): Candidate | undefined {
+export function pickCandidate(answer: ChoiceAnswer | undefined, candidates: ReadonlyArray<Candidate>, threshold: number) {
   if (!answer || answer.choice === CLAUDE) {
     return undefined;
   }
@@ -116,7 +117,7 @@ export const STEP_EFFORT_CUTS = [0.45, 1.2, 1.95, 3.1] as const;
  * @param cuts - The score cut points of the question that gave the score; the request question's by default.
  * @returns The position on the level scale, 0..4.
  */
-export function effortLevel(score: number, cuts: ReadonlyArray<number> = EFFORT_CUTS): number {
+export function effortLevel(score: number, cuts: ReadonlyArray<number> = EFFORT_CUTS) {
   const x = [0, ...cuts, 4];
   const y = [0, ...cuts.map((_, i) => i + 0.5), 4];
   const s = Math.min(Math.max(score, 0), 4);
@@ -151,7 +152,7 @@ export type Estimate = {
  * @param id - A model id such as `claude-opus-5-5`, or a bare family name.
  * @returns The family, or `undefined` when none matches.
  */
-export function modelFamily(id: string): EstimateModel | undefined {
+export function modelFamily(id: string) {
   return ESTIMATE_MODELS.find((m) => id.includes(m));
 }
 
@@ -162,7 +163,7 @@ export function modelFamily(id: string): EstimateModel | undefined {
  * @param range - The bounds.
  * @returns `true` when the level ranks neither below the minimum nor above the maximum.
  */
-export function inBandRange(level: Effort, range: { minEffort: Effort; maxEffort: Effort }): boolean {
+export function inBandRange(level: Effort, range: { minEffort: Effort; maxEffort: Effort }) {
   const i = EFFORT_ORDER.indexOf(level);
 
   return i >= EFFORT_ORDER.indexOf(range.minEffort) && i <= EFFORT_ORDER.indexOf(range.maxEffort);
@@ -175,7 +176,7 @@ export function inBandRange(level: Effort, range: { minEffort: Effort; maxEffort
  * @param max - The highest effort.
  * @returns The bounds, or `undefined` when either is no effort level or they are inverted.
  */
-export function bounds(min: unknown, max: unknown): { minEffort: Effort; maxEffort: Effort } | undefined {
+export function bounds(min: unknown, max: unknown) {
   if (!isEffort(min) || !isEffort(max) || EFFORT_ORDER.indexOf(min) > EFFORT_ORDER.indexOf(max)) {
     return undefined;
   }
@@ -196,7 +197,7 @@ export function bounds(min: unknown, max: unknown): { minEffort: Effort; maxEffo
  * @param cuts - The score cut points of the question that gave the score; the request question's by default.
  * @returns The effort and its source.
  */
-export function estimateEffort(effort: ScoreAnswer | undefined, mechanical: number | undefined, b: EstimateBounds, cuts: ReadonlyArray<number> = EFFORT_CUTS): Estimate {
+export function estimateEffort(effort: ScoreAnswer | undefined, mechanical: number | undefined, b: EstimateBounds, cuts: ReadonlyArray<number> = EFFORT_CUTS) {
   if (mechanical !== undefined && mechanical >= MECHANICAL_FROM) {
     return { effort: b.minEffort, source: "mechanical" };
   }
@@ -257,7 +258,7 @@ export const mechanicalQuestion: Question = {
  * @param roots - The candidate temp roots (`CLAUDE_CODE_TMPDIR`, `TMPDIR`, `/tmp`).
  * @returns Whether the path is a file below the session's scratchpad; any `..` segment rejects it.
  */
-export function inScratchpad(file: string, sessionId: string, roots: ReadonlyArray<string>): boolean {
+export function inScratchpad(file: string, sessionId: string, roots: ReadonlyArray<string>) {
   if (!file.startsWith("/") || file.startsWith("//") || file.includes("\\") || !sessionId) {
     return false;
   }

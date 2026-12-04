@@ -106,8 +106,8 @@ export function isTooBig(r: ToolResult | TooBig): r is TooBig {
  * @param k - What the module knows; its `loaded` is set by the first call.
  * @returns A promise that never rejects.
  */
-export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
-  const apply = (stored: unknown): void => {
+export function loadKnowledge($: Engine, k: Knowledge) {
+  const apply = (stored: unknown) => {
     const v = isRecord(stored) ? stored["v"] : undefined;
     const ok = typeof v === "number" && Number.isFinite(v) && v >= MIN_DENSITY && v <= MAX_DENSITY;
 
@@ -122,7 +122,7 @@ export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
     }
   };
 
-  const failed = (): void => {
+  const failed = () => {
     k.persisted = Number.NaN;
     k.loaded = undefined;
   };
@@ -169,7 +169,7 @@ export function loadKnowledge($: Engine, k: Knowledge): Promise<void> {
  * @param chars - The characters of the prompt: the state plus the questions JSON.
  * @param tokens - The tokens the server counted for it.
  */
-export function learn($: Engine, k: Knowledge, chars: number, tokens: unknown): void {
+export function learn($: Engine, k: Knowledge, chars: number, tokens: unknown) {
   if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens < MIN_SAMPLE_TOKENS) {
     return;
   }
@@ -206,7 +206,7 @@ export function learn($: Engine, k: Knowledge, chars: number, tokens: unknown): 
  * @param timeoutMs - The request timeout in milliseconds.
  * @returns Whole tokens.
  */
-export function timeBudgetTokens(timeoutMs: number): number {
+export function timeBudgetTokens(timeoutMs: number) {
   const a = LATENCY_LINEAR_MS * LATENCY_MARGIN;
   const b = LATENCY_QUADRATIC_MS * LATENCY_MARGIN;
 
@@ -220,7 +220,7 @@ export function timeBudgetTokens(timeoutMs: number): number {
  * @param density - Characters per token.
  * @returns Whole tokens.
  */
-export function estimateTokens(chars: number, density: number): number {
+export function estimateTokens(chars: number, density: number) {
   return Math.ceil(chars / density) + PROMPT_OVERHEAD_TOKENS;
 }
 
@@ -232,7 +232,7 @@ export function estimateTokens(chars: number, density: number): number {
  * @param keep - How many characters of it stay (at least 0).
  * @returns The state itself when it is not longer than `keep`, else head, marker and tail.
  */
-export function cutState(state: string, keep: number): string {
+export function cutState(state: string, keep: number) {
   if (state.length <= keep) {
     return state;
   }
@@ -264,7 +264,7 @@ export function cutState(state: string, keep: number): string {
  * @param questionsChars - The characters of the questions JSON.
  * @returns Whole characters, at least 0.
  */
-export function stateForBudget(budget: number, density: number, questionsChars: number): number {
+export function stateForBudget(budget: number, density: number, questionsChars: number) {
   return Math.max(0, Math.floor((budget - PROMPT_OVERHEAD_TOKENS - CUT_MARGIN_TOKENS) * density) - questionsChars);
 }
 
@@ -275,7 +275,7 @@ export function stateForBudget(budget: number, density: number, questionsChars: 
  * @param refused - The server's refusal with the prompt's size.
  * @returns Characters per token; use it with {@link stateForBudget} instead of the learned density.
  */
-export function refusedDensity(refused: TooBig["tooBig"]): number {
+export function refusedDensity(refused: TooBig["tooBig"]) {
   return refused.chars / (refused.tokens - PROMPT_OVERHEAD_TOKENS);
 }
 
@@ -285,7 +285,7 @@ export function refusedDensity(refused: TooBig["tooBig"]): number {
  * @param chars - The characters that fit.
  * @returns Whole hundreds, at least 0.
  */
-export function aimHundreds(chars: number): number {
+export function aimHundreds(chars: number) {
   return Math.floor(chars / 100) * 100;
 }
 
@@ -296,7 +296,7 @@ export function aimHundreds(chars: number): number {
  * @param budget - The tokens the call's timeout allows (with the limit known before the refusal); the aim fits it and the refused limit.
  * @returns The error answer: the exact numbers and the state size to aim for (in hundreds of characters).
  */
-export function tooBigError(refused: TooBig["tooBig"], budget: number): ToolResult {
+export function tooBigError(refused: TooBig["tooBig"], budget: number) {
   const aim = aimHundreds(stateForBudget(Math.min(budget, refused.limit), refusedDensity(refused), refused.questionsChars));
 
   return fail(`state too large for System One: the request has ${refused.tokens} tokens, the limit is ${refused.limit}; shorten the state to about ${aim} characters`);
@@ -312,7 +312,7 @@ export function tooBigError(refused: TooBig["tooBig"], budget: number): ToolResu
  * @param aim - The state size to aim for, in characters.
  * @returns The error answer; it names the timeout when the timeout, not the server's limit, set the budget, and names no state size when the budget is the floor {@link MIN_BUDGET_TOKENS}.
  */
-export function preflightError(estimate: number, budget: number, limit: number, timeoutMs: number, aim: number): ToolResult {
+export function preflightError(estimate: number, budget: number, limit: number, timeoutMs: number, aim: number) {
   if (budget >= limit) {
     return fail(`state too large for System One: at least ${estimate} tokens, the limit is ${limit}; shorten the state to about ${aimHundreds(aim)} characters`);
   }

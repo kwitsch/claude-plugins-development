@@ -26,7 +26,7 @@ const UNSAFE_WORD = /^(?:(?:auto)?fix|write|format|update|u|watch|dev|serve|ui|o
  * @param name - The script name.
  * @returns True for an allowlisted name none of whose words (split at `:`, `-`, `_` and camelCase humps, also after an acronym run as in `CSSFix`) is in {@link UNSAFE_WORD}.
  */
-export function isSafeScript(name: string): boolean {
+export function isSafeScript(name: string) {
   return SCRIPT_HEAD.test(name) && !name.split(/[:_-]|(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/).some((w) => UNSAFE_WORD.test(w.toLowerCase()));
 }
 
@@ -55,7 +55,7 @@ const QUOTED = /`([^`\n]{1,60})`|"([^"\n]{1,60})"/g;
  * @param seen - Paths found by earlier calls of the turn, extended here (a fresh set by default).
  * @returns The paths as written, the earlier ones first.
  */
-export function mentionedPaths(texts: ReadonlyArray<string>, seen: Set<string> = new Set()): Array<string> {
+export function mentionedPaths(texts: ReadonlyArray<string>, seen: Set<string> = new Set()) {
   for (const text of texts) {
     const spans = [...text.matchAll(QUOTED)].map((q) => [q.index, q.index + q[0].length] as const);
     let si = 0;
@@ -91,7 +91,7 @@ export function mentionedPaths(texts: ReadonlyArray<string>, seen: Set<string> =
  * @param text - The request.
  * @returns The terms.
  */
-export function quotedTerms(text: string): Array<string> {
+export function quotedTerms(text: string) {
   const seen = new Set<string>();
 
   for (const m of text.matchAll(QUOTED)) {
@@ -116,7 +116,7 @@ const CLAUDE_CONFIG = /\/\.claude\.json(?:$|[.~-])|\/\.claude\/(?:projects\/|(?:
  * @param cwd - The project directory.
  * @returns Whether it is safe to offer.
  */
-export const isSafeToOffer = (file: string, cwd?: string): boolean => !/(^|\/)\.\.(\/|$)/.test(file) && !CLAUDE_CONFIG.test(file) && (cwd && file.startsWith(`${cwd}/`) ? !TRANSCRIPT.test(file) : !UNSAFE_PATH.test(file));
+export const isSafeToOffer = (file: string, cwd?: string) => !/(^|\/)\.\.(\/|$)/.test(file) && !CLAUDE_CONFIG.test(file) && (cwd && file.startsWith(`${cwd}/`) ? !TRANSCRIPT.test(file) : !UNSAFE_PATH.test(file));
 
 /**
  * `p` as an absolute path under `cwd`, with `.` segments removed, so spellings of one file compare equal.
@@ -125,7 +125,7 @@ export const isSafeToOffer = (file: string, cwd?: string): boolean => !/(^|\/)\.
  * @param p - A path as written.
  * @returns The absolute path.
  */
-export const absolute = (cwd: string, p: string): string => (p.startsWith("/") ? p : `${cwd}/${p}`).replaceAll(/\/(?:\.\/)+/g, "/");
+export const absolute = (cwd: string, p: string) => (p.startsWith("/") ? p : `${cwd}/${p}`).replaceAll(/\/(?:\.\/)+/g, "/");
 
 /** A tool call, for comparison. */
 type Call = { tool: string; input: Record<string, unknown> };
@@ -137,7 +137,7 @@ type Call = { tool: string; input: Record<string, unknown> };
  * @param b - The other.
  * @returns Whether they are the same.
  */
-export function sameCall(a: Call, b: Call): boolean {
+export function sameCall(a: Call, b: Call) {
   if (a.tool !== b.tool) {
     return false;
   }
@@ -168,6 +168,7 @@ export function sameCall(a: Call, b: Call): boolean {
  * @param description - What it shows.
  * @returns The candidate.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export const bash = (command: string, description: string): Candidate => ({
   key: `run ${command}`,
   description,
@@ -195,7 +196,7 @@ const STOPWORDS = new Set(
  * @param text - Any text.
  * @returns The content words.
  */
-export function words(text: string): Set<string> {
+export function words(text: string) {
   const out = new Set<string>();
 
   for (const w of text.normalize("NFC").toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u)) {
@@ -220,7 +221,7 @@ export function words(text: string): Set<string> {
  * @param items - The skills or tools.
  * @returns The related items, at most {@link MAX_RELATED}.
  */
-export function relevant<T extends { name: string; description: string }>(prompt: string, items: ReadonlyArray<T>): Array<T> {
+export function relevant<T extends { name: string; description: string }>(prompt: string, items: ReadonlyArray<T>) {
   const want = words(prompt);
 
   if (!want.size) {
@@ -264,7 +265,7 @@ export function relevant<T extends { name: string; description: string }>(prompt
  * @param skills - The listed skills.
  * @returns The skills without duplicates.
  */
-export function dedupeSkills<T extends { name: string }>(skills: ReadonlyArray<T>): Array<T> {
+export function dedupeSkills<T extends { name: string }>(skills: ReadonlyArray<T>) {
   const bare = new Set(skills.flatMap((s) => (s.name.includes(":") ? [] : [s.name])));
 
   const base = (n: string) => {
@@ -292,4 +293,4 @@ export function dedupeSkills<T extends { name: string }>(skills: ReadonlyArray<T
  * @param s - The text.
  * @returns The clipped text.
  */
-export const clipScript = (s: string): string => (s.length > 80 ? `${head(s, 80)}…` : s);
+export const clipScript = (s: string) => (s.length > 80 ? `${head(s, 80)}…` : s);

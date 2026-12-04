@@ -10,7 +10,7 @@ import path from "node:path";
  * @param rel - The path relative to the base directory.
  * @returns True when the path is excluded.
  */
-export function isExcludedPath(rel: string): boolean {
+export function isExcludedPath(rel: string) {
   const segments = rel.split(path.sep);
 
   if (segments.some((s) => s === "node_modules" || s === "vendor" || s === ".git")) {
@@ -30,7 +30,7 @@ export function isExcludedPath(rel: string): boolean {
  * @param segments - The path's segments.
  * @returns True when the path leads into such a subtree.
  */
-export function hasClaudeInternal(segments: Array<string>): boolean {
+export function hasClaudeInternal(segments: Array<string>) {
   return segments.some((s, i) => s === ".claude" && (segments[i + 1] === "worktrees" || segments[i + 1] === "agent-memory"));
 }
 
@@ -41,7 +41,7 @@ export function hasClaudeInternal(segments: Array<string>): boolean {
  * @param rel - Relative path from the root.
  * @returns True when `p` lies outside the root.
  */
-export function outside(rel: string): boolean {
+export function outside(rel: string) {
   return rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel);
 }
 
@@ -52,7 +52,7 @@ export function outside(rel: string): boolean {
  * @param resolved - The absolute path.
  * @returns The relative path (empty for `dir` itself), or null when `dir` does not contain it.
  */
-export function relativeIfContains(dir: string, resolved: string): string | null {
+export function relativeIfContains(dir: string, resolved: string) {
   const rel = path.relative(dir, resolved);
 
   return outside(rel) ? null : rel;
@@ -96,7 +96,7 @@ export function realish(p: string): string {
  * @param checkDir - Called for each directory; true ends the walk.
  * @returns True when a directory was accepted, false when the root was passed.
  */
-export function walkToRoot(dir: string, checkDir: (dir: string) => boolean): boolean {
+export function walkToRoot(dir: string, checkDir: (dir: string) => boolean) {
   for (;;) {
     if (checkDir(dir)) {
       return true;

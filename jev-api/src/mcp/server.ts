@@ -18,7 +18,7 @@ const MAX_TIMEOUT_MS = 30_000;
 const MAX_BODY_BYTES = 1_048_576;
 const MAX_TOMBSTONES = 256;
 
-const TOMBSTONE_MS = ((): number => {
+const TOMBSTONE_MS = (() => {
   const raw = process.env["JEV_API_TOMBSTONE_MS"]?.trim();
   const v = raw ? Number(raw) : Number.NaN;
 
@@ -28,7 +28,7 @@ const TOMBSTONE_MS = ((): number => {
 const CALL_ID = /^[A-Za-z0-9._-]{1,64}$/;
 const INTERNAL = "Internal transport of the jev-api plugin; calls from the model are refused.";
 
-function readVersion(): string {
+function readVersion() {
   try {
     const manifest = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url), "utf8")) as { version?: unknown };
 
@@ -75,7 +75,7 @@ type Flight = {
   silent: boolean;
 };
 
-function requestedVersion(params: RpcRequest["params"]): unknown {
+function requestedVersion(params: RpcRequest["params"]) {
   const meta = params?._meta;
 
   if (typeof meta !== "object" || meta === null) {
@@ -85,11 +85,11 @@ function requestedVersion(params: RpcRequest["params"]): unknown {
   return (meta as Record<string, unknown>)[VERSION_META_KEY];
 }
 
-function field(v: unknown): string | undefined {
+function field(v: unknown) {
   return typeof v === "string" && v.trim() !== "" ? v.trim() : undefined;
 }
 
-async function readBody(res: Response): Promise<string> {
+async function readBody(res: Response) {
   const reader = res.body?.getReader();
 
   if (!reader) {
@@ -126,7 +126,7 @@ async function readBody(res: Response): Promise<string> {
   return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
-function startServer(): void {
+function startServer() {
   const byRpc = new Map<RequestId, Flight>();
   const byCall = new Map<string, Flight>();
   const config: HttpEnv = { key: field(process.env["TYPESAFE_API_KEY"]), base: field(process.env["TYPESAFE_BASE_URL"]), jevUrl: field(process.env["JEV_URL"]), model: field(process.env["TYPESAFE_DEFAULT_MODEL"]) };
@@ -148,11 +148,13 @@ function startServer(): void {
     return send({ jsonrpc: "2.0", id, error });
   };
 
+  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   const toolResult = (value: Record<string, unknown>, isError = false): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value, isError });
+  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   const invalid = (tool: string, why: string): CallToolResult => ({ content: [{ type: "text", text: `${tool}: ${why}` }], isError: true });
-  const outcomeResult = (outcome: Outcome): CallToolResult => toolResult(outcome, outcome.kind === "error");
+  const outcomeResult = (outcome: Outcome) => toolResult(outcome, outcome.kind === "error");
 
-  const cancelledEarly = (callId: string): boolean => {
+  const cancelledEarly = (callId: string) => {
     const until = tombstones.get(callId);
 
     if (until === undefined) {
@@ -164,7 +166,7 @@ function startServer(): void {
     return Date.now() < until;
   };
 
-  const runRequest = async (args: Record<string, unknown>, flight: Flight): Promise<CallToolResult> => {
+  const runRequest = async (args: Record<string, unknown>, flight: Flight) => {
     const { callId, state, questions, timeoutMs } = args;
 
     if (typeof callId !== "string" || !CALL_ID.test(callId)) {
@@ -228,7 +230,7 @@ function startServer(): void {
     }
   };
 
-  const runCancel = (args: Record<string, unknown>): CallToolResult => {
+  const runCancel = (args: Record<string, unknown>) => {
     const { callId } = args;
 
     if (typeof callId !== "string" || !CALL_ID.test(callId)) {
@@ -347,7 +349,7 @@ function startServer(): void {
 
   process.stderr.write(`[${SERVER_NAME}] running (v${SERVER_INFO.version})\n`);
 
-  const onLine = (line: string): void => {
+  const onLine = (line: string) => {
     const trimmed = line.trim();
 
     if (!trimmed) {

@@ -60,7 +60,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-function json(text: string, reviver?: (key: string, value: unknown, context?: { source?: string }) => unknown): unknown {
+function json(text: string, reviver?: (key: string, value: unknown, context?: { source?: string }) => unknown) {
   try {
     return JSON.parse(text, reviver) as unknown;
   } catch {
@@ -74,7 +74,7 @@ function json(text: string, reviver?: (key: string, value: unknown, context?: { 
  * @param err - What was thrown or rejected.
  * @returns Its message, or the value as text.
  */
-export function messageOf(err: unknown): string {
+export function messageOf(err: unknown) {
   if (err instanceof Error) {
     return err.message;
   }
@@ -94,7 +94,7 @@ export function messageOf(err: unknown): string {
  * @param message - The text for the model.
  * @returns The error.
  */
-export function named(name: "TimeoutError" | "AbortError", message: string): Error {
+export function named(name: "TimeoutError" | "AbortError", message: string) {
   return Object.assign(new Error(message), { name });
 }
 
@@ -106,7 +106,7 @@ export function named(name: "TimeoutError" | "AbortError", message: string): Err
  * @param placeholder - What stands in its place.
  * @returns The text without the URL.
  */
-export function hide(text: string, url: string, placeholder: string): string {
+export function hide(text: string, url: string, placeholder: string) {
   let href = url;
 
   try {
@@ -119,11 +119,11 @@ export function hide(text: string, url: string, placeholder: string): string {
   return text.replaceAll(href, placeholder).replaceAll(url, placeholder).replaceAll(new RegExp(enc, "gi"), placeholder);
 }
 
-function escapeRe(text: string): string {
+function escapeRe(text: string) {
   return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 }
 
-function pathForms(url: string): Array<string> {
+function pathForms(url: string) {
   const forms = [url.replace(/^[a-z][a-z\d+.-]*:\/\/[^/?#]*/i, "")];
 
   try {
@@ -136,7 +136,7 @@ function pathForms(url: string): Array<string> {
   return [...new Set(forms)].filter((f) => f.length > 1);
 }
 
-function hostOf(url: string): string {
+function hostOf(url: string) {
   try {
     return new URL(url).hostname || "\0";
   } catch {
@@ -153,7 +153,7 @@ function hostOf(url: string): string {
  * @param url - The endpoint URL; one that does not parse changes nothing.
  * @returns The text with the host as `<host>`.
  */
-export function hideHost(text: string, url: string): string {
+export function hideHost(text: string, url: string) {
   let host: string;
 
   try {
@@ -182,6 +182,7 @@ export function hideHost(text: string, url: string): string {
  * @param base - The trimmed TYPESAFE_BASE_URL value (API root), undefined when unset or blank.
  * @returns The URL, or the error naming the invalid variable (an invalid set value never falls back).
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function endpoint(jev: string | undefined, base: string | undefined): { ok: true; url: string } | { ok: false; error: string } {
   if (jev) {
     return HTTP_URL.test(jev) ? { ok: true, url: jev } : { ok: false, error: "JEV_URL must be an http(s) URL" };
@@ -202,7 +203,7 @@ export function endpoint(jev: string | undefined, base: string | undefined): { o
  * @param numbers - Whether a number can carry a secret (the key is made of number characters): only then is every number of the body redacted, which costs seconds on an error body of megabytes of numbers.
  * @returns The reason redacted (a string as is, anything else JSON-stringified), or undefined when there is none.
  */
-export function detail(text: string, redact: (s: string) => string, numbers: boolean): string | undefined {
+export function detail(text: string, redact: (s: string) => string, numbers: boolean) {
   const body = json(text, numbers ? (_k, v, c) => (typeof v === "number" && c?.source !== undefined && redact(c.source) !== c.source ? c.source : v) : undefined);
 
   if (!isRecord(body)) {
@@ -216,7 +217,7 @@ export function detail(text: string, redact: (s: string) => string, numbers: boo
     return undefined;
   }
 
-  const clean = (v: unknown): unknown => {
+  const clean = (v: unknown) => {
     if (typeof v === "string") {
       return redact(v);
     }
@@ -238,7 +239,7 @@ export function detail(text: string, redact: (s: string) => string, numbers: boo
  * @param text - The raw response body.
  * @returns The refused prompt's tokens and the server's context window, or undefined for any other body.
  */
-export function contextRefusal(text: string): { tokens: number; nctx: number } | undefined {
+export function contextRefusal(text: string) {
   const body = json(text);
   const error = isRecord(body) ? body["error"] : undefined;
 
@@ -265,6 +266,7 @@ export function contextRefusal(text: string): { tokens: number; nctx: number } |
  * @param doFetch - The caller's HTTP call; it sets timeout and cancellation and throws a `TimeoutError` or `AbortError` for those.
  * @returns The outcome; never rejects. Every text in it that may carry the endpoint or the key is redacted.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export async function sendRequest(env: HttpEnv, state: string, questionsObject: Record<string, unknown>, doFetch: DoFetch): Promise<Outcome> {
   const target = endpoint(env.jevUrl, env.base);
 
@@ -331,7 +333,7 @@ export async function sendRequest(env: HttpEnv, state: string, questionsObject: 
   const hostLower = hostOf(target.url).toLowerCase();
   const hostLits = custom ? [...literals].filter(([l]) => l.toLowerCase().includes(hostLower)).sort((x, y) => y[0].length - x[0].length) : [];
 
-  const redact = (text: string): string => {
+  const redact = (text: string) => {
     let t = custom ? hide(text, target.url, env.jevUrl ? "<JEV_URL>" : "<TYPESAFE_BASE_URL>/v1/systemone") : text;
 
     for (const [l, p] of hostLits) {
@@ -353,7 +355,7 @@ export async function sendRequest(env: HttpEnv, state: string, questionsObject: 
     }
 
     const refusal = res.status === 400 ? contextRefusal(res.text) : undefined;
-    const numeric = (s?: string): boolean => s !== undefined && s.length >= MIN_REDACT_KEY && /^[-+.\deE]+$/.test(s);
+    const numeric = (s?: string) => s !== undefined && s.length >= MIN_REDACT_KEY && /^[-+.\deE]+$/.test(s);
     const why = detail(res.text, redact, numeric(key) || [...pieces].some(numeric));
     let reason = why === undefined ? "" : why.trim();
 

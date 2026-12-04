@@ -30,7 +30,7 @@ const paths = readFileSync(listFile, "utf8")
 
 const real = process.cwd();
 
-function abs(p: string): string {
+function abs(p: string) {
   const a = resolve(cwd, p);
   const rel = relative(real, a);
 

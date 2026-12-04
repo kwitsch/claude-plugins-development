@@ -32,7 +32,7 @@ const CONTEXT = "\u{1F5C3}\u{FE0F}";
 const FIVE_HOUR = "\u{1F554}";
 const SEVEN_DAY = "\u{1F5D3}\u{FE0F}";
 
-function roundHalfEven(x: number): number {
+function roundHalfEven(x: number) {
   const f = Math.floor(x);
   const d = x - f;
   const r = d > 0.5 ? f + 1 : d < 0.5 ? f : f % 2 === 0 ? f : f + 1;
@@ -40,21 +40,21 @@ function roundHalfEven(x: number): number {
   return r === 0 ? 0 : r;
 }
 
-function paint(color: string | undefined, text: string): string {
+function paint(color: string | undefined, text: string) {
   return color === undefined ? text : `${color}${text}${RESET}`;
 }
 
-function finite(v: number | undefined): number | undefined {
+function finite(v: number | undefined) {
   return v !== undefined && Number.isFinite(v) ? v : undefined;
 }
 
 const WINDOWS = /^(?:[A-Za-z]:|\\\\)/;
 
-function stripSep(path: string): string {
+function stripSep(path: string) {
   return path.replace(WINDOWS.test(path) ? /[/\\]+$/ : /\/+$/, "");
 }
 
-function lastSep(path: string): number {
+function lastSep(path: string) {
   return WINDOWS.test(path) ? Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) : path.lastIndexOf("/");
 }
 
@@ -65,7 +65,7 @@ function lastSep(path: string): number {
  * @param input - What the line is built from.
  * @returns The ANSI line.
  */
-export function statusLine(input: LineInput): string {
+export function statusLine(input: LineInput) {
   const trimmed = stripSep(input.cwd);
   const folder = trimmed.slice(lastSep(trimmed) + 1) || input.cwd;
   const parts = [paint(input.isGit ? undefined : RED, `${FOLDER} ${folder}`)];
@@ -110,7 +110,7 @@ export function statusLine(input: LineInput): string {
 const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const HEADS = "ref: refs/heads/";
 
-async function headBranch(fs: GitFs, path: string): Promise<string> {
+async function headBranch(fs: GitFs, path: string) {
   let text: string;
 
   try {
@@ -138,7 +138,7 @@ async function headBranch(fs: GitFs, path: string): Promise<string> {
  * @returns `isGit` (a `.git` was found and, for a file, holds `gitdir:`) and the branch (`""` when none).
  * @throws When `fs` rejects anything but the HEAD read.
  */
-export async function gitBranch(cwd: string, fs: GitFs): Promise<{ isGit: boolean; branch: string }> {
+export async function gitBranch(cwd: string, fs: GitFs) {
   let dir = stripSep(cwd);
 
   for (;;) {

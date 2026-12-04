@@ -19,7 +19,7 @@ interface ScanResult {
   lines: Array<string>;
 }
 
-function stripJsonc(text: string): string {
+function stripJsonc(text: string) {
   const keep = (m: string) => (m[0] === "\"" ? m : "");
 
   return text
@@ -27,7 +27,7 @@ function stripJsonc(text: string): string {
     .replaceAll(/"(?:\\.|[^"\\])*"|,(?=\s*[\]}])/g, keep);
 }
 
-function inConfig(p: RefPlugin, entries: Array<string>): boolean {
+function inConfig(p: RefPlugin, entries: Array<string>) {
   const prefix = `https://plugins.dprint.dev/${p.id}-`;
   const npm = p.npm;
 
@@ -42,7 +42,7 @@ function inConfig(p: RefPlugin, entries: Array<string>): boolean {
   );
 }
 
-function fileType(path: string, names: Set<string>): string | null {
+function fileType(path: string, names: Set<string>) {
   const base = path.slice(path.lastIndexOf("/") + 1);
 
   if (names.has(base)) {
@@ -54,6 +54,7 @@ function fileType(path: string, names: Set<string>): string | null {
   return dot > 0 ? "." + base.slice(dot + 1) : null;
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function scan(args: Array<string>): ScanResult {
   if (args.length > 0) {
     process.stderr.write("usage: node scan-plugins.mjs (takes no arguments)\n");

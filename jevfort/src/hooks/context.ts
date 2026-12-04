@@ -54,7 +54,7 @@ export type StepSummary = { assistant?: string; tool?: string; input?: string; r
  * @param n - The length kept.
  * @returns The cut text.
  */
-export const head = (text: string, n: number): string => text.slice(0, n).replace(/[\uD800-\uDBFF]$/, "");
+export const head = (text: string, n: number) => text.slice(0, n).replace(/[\uD800-\uDBFF]$/, "");
 
 /**
  * `text` cut to `max` characters with a note of what was dropped.
@@ -63,7 +63,7 @@ export const head = (text: string, n: number): string => text.slice(0, n).replac
  * @param max - The maximum length kept.
  * @returns The text, clipped when longer than `max`.
  */
-export const clip = (text: string, max: number): string => {
+export const clip = (text: string, max: number) => {
   if (text.length <= max) {
     return text;
   }
@@ -100,7 +100,7 @@ const COMPACT_SUMMARY = "This session is being continued from a previous convers
 
 const INTERRUPT = /^\[Request interrupted by user( for tool use)?\]$/;
 
-function typedCommand(text: string): string | undefined {
+function typedCommand(text: string) {
   const m = COMMAND_ROW.exec(text);
   const name = m?.[1]?.trim();
 
@@ -121,6 +121,7 @@ function typedCommand(text: string): string | undefined {
  * @param messages - The transcript.
  * @returns The request and the steps after it, or `undefined` without a request.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function splitTurn(messages: ReadonlyArray<SessionMessage>): TurnContext | undefined {
   let summary: number | undefined;
 
@@ -163,7 +164,7 @@ export function splitTurn(messages: ReadonlyArray<SessionMessage>): TurnContext 
  * @param steps - The turn's steps.
  * @returns Every tool call of every assistant row.
  */
-export function toolCalls(steps: ReadonlyArray<SessionMessage>): Array<ToolUse> {
+export function toolCalls(steps: ReadonlyArray<SessionMessage>) {
   return steps.flatMap((m) => (m.role === "assistant" ? m.toolUses : []));
 }
 
@@ -174,7 +175,7 @@ export function toolCalls(steps: ReadonlyArray<SessionMessage>): Array<ToolUse> 
  * @param limit - How many summaries to keep (the last ones).
  * @returns The summaries.
  */
-export function summarize(steps: ReadonlyArray<SessionMessage>, limit = 8): Array<StepSummary> {
+export function summarize(steps: ReadonlyArray<SessionMessage>, limit = 8) {
   const out: Array<StepSummary> = [];
 
   for (let i = steps.length - 1; i >= 0 && out.length < limit; i--) {

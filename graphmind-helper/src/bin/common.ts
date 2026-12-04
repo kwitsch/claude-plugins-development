@@ -11,11 +11,11 @@ import { basename, delimiter, dirname, join } from "node:path";
  * @param env - Process environment.
  * @returns Absolute path, `undefined` when there is none.
  */
-export function findGraphmind(env: NodeJS.ProcessEnv = process.env): string | undefined {
+export function findGraphmind(env: NodeJS.ProcessEnv = process.env) {
   return binaryDirs(env.PATH, homedir(), delimiter).map((d) => join(d, "graphmind")).find(isExecutableFile);
 }
 
-function isExecutableFile(p: string): boolean {
+function isExecutableFile(p: string) {
   try {
     accessSync(p, constants.X_OK);
 
@@ -31,7 +31,7 @@ function isExecutableFile(p: string): boolean {
  * @param bin - The binary.
  * @returns True when registered.
  */
-export function registered(bin: string): boolean {
+export function registered(bin: string) {
   return spawnSync(bin, ["which"], { timeout: 10_000, stdio: "ignore" }).status === 0;
 }
 
@@ -42,7 +42,7 @@ export function registered(bin: string): boolean {
  * @param cwd - Working directory; omitted, git inherits the process's own (`process.cwd()` mangles a non-UTF-8 folder name, and spawning there fails).
  * @returns Absolute real path.
  */
-export function claudeProjectKey(cwd?: string): string {
+export function claudeProjectKey(cwd?: string) {
   const rp = (opt: string) => {
     const r = spawnSync("git", ["rev-parse", "--path-format=absolute", opt], { cwd, encoding: "utf8", timeout: 10_000 });
 
@@ -68,7 +68,7 @@ export function claudeProjectKey(cwd?: string): string {
  * @param cwd - Working directory, default the process's own: only the project entry Claude Code loads for it counts (`claudeProjectKey`).
  * @returns True when a server named `graphmind` exists at the top level or in that project entry and that entry's `disabledMcpServers` does not list it.
  */
-export function setupMcpPresent(configDir: string = process.env.CLAUDE_CONFIG_DIR || homedir(), cwd?: string): boolean {
+export function setupMcpPresent(configDir: string = process.env.CLAUDE_CONFIG_DIR || homedir(), cwd?: string) {
   try {
     const text = readFileSync(join(configDir, ".claude.json"), "utf8");
 

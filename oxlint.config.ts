@@ -4,7 +4,6 @@ import { defineConfig } from "oxlint";
 import type { OxlintConfig } from "oxlint";
 
 const debt = {
-  "landmines/no-explicit-return-types": "off",
   "typescript/no-unsafe-type-assertion": "off",
   "quality/no-unsafe-dictionary-type": "off",
   "landmines/no-cold-start-in-test": "off",
@@ -81,6 +80,10 @@ export default defineConfig({
     "typescript/no-misused-spread": "off",
   },
   overrides: [
+    {
+      files: ["**/*.test.ts", "*/tests/**", "*/claude-tests/**"],
+      rules: { "landmines/no-explicit-return-types": "off" },
+    },
     {
       files: [
         "cc-knowledge/src/skills/*/scripts/*.ts",

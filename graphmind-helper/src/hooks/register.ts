@@ -109,11 +109,12 @@ type State = {
 
 let state: State = fresh();
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function fresh(): State {
   return { ready: new Map(), briefed: false, nudged: false, turns: 0, shown: new Set(), searched: new Map() };
 }
 
-function textOf(r: ToolResult): string | undefined {
+function textOf(r: ToolResult) {
   if (r.deny !== undefined || r.isError === true) {
     return undefined;
   }
@@ -135,11 +136,11 @@ function textOf(r: ToolResult): string | undefined {
   return parts.length ? parts.join("\n") : undefined;
 }
 
-async function callText($: Engine, tool: string, cwd: string, input: Record<string, unknown> = {}): Promise<string | undefined> {
+async function callText($: Engine, tool: string, cwd: string, input: Record<string, unknown> = {}) {
   return textOf(await $.tool.call({ tool, project: cwd, ...input }).catch(() => ({ deny: "failed" })));
 }
 
-async function graphmindBin($: Engine, now: number): Promise<string | undefined> {
+async function graphmindBin($: Engine, now: number) {
   if (state.bin) {
     return state.bin;
   }
@@ -160,7 +161,7 @@ async function graphmindBin($: Engine, now: number): Promise<string | undefined>
   return state.bin;
 }
 
-async function cli($: Engine, bin: string, args: Array<string>, cwd: string): Promise<string> {
+async function cli($: Engine, bin: string, args: Array<string>, cwd: string) {
   try {
     const r = await $.process.run([bin, ...args], { cwd, timeoutMs: RUN_MS });
 
@@ -170,7 +171,7 @@ async function cli($: Engine, bin: string, args: Array<string>, cwd: string): Pr
   }
 }
 
-async function setupWired($: Engine): Promise<boolean> {
+async function setupWired($: Engine) {
   if (state.wired !== undefined) {
     return state.wired;
   }
@@ -195,7 +196,7 @@ async function setupWired($: Engine): Promise<boolean> {
   return wired;
 }
 
-async function graphmindTools($: Engine, now: number): Promise<GmTools | undefined> {
+async function graphmindTools($: Engine, now: number) {
   if (state.tools && now - state.tools.at < TOOLS_TTL_MS) {
     return state.tools.tools;
   }
@@ -220,6 +221,7 @@ type Usable = {
   status: string;
 };
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 async function usable($: Engine): Promise<Usable | undefined> {
   if (await setupWired($)) {
     return undefined;
@@ -251,7 +253,7 @@ async function usable($: Engine): Promise<Usable | undefined> {
   return status === undefined ? undefined : { bin, tools, cwd, now, status };
 }
 
-async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promise<Array<string>> {
+async function recallFor($: Engine, prompt: string, signal?: AbortSignal) {
   if (!isRecallable(prompt)) {
     return [];
   }
@@ -339,7 +341,7 @@ async function recallFor($: Engine, prompt: string, signal?: AbortSignal): Promi
   return [out.text.trimEnd(), rec].filter(Boolean);
 }
 
-async function onSessionStart($: Engine, e: unknown, next: Next<unknown, unknown>): Promise<unknown> {
+async function onSessionStart($: Engine, e: unknown, next: Next<unknown, unknown>) {
   state = fresh();
 
   const r = await next(e);
@@ -354,13 +356,13 @@ async function onSessionStart($: Engine, e: unknown, next: Next<unknown, unknown
   return r;
 }
 
-async function onSessionEnd(_$: Engine, e: unknown, next: Next<unknown, unknown>): Promise<unknown> {
+async function onSessionEnd(_$: Engine, e: unknown, next: Next<unknown, unknown>) {
   state = { ...fresh(), bin: state.bin, wired: state.wired };
 
   return next(e);
 }
 
-async function onSessionCompact(_$: Engine, e: CompactEvent, next: Next<CompactEvent, unknown>): Promise<unknown> {
+async function onSessionCompact(_$: Engine, e: CompactEvent, next: Next<CompactEvent, unknown>) {
   const r = await next(e);
 
   const skipped = r !== null && typeof r === "object" && (r as { skip?: unknown }).skip !== undefined;
@@ -374,7 +376,7 @@ async function onSessionCompact(_$: Engine, e: CompactEvent, next: Next<CompactE
   return r;
 }
 
-async function onPromptSubmit($: Engine, e: PromptEvent, next: Next<PromptEvent, unknown>): Promise<unknown> {
+async function onPromptSubmit($: Engine, e: PromptEvent, next: Next<PromptEvent, unknown>) {
   if (e.origin?.kind === "plugin" || e.isMeta || e.command) {
     return next(e);
   }
@@ -384,7 +386,7 @@ async function onPromptSubmit($: Engine, e: PromptEvent, next: Next<PromptEvent,
   return next(added.length ? { ...e, context: [...(e.context ?? []), ...added] } : e);
 }
 
-async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResult>): Promise<ToolResult> {
+async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResult>) {
   const r = await next(e);
 
   if (state.nudged || !shouldNudge(e)) {
@@ -413,7 +415,7 @@ async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResul
  *
  * @param on - Registers a hook for an event.
  */
-export const register = (on: On): void => {
+export const register = (on: On) => {
   on("session.start", onSessionStart);
 
   on("session.end", onSessionEnd);

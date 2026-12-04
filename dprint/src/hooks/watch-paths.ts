@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { inScope, scopeOf } from "../mcp/format.js";
 import { dprintFilePaths, watchDirectories } from "../mcp/watch-list.js";
 
-async function watchList(cwd: string, scratchpadDir: string | undefined): Promise<Array<string>> {
+async function watchList(cwd: string, scratchpadDir: string | undefined) {
   const lines = await dprintFilePaths(cwd);
 
   const sc = scopeOf({ cwd, scratchpad_dir: scratchpadDir });
@@ -15,7 +15,7 @@ async function watchList(cwd: string, scratchpadDir: string | undefined): Promis
   return lines.filter((p) => inScope(sc, p) !== null);
 }
 
-async function main(): Promise<void> {
+async function main() {
   try {
     const input = JSON.parse(readFileSync(0, "utf8")) as {
       hook_event_name?: string;

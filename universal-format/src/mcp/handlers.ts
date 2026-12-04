@@ -51,7 +51,7 @@ const SPAWN_TIMEOUT_MS = 30_000;
 
 const gitRootCache = new Map<string, string>();
 
-function findGitRoot(fileDir: string, home: string): string {
+function findGitRoot(fileDir: string, home: string) {
   const cached = gitRootCache.get(fileDir);
 
   if (cached !== undefined) {
@@ -82,7 +82,7 @@ function findGitRoot(fileDir: string, home: string): string {
 /** The config file names of dprint, a copy of `CONFIG_NAMES` in `dprint/src/skills/dprint/config-names.ts` (`tests/dprint-gate.test.ts` compares them). */
 export const DPRINT_CONFIG_NAMES: ReadonlyArray<string> = ["dprint.json", "dprint.jsonc", ".dprint.json", ".dprint.jsonc", ".config/dprint.json", ".config/dprint.jsonc"];
 
-function hasDprintConfig(cwd: string): boolean {
+function hasDprintConfig(cwd: string) {
   let found = false;
 
   walkToRoot(cwd, (dir) => {
@@ -94,7 +94,7 @@ function hasDprintConfig(cwd: string): boolean {
   return found;
 }
 
-function isDprintPluginEnabled(cwd: string): boolean {
+function isDprintPluginEnabled(cwd: string) {
   const projectDirs = [...new Set([cwd, findGitRoot(cwd, os.homedir()) || cwd])];
 
   const files = [
@@ -122,7 +122,7 @@ function isDprintPluginEnabled(cwd: string): boolean {
   return false;
 }
 
-function dprintGoverns(cwd: string): boolean {
+function dprintGoverns(cwd: string) {
   try {
     return hasDprintConfig(cwd) && isDprintPluginEnabled(cwd);
   } catch {
@@ -130,7 +130,7 @@ function dprintGoverns(cwd: string): boolean {
   }
 }
 
-function resolveBaseAndRel(cwd: string, resolved: string): { base: string; rel: string } {
+function resolveBaseAndRel(cwd: string, resolved: string) {
   if (cwd) {
     const rel = relativeIfContains(cwd, resolved);
 
@@ -154,7 +154,7 @@ function resolveBaseAndRel(cwd: string, resolved: string): { base: string; rel: 
  * @param resolved - The absolute file path.
  * @returns The base directory.
  */
-export function resolveBase(cwd: string, resolved: string): string {
+export function resolveBase(cwd: string, resolved: string) {
   return resolveBaseAndRel(cwd, resolved).base;
 }
 
@@ -167,6 +167,7 @@ type Target = {
   dprint: boolean;
 };
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function resolveTarget(args: FormatPreInput): Target | null {
   const cwd = typeof args.cwd === "string" && args.cwd ? path.resolve(args.cwd) : "";
   const fp = args.tool_input?.file_path;
@@ -208,7 +209,7 @@ function resolveTarget(args: FormatPreInput): Target | null {
  * @param replaceAll - Replace every occurrence instead of requiring exactly one.
  * @returns The edited content, or null when `oldStr` is empty, absent or (without `replaceAll`) not unique.
  */
-export function applyEdit(current: string, oldStr: string, newStr: string, replaceAll: boolean): string | null {
+export function applyEdit(current: string, oldStr: string, newStr: string, replaceAll: boolean) {
   if (oldStr === "") {
     return null;
   }
@@ -226,9 +227,9 @@ export function applyEdit(current: string, oldStr: string, newStr: string, repla
   return current.slice(0, idx) + newStr + current.slice(idx + oldStr.length);
 }
 
-const lineStart = (s: string, i: number): number => (i <= 0 ? 0 : s.lastIndexOf("\n", i - 1) + 1);
+const lineStart = (s: string, i: number) => (i <= 0 ? 0 : s.lastIndexOf("\n", i - 1) + 1);
 
-const lineEnd = (s: string, i: number): number => {
+const lineEnd = (s: string, i: number) => {
   const nl = s.indexOf("\n", i);
 
   return nl === -1 ? s.length : nl + 1;
@@ -245,7 +246,7 @@ const MAX_WIDENINGS = 32;
  * @param formatted - The edited and formatted file.
  * @returns The Edit strings, or null when the two texts are equal.
  */
-export function shrinkSwap(current: string, formatted: string): { old_string: string; new_string: string } | null {
+export function shrinkSwap(current: string, formatted: string) {
   if (current === formatted) {
     return null;
   }
@@ -289,7 +290,7 @@ export const PRETTIER_IGNORE_BASENAMES: Set<string> = new Set([".prettierignore"
 /** Base names whose write changes what prettier resolves: its config files, the two package manifests, `.editorconfig` and the ignore file. */
 export const CACHE_INVALIDATING_BASENAMES: Set<string> = new Set([...PRETTIER_CONFIG_FILENAMES, "package.json", "package.yaml", ".editorconfig", ...PRETTIER_IGNORE_BASENAMES]);
 
-function fileStamp(file: string): string {
+function fileStamp(file: string) {
   try {
     const s = statSync(file);
 
@@ -301,7 +302,7 @@ function fileStamp(file: string): string {
 
 const pendingRefreshes = new Map<string, string>();
 
-function refreshLandedConfigWrites(): void {
+function refreshLandedConfigWrites() {
   for (const [file, stamp] of pendingRefreshes) {
     if (fileStamp(file) === stamp) {
       continue;
@@ -317,6 +318,7 @@ function refreshLandedConfigWrites(): void {
   }
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function runStdinFormatter(tool: FormatTool, argv: Array<string>, cwd: string, src: string, signal?: AbortSignal): Promise<string | null> {
   return new Promise((resolve) => {
     if (signal?.aborted) {
@@ -327,7 +329,7 @@ function runStdinFormatter(tool: FormatTool, argv: Array<string>, cwd: string, s
 
     let out = "";
 
-    const finish = (value: string | null): void => {
+    const finish = (value: string | null) => {
       clearTimeout(timer);
 
       resolve(value);
@@ -355,7 +357,7 @@ function runStdinFormatter(tool: FormatTool, argv: Array<string>, cwd: string, s
   });
 }
 
-async function formatContent(src: string, resolved: string, base: string, lang: string, signal?: AbortSignal): Promise<{ formatted: string; tool: string } | null> {
+async function formatContent(src: string, resolved: string, base: string, lang: string, signal?: AbortSignal) {
   if (PRETTIER_LANGS.has(lang)) {
     return { formatted: await formatInProcess(src, resolved, base, lang), tool: "prettier" };
   }
@@ -396,6 +398,7 @@ async function formatContent(src: string, resolved: string, base: string, lang: 
  * @param signal - Aborts when the client cancelled the call.
  * @returns The hook output; `{}` on every guard failure and error.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export async function formatPre(args: FormatPreInput, signal?: AbortSignal): Promise<HookResult> {
   try {
     refreshLandedConfigWrites();
@@ -429,7 +432,7 @@ export async function formatPre(args: FormatPreInput, signal?: AbortSignal): Pro
     }
 
     const display = base === cwd ? rel : resolved;
-    const noticeFor = (tool: string): string => `universal-format: ${tool} reformatted ${display}; re-read it before further string-based edits. This reformat is intentional and exempt from "surgical/minimal-diff" change-scope rules — do not revert or redo it by hand to shrink the diff.`;
+    const noticeFor = (tool: string) => `universal-format: ${tool} reformatted ${display}; re-read it before further string-based edits. This reformat is intentional and exempt from "surgical/minimal-diff" change-scope rules — do not revert or redo it by hand to shrink the diff.`;
     const input = args.tool_input ?? {};
 
     if (args.tool_name === "Write") {
@@ -455,7 +458,7 @@ export async function formatPre(args: FormatPreInput, signal?: AbortSignal): Pro
 
       const raw = readFileSync(resolved, "utf8");
       const crlf = raw.includes("\r\n");
-      const toLf = (s: string): string => (crlf ? s.replaceAll("\r\n", "\n") : s);
+      const toLf = (s: string) => (crlf ? s.replaceAll("\r\n", "\n") : s);
       const current = toLf(raw);
       const oldStr = input.old_string;
       const newStr = input.new_string;

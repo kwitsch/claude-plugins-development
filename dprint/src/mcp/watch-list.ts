@@ -20,7 +20,7 @@ export const WATCH_LIMIT = 5000;
  * @returns Absolute paths, sorted (a stable list for diffing); `[]` without a cwd, a dprint config, a way to run dprint
  * (binary or npx), or above {@link WATCH_LIMIT}. Rejects when dprint fails.
  */
-export async function dprintFilePaths(cwd: string): Promise<Array<string>> {
+export async function dprintFilePaths(cwd: string) {
   if (!cwd || findConfig(cwd) === null) {
     return [];
   }
@@ -31,7 +31,7 @@ export async function dprintFilePaths(cwd: string): Promise<Array<string>> {
     return [];
   }
 
-  const run = async (sub: string): Promise<string> =>
+  const run = async (sub: string) =>
     (await promisify(execFile)(...dprintArgv(cmd, [sub]), {
       cwd,
       encoding: "utf8",
@@ -89,7 +89,7 @@ export async function dprintFilePaths(cwd: string): Promise<Array<string>> {
  * @param files - Absolute file paths.
  * @returns The sorted directories of the files, minus every directory below another one in the result.
  */
-export function watchDirectories(files: Array<string>): Array<string> {
+export function watchDirectories(files: Array<string>) {
   const dirs = [...new Set(files.map((f) => path.dirname(f)))].sort((a, b) => (a + path.sep < b + path.sep ? -1 : 1));
   const out: Array<string> = [];
 

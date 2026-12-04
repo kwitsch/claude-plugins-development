@@ -28,7 +28,7 @@ const SEARCH_CMD = new RegExp(`${SEG}(grep|egrep|rg|ag|ugrep|find|fd|bfs)\\b`, "
  * @param prompt - The prompt text.
  * @returns True when recall may run.
  */
-export function isRecallable(prompt: string): boolean {
+export function isRecallable(prompt: string) {
   return prompt.length >= 10 && !NOT_TYPED.some((p) => prompt.startsWith(p));
 }
 
@@ -38,7 +38,7 @@ export function isRecallable(prompt: string): boolean {
  * @param prompt - The prompt text.
  * @returns True for exploration and implementation prompts.
  */
-export function isCodePrompt(prompt: string): boolean {
+export function isCodePrompt(prompt: string) {
   return CODE_PROMPT.test(prompt);
 }
 
@@ -48,7 +48,7 @@ export function isCodePrompt(prompt: string): boolean {
  * @param prompt - The user's prompt.
  * @returns The terms joined by a space.
  */
-export function searchTerms(prompt: string): string {
+export function searchTerms(prompt: string) {
   const text = prompt.replaceAll(/[A-Za-z0-9_.]{200,}/g, " ");
   const idents = (text.match(/[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+|[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+|[A-Za-z][A-Za-z0-9]*[a-z0-9][A-Z][A-Za-z0-9]*/g) ?? []).map((w) => w.toLowerCase());
   const words = text.toLowerCase().replaceAll(/[^a-z0-9_]+/g, " ").split(" ").filter((w) => /^[a-z_][a-z0-9_]{2,}$/.test(w) && !STOPWORDS.has(w));
@@ -59,7 +59,7 @@ export function searchTerms(prompt: string): string {
 /** A tool call as the nudge rule reads it: the tool name and the input fields the engine puts on the event. */
 export type SearchCall = { tool: string } & Record<string, unknown>;
 
-function str(v: unknown): string {
+function str(v: unknown) {
   return typeof v === "string" ? v : "";
 }
 
@@ -69,7 +69,7 @@ function str(v: unknown): string {
  * @param call - The tool call.
  * @returns True to nudge.
  */
-export function shouldNudge(call: SearchCall): boolean {
+export function shouldNudge(call: SearchCall) {
   const command = str(call.command);
   const check = `${command} ${str(call.description)}`;
   let search = false;
@@ -99,7 +99,7 @@ export function shouldNudge(call: SearchCall): boolean {
  * @param line - A `graphmind memory list` line.
  * @returns The 8-character id, `undefined` when the line has none.
  */
-export function entryId(line: string): string | undefined {
+export function entryId(line: string) {
   return /^[\s★]*([0-9a-f]{8})(?![0-9a-zA-Z])/.exec(line)?.[1];
 }
 
@@ -109,7 +109,7 @@ export function entryId(line: string): string | undefined {
  * @param out - Command or tool output.
  * @returns The lines.
  */
-export function listing(out: string): Array<string> {
+export function listing(out: string) {
   return out.split("\n").filter((l) => l.trim() !== "" && !l.startsWith(">>"));
 }
 
@@ -139,7 +139,7 @@ export type Fitted = {
  * @param max - The character budget.
  * @returns The text and the lines that went in whole.
  */
-export function fit(head: string, blocks: Array<Block>, max: number = MAX_CHARS): Fitted {
+export function fit(head: string, blocks: Array<Block>, max: number = MAX_CHARS) {
   let text = head;
   const whole = new Set<string>();
 
@@ -200,8 +200,8 @@ export type GmTools = {
  * @param tools - The engine's tool list.
  * @returns The tool names, `undefined` when `gm_status` or another needed tool is missing.
  */
-export function resolveTools(tools: ReadonlyArray<{ name: string }>): GmTools | undefined {
-  const find = (suffix: string): string | undefined => {
+export function resolveTools(tools: ReadonlyArray<{ name: string }>) {
+  const find = (suffix: string) => {
     const hits = tools.flatMap((t) => (/^mcp__.*graphmind.*__gm_/.test(t.name) && t.name.endsWith(`__gm_${suffix}`) ? [t.name] : []));
 
     return hits.find((n) => n.includes("plugin_graphmind-helper")) ?? hits[0];
@@ -222,6 +222,6 @@ export function resolveTools(tools: ReadonlyArray<{ name: string }>): GmTools | 
  * @param home - The home directory, `undefined` when unknown.
  * @returns `<dir>/graphmind` for each directory of `binaryDirs`.
  */
-export function binaryPaths(pathVar: string | undefined, home: string | undefined): Array<string> {
+export function binaryPaths(pathVar: string | undefined, home: string | undefined) {
   return binaryDirs(pathVar, home).map((d) => `${d}/graphmind`);
 }

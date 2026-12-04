@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { findGraphmind, registered, setupMcpPresent } from "./common.js";
 
-function real(p: string): string {
+function real(p: string) {
   try {
     return realpathSync(p);
   } catch {
@@ -19,7 +19,7 @@ function real(p: string): string {
  * @param dir - Absolute directory.
  * @returns The work tree root init may index, or undefined.
  */
-export function indexable(dir: string): string | undefined {
+export function indexable(dir: string) {
   const home = real(homedir());
 
   for (let d = real(dir);; d = resolve(d, "..")) {
@@ -37,7 +37,7 @@ export function indexable(dir: string): string | undefined {
   }
 }
 
-function main(): void {
+function main() {
   const bin = findGraphmind();
 
   if (!bin) {

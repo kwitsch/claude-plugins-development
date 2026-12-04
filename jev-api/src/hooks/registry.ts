@@ -36,7 +36,7 @@ export type RegState = {
  * @param $ - The engine.
  * @param st - The registration state.
  */
-export async function registerOne($: Engine, st: RegState): Promise<void> {
+export async function registerOne($: Engine, st: RegState) {
   const g = st.gen;
 
   try {
@@ -77,7 +77,7 @@ export async function registerOne($: Engine, st: RegState): Promise<void> {
  * @param st - The registration state.
  * @param ms - The longest wait.
  */
-export async function ensureTools($: Engine, st: RegState, ms: number): Promise<void> {
+export async function ensureTools($: Engine, st: RegState, ms: number) {
   const now = Date.now();
 
   if (st.retryAt - now > MAX_RETRY_MS) {

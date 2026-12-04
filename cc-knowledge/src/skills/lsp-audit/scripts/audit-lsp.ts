@@ -49,7 +49,7 @@ type Proposal = {
 
 type Unknown = { ext: string; fileCount: number };
 
-function scanExtensions(root: string): Map<string, number> {
+function scanExtensions(root: string) {
   const counts = new Map<string, number>();
 
   const walk = (dir: string, parentName: string): void => {
@@ -93,7 +93,7 @@ function scanExtensions(root: string): Map<string, number> {
   return counts;
 }
 
-function readLspJson(file: string): LspFile {
+function readLspJson(file: string) {
   if (!existsSync(file)) {
     return { exists: false, config: {}, raw: "" };
   }
@@ -112,7 +112,7 @@ function readLspJson(file: string): LspFile {
   }
 }
 
-function mergeLegacyRoot(pluginConfig: LspConfig, legacyConfig: LspConfig, legacyPath: string, pluginPath: string): LspConfig {
+function mergeLegacyRoot(pluginConfig: LspConfig, legacyConfig: LspConfig, legacyPath: string, pluginPath: string) {
   const clone: LspConfig = { ...pluginConfig };
 
   for (const [server, block] of Object.entries(legacyConfig)) {
@@ -126,7 +126,7 @@ function mergeLegacyRoot(pluginConfig: LspConfig, legacyConfig: LspConfig, legac
   return clone;
 }
 
-function coverage(config: LspConfig): { covered: Set<string>; claimedBy: Map<string, string> } {
+function coverage(config: LspConfig) {
   const covered = new Set<string>();
   const claimedBy = new Map<string, string>();
 
@@ -153,7 +153,7 @@ function coverage(config: LspConfig): { covered: Set<string>; claimedBy: Map<str
   return { covered, claimedBy };
 }
 
-function loadCatalog(): Map<string, CatalogHit> {
+function loadCatalog() {
   const catalog = JSON.parse(readFileSync(new URL("./lsp-map.json", import.meta.url), "utf8")) as Record<string, CatalogServer | string>;
   const byExt = new Map<string, CatalogHit>();
 
@@ -175,7 +175,7 @@ function loadCatalog(): Map<string, CatalogHit> {
   return byExt;
 }
 
-function buildPlan(counts: Map<string, number>, covered: Set<string>, config: LspConfig, catalog: Map<string, CatalogHit>): { proposals: Array<Proposal>; unknown: Array<Unknown> } {
+function buildPlan(counts: Map<string, number>, covered: Set<string>, config: LspConfig, catalog: Map<string, CatalogHit>) {
   const proposals: Array<Proposal> = [];
   const unknown: Array<Unknown> = [];
 
@@ -200,7 +200,7 @@ function buildPlan(counts: Map<string, number>, covered: Set<string>, config: Ls
     }
   }
 
-  const byCount = (a: Unknown, b: Unknown): number => b.fileCount - a.fileCount || a.ext.localeCompare(b.ext);
+  const byCount = (a: Unknown, b: Unknown) => b.fileCount - a.fileCount || a.ext.localeCompare(b.ext);
 
   proposals.sort(byCount);
 
@@ -215,7 +215,7 @@ function applyProposals(
   proposals: Array<Proposal>,
   targetSet: Set<string>,
   catalog: Map<string, CatalogHit>,
-): { result: LspConfig; applied: Array<string>; createdServers: Array<string>; mergedIntoServers: Array<string>; conflictsSkipped: Array<string> } {
+) {
   const result = structuredClone(config);
   const applied: Array<string> = [];
   const createdServers: Array<string> = [];
@@ -290,7 +290,7 @@ function fail(msg: string): never {
   process.exit(1);
 }
 
-function main(): void {
+function main() {
   const argv = process.argv.slice(2);
   let rootArg = ".";
   let mode = "audit";

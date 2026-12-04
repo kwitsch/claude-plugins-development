@@ -7,7 +7,7 @@ const probeCache = new Map<string, boolean>();
 
 let pathExtended = false;
 
-function extendPath(): void {
+function extendPath() {
   if (pathExtended) {
     return;
   }
@@ -27,7 +27,7 @@ function extendPath(): void {
  * @param tool - The executable's name.
  * @returns True when a PATH directory holds an executable of that name.
  */
-export function onPath(tool: string): boolean {
+export function onPath(tool: string) {
   const cached = probeCache.get(tool);
 
   if (cached !== undefined) {

@@ -19,7 +19,7 @@ const REQUEST_TOOL = `mcp__${PLUGIN}__${TOOL}`;
  * @param options - The plugin's `userConfig` values; `timeout` is the request timeout in seconds for calls that give
  * none.
  */
-export function register(on: On, options?: Options): void {
+export function register(on: On, options?: Options) {
   const fallbackS = seconds(options?.["timeout"]) ?? DEFAULT_TIMEOUT_S;
   const optionOverflow = options?.["overflow"];
   const defaultOverflow = isOverflow(optionOverflow) ? optionOverflow : DEFAULT_OVERFLOW;

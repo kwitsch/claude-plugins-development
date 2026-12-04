@@ -101,7 +101,7 @@ type Answer = {
   state?: unknown;
 };
 
-async function callOnce($: Engine, st: State, tool: string, args: Record<string, unknown>): Promise<Answer | undefined> {
+async function callOnce($: Engine, st: State, tool: string, args: Record<string, unknown>) {
   st.server ??= (await $.mcp.connect("lint")).server;
 
   const r = await $.mcp.call(st.server, tool, { ...args, key: st.keys.get(String(args.session_id)) });
@@ -115,7 +115,7 @@ async function callOnce($: Engine, st: State, tool: string, args: Record<string,
   return JSON.parse(text) as Answer;
 }
 
-async function callKeyed($: Engine, st: State, tool: string, args: Record<string, unknown>): Promise<Answer | undefined> {
+async function callKeyed($: Engine, st: State, tool: string, args: Record<string, unknown>) {
   const sid = String(args.session_id);
 
   try {
@@ -159,7 +159,7 @@ async function callKeyed($: Engine, st: State, tool: string, args: Record<string
   }
 }
 
-async function call($: Engine, st: State, tool: string, args: Record<string, unknown>): Promise<Answer | undefined> {
+async function call($: Engine, st: State, tool: string, args: Record<string, unknown>) {
   const sid = String(args.session_id);
 
   for (let first = st.shakes.get(sid); first && !st.keys.has(sid); first = st.shakes.get(sid)) {
@@ -182,7 +182,7 @@ async function call($: Engine, st: State, tool: string, args: Record<string, unk
  *
  * @param on - Registers a hook for an event.
  */
-export const register = (on: On): void => {
+export const register = (on: On) => {
   const st: State = { server: undefined, keys: new Map(), shakes: new Map(), headless: undefined, gen: 0, waiting: false };
 
   on("session.start", async function onSessionStart($, e, next) {

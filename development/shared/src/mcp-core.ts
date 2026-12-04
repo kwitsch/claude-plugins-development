@@ -55,7 +55,7 @@ type RpcRequest = {
  * @param from - The `import.meta.url` of the server module (`plugin/mcp/server.mjs`): the manifest is `../.claude-plugin/plugin.json` from it.
  * @returns The manifest `version`, or `0.0.0` when the manifest is missing or unreadable.
  */
-export function readManifestVersion(from: string): string {
+export function readManifestVersion(from: string) {
   try {
     const manifest = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", from), "utf8")) as { version?: unknown };
 
@@ -65,7 +65,7 @@ export function readManifestVersion(from: string): string {
   }
 }
 
-function requestedVersion(params: RpcRequest["params"]): unknown {
+function requestedVersion(params: RpcRequest["params"]) {
   const meta = params?._meta;
 
   if (typeof meta !== "object" || meta === null) {
@@ -75,14 +75,14 @@ function requestedVersion(params: RpcRequest["params"]): unknown {
   return (meta as Record<string, unknown>)[VERSION_META_KEY];
 }
 
-const errMsg = (e: unknown): string => e instanceof Error ? e.message : String(e);
+const errMsg = (e: unknown) => e instanceof Error ? e.message : String(e);
 
 /**
  * Serves MCP over stdio until stdin closes, then runs `onClose` and exits.
  *
  * @param opts - The server's name, version, tools and close hook.
  */
-export function serveMcp(opts: ServeOptions): void {
+export function serveMcp(opts: ServeOptions) {
   const { name: SERVER_NAME, tools: TOOLS } = opts;
   const SERVER_INFO: Implementation = { name: SERVER_NAME, version: opts.version };
   const SERVER_INFO_META = { "io.modelcontextprotocol/serverInfo": SERVER_INFO };
@@ -197,7 +197,7 @@ export function serveMcp(opts: ServeOptions): void {
 
   process.stderr.write(`[${SERVER_NAME}] running (v${SERVER_INFO.version})\n`);
 
-  const onLine = (line: string): void => {
+  const onLine = (line: string) => {
     const trimmed = line.trim();
 
     if (!trimmed) {

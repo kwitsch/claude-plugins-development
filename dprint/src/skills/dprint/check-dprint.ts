@@ -12,7 +12,7 @@ interface CheckResult {
   path: string;
 }
 
-function compareToMin(version: string): number {
+function compareToMin(version: string) {
   const a = version.split(".").map(Number);
   const b = MIN_VERSION.split(".").map(Number);
 
@@ -25,6 +25,7 @@ function compareToMin(version: string): number {
   return 0;
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 async function check(args: Array<string>): Promise<CheckResult> {
   if (args.length > 0) {
     process.stderr.write("usage: node check-dprint.mjs (takes no arguments)\n");

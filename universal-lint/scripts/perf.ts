@@ -37,11 +37,11 @@ interface Server {
   close(): Promise<void>;
 }
 
-function git(cwd: string, ...args: Array<string>): void {
+function git(cwd: string, ...args: Array<string>) {
   execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, stdio: "ignore" });
 }
 
-function toolOf(payload: Record<string, unknown> | null): Case["tool"] {
+function toolOf(payload: Record<string, unknown> | null) {
   if (payload === null) {
     return null;
   }
@@ -55,6 +55,7 @@ function toolOf(payload: Record<string, unknown> | null): Case["tool"] {
   return ev === "FileChanged" ? "file_changed" : "file_edited";
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function makeFixtures(dir: string): Array<Case> {
   const sh = "#!/bin/sh\necho ok\n";
   const fns = Array.from({ length: 28 }, (_, k) => `export function f${k + 1}(a: number): number { return a + ${k + 1}; }`);
@@ -86,9 +87,9 @@ function makeFixtures(dir: string): Array<Case> {
   git(dir, "commit", "-q", "-m", "fixture");
 
   const repo = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: ROOT, encoding: "utf8" }).trim();
-  const post = (tool: string, f: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ hook_event_name: "PostToolUse", tool_name: tool, tool_input: { file_path: join(dir, f), content: tool === "Write" ? files[f] : undefined }, tool_response: { success: true, ...extra }, cwd: dir });
-  const changed = (event: string, f: string): Record<string, unknown> => ({ hook_event_name: "FileChanged", event, file_path: join(dir, f), cwd: dir });
-  const start = (cwd: string): Record<string, unknown> => ({ hook_event_name: "SessionStart", source: "startup", cwd });
+  const post = (tool: string, f: string, extra: Record<string, unknown> = {}) => ({ hook_event_name: "PostToolUse", tool_name: tool, tool_input: { file_path: join(dir, f), content: tool === "Write" ? files[f] : undefined }, tool_response: { success: true, ...extra }, cwd: dir });
+  const changed = (event: string, f: string) => ({ hook_event_name: "FileChanged", event, file_path: join(dir, f), cwd: dir });
+  const start = (cwd: string) => ({ hook_event_name: "SessionStart", source: "startup", cwd });
   const edit = { structuredPatch: [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, lines: ["-export const x = 1;", "+export const x: number = 1;", " export const y: string = \"2\";"] }] };
 
   const rows: Array<Omit<Case, "tool">> = [
@@ -113,7 +114,7 @@ function makeFixtures(dir: string): Array<Case> {
   return rows.map((c) => ({ tool: toolOf(c.payload), ...c }));
 }
 
-function stylelintConfigVisible(dir: string): string | null {
+function stylelintConfigVisible(dir: string) {
   const home = homedir();
   const user = [process.env.XDG_CONFIG_HOME || join(home, ".config"), join(home, "Library", "Preferences")].map((d) => join(d, "stylelint")).find((p) => existsSync(p));
 
@@ -144,7 +145,7 @@ function stylelintConfigVisible(dir: string): string | null {
   }
 }
 
-function tscLabel(dir: string): string {
+function tscLabel(dir: string) {
   let version: string;
 
   try {
@@ -166,10 +167,11 @@ function tscLabel(dir: string): string {
   return `tsc ${version.replace(/^Version /, "")}`;
 }
 
-function onPath(tool: string, path: string): boolean {
+function onPath(tool: string, path: string) {
   return path.split(":").some((d) => d !== "" && existsSync(join(d, tool)));
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function runOnce(c: Case, payloadFile: string, env: NodeJS.ProcessEnv): Promise<Run> {
   return new Promise((done, fail) => {
     const fd = openSync(payloadFile, "r");
@@ -206,7 +208,7 @@ function runOnce(c: Case, payloadFile: string, env: NodeJS.ProcessEnv): Promise<
   });
 }
 
-async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server> {
+async function startServer(env: NodeJS.ProcessEnv, cwd: string) {
   const child = spawn(SERVER, [], { env, cwd, stdio: ["pipe", "pipe", "pipe"] });
 
   const closed = new Promise<void>((resolve) => {
@@ -218,7 +220,7 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
   const waiting = new Map<number, { resolve: (answer: Answer) => void; reject: (e: Error) => void }>();
   let gone: Error | undefined;
 
-  const failAll = (e: Error): void => {
+  const failAll = (e: Error) => {
     gone ??= e;
 
     for (const w of waiting.values()) {
@@ -255,6 +257,7 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
     }
   });
 
+  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   const call = (tool: string, args: Record<string, unknown>): Promise<Answer> => {
     if (gone) {
       return Promise.reject(gone);
@@ -299,7 +302,7 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string): Promise<Server>
   };
 }
 
-async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: Server): Promise<Run> {
+async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: Server) {
   if (c.tool === null) {
     return runOnce(c, payloadFile, env);
   }
@@ -323,7 +326,7 @@ async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: 
   return { ms, status: context === "" ? 0 : 2, stdout: "", stderr: context };
 }
 
-async function skipped(s: Server, dir: string): Promise<boolean> {
+async function skipped(s: Server, dir: string) {
   await s.call("file_changed", { hook_event_name: "FileChanged", event: "change", file_path: join(dir, "a.sh"), cwd: dir, session_id: SESSION });
 
   const state = (await s.call("next_report", { session_id: SESSION, key: s.key, wait_ms: 0 }))["state"];
@@ -333,7 +336,7 @@ async function skipped(s: Server, dir: string): Promise<boolean> {
   return state === "timeout";
 }
 
-function stats(xs: Array<number>): { med: number; min: number; max: number } {
+function stats(xs: Array<number>) {
   const s = [...xs].sort((a, b) => a - b);
   const mid = Math.floor(s.length / 2);
   const med = s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
@@ -341,7 +344,7 @@ function stats(xs: Array<number>): { med: number; min: number; max: number } {
   return { med: Math.round(med), min: Math.round(s[0]), max: Math.round(s.at(-1) ?? med) };
 }
 
-async function main(): Promise<void> {
+async function main() {
   const arg = process.argv[2] ?? "5";
 
   if (process.argv.length > 3 || !/^\d+$/.test(arg) || Number(arg) < 1) {
@@ -387,8 +390,10 @@ async function main(): Promise<void> {
       servers.push(await startServer(env, dir));
     }
 
+    // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
     const times = cases.map(() => envs.map((): Array<number> => []));
     const fails = cases.map(() => new Map<string, number>());
+    // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
     const firstErr = cases.map((): string | null => null);
     const load0 = loadavg()[0].toFixed(2);
 
@@ -438,7 +443,7 @@ async function main(): Promise<void> {
     const names = mnt > 0 ? ["real PATH", "no /mnt"] : ["PATH"];
     const toolField = paths.map((p, v) => `${names[v]} ${TOOLS.filter((t) => onPath(t, p)).join("+") || "none"}`).join("; ");
 
-    const cell = (xs: Array<number> | undefined): string => {
+    const cell = (xs: Array<number> | undefined) => {
       if (!xs) {
         return "-";
       }

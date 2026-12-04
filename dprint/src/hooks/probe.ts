@@ -28,7 +28,7 @@ export const MIN_VERSION = "0.50.0";
 /** The reason when no dprint exists on PATH, in `$DPRINT_INSTALL/bin` (default `~/.dprint/bin`) or in the npx cache (the wording lives only here). */
 export const NOT_INSTALLED = "no dprint is installed (none on PATH, in $DPRINT_INSTALL/bin (default ~/.dprint/bin) or in the npx cache)";
 
-async function clockNow($: Engine): Promise<number> {
+async function clockNow($: Engine) {
   return $.clock.now().catch(() => Date.now());
 }
 
@@ -40,7 +40,7 @@ async function clockNow($: Engine): Promise<number> {
  * @param now - The current `$.clock.now()` value.
  * @returns Whether the window is still open.
  */
-export function withinMs(since: number, ms: number, now: number): boolean {
+export function withinMs(since: number, ms: number, now: number) {
   const age = now - since;
 
   return age >= 0 && age < ms;
@@ -52,7 +52,7 @@ export function withinMs(since: number, ms: number, now: number): boolean {
  * @param dir - Absolute directory with `/` or `\` separators.
  * @returns The parent, or `""` at the top.
  */
-export function parentOf(dir: string): string {
+export function parentOf(dir: string) {
   const i = Math.max(dir.lastIndexOf("/"), dir.lastIndexOf("\\"));
 
   if (i > 0) {
@@ -73,6 +73,7 @@ export function parentOf(dir: string): string {
  * @param name - How the toast names this dprint (its path, or `npx`).
  * @returns Why it is not usable (`kind` for callers, `text` for the toast), `null` when it is.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export async function judge($: Engine, argv: Array<string>, cwd: string, name: string): Promise<Problem | null> {
   let r: Awaited<ReturnType<Engine["process"]["run"]>>;
 
@@ -123,7 +124,7 @@ export async function judge($: Engine, argv: Array<string>, cwd: string, name: s
  * @param st - The entry's state (probe cache, success flag).
  * @returns Why the pick is unusable, `null` when it is usable.
  */
-export async function dprintProblem($: Engine, st: NoticeState): Promise<string | null> {
+export async function dprintProblem($: Engine, st: NoticeState) {
   const now = await clockNow($);
 
   const prev = st.probe;
@@ -190,7 +191,7 @@ export async function dprintProblem($: Engine, st: NoticeState): Promise<string 
  * @param dir - Absolute directory to check; empty means unknown (no toast, `st.lastDir` kept).
  * @returns Resolves once the check (and any toast) is done.
  */
-export async function warnIfNoDprint($: Engine, st: NoticeState, dir: string): Promise<void> {
+export async function warnIfNoDprint($: Engine, st: NoticeState, dir: string) {
   const recentlyShown = (now: number) => st.shownAt !== undefined && withinMs(st.shownAt, TOAST_MS, now);
 
   if (dir) {
@@ -251,7 +252,7 @@ export async function warnIfNoDprint($: Engine, st: NoticeState, dir: string): P
  * @param r - The chain's result.
  * @returns Absolute directory, or `""` when unknown.
  */
-export async function resultingCwd($: Engine, e: unknown, r: unknown): Promise<string> {
+export async function resultingCwd($: Engine, e: unknown, r: unknown) {
   const ev = e as { tool?: string; tool_response?: WorktreeResult } | null | undefined;
   const key = ev?.tool === "ExitWorktree" ? "restoredCwd" : ev?.tool === "EnterWorktree" ? "worktreePath" : null;
 
@@ -278,7 +279,7 @@ export async function resultingCwd($: Engine, e: unknown, r: unknown): Promise<s
  * @param next - Continues the hook chain.
  * @returns `next`'s result, unchanged.
  */
-export async function afterSessionCwd($: Engine, st: NoticeState, e: unknown, next: Next): Promise<unknown> {
+export async function afterSessionCwd($: Engine, st: NoticeState, e: unknown, next: Next) {
   const r = await next(e);
 
   // oxlint-disable-next-line landmines/no-silent-catch -- fail open: this background step is best effort
@@ -297,7 +298,7 @@ export async function afterSessionCwd($: Engine, st: NoticeState, e: unknown, ne
  * @param next - Continues the hook chain.
  * @returns `next`'s result, unchanged.
  */
-export async function afterBash($: Engine, st: NoticeState, e: unknown, next: Next): Promise<unknown> {
+export async function afterBash($: Engine, st: NoticeState, e: unknown, next: Next) {
   const r = await next(e);
 
   if (!st.dprintRuns) {

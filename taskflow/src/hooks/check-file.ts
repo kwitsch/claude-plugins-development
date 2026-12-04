@@ -31,7 +31,7 @@ const ABSOLUTE = /^\/|^[A-Za-z]:[\\/]/;
  * @param input - The `tool.call` event, read as the tool input (`path`, optional `lenses`).
  * @returns The absolute path and whether to list lenses (absent means false), or the error.
  */
-export function parseCheckInput(input: Record<string, unknown>): { path: string; lenses: boolean } | { error: string } {
+export function parseCheckInput(input: Record<string, unknown>) {
   const path = input["path"];
 
   if (typeof path !== "string" || !ABSOLUTE.test(path)) {
@@ -47,7 +47,7 @@ export function parseCheckInput(input: Record<string, unknown>): { path: string;
   return { path, lenses: lenses === true };
 }
 
-const cut = (s: string): string => Array.from(s.slice(0, 2 * MAX_LENS_NAME_CHARS)).slice(0, MAX_LENS_NAME_CHARS).join("");
+const cut = (s: string) => Array.from(s.slice(0, 2 * MAX_LENS_NAME_CHARS)).slice(0, MAX_LENS_NAME_CHARS).join("");
 
 /**
  * Lists the lens header and footer names of a text.
@@ -55,7 +55,7 @@ const cut = (s: string): string => Array.from(s.slice(0, 2 * MAX_LENS_NAME_CHARS
  * @param text - The file text (LF or CRLF lines).
  * @returns The header names and the footer names (exactly one final `_` dropped), in file order, each cut to {@link MAX_LENS_NAME_CHARS} code points and each list to {@link MAX_LENSES} entries.
  */
-export function lensLines(text: string): { lensHeaders: Array<string>; lensFooters: Array<string> } {
+export function lensLines(text: string) {
   const lensHeaders: Array<string> = [];
   const lensFooters: Array<string> = [];
 

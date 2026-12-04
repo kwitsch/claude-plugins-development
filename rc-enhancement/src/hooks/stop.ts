@@ -10,7 +10,7 @@ type StopInput = {
   last_assistant_message?: string;
 };
 
-const endsInQuestion = (answer: string): boolean => {
+const endsInQuestion = (answer: string) => {
   const text = answer
     .replaceAll(/```[\s\S]*?```/g, "")
     .replaceAll(/`[^`\n]*`/g, "")

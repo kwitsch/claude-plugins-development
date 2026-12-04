@@ -34,7 +34,7 @@ let lastStep: Step = "none";
 
 let exitCode = 1;
 
-function parseArgs(argv: Array<string>): Args {
+function parseArgs(argv: Array<string>) {
   const positionals: Array<string> = [];
   const seen = new Set<string>();
   let titleFile = "";
@@ -84,7 +84,7 @@ function parseArgs(argv: Array<string>): Args {
   return { branch, base, titleFile, bodyFile, mergeCheck };
 }
 
-function readTitle(path: string): string {
+function readTitle(path: string) {
   let raw: string;
 
   try {
@@ -106,7 +106,7 @@ function readTitle(path: string): string {
   return title;
 }
 
-function readBody(path: string): string {
+function readBody(path: string) {
   let raw: string;
 
   try {
@@ -122,11 +122,11 @@ function readBody(path: string): string {
   return raw;
 }
 
-function why(r: RunResult): string {
+function why(r: RunResult) {
   return r.err || r.code || "no output";
 }
 
-function preflight(branch: string): void {
+function preflight(branch: string) {
   if (/^[0-9]+$/.test(branch)) {
     throw new ShipError(`branch name ${branch} is all digits; gh pr view would read it as a PR number`);
   }
@@ -152,7 +152,7 @@ function preflight(branch: string): void {
   }
 }
 
-function push(branch: string): void {
+function push(branch: string) {
   const p = run("git", ["push", "-u", "origin", `refs/heads/${branch}:refs/heads/${branch}`]);
 
   if (!p.ok) {
@@ -160,7 +160,7 @@ function push(branch: string): void {
   }
 }
 
-function originHost(url: string): string {
+function originHost(url: string) {
   let host: string;
   let ssh = false;
 
@@ -205,7 +205,7 @@ const CLIS: ReadonlyArray<{ cli: string; platform: Platform; name: string; login
   { cli: "glab", platform: "gitlab", name: "GitLab CLI", login: "glab auth login --hostname gitlab.com" },
 ];
 
-function detectPlatform(host: string): Platform {
+function detectPlatform(host: string) {
   const probe = (c: (typeof CLIS)[number]) => {
     const r = run(c.cli, ["auth", "status", "--hostname", host]);
 
@@ -256,7 +256,7 @@ function detectPlatform(host: string): Platform {
   throw new ShipError(`cannot tell the platform of origin host ${host}: ${why}; run gh auth login --hostname ${host} (GitHub) or glab auth login --hostname ${host} (GitLab)`);
 }
 
-function parseObject(out: string): Record<string, unknown> {
+function parseObject(out: string) {
   try {
     const v = JSON.parse(out) as unknown;
 
@@ -268,7 +268,7 @@ function parseObject(out: string): Record<string, unknown> {
 
 let keptBase: string | undefined;
 
-function keepBase(existing: unknown, passed: string): void {
+function keepBase(existing: unknown, passed: string) {
   if (typeof existing !== "string" || existing === "" || existing === passed) {
     return;
   }
@@ -278,7 +278,7 @@ function keepBase(existing: unknown, passed: string): void {
   result.detail = `existing PR/MR targets ${existing}, not ${passed}; kept its base`;
 }
 
-function githubCreateOrUpdate(host: string, a: Args, title: string): "created" | "updated" {
+function githubCreateOrUpdate(host: string, a: Args, title: string) {
   const view = run("gh", ["pr", "view", a.branch, "--json", "number,state,url,baseRefName"]);
 
   if (view.ok) {
@@ -337,7 +337,7 @@ function githubCreateOrUpdate(host: string, a: Args, title: string): "created" |
   return "created";
 }
 
-function gitlabCreateOrUpdate(a: Args, title: string, body: string): "created" | "updated" {
+function gitlabCreateOrUpdate(a: Args, title: string, body: string) {
   const lookup = run("glab", ["api", `projects/:id/merge_requests?source_branch=${encodeURIComponent(a.branch)}&state=opened`]);
   let list: unknown;
 
@@ -402,7 +402,7 @@ function gitlabCreateOrUpdate(a: Args, title: string, body: string): "created" |
   return "created";
 }
 
-function main(argv: Array<string>): "created" | "updated" {
+function main(argv: Array<string>) {
   const a = parseArgs(argv);
   const title = readTitle(a.titleFile);
   const body = readBody(a.bodyFile);

@@ -59,7 +59,7 @@ export const JEV_TOOLS = [JEV_REQUEST];
  * @param names - Full names of the listed tools.
  * @returns The missing full names, empty when all are there.
  */
-export function missingJevTools(names: ReadonlyArray<string>): Array<string> {
+export function missingJevTools(names: ReadonlyArray<string>) {
   return JEV_TOOLS.filter((t) => !names.includes(t));
 }
 
@@ -99,7 +99,7 @@ export function isAnswer(a: unknown, type: Question["type"]): a is Answer {
  * @param id - The question id.
  * @returns The probability, or `undefined` when the answer is missing or of another type.
  */
-export function noul(answers: Record<string, Answer>, id: string): number | undefined {
+export function noul(answers: Record<string, Answer>, id: string) {
   const a = answers[id];
 
   return a?.type === "noul" ? a.noul : undefined;
@@ -112,7 +112,7 @@ export function noul(answers: Record<string, Answer>, id: string): number | unde
  * @param id - The question id.
  * @returns The answer, or `undefined` when missing or of another type.
  */
-export function choice(answers: Record<string, Answer>, id: string): ChoiceAnswer | undefined {
+export function choice(answers: Record<string, Answer>, id: string) {
   const a = answers[id];
 
   return a?.type === "choice" ? a : undefined;
@@ -125,7 +125,7 @@ export function choice(answers: Record<string, Answer>, id: string): ChoiceAnswe
  * @param id - The question id.
  * @returns The answer, or `undefined` when missing or of another type.
  */
-export function score(answers: Record<string, Answer>, id: string): ScoreAnswer | undefined {
+export function score(answers: Record<string, Answer>, id: string) {
   const a = answers[id];
 
   return a?.type === "score" ? a : undefined;

@@ -6,7 +6,7 @@ import type { NoticeState, On } from "./types.js";
  *
  * @param on - Registers a hook for an event.
  */
-export const register = (on: On): void => {
+export const register = (on: On) => {
   const st: NoticeState = { shownAt: undefined, probe: null, dprintRuns: false, lastDir: undefined };
 
   on("session.start", async function onSessionStart($, e, next) {

@@ -75,7 +75,7 @@ let timer: { cancel(): void } | undefined;
 let busy = false;
 let generation = 0;
 
-function reset(): void {
+function reset() {
   generation++;
 
   timer?.cancel();
@@ -87,7 +87,7 @@ function reset(): void {
   busy = false;
 }
 
-async function refresh($: Engine): Promise<void> {
+async function refresh($: Engine) {
   if (busy) {
     return;
   }
@@ -103,7 +103,7 @@ async function refresh($: Engine): Promise<void> {
 
     const c = u.context;
     const context = c.percent ?? (c.window ? ((c.tokens ?? 0) / c.window) * 100 : undefined);
-    const used = (kind: string): number | undefined => u.rateLimits?.find((r) => r.kind === kind)?.percentUsed;
+    const used = (kind: string) => u.rateLimits?.find((r) => r.kind === kind)?.percentUsed;
     const line = statusLine({ cwd, isGit: git.isGit, branch: git.branch, context, fiveHour: used("five_hour"), sevenDay: used("seven_day") });
 
     if (gen === generation && line !== shown) {
@@ -132,7 +132,7 @@ const redraw: Hook<unknown, unknown> = async ($, e, next) => {
  *
  * @param on - The engine's hook registration.
  */
-export const register = (on: On): void => {
+export const register = (on: On) => {
   on("session.start", async function sessionStart($, e, next) {
     const r = await next(e);
 

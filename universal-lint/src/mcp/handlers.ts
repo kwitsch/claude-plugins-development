@@ -36,10 +36,10 @@ export function createHandlers() {
     capSet(roots, process.env.CLAUDE_PROJECT_DIR, true);
   }
 
-  const mainOwner = (session: unknown): string => ownerOf({ cwd: "", session_id: session });
-  const inline = (): boolean => settleWaitMs(0, 0) === 0;
+  const mainOwner = (session: unknown) => ownerOf({ cwd: "", session_id: session });
+  const inline = () => settleWaitMs(0, 0) === 0;
 
-  function normalise(raw: ToolArgs): ToolArgs {
+  function normalise(raw: ToolArgs) {
     const a: ToolArgs = { ...raw };
 
     for (const k of EMPTY_AS_ABSENT) {
@@ -53,7 +53,7 @@ export function createHandlers() {
     return a;
   }
 
-  function gate(a: ToolArgs): "ok" | "reject" | { key: string; headless: boolean } {
+  function gate(a: ToolArgs) {
     if (typeof a.session_id !== "string" || a.session_id === "") {
       return "reject";
     }
@@ -71,7 +71,7 @@ export function createHandlers() {
     return a.key === known ? "ok" : "reject";
   }
 
-  function acceptCwd(cwd: unknown): boolean {
+  function acceptCwd(cwd: unknown) {
     try {
       if (typeof cwd !== "string") {
         return false;
@@ -99,7 +99,7 @@ export function createHandlers() {
     }
   }
 
-  function learn(a: ToolArgs): void {
+  function learn(a: ToolArgs) {
     acceptCwd(a.cwd);
 
     if (typeof a.session_id === "string" && a.session_id && typeof a.scratchpad_dir === "string") {
@@ -107,7 +107,7 @@ export function createHandlers() {
     }
   }
 
-  function deliver(owner: string, text: string | undefined): void {
+  function deliver(owner: string, text: string | undefined) {
     if (!text) {
       return;
     }
@@ -117,9 +117,9 @@ export function createHandlers() {
     waiters.get(owner)?.({ state: "ready" });
   }
 
-  const pending = (owner: string): boolean => [...outbox.values()].some((o) => o.owner === owner);
+  const pending = (owner: string) => [...outbox.values()].some((o) => o.owner === owner);
 
-  function drain(owner: string): string {
+  function drain(owner: string) {
     const texts: Array<string> = [];
     let length = 0;
 
@@ -142,9 +142,9 @@ export function createHandlers() {
     return truncate(texts.join("\n\n"));
   }
 
-  function run(fn: () => Promise<HookResult>, signal?: AbortSignal): Promise<string | undefined> {
+  function run(fn: () => Promise<HookResult>, signal?: AbortSignal) {
     const c = new AbortController();
-    const onAbort = (): void => c.abort(CANCELLED);
+    const onAbort = () => c.abort(CANCELLED);
     const timer = setTimeout(() => c.abort("deadline"), HOOK_TIMEOUT_MS);
 
     if (signal) {
@@ -162,7 +162,7 @@ export function createHandlers() {
     });
   }
 
-  async function lintInto(owner: string, fn: () => Promise<HookResult>, signal: AbortSignal): Promise<void> {
+  async function lintInto(owner: string, fn: () => Promise<HookResult>, signal: AbortSignal) {
     if (inline()) {
       deliver(owner, await run(fn, signal));
     } else {
@@ -171,7 +171,7 @@ export function createHandlers() {
     }
   }
 
-  async function file_edited(raw: ToolArgs, signal: AbortSignal): Promise<Answer> {
+  async function file_edited(raw: ToolArgs, signal: AbortSignal) {
     try {
       const a = normalise(raw);
       const g = gate(a);
@@ -210,7 +210,7 @@ export function createHandlers() {
     }
   }
 
-  async function next_report(raw: ToolArgs, signal: AbortSignal): Promise<Answer> {
+  async function next_report(raw: ToolArgs, signal: AbortSignal) {
     try {
       const a = normalise(raw);
       const g = gate(a);
@@ -254,7 +254,7 @@ export function createHandlers() {
           resolve(r);
         };
 
-        const onAbort = (): void => done({ state: "busy" });
+        const onAbort = () => done({ state: "busy" });
         const timer = setTimeout(() => done({ state: "timeout" }), wait);
 
         signal.addEventListener("abort", onAbort, { once: true });
@@ -266,7 +266,7 @@ export function createHandlers() {
     }
   }
 
-  async function stop(raw: ToolArgs, signal: AbortSignal): Promise<Answer> {
+  async function stop(raw: ToolArgs, signal: AbortSignal) {
     try {
       const a = normalise(raw);
 
@@ -298,7 +298,7 @@ export function createHandlers() {
     }
   }
 
-  async function file_changed(raw: ToolArgs, signal: AbortSignal): Promise<Answer> {
+  async function file_changed(raw: ToolArgs, signal: AbortSignal) {
     try {
       const a = normalise(raw);
 
@@ -313,7 +313,7 @@ export function createHandlers() {
     return {};
   }
 
-  function prompt_submitted(raw: ToolArgs): Answer {
+  function prompt_submitted(raw: ToolArgs) {
     try {
       const a = normalise(raw);
 
@@ -329,7 +329,7 @@ export function createHandlers() {
     }
   }
 
-  function closeAll(): void {
+  function closeAll() {
     for (const c of jobs) {
       c.abort(CANCELLED);
     }

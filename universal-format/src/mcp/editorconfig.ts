@@ -32,7 +32,7 @@ export type Invocation = { argv: Array<string> } | { skip: true };
  * @param opts - `hasNativeConfig`: a tool-native config governs the file; `editorconfig`: the resolved properties, or null when no `.editorconfig` was found.
  * @returns The argv (without the stdin tail), or `skip` for a hard style conflict.
  */
-export function buildInvocation(tool: FormatTool, opts: { hasNativeConfig?: boolean; editorconfig?: EditorConfigProps | null } = {}): Invocation {
+export function buildInvocation(tool: FormatTool, opts: { hasNativeConfig?: boolean; editorconfig?: EditorConfigProps | null } = {}) {
   const { hasNativeConfig = false, editorconfig = null } = opts;
 
   if (tool.strategy !== "mapped" || hasNativeConfig || !editorconfig || !Object.hasOwn(MAPPERS, tool.name)) {
@@ -102,7 +102,7 @@ const MAPPERS: Record<string, (base: Array<string>, ec: EditorConfigProps) => In
  * @param entries - A file name (must exist), or a file plus a TOML section it must hold (`[section]` or `[section.*]`).
  * @returns True on the first match.
  */
-export function findNativeConfig(fileDir: string, cwd: string, entries: Array<string | { file: string; section: string }>): boolean {
+export function findNativeConfig(fileDir: string, cwd: string, entries: Array<string | { file: string; section: string }>) {
   let dir = fileDir;
 
   for (;;) {
@@ -158,7 +158,7 @@ export function findNativeConfig(fileDir: string, cwd: string, entries: Array<st
  * @param opts - `unbounded`: walk to the filesystem root instead, as prettier's own lookup does.
  * @returns `found` (any `.editorconfig` was read) and the normalised properties.
  */
-export function resolveEditorconfig(file: string, cwd: string, opts: { unbounded?: boolean } = {}): { found: boolean; props: EditorConfigProps } {
+export function resolveEditorconfig(file: string, cwd: string, opts: { unbounded?: boolean } = {}) {
   const { unbounded = false } = opts;
   const basename = path.basename(file);
   const parsed: Array<ParsedEditorconfig> = [];
@@ -223,6 +223,7 @@ export function resolveEditorconfig(file: string, cwd: string, opts: { unbounded
  * @param text - The file content.
  * @returns `root` and the sections with their raw properties (keys lower case).
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function parseEditorconfig(text: string): ParsedEditorconfig {
   let root = false;
   const sections: ParsedEditorconfig["sections"] = [];
@@ -276,11 +277,11 @@ export function parseEditorconfig(text: string): ParsedEditorconfig {
  * @param basename - The file's base name.
  * @returns True when the glob matches.
  */
-export function matchGlob(glob: string, basename: string): boolean {
+export function matchGlob(glob: string, basename: string) {
   return globToRegExp(glob)?.test(basename) ?? false;
 }
 
-function globToRegExp(glob: string): RegExp | null {
+function globToRegExp(glob: string) {
   if (glob.includes("/") || glob.includes("[") || glob.includes("]") || glob.includes("!")) {
     return null;
   }
@@ -289,7 +290,7 @@ function globToRegExp(glob: string): RegExp | null {
     return null;
   }
 
-  const escape = (s: string): string => s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  const escape = (s: string) => s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   let re = "";
 
   for (let i = 0; i < glob.length; i++) {
@@ -323,10 +324,10 @@ function globToRegExp(glob: string): RegExp | null {
   return new RegExp("^" + re + "$");
 }
 
-function normalizeProps(raw: Record<string, string>): EditorConfigProps {
+function normalizeProps(raw: Record<string, string>) {
   const out: EditorConfigProps = {};
 
-  const positive = (v: string): number | undefined => {
+  const positive = (v: string) => {
     const n = Number(v);
 
     return Number.isInteger(n) && n > 0 ? n : undefined;

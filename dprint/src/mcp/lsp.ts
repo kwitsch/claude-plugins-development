@@ -74,7 +74,7 @@ export class DprintLsp {
   }
 
   /** `true` while a format is queued or running. */
-  get busy(): boolean {
+  get busy() {
     return this.active > 0;
   }
 
@@ -86,7 +86,7 @@ export class DprintLsp {
    * @returns The formatted text, or `null` when dprint returns no edits (already formatted).
    * Rejects on any failure: dprint missing, crash, timeout, cooldown or error response.
    */
-  format(uri: string, text: string): Promise<string | null> {
+  format(uri: string, text: string) {
     clearTimeout(this.idle);
 
     this.active++;
@@ -109,7 +109,7 @@ export class DprintLsp {
   /**
    * Kill the child, if any, and reject every in-flight request.
    */
-  dispose(): void {
+  dispose() {
     clearTimeout(this.idle);
 
     this.resetBuf();
@@ -128,13 +128,13 @@ export class DprintLsp {
    * Retire the client for good (eviction, shutdown): like {@link DprintLsp.dispose}, but formats still queued or
    * started later fail instead of spawning a child nobody tracks.
    */
-  close(): void {
+  close() {
     this.closed = true;
 
     this.dispose();
   }
 
-  private failPending(err: Error): void {
+  private failPending(err: Error) {
     for (const p of this.pending.values()) {
       clearTimeout(p.timer);
 
@@ -144,7 +144,7 @@ export class DprintLsp {
     this.pending.clear();
   }
 
-  private async formatNow(uri: string, text: string): Promise<string | null> {
+  private async formatNow(uri: string, text: string) {
     if (this.closed) {
       throw new Error("dprint lsp: client closed");
     }
@@ -183,7 +183,7 @@ export class DprintLsp {
     }
   }
 
-  private noteTimeout(uri: string, e: unknown, now: number): void {
+  private noteTimeout(uri: string, e: unknown, now: number) {
     if (!(e instanceof TimeoutError)) {
       return;
     }
@@ -197,7 +197,7 @@ export class DprintLsp {
     this.failedAt.set(uri, Date.now());
   }
 
-  private async start(): Promise<void> {
+  private async start() {
     if (this.ready) {
       return this.ready;
     }
@@ -273,7 +273,7 @@ export class DprintLsp {
     return ready;
   }
 
-  private onData(chunk: Buffer): void {
+  private onData(chunk: Buffer) {
     this.chunks.push(chunk);
 
     this.pendingLen += chunk.length;
@@ -332,20 +332,20 @@ export class DprintLsp {
     }
   }
 
-  private resetBuf(): void {
+  private resetBuf() {
     this.buf = Buffer.alloc(0);
     this.chunks = [];
     this.pendingLen = 0;
     this.need = 0;
   }
 
-  private broken(): void {
+  private broken() {
     this.resetBuf();
 
     this.dispose();
   }
 
-  private onMessage(msg: RpcMessage): void {
+  private onMessage(msg: RpcMessage) {
     if (msg.id === undefined || msg.id === null) {
       return;
     }
@@ -383,7 +383,7 @@ export class DprintLsp {
     }
   }
 
-  private request<T = unknown>(method: string, params: unknown): Promise<T> {
+  private request<T = unknown>(method: string, params: unknown) {
     if (!this.child) {
       return Promise.reject(new Error("dprint lsp is not running"));
     }
@@ -405,11 +405,11 @@ export class DprintLsp {
     });
   }
 
-  private notify(method: string, params: unknown): void {
+  private notify(method: string, params: unknown) {
     this.send({ jsonrpc: "2.0", method, params });
   }
 
-  private send(msg: unknown): void {
+  private send(msg: unknown) {
     const body = Buffer.from(JSON.stringify(msg), "utf8");
 
     this.child?.stdin.write(
@@ -435,7 +435,7 @@ export class DprintLsp {
  * @param edits - Non-overlapping edits against `text`, in any order.
  * @returns The edited document.
  */
-export function applyTextEdits(text: string, edits: Array<TextEdit>): string {
+export function applyTextEdits(text: string, edits: Array<TextEdit>) {
   const starts = [0];
 
   for (let i = text.indexOf("\n"); i !== -1; i = text.indexOf("\n", i + 1)) {

@@ -25,7 +25,7 @@ export const TOOL_NAMES = { jevApi: "mcp__jev-api__request", graphmind: "mcp__gr
  * @param names - The full names of every listed tool.
  * @returns `jevApi` and `graphmind`, each true when its exact tool name is listed.
  */
-export function listedTools(names: Array<string>): Pick<Environment, "jevApi" | "graphmind"> {
+export function listedTools(names: Array<string>) {
   const listed = new Set(names);
 
   return { jevApi: listed.has(TOOL_NAMES.jevApi), graphmind: listed.has(TOOL_NAMES.graphmind) };
@@ -40,7 +40,7 @@ export function listedTools(names: Array<string>): Pick<Environment, "jevApi" | 
  * @param plugin - The plugin name.
  * @returns True when enabled.
  */
-export function pluginEnabled(settingsTexts: Array<string | undefined>, plugin: string): boolean {
+export function pluginEnabled(settingsTexts: Array<string | undefined>, plugin: string) {
   for (const text of settingsTexts) {
     if (text === undefined) {
       continue;
@@ -76,7 +76,7 @@ export function pluginEnabled(settingsTexts: Array<string | undefined>, plugin: 
  * @param settingsTexts - The settings files' texts, most specific first; `undefined` for a missing file.
  * @returns True when an advisor model is set.
  */
-export function advisorConfigured(settingsTexts: Array<string | undefined>): boolean {
+export function advisorConfigured(settingsTexts: Array<string | undefined>) {
   for (const text of settingsTexts) {
     if (text === undefined) {
       continue;
@@ -104,7 +104,7 @@ export function advisorConfigured(settingsTexts: Array<string | undefined>): boo
  * @param home - The home directory, `undefined` when unknown.
  * @returns `<dir>/<name>` per directory, empty directories skipped, duplicates dropped.
  */
-export function binaryCandidates(name: string, pathVar: string | undefined, home: string | undefined): Array<string> {
+export function binaryCandidates(name: string, pathVar: string | undefined, home: string | undefined) {
   const dirs = (pathVar ?? "").split(":").filter((d) => d !== "");
 
   if (home) {
@@ -126,7 +126,7 @@ export const COMPACTION_PREFIX = "This session is being continued from a previou
  * @returns `<count>:<text of the last summary>`; `"0:"` when there is none. Only user rows whose text starts with
  * {@link COMPACTION_PREFIX} count.
  */
-export function compactionMark(rows: ReadonlyArray<SessionMessage>): string {
+export function compactionMark(rows: ReadonlyArray<SessionMessage>) {
   let count = 0;
   let last = "";
 
@@ -149,6 +149,7 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function jsonValues(stdout: string): Array<unknown> {
   try {
     return [JSON.parse(stdout.trim())];
@@ -179,7 +180,7 @@ function jsonValues(stdout: string): Array<unknown> {
  * @param stdout - The command's output.
  * @returns True only for that field set to `true`.
  */
-export function coderabbitAuthenticated(stdout: string): boolean {
+export function coderabbitAuthenticated(stdout: string) {
   return jsonValues(stdout).some((v) => isRecord(v) && v["authenticated"] === true);
 }
 
@@ -187,7 +188,7 @@ const REMAINING_KEY = /remaining|left|available/i;
 const USED_KEY = /used/i;
 const LIMIT_KEY = /limit|cap|max|quota|total|allowance/i;
 
-function reviewKey(key: string, scope: boolean): boolean {
+function reviewKey(key: string, scope: boolean) {
   return (scope || /review/i.test(key)) && !/credit/i.test(key);
 }
 
@@ -216,6 +217,6 @@ function exhausted(value: unknown, scope: boolean): boolean {
   return Object.entries(value).some(([k, v]) => exhausted(v, reviewKey(k, scope)));
 }
 
-export function coderabbitAllowanceLeft(stdout: string): boolean {
+export function coderabbitAllowanceLeft(stdout: string) {
   return !jsonValues(stdout).some((v) => exhausted(v, false));
 }

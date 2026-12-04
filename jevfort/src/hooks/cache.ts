@@ -28,7 +28,7 @@ type CacheUsage = {
  * @param usage - The response usage.
  * @returns `"1h"`, `"5m"`, or `undefined` when it wrote nothing or does not say.
  */
-export function cacheTtlOf(usage: unknown): CacheTtl | undefined {
+export function cacheTtlOf(usage: unknown) {
   const c = (usage as CacheUsage | null)?.cache_creation;
 
   if ((c?.ephemeral_1h_input_tokens ?? 0) > 0) {
@@ -42,7 +42,7 @@ export function cacheTtlOf(usage: unknown): CacheTtl | undefined {
   return undefined;
 }
 
-function mostlyCached(usage: unknown): boolean {
+function mostlyCached(usage: unknown) {
   const u = (usage ?? {}) as CacheUsage;
   const read = u.cache_read_input_tokens ?? 0;
   const all = read + (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
@@ -58,7 +58,7 @@ function mostlyCached(usage: unknown): boolean {
  * @param sinceLast - Milliseconds since the previous response, when there was one.
  * @returns The lifetime to use from now on.
  */
-export function nextTtl(usage: unknown, known: CacheTtl, sinceLast: number | undefined): CacheTtl {
+export function nextTtl(usage: unknown, known: CacheTtl, sinceLast: number | undefined) {
   const ttl = cacheTtlOf(usage) ?? (sinceLast !== undefined && sinceLast > CACHE_TTL["5m"] && mostlyCached(usage) ? "1h" : undefined);
 
   return ttl && !(ttl === "5m" && known === "1h" && mostlyCached(usage)) ? ttl : known;
@@ -71,7 +71,7 @@ export function nextTtl(usage: unknown, known: CacheTtl, sinceLast: number | und
  * @param now - The time now.
  * @returns The minutes, or `null` before the first response.
  */
-export function minutesLeft(expires: number, now: number): number | null {
+export function minutesLeft(expires: number, now: number) {
   if (expires <= 0) {
     return null;
   }
@@ -87,7 +87,7 @@ export function minutesLeft(expires: number, now: number): number | null {
  * @param minutes - From {@link minutesLeft}, never `null`.
  * @returns `"cache 58m"`, `"cache <1m"` or `"cache cold"`.
  */
-export function cacheLabel(minutes: number): string {
+export function cacheLabel(minutes: number) {
   return minutes <= 0 ? "cache cold" : minutes === 1 ? "cache <1m" : `cache ${minutes - 1}m`;
 }
 
@@ -97,7 +97,7 @@ export function cacheLabel(minutes: number): string {
  * @param minutes - From {@link minutesLeft}, never `null`.
  * @returns A colour name, or `undefined` for the dim default.
  */
-export function cacheColor(minutes: number): string | undefined {
+export function cacheColor(minutes: number) {
   if (minutes <= 0) {
     return "cyan";
   }

@@ -42,7 +42,7 @@ export const QUESTION = { type: "choice", instructions: INSTRUCTIONS, criteria: 
  * @param subsystems - The subsystem lines.
  * @returns The trimmed lines, newline separated.
  */
-export function buildState(task: string, subsystems: ReadonlyArray<string>): string {
+export function buildState(task: string, subsystems: ReadonlyArray<string>) {
   return [task.trim(), ...subsystems.map((s) => s.trim())].join("\n");
 }
 
@@ -52,7 +52,7 @@ export function buildState(task: string, subsystems: ReadonlyArray<string>): str
  * @param input - The `tool.call` event (task, optional subsystems).
  * @returns The state, or the reason the input is refused.
  */
-export function parseInput(input: Record<string, unknown>): string | { error: string } {
+export function parseInput(input: Record<string, unknown>) {
   const task = input["task"];
 
   if (typeof task !== "string" || task.trim() === "") {
@@ -86,7 +86,7 @@ export type Pick = {
  * @param text - The result text: a JSON array of answers.
  * @returns The choice and its probability, or undefined when the text is not a valid choice answer.
  */
-export function readAnswer(text: string): Pick | undefined {
+export function readAnswer(text: string) {
   let list: unknown;
 
   try {
@@ -133,7 +133,7 @@ const MODEL_TAIL = `\n\n${INSTRUCTIONS}\n\nOptions:\n${SIZES.map((s) => `${s}: $
  * @param state - The task text and subsystem lines.
  * @returns The prompt.
  */
-export function modelPrompt(state: string): string {
+export function modelPrompt(state: string) {
   return `Task:\n${state}${MODEL_TAIL}`;
 }
 
@@ -143,7 +143,7 @@ export function modelPrompt(state: string): string {
  * @param text - The model's reply.
  * @returns The size at its start, or undefined.
  */
-export function readModelSize(text: string): Size | undefined {
+export function readModelSize(text: string) {
   const m = /^(XL|S|M|L)\b/.exec(text.trim());
 
   return m ? (m[1] as Size) : undefined;
@@ -155,7 +155,7 @@ export function readModelSize(text: string): Size | undefined {
  * @param r - The result.
  * @returns The text, or undefined for a refusal, an error or a result without text.
  */
-export function textOf(r: ToolResult): string | undefined {
+export function textOf(r: ToolResult) {
   if (r.deny !== undefined || r.isError === true) {
     return undefined;
   }
