@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import type { SpawnSyncReturns } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -709,15 +709,21 @@ test("coalesceProjectCheck: a file changed after the run is not covered", async 
 
   const { run, calls } = stubRun();
 
-  vi.setSystemTime(Date.now() - 20_000);
+  const stamp = Math.ceil(statSync(file).ctimeMs) + 1;
+
+  vi.setSystemTime(stamp);
 
   await coalesceProjectCheck("m3", file, 45_000, run);
 
-  writeFileSync(file, "export const a = 2;\n");
+  assert.equal(await coalesceProjectCheck("m3", file, 45_000, run), null);
 
-  const later = new Date(Date.now() + 5000);
+  assert.equal(calls.n, 1);
 
-  utimesSync(file, later, later);
+  for (let i = 0; i < 1_000_000 && statSync(file).ctimeMs <= stamp; i++) {
+    writeFileSync(file, `export const a = ${i};\n`);
+  }
+
+  assert.ok(statSync(file).ctimeMs > stamp);
 
   assert.equal((await coalesceProjectCheck("m3", file, 45_000, run))?.status, 0);
 
