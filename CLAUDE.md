@@ -4,32 +4,6 @@ Development repository for Claude Code plugins. One top-level directory per plug
 
 `development/` holds shared developer tooling, no plugin: see `development/CLAUDE.md`.
 
-## Knowledge
-
-- Before researching how Claude Code, a tool or an external API behaves, or re-deciding something, read `development/wiki/index.md`: it lists what earlier sessions verified, decided and tripped over, in the wiki and in every rule and plugin document.
-- What a task establishes is written into the repository in the same change, each fact once: a constraint for certain files into a rule with `paths:`, knowledge about one plugin into that plugin's `CLAUDE.md`, rules or its wiki section `development/wiki/plugins/<plugin>/`, everything else into the wiki with the `wiki` skill (`.claude/skills/wiki/`).
-- Memory files (`CLAUDE.md`, rules) load into every agent that touches a matching file, so they hold constraints only, one or two lines each. Reasons, measurements, residuals, rejected alternatives and how something was verified go to a page that is not loaded by itself (the wiki: `development/wiki/plugins/<plugin>/design/` for one plugin, the other wiki folders for what spans plugins), linked from the constraint as `[topic](relative/path.md)`; never with an `@path` import, which loads the page anyway. Keep `paths:` as narrow as the constraint's reach.
-- The machine-local memory (graphmind, auto-memory) holds personal preferences and one-line pointers only, never the only copy of a fact about this repository.
-
-## Layout per plugin (`<name>/`)
-
-`plugin/` (installable plugin, git-ignored build output, never committed: `pnpm build` empties it and regenerates it from `src/`, `assets/`, the templates and `package.json`), `src/**/*.ts` (built to `plugin/`: the entries the templates and `tsdown.config.ts` name, each one self-contained file), `tests/*.test.ts` (vitest, against `src/`; process tests spawn `plugin/`), `claude-tests/*.test.ts` (mods: `claude plugin test` on the built plugin, `pnpm --filter <name> test:plugin`), plus:
-
-- `package.json`: the only manifest source (`name`, `version`, `description`, `author`, `keywords`; plugin-only fields such as `userConfig` under `claudePlugin`, which is required, `{}` at least, and marks the package as a plugin) and the pnpm scripts `build` (`tsdown`), `test`, optional `lint` and, for a mod, `test:plugin`. Edit here only.
-- `tsdown.config.ts`: `export default await pluginConfig({ ..., manifest: claudePlugin })` from the published preset `@kwitsch/tsdown-preset-claude-code` (`.claude/rules/tsdown-build.md`); `hooks.template.json` / `mcp.template.json`: the hooks and MCP servers, commands as relative `.ts` paths.
-- `src/bin/`: scripts used from several places (skills, hooks, MCP), listed under `scripts.bin`, built to `plugin/bin/*.mjs`, which Claude Code puts on the Bash PATH while the plugin is enabled.
-- `scripts/`: optional plugin-specific build steps and dev-only tools (`.ts`, run by Node 24's type stripping, never shipped), e.g. universal-lint's `perf.ts` (hook cost measurement).
-- `CLAUDE.md`: developer notes, never inside `plugin/` (a plugin-root CLAUDE.md is not loaded and triggers a validate warning). Notes for single parts go in `<name>/.claude/rules/*.md` with `paths:` relative to `<name>/` (loaded when Claude works on matching files; keep each under 40,000 characters, the on-demand load limit).
-- Hand-written plugin content (`SKILL.md`, `agents/*.md`, `README.md`, skill data) lives in `assets/` at its `plugin/` path and is edited there; the build copies it.
-
-## Workspace-wide lint and test config
-
-One config for all packages, at the repo root; no per-plugin lint or vitest config. Formatting stays with dprint (`dprint.json`); everything else is oxc.
-
-- Lint + type check: root `oxlint.config.ts` (oxlint, type-aware) with the solution `tsconfig.json` (`tsconfig.src.json` strict, `tsconfig.tests.json` relaxed for plugin `*/tests/` and `*/claude-tests/`); `pnpm lint` is the type check. Details: `.claude/rules/lint-config.md`.
-- Build: `tsdown` with the published preset `@kwitsch/tsdown-preset-claude-code` (Node 26) builds each entry into one self-contained file, generates `plugin.json` from `package.json` (plus `claudePlugin`, passed as `manifest`), `hooks/hooks.json` and `.mcp.json` from the templates, and copies `assets/`; a plugin's `build` script may run its own steps before `tsdown`. `pluginBuild.assets` lists files the CI layout check (`development/scripts/check-plugin-layout.ts`) allows in `plugin/` beside its allowlist, by exact path (universal-format's wasm files). Details: `.claude/rules/tsdown-build.md`.
-- `vitest.config.mts` at the root is the one vitest config. Tooling is root devDependencies only, except the build preset and `tsdown`, pinned in each plugin. Details: `.claude/rules/lint-config.md`.
-
 ## Commands
 
 ```bash

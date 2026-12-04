@@ -71,10 +71,6 @@ jobs:
       - name: Lint
         run: pnpm exec oxlint
 
-      # development/wiki: every page listed in an index, no dead link, well-formed log headings
-      - name: Wiki check
-        run: node development/scripts/wiki-check.ts
-
       # changed workspace packages plus everything depending on them (a claude-engine-vitest change re-tests its
       # plugins without a version bump), plus the packages whose tests read a changed docs file (test-set.sh). Only a changed
       # file outside the packages that is no *.md/LICENSE (test-set.sh prints ALL) re-checks every package. Plugins get the full

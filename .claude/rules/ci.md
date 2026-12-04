@@ -5,20 +5,12 @@ paths:
 
 # Rule: CI workflows
 
-Setup (all workflows): `pnpm/setup@v3` with `cache: true` and `require-lockfile: true` (pnpm from `packageManager`, Node from `devEngines.runtime` in the root `package.json`, cached store, frozen install; sync uses `install: false` and its own filtered install). Jobs that only run git, jq and gh (release `tag`, dependabot-automerge) or builtin-only Node (wiki) use `runs-on: ubuntu-slim`; `changed-plugins` and sync build and test and stay on `ubuntu-latest`. Pattern taken from kwitsch/claude-code-plugin-tooling.
-
 PR (`.github/workflows/pr.yml`), on every PR (no `paths-ignore`: a `development/**` change gets the `changed-plugins` status too and is tested):
 
 - Plugin dirs: one whose `package.json` has a `claudePlugin` key, checked by `.github/scripts/is-plugin.sh` (also used by release.yml and sync.yml), so detection does not depend on the git-ignored `plugin/`. `.github/scripts/changed-plugins.sh <from> <to>` lists the changed ones (pr.yml and release.yml), plus every `@shared` plugin when `development/shared/src/` changed.
 - For PRs into `main`, per changed plugin dir: `.github/scripts/ships.sh` classifies the change (`ship`, `content`, `version`, `none`); `content` without a version bump fails, `version` alone only warns (`.github/scripts/ships-notice.sh` words the annotations for both workflows). Release tags and syncs a plugin only on `ship` and checks that itself. A version bump also counts the inputs changed since the previous release tag, so a change merged without a bump ships with the next bump.
-- Build inputs (the one list; `ships.sh` holds them in its `inputs` and `manifest` lines): `package.json` apart from `version` and every script but `build`, `src/`, `assets/`, both templates, `tsdown.config.ts`, `development/shared/src/` for `@shared` users; not `scripts/` or `plugin/`. Reasons: [build output not committed](../../development/wiki/decisions/tsdown-plugin-build.md).
-- One workspace-wide `pnpm exec oxlint` must pass, and `node development/scripts/wiki-check.ts` (the knowledge base `development/wiki/`: every page in an index, no dead link).
 - Per tested plugin: `pnpm --filter <name> lint` (only if the plugin defines a `lint` script), `build`, `test` must pass, then `development/scripts/check-plugin-layout.ts` (the allowlist of what `plugin/` may ship) on the fresh build.
-- Tested set: pnpm's graph plus the packages `.github/scripts/test-set.sh` adds; any changed non-docs file outside the packages re-checks every package; a test that reads a file outside its package names the path as one literal: [ci-tested-set](../../development/wiki/decisions/ci-tested-set.md).
-- CI runs no integration tests: a plugin with a `test:plugin` script runs it locally (`pnpm --filter <name> test:plugin`) before merge: [test-layers](../../development/wiki/decisions/test-layers.md).
 - Job `changed-plugins` is the required status check on `main` via branch protection in GitHub settings (see root `CLAUDE.md`).
-
-Wiki (`.github/workflows/wiki.yml`): on a PR that changes `development/wiki/**` or `development/scripts/wiki-check.ts` (pr.yml runs the same check for every PR), job `wiki-check` runs `node development/scripts/wiki-check.ts` and fails the PR on any problem. Not a required status check unless set in branch protection.
 
 Dependabot (`.github/dependabot.yml`, `.github/workflows/dependabot-automerge.yml`): weekly npm (pnpm workspace) and github-actions updates. Every update except a major one (patch, minor, pin/digest) gets auto-merge (squash) once `changed-plugins` is green; major updates need a manual merge. Dependabot PRs skip the version-bump check; the next version bump of that plugin ships the changed build.
 
