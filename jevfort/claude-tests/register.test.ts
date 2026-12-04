@@ -3,7 +3,8 @@
 // logs a take but lets Claude act" is gone with the mode; its shadow compare test runs on the measure path instead.
 // Jev is the jev-api plugin's request tool: a fake `tool.call` answers `mcp__jev-api__request` question by question.
 import { expect, test } from "claude-code/testing";
-import { answered, type Asked, autoLabel, BAND, below, BENEATH, beneathCheck, byId, claudeBeneath, CWD, decision, drain, easy, followUps, ids, inOrder, JEV_TOOLS, levelProps, mech, type Msg, type On, REQUEST_TOOL, type Runner, scored, sessionStubs, setup, SID, SINGLE_TOOLS, START, stateOf, step, toolId, user } from "./kit.js";
+import { answered, autoLabel, BAND, below, BENEATH, beneathCheck, byId, claudeBeneath, CWD, decision, drain, easy, followUps, ids, inOrder, JEV_TOOLS, levelProps, mech, REQUEST_TOOL, scored, sessionStubs, setup, SID, SINGLE_TOOLS, START, stateOf, step, toolId, user } from './kit.js';
+import type { Asked, Msg, On, Runner } from './kit.js';
 
 test("Jev takes a confident Read step without asking Claude", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   const seen: unknown[] = [];

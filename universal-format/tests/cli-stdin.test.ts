@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { formatPre, type HookOut, tmp } from "./support/plugin.ts";
+import { formatPre, tmp } from "./support/plugin.ts";
+import type { HookOut } from "./support/plugin.ts";
 
 // The CLI languages (Kotlin/Python/Go/Rust) in stdin mode, driven through the built artifact with a
 // stub formatter. Its own file on purpose: onPath()'s PATH probe is cached per tool name for the

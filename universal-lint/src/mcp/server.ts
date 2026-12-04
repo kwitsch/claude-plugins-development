@@ -9,8 +9,10 @@
  *
  * @packageDocumentation
  */
-import { readManifestVersion, serveMcp, type ToolDef } from "@shared/mcp-core.js";
-import { type Answer, createHandlers, type ToolArgs } from "./handlers.js";
+import { readManifestVersion, serveMcp } from "@shared/mcp-core.js";
+import type { ToolDef } from "@shared/mcp-core.js";
+import { createHandlers } from "./handlers.js";
+import type { Answer, ToolArgs } from "./handlers.js";
 
 /** The handlers and their shared state, one set per server process. */
 const h = createHandlers();

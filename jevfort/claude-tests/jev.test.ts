@@ -1,7 +1,8 @@
 // The jev-api tool jevfort needs (`mcp__jev-api__request`), through src/hooks/register.ts: a listing that
 // has it lets step 0 ask Jev for the effort, a listing that lacks it leaves the session effort without asking.
 import { expect, test } from "claude-code/testing";
-import { beneathCheck, byId, claudeBeneath, drain, ids, mech, REQUEST_TOOL, type Runner, scored, setup, SINGLE_TOOLS, step, user } from "./kit.js";
+import { beneathCheck, byId, claudeBeneath, drain, ids, mech, REQUEST_TOOL, scored, setup, SINGLE_TOOLS, step, user } from './kit.js';
+import type { Runner } from './kit.js';
 
 const jev = (name: string) => ({ name, description: name, mcp: true });
 

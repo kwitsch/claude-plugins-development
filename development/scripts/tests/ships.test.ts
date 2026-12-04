@@ -2,7 +2,8 @@
 // test-set.sh: one throwaway git repo, one commit per case on top of a shared base, the script run in that checkout
 // as release.yml and pr.yml run it.
 import assert from "node:assert/strict";
-import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { spawnSync } from 'node:child_process';
+import type { SpawnSyncReturns } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";

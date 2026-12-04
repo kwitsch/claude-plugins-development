@@ -1,6 +1,7 @@
 import cloudflare from "@cloudflare/oxlint-config";
 import landmines from "@interfere/landmines/configs/all.json" with { type: "json" };
-import { defineConfig, type OxlintConfig } from "oxlint";
+import { defineConfig } from 'oxlint';
+import type { OxlintConfig } from 'oxlint';
 
 const debt = {
   "landmines/no-comments": "off", // 3866
@@ -18,7 +19,6 @@ const debt = {
   "no-console": "off", // 85
   "unicorn/consistent-function-scoping": "off", // 77
   "unicorn/catch-error-name": "off", // 71
-  "import/consistent-type-specifier-style": "off", // 54
   "landmines/no-fixed-sleep": "off", // 48
   "landmines/test-dir-only-cross-functional": "off", // 43
   "landmines/colocated-tests": "off", // 37

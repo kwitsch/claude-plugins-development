@@ -1,7 +1,8 @@
 // Rows of the pure formatter in src/hooks/line.ts. Expected strings are written from the printf formats of the user's
 // statusline-command.sh (ANSI codes, glyph bytes, thresholds, '%.0f' rounding), not from the source.
 import { expect, test } from "vitest";
-import { gitBranch, type GitFs, type LineInput, statusLine } from "../src/hooks/line.ts";
+import { gitBranch, statusLine } from '../src/hooks/line.ts';
+import type { GitFs, LineInput } from '../src/hooks/line.ts';
 
 /** Red, `\033[0;31m`. */
 const R = "\u001b[0;31m";

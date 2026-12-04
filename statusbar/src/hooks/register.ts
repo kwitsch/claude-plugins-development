@@ -11,7 +11,8 @@
  *
  * @packageDocumentation
  */
-import { gitBranch, type GitFs, statusLine } from "./line.js";
+import { gitBranch, statusLine } from './line.js';
+import type { GitFs } from './line.js';
 
 /** One entry of `$.session.usage().rateLimits`. */
 type RateLimit = {

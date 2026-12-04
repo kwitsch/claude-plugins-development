@@ -9,8 +9,10 @@
  *
  * @packageDocumentation
  */
-import { readManifestVersion, serveMcp, type ToolDef } from "@shared/mcp-core.js";
-import { formatPre, type FormatPreInput, type HookResult } from "./handlers.js";
+import { readManifestVersion, serveMcp } from "@shared/mcp-core.js";
+import type { ToolDef } from "@shared/mcp-core.js";
+import { formatPre } from "./handlers.js";
+import type { FormatPreInput, HookResult } from "./handlers.js";
 
 // the name stays aligned with the `.mcp.json` key
 serveMcp({

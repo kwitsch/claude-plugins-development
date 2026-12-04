@@ -2,8 +2,10 @@
 // English; labels 0 low .. 4 max; d1-3b, 2026-11-13), through src/hooks/register.ts: each record's score
 // and mechanical answer are Jev's answers to step 0's `effort` and `mechanical` questions, and the level and source step 0 logs are checked.
 import { expect, test } from "claude-code/testing";
-import { type Row, ROWS } from "./fixtures/effort-scores.js";
-import { byId, effortOf, mech, type On, type Runner, scored, setup, user } from "./kit.js";
+import { ROWS } from './fixtures/effort-scores.js';
+import type { Row } from './fixtures/effort-scores.js';
+import { byId, effortOf, mech, scored, setup, user } from './kit.js';
+import type { On, Runner } from './kit.js';
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 

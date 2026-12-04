@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, afterEach, beforeAll, test, vi } from "vitest";
-import { carryLine, editHunks, editRanges, hashPath, ownerOf, pendingRanges, type PendingRecord, recordEdit, runInCall, settleFindings, settleWaitMs, sweepHandler } from "../src/hooks/lint-core.ts";
+import { carryLine, editHunks, editRanges, hashPath, ownerOf, pendingRanges, recordEdit, runInCall, settleFindings, settleWaitMs, sweepHandler } from '../src/hooks/lint-core.ts';
+import type { PendingRecord } from '../src/hooks/lint-core.ts';
 
 /** The hook input type; the tests pass partial payloads on purpose (a Write, a missing patch). */
 type HookInput = Parameters<typeof editHunks>[0];

@@ -1,4 +1,5 @@
-import { pluginConfig, type PresetOptions } from "@kwitsch/tsdown-preset-claude-code";
+import { pluginConfig } from "@kwitsch/tsdown-preset-claude-code";
+import type { PresetOptions } from "@kwitsch/tsdown-preset-claude-code";
 import { readFileSync } from "node:fs";
 
 // the preset ignores package.json's claudePlugin key: forward it so plugin-only fields reach plugin.json

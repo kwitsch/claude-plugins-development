@@ -1,4 +1,5 @@
-import { pluginConfig, type PresetOptions } from "@kwitsch/tsdown-preset-claude-code";
+import { pluginConfig } from "@kwitsch/tsdown-preset-claude-code";
+import type { PresetOptions } from "@kwitsch/tsdown-preset-claude-code";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 

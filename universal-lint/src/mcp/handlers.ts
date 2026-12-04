@@ -8,7 +8,8 @@ import { randomUUID } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { CANCELLED, capSet, editedHandler, fileChangedHandler, HOOK_TIMEOUT_MS, type HookResult, isHeadless, markBlocked, MAX_CONTEXT_CHARS, ownerOf, type PostToolUseHookInput, runInCall, settleWaitMs, stopAlreadyBlocked, sweepHandler, truncate } from "../hooks/lint-core.js";
+import { CANCELLED, capSet, editedHandler, fileChangedHandler, HOOK_TIMEOUT_MS, isHeadless, markBlocked, MAX_CONTEXT_CHARS, ownerOf, runInCall, settleWaitMs, stopAlreadyBlocked, sweepHandler, truncate } from '../hooks/lint-core.js';
+import type { HookResult, PostToolUseHookInput } from '../hooks/lint-core.js';
 
 /** Longest hold of a keyed `next_report` (the mod's wake poll), in ms; a larger or missing `wait_ms` is clamped to it. */
 export const WAKE_WAIT_MS = 25_000;

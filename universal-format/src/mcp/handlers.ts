@@ -11,7 +11,8 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { clearPrettierConfigCaches, formatInProcess, isPrettierIgnored, PRETTIER_CONFIG_FILENAMES, primePrettierIgnoreCache } from "./prettier.js";
-import { EXT_MAP, type FormatTool, PRETTIER_LANGS, REGISTRY, selectFormatter } from "./registry.js";
+import { EXT_MAP, PRETTIER_LANGS, REGISTRY, selectFormatter } from './registry.js';
+import type { FormatTool } from './registry.js';
 
 /**
  * Input of `format_pre` as the `input` template of `plugin/hooks/hooks.json` builds it. Trust boundary: every field

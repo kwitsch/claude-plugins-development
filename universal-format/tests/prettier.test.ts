@@ -4,7 +4,8 @@ import path from "node:path";
 import { test } from "vitest";
 import { applyEdit, shrinkSwap } from "../src/mcp/handlers.ts";
 import { formatInProcess, resolveConfigPlugins } from "../src/mcp/prettier.ts";
-import { formatPre, type HookOut, tmp } from "./support/plugin.ts";
+import { formatPre, tmp } from "./support/plugin.ts";
+import type { HookOut } from "./support/plugin.ts";
 
 // No `maybe`/tier gating any more: prettier is bundled into the artifact, so every test here is
 // unconditional. There is exactly one prettier instance in this process.

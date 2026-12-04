@@ -6,7 +6,8 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { buildInvocation, type EditorConfigProps, findNativeConfig, type Invocation, resolveEditorconfig } from "./editorconfig.js";
+import { buildInvocation, findNativeConfig, resolveEditorconfig } from './editorconfig.js';
+import type { EditorConfigProps, Invocation } from './editorconfig.js';
 import { onPath } from "./util.js";
 
 /** One formatter of a language's chain: it gets the would-be file content on stdin, its stdout is what gets written. */

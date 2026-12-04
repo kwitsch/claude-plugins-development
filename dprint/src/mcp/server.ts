@@ -13,8 +13,10 @@
  *
  * @packageDocumentation
  */
-import { readManifestVersion, serveMcp, type ToolDef } from "@shared/mcp-core.js";
-import { bashFinished, bashStarted, cwdChanged, disposeLsp, drainNotices, fileChanged, fileWritten, formatPre, type HookResult, worktreeEntered, worktreeExited } from "./format.js";
+import { readManifestVersion, serveMcp } from "@shared/mcp-core.js";
+import type { ToolDef } from "@shared/mcp-core.js";
+import { bashFinished, bashStarted, cwdChanged, disposeLsp, drainNotices, fileChanged, fileWritten, formatPre, worktreeEntered, worktreeExited } from "./format.js";
+import type { HookResult } from "./format.js";
 import type { HookInput, HookInputs } from "./hook-input-types.js";
 
 /**
