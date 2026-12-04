@@ -1626,9 +1626,7 @@ test("gateFinding: repeated lines of one path classify identically (suffix-fallb
   const lines: Array<string> = [];
 
   for (let i = 1; i <= 20; i++) {
-    lines.push(`b.ts(${i},1): error TS2322: own-${i};`);
-
-    lines.push(`x/b.ts(${i},1): error TS2322: foreign-${i};`);
+    lines.push(`b.ts(${i},1): error TS2322: own-${i};`, `x/b.ts(${i},1): error TS2322: foreign-${i};`);
   }
 
   const text = `${lines.join("\n")}\n`;

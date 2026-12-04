@@ -746,11 +746,7 @@ async function projectCommands($: Engine, cwd: string): Promise<Array<Candidate>
   // Read-only git commands.
   if (git) {
     // One "what changed" option: status and diff --stat as two options split Jev's probability (0.75/0.24 live); merged it reaches 0.93.
-    out.push(bash("git status --short && git diff --stat", "Show what changed: which files are modified, staged or untracked, with a per-file count of changed lines"));
-
-    out.push(bash("git diff", "Show the full line-by-line diff of unstaged changes"));
-
-    out.push(bash("git log --oneline -n 15", "Show the 15 most recent commits"));
+    out.push(bash("git status --short && git diff --stat", "Show what changed: which files are modified, staged or untracked, with a per-file count of changed lines"), bash("git diff", "Show the full line-by-line diff of unstaged changes"), bash("git log --oneline -n 15", "Show the 15 most recent commits"));
   }
 
   // The project's own safe scripts and test runners.
@@ -782,19 +778,11 @@ async function projectCommands($: Engine, cwd: string): Promise<Array<Candidate>
   }
 
   if (cargo) {
-    out.push(bash("cargo test", "Run the Rust tests"));
-
-    out.push(bash("cargo check", "Type-check the Rust project"));
-
-    out.push(bash("cargo clippy", "Lint the Rust project"));
+    out.push(bash("cargo test", "Run the Rust tests"), bash("cargo check", "Type-check the Rust project"), bash("cargo clippy", "Lint the Rust project"));
   }
 
   if (gomod) {
-    out.push(bash("go test ./...", "Run the Go tests"));
-
-    out.push(bash("go vet ./...", "Vet the Go code"));
-
-    out.push(bash("go build ./...", "Build the Go packages"));
+    out.push(bash("go test ./...", "Run the Go tests"), bash("go vet ./...", "Vet the Go code"), bash("go build ./...", "Build the Go packages"));
   }
 
   if (pytestIni || conftest || /\[tool\.pytest/.test(String(pyproject ?? ""))) {

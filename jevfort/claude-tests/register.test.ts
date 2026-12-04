@@ -899,9 +899,7 @@ for (const [single, expectBypass] of [[0.95, true], [0.3, false]] as const) {
     expect(id === "").toBe(false);
 
     // The tool ran; step 1 sees its result.
-    messages.push({ role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "npm test" }, text: "# tests 3\n# pass 3\n# fail 0" }] });
-
-    messages.push({ role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: "# pass 3", isError: false }] });
+    messages.push({ role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "npm test" }, text: "# tests 3\n# pass 3\n# fail 0" }] }, { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: "# pass 3", isError: false }] });
 
     const second = await drain($.turn.step({ ...step, index: 1, messageCount: 3 }));
 
@@ -999,9 +997,7 @@ for (
 
     expect(id === "").toBe(false);
 
-    messages.push({ role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "npm test" }, text: refusal, isError: true }] });
-
-    messages.push({ role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: refusal, isError: true }] });
+    messages.push({ role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "npm test" }, text: refusal, isError: true }] }, { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: refusal, isError: true }] });
 
     await drain($.turn.step({ ...step, index: 1, messageCount: 3 }));
 
@@ -2041,9 +2037,7 @@ test("stepEffort rides the take request at a step Jev takes (answer unused), and
   // The step question rides in the take request; the taken step never goes to the model, so its answer is unused and `seen` stays.
   expect(ids(sent.slice(before1))).toEqual(["next_action", "step_effort"]);
 
-  messages.push({ role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Read", input: { file_path: `${CWD}/src/app.ts` }, text: "export const app = 1;" }] });
-
-  messages.push({ role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: "export const app = 1;", isError: false }] });
+  messages.push({ role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Read", input: { file_path: `${CWD}/src/app.ts` }, text: "export const app = 1;" }] }, { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: "export const app = 1;", isError: false }] });
 
   const before2 = sent.length;
 
@@ -2088,9 +2082,7 @@ test("stepEffort asks nothing at a step the whole-turn bypass answers", { option
 
   expect(id === "").toBe(false);
 
-  messages.push({ role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "npm test" }, text: "# tests 3\n# pass 3\n# fail 0" }] });
-
-  messages.push({ role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: "# pass 3", isError: false }] });
+  messages.push({ role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "npm test" }, text: "# tests 3\n# pass 3\n# fail 0" }] }, { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: "# pass 3", isError: false }] });
 
   const before = sent.length;
 
