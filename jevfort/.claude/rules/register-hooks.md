@@ -1,8 +1,9 @@
 ---
 paths:
   - "src/hooks/register.ts"
-  - "tests/register.test.ts"
-  - "tests/phase3.test.ts"
+  - "claude-tests/register.test.ts"
+  - "claude-tests/phase3.test.ts"
+  - "claude-tests/kit.ts"
   - "hooks.template.json"
 ---
 
@@ -11,7 +12,7 @@ paths:
 `hooks.template.json` is exactly `{ "mod": "./src/hooks/register.ts" }` (generated `plugin/hooks/hooks.json`: `{"modules": ["./register.js"]}`). `src/hooks/register.ts` holds
 every hook and every `$` use and imports the pure modules `./jev.js`, `./policy.js`, `./candidates.js`,
 `./context.js`, `./cache.js`, `./agents.js`, `./compact.js`, `./summarize.js` (inlined into `plugin/hooks/register.js` by the build).
-Tested by `tests/register.test.ts` (unit, on `src/`) and `claude-tests/register.test.ts` (the built `register.js`, `pnpm --filter jevfort test:plugin`). Evidence for
+Tested by `claude-tests/register.test.ts` and its siblings, one set that runs on `src/` (`pnpm --filter jevfort test`) and on the built `register.js` (`pnpm --filter jevfort test:plugin`). Evidence for
 the shapes below: [mods-engine-verification.md](../../../development/wiki/facts/mods-engine-verification.md).
 
 ## Engine pitfalls (change how the code must be written)
@@ -79,8 +80,5 @@ request tool) and `$.fs`; every `askJev` is awaited in-frame.
 
 ## Tests: the jev-api fake
 
-`tests/register.test.ts` and `tests/phase3.test.ts` stub `tool.list` (jev-api's request tool) and `tool.call`. The
-kit resolves a mod's `$.tool.call` to the stub's `value` and rejects with a bare `{ deny }`, while the real engine
-resolves `{ deny }` (typings), so the fake answers a request call with `{ value: { result: "<JSON array of answers>" } }`
-or `{ value: { deny: "request: <reason>" } }` and passes every other tool on with `next(e)`. It records each request question on its own (with its `type`), so assertions read per
+`claude-tests/kit.ts` `setup` stubs `tool.list` (jev-api's request tool) and `tool.call`: a request call answers `{ result: "<JSON array of answers>" }` or `{ deny: "request: <reason>" }`, an unlisted tool makes the call throw, any other tool answers `{ result: "tool output" }`. The engine takes one stub per event, so a test that needs its own answer for an event `setup` stubs hooks ahead of it with `over(event, fn)` (`below(fn)` for a tool call that is not the request tool's; `next(e)` runs the stub), and a `tool.check` stub beneath the mod is `beneathCheck(answer)` (the engine checks the mod's own request call too). It records each request question on its own (with its `type`), so assertions read per
 question. Request questions carry no id: the fake finds it by the `instructions` text (`questionId` in the kit).

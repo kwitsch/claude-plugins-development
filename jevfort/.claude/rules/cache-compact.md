@@ -3,8 +3,8 @@ paths:
   - "src/hooks/cache.ts"
   - "src/hooks/compact.ts"
   - "src/hooks/register.ts"
-  - "tests/cache.test.ts"
-  - "tests/phase3.test.ts"
+  - "claude-tests/cache.test.ts"
+  - "claude-tests/phase3.test.ts"
 ---
 
 # Cache countdown, auto-compact and compaction
@@ -38,7 +38,7 @@ transcript and prompt.
   0.7.0 review (2026-11-12), like the assumed 1-hour TTL, the uncovered prompt-submit phase and the Haiku path's
   trade-off below: do not re-flag them.
 - Not verified live: `$.command.run` from a timer callback (read from the 2.1.322 binary: queued as a plugin-origin
-  prompt entry); the kit tests cover it.
+  prompt entry); the mod tests cover it.
 
 ## Context-fill compaction
 
@@ -67,7 +67,7 @@ The built-in `cc-plugin-sec-default` passes `session.compact` on past every user
 re-dispatch notice appears, the verdict stays allow: [mods-engine-verification.md](../../../development/wiki/facts/mods-engine-verification.md)). So the Jev ranking, the Haiku compaction and the
 `cacheExpires = 0` reset do not run; core compacts on its own. Seen with a manual `/compact` in `claude -p`; an
 interactive session and an auto-compaction were not tried. Nothing in this plugin can get past a prepend-tier hook; the
-code and its tests stay as they are (the kit runs the hook).
+code and its tests stay as they are (the tests run the hook).
 
 ## Known limit: a hook above refusing a core read
 

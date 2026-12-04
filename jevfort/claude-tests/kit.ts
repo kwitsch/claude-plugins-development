@@ -1,46 +1,24 @@
-// Shared test kit of jevfort: the fake environment, Jev's request tool and the stubs beneath the mod, bound to the source
-// src/hooks/register.ts (unit layer; the built register.js is covered by claude-tests/).
-import { createKit } from "claude-engine-vitest";
-import type { On } from "claude-engine-vitest";
-// jev-api's request tool, the name jevfort asks Jev through (defined in src/hooks/jev.ts).
-import { NEUTRAL, questionId } from "../../claude-tests/world.js";
-import { JEV_REQUEST, JEV_TOOL_PREFIX } from "../../src/hooks/jev.ts";
+// The shared fake environment of jevfort's tests, bound to the source src/hooks/register.ts on the vitest plugin and to the
+// built register.js under `claude plugin test`: the fake Jev (jev-api's request tool) and the stubs beneath the mod, in the
+// shapes the real engine answers (.claude/rules/hook-tests.md).
+import { mock } from "claude-code/testing";
+import type { TestApi } from "claude-code/testing";
+import { NEUTRAL, questionId, REQUEST_TOOL, TOOL_PREFIX } from "./world.js";
 
-export { NEUTRAL, questionId };
+/** The test's `on`, taken from the kit's own types. */
+export type On = Parameters<typeof mock.clock>[0];
 
-export const DEFAULTS = {
-  routing: true,
-  takeSteps: true,
-  takeThreshold: 0.85,
-  subagents: true,
-  bypass: true,
-  agentTypes: true,
-  compaction: true,
-  takeOnlyForBypass: true,
-  minEffort: "low",
-  maxEffort: "xhigh",
-};
+export { NEUTRAL, questionId, REQUEST_TOOL };
 
-/** The kit's mock helpers, as createKit returns them. */
-export type MockKit = ReturnType<typeof createKit>["mock"];
-
-/**
- * A kit bound to src/hooks/register.ts with the given userConfig options.
- *
- * @param options - The manifest defaults of the test.
- * @returns The kit's test and mock, and setup bound to that mock.
- */
-export function makeKit(options: Record<string, unknown> = DEFAULTS) {
-  const kit = createKit({ module: new URL("../../src/hooks/register.ts", import.meta.url), plugin: "jevfort", options });
-  return { ...kit, setup: (on: On, opts: SetupOpts) => setupWith(kit.mock, on, opts) };
-}
-
+/** The session's working directory. */
 export const CWD = "/proj";
+/** The session id the fake answers. */
 export const SID = "sid-1";
 
-export const JEV_TOOLS = [{ name: JEV_REQUEST, description: "Ask Jev several questions", mcp: true }];
+/** The listing of a jev-api that has the request tool. */
+export const JEV_TOOLS = [{ name: REQUEST_TOOL, description: "Ask Jev several questions", mcp: true }];
 /** The removed jev-api single-question tools, which lack the request tool. */
-export const SINGLE_TOOLS = ["noul", "choice", "score"].map((t) => ({ name: JEV_TOOL_PREFIX + t, description: `Ask Jev a ${t} question`, mcp: true }));
+export const SINGLE_TOOLS = ["noul", "choice", "score"].map((t) => ({ name: TOOL_PREFIX + t, description: `Ask Jev a ${t} question`, mcp: true }));
 
 /** One question of a request call as the fake saw it: its id (its instructions when unknown), its input, the call's `state` (JSON text) and the call's index (0 for the first request call). */
 export type Asked = { id: string; type: string; instructions: string; state: string; criteria?: unknown; timeout?: unknown; call: number };
@@ -49,21 +27,84 @@ export type Jev = (q: Asked) => Record<string, unknown> | string | number | unde
 export type Msg = { role: "user" | "assistant"; text: string; toolUses: Record<string, unknown>[]; toolResults?: Record<string, unknown>[] };
 export type Chunk = { kind: string; [k: string]: unknown };
 /** The test's `$` (the kit does not export its type): `$.<ns>.<event>` fires an event. */
-export type Runner = Parameters<Parameters<ReturnType<typeof makeKit>["test"]>[2]>[0];
-/** The options of `setup`: the messages, Jev's answers and what the environment holds. */
-export type SetupOpts = { messages: Msg[]; jev: Jev; cwd?: () => string; files?: string[]; links?: string[]; packageJson?: object | string; makefile?: string; env?: Record<string, string>; store?: Record<string, unknown>; existsDenied?: boolean; statHangs?: boolean; locks?: string[]; sizes?: Record<string, number>; tools?: { name: string; description: string; mcp: boolean }[] | null };
+export type Runner = TestApi;
+/** The options of `setup`: the messages, Jev's answers and what the environment holds; `wrapMocks` lets `over` reach the clock and store stubs (see {@link overridable}). */
+export type SetupOpts = { messages: Msg[]; jev: Jev; cwd?: () => string; files?: string[]; links?: string[]; packageJson?: object | string; makefile?: string; env?: Record<string, string>; store?: Record<string, unknown>; existsDenied?: boolean; statHangs?: boolean; locks?: string[]; sizes?: Record<string, number>; tools?: { name: string; description: string; mcp: boolean }[] | null; wrapMocks?: boolean };
 
-// Answers every call the mod makes on `$`. The request tool is listed and answered from `jev`; a mod's `$.tool.call`
-// resolves to the stub's `value`: the tool result `{ result }`, or `{ deny }` as the real engine resolves a deny (a bare
-// `{ deny }` stub answer would make the kit reject instead). Other tools go on to the test's own `tool.call` stub.
-export function setupWith(mock: MockKit, on: On, opts: SetupOpts) {
+/** A hook function, taken from the kit's own types. */
+type Hook = Parameters<On>[2];
+
+/**
+ * Wraps a tool-call override for events beneath the request tool: the request tool goes on to the fake Jev, any other
+ * call is answered by `fn`.
+ *
+ * @param fn - The answer for every call that is not the request tool's.
+ * @returns The override to hand to the `over` of `setup`.
+ */
+export const below = (fn: Hook): Hook => (a, e, next) => (e.tool === REQUEST_TOOL ? next(e) : fn(a, e, next));
+
+/**
+ * A `tool.check` stub that gives Claude Code's verdict `answer` for every call but the request tool's: the engine
+ * checks the mod's own `$.tool.call` too, and a verdict other than allow would stop its request to Jev.
+ *
+ * @param answer - The verdict beneath the mod.
+ * @returns The stub for `on("tool.check", ...)`.
+ */
+export const beneathCheck = (answer: Record<string, unknown>): Hook => (_$, e) => (e.tool === REQUEST_TOOL ? { decision: "allow" } : answer);
+
+/**
+ * Wraps the test's `on` so that every stub registered through the wrapper answers through the test's override of its
+ * event when it has one (the engine refuses a second `on` for an event, so a test cannot stack a stub above one of the
+ * kit's).
+ *
+ * @param testOn - The test's `on`.
+ * @param wrapMocks - Whether the kit's mocks (`clock.*`, `store.*`) register through the wrapper too, so that `over` can
+ * reach them. The engine accepts that; the vitest plugin does not (`mock: pass the test's own on`, see the blocked
+ * tests): only a test that must hook above a mock's stub sets it.
+ * @returns `on` to register the stubs with, `mockOn` to hand to the kit's mocks, and `over(event, fn)`: the test's own
+ * hook ahead of the stub of `event` (it sees every call, answers in its place, or goes on to the stub with
+ * `next(e)`); set before the first `$` call.
+ */
+export function overridable(testOn: On, wrapMocks = false) {
+  const overrides = new Map<string, Hook>();
+  const on = ((event: string, ...rest: unknown[]) => {
+    const fn = rest.at(-1) as Hook;
+    // A streaming hook (turn.step, process.spawn) must stay an async generator: it takes no override.
+    if (fn.constructor.name === "AsyncGeneratorFunction") return testOn(event, ...(rest as [never]));
+    const wrapped: Hook = (a, e, next) => {
+      const over = overrides.get(event);
+      // The `next` an override gets runs the stub below it and keeps the hook's own `signal`.
+      return over ? over(a, e, Object.assign((x: Record<string, unknown>) => fn(a, x, next), { to: next.to, origin: next.origin, event: next.event, signal: next.signal }) as typeof next) : fn(a, e, next);
+    };
+    return rest.length === 1 ? testOn(event, wrapped) : testOn(event, rest[0] as Record<string, unknown>, wrapped);
+  }) as On;
+  const over = (event: string, fn: Hook) => {
+    if (!wrapMocks && /^(clock|store)\./.test(event)) throw new Error(`over("${event}") needs the wrapMocks option: that stub belongs to a kit mock`);
+    overrides.set(event, fn);
+  };
+  return { on, mockOn: wrapMocks ? on : testOn, over };
+}
+
+/**
+ * Answers every call the mod makes on `$` (one stub per event). The request tool is listed and answered from `jev`: the
+ * stub answers the tool result `{ result }`, or `{ deny }` for a denied request; any other tool answers
+ * `{ result: "tool output" }`.
+ *
+ * @param testOn - The test's `on`.
+ * @param opts - The messages, the fake Jev and what the environment holds.
+ * @returns What the stubs saw, the clock, and `over` of {@link overridable}.
+ */
+export function setup(testOn: On, opts: SetupOpts) {
   const sent: Asked[] = [];
   let requestCalls = 0;
   let reads = 0;
   const statted: string[] = [];
-  mock.env(on, opts.env ?? {});
-  mock.store(on, opts.store ?? {});
-  const clock = mock.clock(on);
+  const { on, mockOn, over } = overridable(testOn, opts.wrapMocks);
+  // Not `mock.env`: the engine's kit copies its variables, and the tests change `env` between calls.
+  const env = opts.env ?? {};
+  on("env.get", (_$, e) => ({ value: Object.hasOwn(env, String(e.name)) ? env[String(e.name)] : undefined }));
+  mock.store(mockOn, opts.store ?? {});
+  const clock = mock.clock(mockOn);
   on("session.messages", () => {
     reads++;
     return { value: [...opts.messages] };
@@ -85,24 +126,24 @@ export function setupWith(mock: MockKit, on: On, opts: SetupOpts) {
   on("ui.status", () => ({ value: undefined }));
   // `tools: null` makes the listing fail.
   on("tool.list", () => (opts.tools === null ? { deny: "tool.list failed" } : { value: opts.tools ?? JEV_TOOLS }));
-  on("tool.call", async (_$, e, next) => {
-    if (e.tool !== JEV_REQUEST) return next(e);
+  on("tool.call", async (_$, e) => {
+    if (e.tool !== REQUEST_TOOL) return { result: "tool output" };
     // Counted before the deny: a call at an unlisted tool records no question in `sent`, so `calls()` is the only trace that the mod asked.
     const call = requestCalls++;
-    // As the engine: a tool that is not listed is unknown, so the mod's call rejects (a bare `{ deny }`).
-    if (opts.tools === null || (opts.tools !== undefined && !opts.tools.some((t) => t.name === JEV_REQUEST))) return { deny: `unknown tool ${JEV_REQUEST}` };
+    // As the engine: a tool that is not listed is unknown, so the mod's call rejects.
+    if (opts.tools === null || (opts.tools !== undefined && !opts.tools.some((t) => t.name === REQUEST_TOOL))) throw new Error(`unknown tool ${REQUEST_TOOL}`);
     const asked = (e.questions as { type: string; instructions: string; criteria?: unknown }[]).map((b): Asked => ({ ...b, id: questionId(b.instructions) ?? b.instructions, state: String(e.state), timeout: e.timeout, call }));
     sent.push(...asked);
     const answers = await Promise.all(asked.map(async (q) => opts.jev(q)));
     // `{ __deny: text }` makes the request deny with that text (an error body of any size).
     const denied = answers.find((a) => typeof a === "object" && a !== null && "__deny" in a) as { __deny: string } | undefined;
-    if (denied) return { value: { deny: denied.__deny } };
+    if (denied) return { deny: denied.__deny };
     const status = answers.find((a) => typeof a === "number");
-    if (status !== undefined) return { value: { deny: `request: HTTP ${status}` } };
+    if (status !== undefined) return { deny: `request: HTTP ${status}` };
     const raw = answers.find((a) => typeof a === "string");
-    return { value: { result: raw ?? JSON.stringify(answers.map((a, i) => a ?? NEUTRAL[asked[i].type])) } };
+    return { result: raw ?? JSON.stringify(answers.map((a, i) => a ?? NEUTRAL[asked[i].type])) };
   });
-  return { sent, clock, statted, calls: () => requestCalls, reads: () => reads };
+  return { sent, clock, statted, over, calls: () => requestCalls, reads: () => reads };
 }
 
 // Stubs beneath the mod: the turn's end, and the prompts submitted through it (their texts).
@@ -111,7 +152,7 @@ export function followUps(on: On) {
   on("turn.complete", () => ({ text: "" }));
   on("prompt.submit", (_$, e) => {
     submitted.push(String(e.text));
-    return { value: {} };
+    return { text: String(e.text) };
   });
   return submitted;
 }
@@ -209,7 +250,7 @@ export const toolId = (chunks: Chunk[]) => (chunks.find((c) => c.kind === "tool"
 export const decision = async ($: Runner, input: Record<string, unknown>) => ((await $.tool.check(input)) as { decision?: string }).decision;
 
 /** The `session.start` input of every test that starts a session. */
-export const START = { cwd: CWD, surface: "terminal", isInteractive: true };
+export const START = { source: "startup", cwd: CWD, surface: "terminal", isInteractive: true };
 
 /**
  * The stub `session.start` needs beneath jevfort: the event's end.
@@ -217,7 +258,7 @@ export const START = { cwd: CWD, surface: "terminal", isInteractive: true };
  * @param on - The test's `on`.
  */
 export function sessionStubs(on: On): void {
-  on("session.start", async () => ({}));
+  on("session.start", async () => ({ cwd: CWD }));
 }
 
 /** The band above the prompt as the terminal raises it (`ui.render`, component `AbovePrompt`). */

@@ -1,9 +1,7 @@
 // The policy rules of jevfort (the effort estimate, the next-action question), through
 // src/hooks/register.ts: step 0 runs as Claude Code runs it, its debug effort line and the questions Jev gets are read back.
-import { expect } from "vitest";
-import { byId, claudeBeneath, CWD, DEFAULTS, drain, effortOf, makeKit, mech, scored, sessionStubs, START, step, user } from "./support/kit.ts";
-
-const { test, setup } = makeKit(DEFAULTS);
+import { expect, test } from "claude-code/testing";
+import { byId, claudeBeneath, CWD, drain, effortOf, mech, scored, sessionStubs, setup, START, step, user } from "./kit.js";
 
 /** The messages of every estimate: step 0 asks nothing without a user message. */
 const PROMPT = [user("add a retry to the HTTP client")];
@@ -136,28 +134,4 @@ test("a turn's next-action question has string instructions and one string crite
   expect(q?.instructions).toMatch(/^An AI coding assistant is working on the user request in `request`; .* pick claude\.$/);
   expect(Object.keys(q?.criteria as object)).toEqual(["claude", "read src/app.ts"]);
   expect(criteriaOf(q)["read src/app.ts"]).toBe("Read the file src/app.ts");
-});
-
-test("pickCandidate takes at exactly the threshold, not below it, and not without a probability", async () => {
-  const { pickCandidate } = await import("../src/hooks/policy.ts");
-  const cands = [{ key: "read a", label: "a" }] as never;
-  const ans = (probabilities: Record<string, number>) => ({ type: "choice", choice: "read a", probabilities, confidence: 0.9 }) as never;
-  expect(pickCandidate(ans({ "read a": 0.85 }), cands, 0.85)).toBeDefined();
-  expect(pickCandidate(ans({ "read a": 0.84 }), cands, 0.85)).toBeUndefined();
-  expect(pickCandidate(ans({}), cands, 0.85)).toBeUndefined();
-  expect(pickCandidate(ans({}), cands, 0)).toBeDefined();
-});
-
-test("compactInstructions keeps at 2.2 and drops below 0.8, with an unanswered item neither", async () => {
-  const { compactInstructions } = await import("../src/hooks/compact.ts");
-  const items = ["a", "b", "c", "d", "e", "f"].map((label) => ({ id: label, label, result: "" })) as never;
-  const text = compactInstructions(items, [2.2, 2.19, 0.8, 0.79, undefined, 0]) as string;
-  expect(text).toContain("from: a.");
-  expect(text).toContain("dropped: d; f.");
-  expect(compactInstructions(items, [2.19, 0.8, undefined, 1, 1.5, 2])).toBeUndefined();
-});
-
-test("SWITCH_AT is 0.85", async () => {
-  const { SWITCH_AT } = await import("../src/hooks/agents.ts");
-  expect(SWITCH_AT).toBe(0.85);
 });

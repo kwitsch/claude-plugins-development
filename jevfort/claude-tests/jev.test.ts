@@ -1,10 +1,8 @@
 // The jev-api tool jevfort needs (`mcp__jev-api__request`), through src/hooks/register.ts: a listing that
 // has it lets step 0 ask Jev for the effort, a listing that lacks it leaves the session effort without asking.
-import { expect } from "vitest";
-import { JEV_REQUEST } from "../src/hooks/jev.ts";
-import { byId, claudeBeneath, DEFAULTS, drain, ids, makeKit, mech, type Runner, scored, SINGLE_TOOLS, step, user } from "./support/kit.ts";
+import { expect, test } from "claude-code/testing";
+import { beneathCheck, byId, claudeBeneath, drain, ids, mech, REQUEST_TOOL, type Runner, scored, setup, SINGLE_TOOLS, step, user } from "./kit.js";
 
-const { test, setup } = makeKit(DEFAULTS);
 const jev = (name: string) => ({ name, description: name, mcp: true });
 
 /**
@@ -24,13 +22,13 @@ async function stepWith($: Runner, on: Parameters<typeof setup>[0], tools: reado
 }
 
 test("the needed tool is jev-api's request: a listing with it lets step 0 ask Jev", async ($, on) => {
-  const { sent, effort } = await stepWith($, on, [JEV_REQUEST]);
+  const { sent, effort } = await stepWith($, on, [REQUEST_TOOL]);
   expect(ids(sent)).toEqual(["effort", "mechanical"]);
   expect(effort).toBe("medium");
 });
 
 test("nothing is missing when request is listed among other tools", async ($, on) => {
-  expect((await stepWith($, on, ["Bash", JEV_REQUEST])).effort).toBe("medium");
+  expect((await stepWith($, on, ["Bash", REQUEST_TOOL])).effort).toBe("medium");
 });
 
 for (
@@ -52,12 +50,12 @@ for (
 const SCRATCH = "/tmp/claude-1000/-proj/sid-1/scratchpad/x.md";
 async function writeDecision($: Runner, on: Parameters<typeof setup>[0], tools: string[]) {
   setup(on, { messages: [], jev: () => undefined, tools: tools.map(jev) });
-  on("tool.check", () => ({ decision: "ask" }));
+  on("tool.check", beneathCheck({ decision: "ask" }));
   return ((await $.tool.check({ tool: "Write", input: { file_path: SCRATCH }, tool_use_id: "toolu_jm" })) as { decision: string }).decision;
 }
 
 test("jevMissing: with request listed the scratchpad write is allowed", async ($, on) => {
-  expect(await writeDecision($, on, [JEV_REQUEST])).toBe("allow");
+  expect(await writeDecision($, on, [REQUEST_TOOL])).toBe("allow");
 });
 
 for (const tools of [[], SINGLE_TOOLS.map((t) => t.name), ["mcp__jev-api__batch"], ["mcp__other__request", "request", "mcp__jev-api__requests"]]) {
