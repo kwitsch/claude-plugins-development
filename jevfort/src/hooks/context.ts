@@ -160,7 +160,7 @@ export function splitTurn(messages: readonly SessionMessage[]): TurnContext | un
 
     // No request for this turn: an empty row (an image-only prompt), the user's interrupt marker, a `!` shell command.
     // The walk stops: an older prompt is not what this turn answers.
-    if (text === "" || INTERRUPT.test(text) || (/^<bash-input>/.test(text) && isTranscriptOnly(text))) return undefined;
+    if (text === "" || INTERRUPT.test(text) || (text.startsWith('<bash-input>') && isTranscriptOnly(text))) return undefined;
 
     // The summary a compaction leaves is no request; it stands in only when nothing typed is left before it.
     if (text.startsWith(COMPACT_SUMMARY)) {
