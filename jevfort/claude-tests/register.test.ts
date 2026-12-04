@@ -1493,12 +1493,12 @@ test("A file statted by an earlier step is still offered after 16 new paths used
   expect(Object.keys(last?.criteria ?? {})).toContain("read src/a.ts");
 });
 
-test("After a mid-turn compaction the path scan starts over and offers a newly named file", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const bash = (id: string, out: string): Array<Msg> => [
-    { role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "true" }, text: out }] },
-    { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: out, isError: false }] },
-  ];
+const bash = (id: string, out: string): Array<Msg> => [
+  { role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "true" }, text: out }] },
+  { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: out, isError: false }] },
+];
 
+test("After a mid-turn compaction the path scan starts over and offers a newly named file", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   const messages: Array<Msg> = [user("fix the build"), ...bash("c1", "nothing"), ...bash("c2", "nothing"), ...bash("c3", "nothing")];
   const { sent } = setup(on, { messages, files: [`${CWD}/src/new.ts`], jev: () => undefined });
 
@@ -1515,8 +1515,9 @@ test("After a mid-turn compaction the path scan starts over and offers a newly n
   expect(Object.keys(last?.criteria ?? {})).toContain("read src/new.ts");
 });
 
+const said = (text: string): Msg => ({ role: "assistant", text, toolUses: [] });
+
 test("The path scan starts over when the transcript has fewer steps under the same request row", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const said = (text: string): Msg => ({ role: "assistant", text, toolUses: [] });
   const messages: Array<Msg> = [user("tidy up the helpers"), said("one"), said("two"), said("three")];
   const { sent } = setup(on, { messages, files: [`${CWD}/src/new.ts`], jev: () => undefined });
 
@@ -2969,6 +2970,8 @@ test("a background subagent's step between session.start and the first main step
   expect(sent.at(-1)?.timeout).toBe(4);
 });
 
+const bashRow = (id: string) => ({ role: "assistant" as const, text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: `ls ${id}` }, text: `out ${id}` }] });
+
 test("a /compact between turns drops its env read and listing: a later settings env change counts from the next turn", async ($, on) => {
   const env: Record<string, string> = {};
   const { sent } = setup(on, { messages: [user("what does this project do?"), { role: "assistant", text: "It does X.", toolUses: [] }], jev: () => undefined, env });
@@ -2986,9 +2989,8 @@ test("a /compact between turns drops its env read and listing: a later settings 
   await $.turn.complete(answered("t1", "It does X."));
 
   const before = sent.length;
-  const row = (id: string) => ({ role: "assistant" as const, text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: `ls ${id}` }, text: `out ${id}` }] });
 
-  await $.session.compact({ trigger: "manual", messages: [user("fix the date bug"), row("a"), row("b"), row("c"), { role: "assistant", text: "done", toolUses: [] }] });
+  await $.session.compact({ trigger: "manual", messages: [user("fix the date bug"), bashRow("a"), bashRow("b"), bashRow("c"), { role: "assistant", text: "done", toolUses: [] }] });
 
   expect(sent.slice(before).length > 0).toBe(true);
   expect(sent.at(-1)?.timeout).toBe(14);

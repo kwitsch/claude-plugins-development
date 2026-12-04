@@ -324,9 +324,9 @@ describe("build-task scripts", () => {
   });
 });
 
-describe("agents", () => {
-  const allAgents = (): Array<string> => ls(AGENTS, ".md").map((f) => f.replace(/\.md$/, ""));
+const allAgents = (): Array<string> => ls(AGENTS, ".md").map((f) => f.replace(/\.md$/, ""));
 
+describe("agents", () => {
   test("every agent file has a matching name frontmatter", () => {
     for (const a of allAgents()) {
       expect(read(`${AGENTS}/${a}.md`)).toMatch(new RegExp(`^name:[ \\t]*${lit(a)}$`, "m"));
@@ -1603,6 +1603,9 @@ describe("jev-api hints: planner (taskflow 3.5.9)", () => {
   });
 });
 
+const job = (cause: unknown, causeProbability: unknown) => ({ name: "j", cause, causeProbability });
+const flaky = (p: unknown) => job("flaky-infra", p);
+
 describe("jev-api hints: CI (taskflow 3.5.9)", () => {
   const F = `${WORKFLOWS}/build-task-ship.workflow.js`;
 
@@ -1644,8 +1647,6 @@ describe("jev-api hints: CI (taskflow 3.5.9)", () => {
 
     const fns: { rerunSignal: (jobs: unknown, tried: unknown) => boolean } = runInNewContext(`${body}; ({ rerunSignal })`, {});
     const signal = (jobs: unknown, tried: unknown): boolean => Boolean(fns.rerunSignal(jobs, tried));
-    const job = (cause: unknown, causeProbability: unknown) => ({ name: "j", cause, causeProbability });
-    const flaky = (p: unknown) => job("flaky-infra", p);
 
     const cases: Array<[string, unknown, unknown, boolean]> = [
       ["exactly the bar 0.7", [flaky(0.7)], false, true],

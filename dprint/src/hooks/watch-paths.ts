@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { inScope, scopeOf } from "../mcp/format.js";
 import { dprintFilePaths, watchDirectories } from "../mcp/watch-list.js";
 
+const str = (value: unknown) => (typeof value === "string" ? value : undefined);
+
 async function watchList(cwd: string, scratchpadDir: string | undefined) {
   const lines = await dprintFilePaths(cwd);
 
@@ -21,7 +23,6 @@ async function main() {
   try {
     const parsed: unknown = JSON.parse(readFileSync(0, "utf8"));
     const input: HookInput = typeof parsed === "object" && parsed !== null ? parsed : {};
-    const str = (value: unknown) => (typeof value === "string" ? value : undefined);
     const ev = str(input.hook_event_name);
 
     if (ev !== "SessionStart" && ev !== "CwdChanged") {

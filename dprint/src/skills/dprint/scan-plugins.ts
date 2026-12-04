@@ -27,9 +27,9 @@ interface ScanResult {
   lines: Array<string>;
 }
 
-function stripJsonc(text: string) {
-  const keep = (m: string) => (m[0] === "\"" ? m : "");
+const keep = (m: string) => (m[0] === "\"" ? m : "");
 
+function stripJsonc(text: string) {
   return text
     .replaceAll(/"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, keep)
     .replaceAll(/"(?:\\.|[^"\\])*"|,(?=\s*[\]}])/g, keep);

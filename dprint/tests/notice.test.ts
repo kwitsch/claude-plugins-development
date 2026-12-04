@@ -39,26 +39,28 @@ plainTest("the module's own config names equal the shared CONFIG_NAMES", () => {
   assert.deepEqual([...PROBE_CONFIG_NAMES], [...CONFIG_NAMES]);
 });
 
+const readSrc = (f) => readFileSync(path.join(SRC, f), "utf8");
+
+const constNumber = (src, name) => new RegExp(`const ${name} = ([\\d_]+);`).exec(src)?.[1];
+
+const minVersion = (src) => /^(?:export )?const MIN_VERSION = "([0-9.]+)";$/m.exec(src)?.[1];
+
 plainTest("the probe constants, MIN_VERSION and version regex equal the shared sources'", () => {
-  const read = (f) => readFileSync(path.join(SRC, f), "utf8");
-  const notice = read("hooks/probe.ts");
-  const find = read("skills/dprint/find-dprint.ts");
-  const check = read("skills/dprint/check-dprint.ts");
-  const num = (src, name) => new RegExp(`const ${name} = ([\\d_]+);`).exec(src)?.[1];
+  const notice = readSrc("hooks/probe.ts");
+  const find = readSrc("skills/dprint/find-dprint.ts");
+  const check = readSrc("skills/dprint/check-dprint.ts");
 
-  assert.ok(num(find, "NPX_PROBE_TIMEOUT_MS"));
+  assert.ok(constNumber(find, "NPX_PROBE_TIMEOUT_MS"));
 
-  assert.equal(num(notice, "PROBE_TIMEOUT_MS"), num(find, "NPX_PROBE_TIMEOUT_MS"));
+  assert.equal(constNumber(notice, "PROBE_TIMEOUT_MS"), constNumber(find, "NPX_PROBE_TIMEOUT_MS"));
 
-  assert.ok(num(find, "NPX_RETRY_MS"));
+  assert.ok(constNumber(find, "NPX_RETRY_MS"));
 
-  assert.equal(num(notice, "PROBE_RETRY_MS"), num(find, "NPX_RETRY_MS"));
+  assert.equal(constNumber(notice, "PROBE_RETRY_MS"), constNumber(find, "NPX_RETRY_MS"));
 
-  const min = (src) => /^(?:export )?const MIN_VERSION = "([0-9.]+)";$/m.exec(src)?.[1];
+  assert.ok(minVersion(check));
 
-  assert.ok(min(check));
-
-  assert.equal(min(notice), min(check));
+  assert.equal(minVersion(notice), minVersion(check));
 
   const versionRe = String.raw`/^dprint (\d+)\.(\d+)\.(\d+)(-\S+)?/`;
 

@@ -121,9 +121,9 @@ describe("learn", () => {
   });
 });
 
-describe("timeBudgetTokens", () => {
-  const latency = (t: number): number => (LATENCY_LINEAR_MS * t + LATENCY_QUADRATIC_MS * t * t) * LATENCY_MARGIN;
+const latency = (t: number): number => (LATENCY_LINEAR_MS * t + LATENCY_QUADRATIC_MS * t * t) * LATENCY_MARGIN;
 
+describe("timeBudgetTokens", () => {
   it("is the largest token count whose modelled latency fits the timeout", () => {
     for (const timeoutMs of [5000, 20_000, 30_000]) {
       const t = timeBudgetTokens(timeoutMs);

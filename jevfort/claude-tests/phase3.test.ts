@@ -12,9 +12,11 @@ type Msg = { role: "user" | "assistant"; text: string; toolUses: Array<Dict> };
 
 type Asked = { type: string; instructions: string; state: string; criteria?: unknown };
 
+const noResult = (_e: Dict): Dict => ({ result: undefined });
+
 function base(on: On, jev: (q: Asked) => Dict, messages: Array<Msg> = []) {
   const sent: Array<Asked> = [];
-  let beneath: (e: Dict) => Dict = () => ({ result: undefined });
+  let beneath = noResult;
 
   mock.store(on, {});
 

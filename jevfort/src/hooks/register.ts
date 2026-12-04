@@ -222,15 +222,15 @@ function pauseAfterTimeout(startedAt: number, budgetMs: number, error: string) {
 }
 
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
+const clipped = (r: JevResult): JevResult => (r.ok ? r : { ok: false, error: clip(r.error, MAX_ERROR) });
+
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 async function askJev($: Engine, state: unknown, questions: Record<string, Question>, slow = false): Promise<JevResult> {
   const startedAt = await $.clock.now().catch(() => Date.now());
 
   if (startedAt < jevPause.at) {
     Object.assign(jevPause, { until: 0, ms: 0, at: 0, error: "" });
   }
-
-  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  const done = (r: JevResult): JevResult => (r.ok ? r : { ok: false, error: clip(r.error, MAX_ERROR) });
 
   if (startedAt < jevPause.until) {
     return { ok: false, error: `paused for ${Math.ceil((jevPause.until - startedAt) / 1000)} s after a timeout (${jevPause.error})` };
@@ -292,13 +292,13 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
     if (!answers) {
       pauseAfterTimeout(startedAt, budgetMs, `timeout after ${budgetMs}ms`);
 
-      return done({ ok: false, error: `timeout after ${budgetMs}ms` });
+      return clipped({ ok: false, error: `timeout after ${budgetMs}ms` });
     }
 
     jevPause.ms = 0;
     jevPause.until = 0;
 
-    return done({ ok: true, answers });
+    return clipped({ ok: true, answers });
   } catch (error_) {
     const error = error_ instanceof Error ? error_.message : String(error_);
     const timedOut = API_TIMEOUT.exec(error);
@@ -307,7 +307,7 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
       pauseAfterTimeout(startedAt, budgetMs, timedOut[0]);
     }
 
-    return done({ ok: false, error });
+    return clipped({ ok: false, error });
   } finally {
     timer.cancel();
   }

@@ -2,6 +2,17 @@ import { expect, mock, test } from "claude-code/testing";
 import { asRecord, call, initOf, learned, one, QUESTION, START, TOOL, toResult } from "./kit.js";
 import type { On, StringTable, TestJson } from "./kit.js";
 
+function deferred() {
+  const ends = { resolve: (_value: unknown) => {}, reject: (_reason: Error) => {} };
+
+  const promise = new Promise<unknown>((resolve, reject) => {
+    ends.resolve = resolve;
+    ends.reject = reject;
+  });
+
+  return { promise, resolve: ends.resolve, reject: ends.reject };
+}
+
 type Reply = { value: { status: number; ok: boolean; headers: Record<string, string>; text: string } } | { deny: string };
 
 type Fetched = { url: string; body: { model: string; state: string; questions: Record<string, { type: string; instructions: string; criteria: TestJson }> } };
@@ -209,11 +220,9 @@ for (const [name, bad] of [["out of range", { v: 99, n: 1 }], ["below 1", { v: 0
 
 test("a store read that outlasts the wait is never overwritten by a density learned from few samples", async ($, on) => {
   const { store, clock, fetched } = setup(on, { replies: [okReply(3000)] });
-  let release = (_v: unknown) => {};
+  const gate = deferred();
 
-  store.late = new Promise((r) => {
-    release = r;
-  });
+  store.late = gate.promise;
 
   const first = call($, "noul", SMALL);
 
@@ -225,7 +234,7 @@ test("a store read that outlasts the wait is never overwritten by a density lear
 
   expect(store.sets.length).toBe(0);
 
-  release({ v: 2, n: 500 });
+  gate.resolve({ v: 2, n: 500 });
 
   await call($, "noul", SMALL);
 
@@ -267,11 +276,9 @@ test("a failed store read is read again by the next call, which then stores a la
 
 test("a store read that times out and is then refused is read again by the next call", async ($, on) => {
   const { store, clock } = setup(on, { replies: [okReply(2000)], store: { density: { v: 3, n: 10 } } });
-  let refuse = (_e: unknown) => {};
+  const gate = deferred();
 
-  store.late = new Promise((_, rej) => {
-    refuse = rej;
-  });
+  store.late = gate.promise;
 
   const first = call($, "noul", SMALL);
 
@@ -281,7 +288,7 @@ test("a store read that times out and is then refused is read again by the next 
 
   expect((await first).deny).toBeUndefined();
 
-  refuse(new Error("store gone"));
+  gate.reject(new Error("store gone"));
 
   await clock.advance(0);
 
@@ -295,11 +302,9 @@ test("a store read that times out and is then refused is read again by the next 
 
 test("a store read that answers after the wait still counts: a missing key lets a large move be stored", async ($, on) => {
   const { store, clock } = setup(on, { replies: [okReply(2000)] });
-  let release = (_v: unknown) => {};
+  const gate = deferred();
 
-  store.late = new Promise((r) => {
-    release = r;
-  });
+  store.late = gate.promise;
 
   const first = call($, "noul", SMALL);
 
@@ -311,7 +316,7 @@ test("a store read that answers after the wait still counts: a missing key lets 
 
   expect(store.sets.length).toBe(0);
 
-  release(undefined);
+  gate.resolve(undefined);
 
   await call($, "noul", SMALL);
 

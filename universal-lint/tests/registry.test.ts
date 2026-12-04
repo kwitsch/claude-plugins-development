@@ -8,6 +8,12 @@ import { test, vi } from "vitest";
 import { acquireSlot, admitGit, buildArgv, classifyCheckstyleOutput, classifyExit, coalesceProjectCheck, configExists, editRanges, FILE_CHANGED_SLOTS, fileChangedHandler, gateFinding, GIT_GATE_MAX, hasProjectMarkdownlintConfig, hasProjectYamllintConfig, isToolAvailable, lintFileHandler, lintFilesHandler, looksLikeSolutionStyleTsconfig, onPath, oxlintConfigTypeChecks, recordWritten, REGISTRY, resolveCargoManifest, resolveCheckstyleConfig, resolveLintTarget, resolveOxlintConfig, resolveTsconfig, runInCall, scopedTarget, slotDeadlineMs, stripTrailingCommas, truncate, tsBuildInfoPathFor, tscOutputHasSourceDiagnostic, WATCH_LIMIT, writtenContent } from "../src/hooks/lint-core.ts";
 import { makeEnv } from "./support/lint-hook.ts";
 
+const probe = (): Promise<boolean> => runInCall(new AbortController().signal, () => Promise.resolve(onPath("ttl-probe-tool")));
+
+const noop = (): void => {};
+
+const editWritten = (originalFile: unknown, structuredPatch: unknown) => writtenContent({ cwd: "/", tool_name: "Edit", tool_response: { originalFile, structuredPatch } });
+
 const flush = (): Promise<void> =>
   new Promise<void>((resolve) => {
     setImmediate(resolve);
@@ -492,7 +498,6 @@ test("onPath: a miss is trusted for PROBE_MISS_TTL_MS, a miss dated in the futur
     chmodSync(bin, 0o755);
   };
 
-  const probe = (): Promise<boolean> => runInCall(new AbortController().signal, () => Promise.resolve(onPath("ttl-probe-tool")));
   const t = Date.now();
 
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -715,7 +720,7 @@ test("coalesceProjectCheck: a throwing run releases the lock", async () => {
 test("coalesceProjectCheck: a second caller waits while the first runs and is then covered", async () => {
   const file = await oldFile();
 
-  let open = (): void => {};
+  let open = noop;
 
   const gate = new Promise<void>((r) => {
     open = r;
@@ -739,7 +744,7 @@ test("coalesceProjectCheck: a second caller waits while the first runs and is th
 test("coalesceProjectCheck: past the lock-wait deadline it runs unlocked", async () => {
   const file = await oldFile();
 
-  let open = (): void => {};
+  let open = noop;
 
   const gate = new Promise<void>((r) => {
     open = r;
@@ -1821,25 +1826,23 @@ test("fileChangedHandler: a call that was aborted while it waited for a git perm
 });
 
 test("writtenContent: Write content; Edit hunks applied to originalFile (insertion, deletion, `\\ No newline`); null without them", () => {
-  const edit = (originalFile: unknown, structuredPatch: unknown) => writtenContent({ cwd: "/", tool_name: "Edit", tool_response: { originalFile, structuredPatch } });
-
   assert.equal(writtenContent({ cwd: "/", tool_name: "Write", tool_input: { content: "x\n" } }), "x\n");
 
   assert.equal(writtenContent({ cwd: "/", tool_name: "Write", tool_input: {} }), null);
 
-  assert.equal(edit("a\nb\nc\nd\n", [{ oldStart: 2, oldLines: 1, lines: ["-b", "+B"] }, { oldStart: 4, oldLines: 0, lines: ["+e"] }]), "a\nB\nc\nd\ne\n");
+  assert.equal(editWritten("a\nb\nc\nd\n", [{ oldStart: 2, oldLines: 1, lines: ["-b", "+B"] }, { oldStart: 4, oldLines: 0, lines: ["+e"] }]), "a\nB\nc\nd\ne\n");
 
-  assert.equal(edit("a\nb\nc\n", [{ oldStart: 1, oldLines: 2, lines: [" a", "-b"] }]), "a\nc\n");
+  assert.equal(editWritten("a\nb\nc\n", [{ oldStart: 1, oldLines: 2, lines: [" a", "-b"] }]), "a\nc\n");
 
-  assert.equal(edit("a\nb", [{ oldStart: 2, oldLines: 1, lines: ["-b", String.raw`\ No newline at end of file`, "+c", String.raw`\ No newline at end of file`] }]), "a\nc");
+  assert.equal(editWritten("a\nb", [{ oldStart: 2, oldLines: 1, lines: ["-b", String.raw`\ No newline at end of file`, "+c", String.raw`\ No newline at end of file`] }]), "a\nc");
 
-  assert.equal(edit("a\nb", [{ oldStart: 2, oldLines: 1, lines: ["-b", String.raw`\ No newline at end of file`, "+c"] }]), "a\nc\n");
+  assert.equal(editWritten("a\nb", [{ oldStart: 2, oldLines: 1, lines: ["-b", String.raw`\ No newline at end of file`, "+c"] }]), "a\nc\n");
 
-  assert.equal(edit("", [{ oldStart: 0, oldLines: 0, lines: ["+x"] }]), "x\n");
+  assert.equal(editWritten("", [{ oldStart: 0, oldLines: 0, lines: ["+x"] }]), "x\n");
 
-  assert.equal(edit("a\n", [{ oldStart: 5, oldLines: 1, lines: ["-z"] }]), null);
+  assert.equal(editWritten("a\n", [{ oldStart: 5, oldLines: 1, lines: ["-z"] }]), null);
 
-  assert.equal(edit(undefined, []), null);
+  assert.equal(editWritten(undefined, []), null);
 });
 
 test("WATCH_LIMIT is 5000", () => {

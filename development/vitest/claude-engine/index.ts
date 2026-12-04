@@ -229,6 +229,22 @@ const OPS = new Set([...Object.keys(POSITIONAL), "ui.open", "ui.close", "ui.reso
 
 const isData = (v: unknown): v is Data => typeof v === "object" && v !== null;
 
+const positionalInput = (event: string, args: Array<unknown>) => {
+  const names = POSITIONAL[event];
+
+  if (!names) {
+    const first = args[0] ?? {};
+
+    return isData(first) ? first : {};
+  }
+
+  const out: Data = {};
+
+  names.forEach((n, i) => (n === "..." ? Object.assign(out, args[i]) : args[i] !== undefined && (out[n] = args[i])));
+
+  return out;
+};
+
 // oxlint-disable-next-line quality/no-unknown-returns -- engine double: hands back whatever the mod under test returned
 const isCallable = (v: unknown): v is (...args: Array<unknown>) => unknown => typeof v === "function";
 
@@ -625,22 +641,6 @@ class Engine {
       throw err;
     };
 
-    const input = (event: string, args: Array<unknown>) => {
-      const names = POSITIONAL[event];
-
-      if (!names) {
-        const first = args[0] ?? {};
-
-        return isData(first) ? first : {};
-      }
-
-      const out: Data = {};
-
-      names.forEach((n, i) => (n === "..." ? Object.assign(out, args[i]) : args[i] !== undefined && (out[n] = args[i])));
-
-      return out;
-    };
-
     const timer = (event: string, ms: number, fn: () => void | Promise<void>, repeat: boolean) => {
       const ctl = new AbortController();
 
@@ -679,11 +679,11 @@ class Engine {
             }
 
             if (event === "ui.invalidate" || event === "ui.log") {
-              return (...args: Array<unknown>) => void call(event, input(event, args)).catch((error: unknown) => this.report(hook, error));
+              return (...args: Array<unknown>) => void call(event, positionalInput(event, args)).catch((error: unknown) => this.report(hook, error));
             }
 
             return (...args: Array<unknown>) => {
-              const p = call(event, input(event, args));
+              const p = call(event, positionalInput(event, args));
 
               p.catch((error: unknown) => this.reported.push(`in ${hook.plugin}'s ${hook.event} hook: $.${event} rejected: ${message(error)}`));
 

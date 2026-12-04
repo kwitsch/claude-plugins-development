@@ -35,30 +35,30 @@ describe("advisorConfigured", () => {
   test.each(rows)("%s", (_name, texts, want) => expect(advisorConfigured(texts)).toBe(want));
 });
 
-describe("pluginEnabled", () => {
-  const s = (entries: Record<string, Json>) => JSON.stringify({ enabledPlugins: entries });
+const settingsJson = (entries: Record<string, Json>) => JSON.stringify({ enabledPlugins: entries });
 
+describe("pluginEnabled", () => {
   const rows: Array<[string, Array<string | undefined>, boolean]> = [
-    ["enabled in the only scope", [s({ "ponytail@m": true })], true],
-    ["the most specific scope with an entry decides: local false beats project true", [s({ "ponytail@m": false }), s({ "ponytail@m": true })], false],
-    ["a scope without an entry is skipped", [s({ "other@m": true }), s({ "ponytail@m": true })], true],
-    ["a missing file is skipped", [undefined, s({ "ponytail@m": true })], true],
-    ["malformed JSON is skipped", ["{not json", s({ "ponytail@m": true })], true],
-    ["enabledPlugins that is no object is skipped", [JSON.stringify({ enabledPlugins: true }), s({ "ponytail@m": true })], true],
-    ["a false entry disables", [s({ "ponytail@m": false })], false],
-    ["a true entry of any marketplace enables", [s({ "ponytail@a": false, "ponytail@b": true })], true],
-    ["a name that only starts with the plugin's does not count", [s({ "ponytail-extra@m": true })], false],
-    ["a non-boolean true does not enable", [s({ "ponytail@m": "true" })], false],
-    ["no entry anywhere", [s({}), undefined, "null"], false],
+    ["enabled in the only scope", [settingsJson({ "ponytail@m": true })], true],
+    ["the most specific scope with an entry decides: local false beats project true", [settingsJson({ "ponytail@m": false }), settingsJson({ "ponytail@m": true })], false],
+    ["a scope without an entry is skipped", [settingsJson({ "other@m": true }), settingsJson({ "ponytail@m": true })], true],
+    ["a missing file is skipped", [undefined, settingsJson({ "ponytail@m": true })], true],
+    ["malformed JSON is skipped", ["{not json", settingsJson({ "ponytail@m": true })], true],
+    ["enabledPlugins that is no object is skipped", [JSON.stringify({ enabledPlugins: true }), settingsJson({ "ponytail@m": true })], true],
+    ["a false entry disables", [settingsJson({ "ponytail@m": false })], false],
+    ["a true entry of any marketplace enables", [settingsJson({ "ponytail@a": false, "ponytail@b": true })], true],
+    ["a name that only starts with the plugin's does not count", [settingsJson({ "ponytail-extra@m": true })], false],
+    ["a non-boolean true does not enable", [settingsJson({ "ponytail@m": "true" })], false],
+    ["no entry anywhere", [settingsJson({}), undefined, "null"], false],
     ["no settings at all", [], false],
   ];
 
   test.each(rows)("%s", (_name, texts, want) => expect(pluginEnabled(texts, "ponytail")).toBe(want));
 
   const chisleRows: Array<[string, Array<string | undefined>, boolean]> = [
-    ["chisle enabled", [s({ "chisle@chisle": true })], true],
-    ["chisle disabled locally although the project enables it", [s({ "chisle@chisle": false }), s({ "chisle@chisle": true })], false],
-    ["a name that only starts with chisle does not count", [s({ "chisle-extra@m": true })], false],
+    ["chisle enabled", [settingsJson({ "chisle@chisle": true })], true],
+    ["chisle disabled locally although the project enables it", [settingsJson({ "chisle@chisle": false }), settingsJson({ "chisle@chisle": true })], false],
+    ["a name that only starts with chisle does not count", [settingsJson({ "chisle-extra@m": true })], false],
   ];
 
   test.each(chisleRows)("%s", (_name, texts, want) => expect(pluginEnabled(texts, "chisle")).toBe(want));
@@ -161,9 +161,10 @@ describe("coderabbitAllowanceLeft", () => {
   test.each(rows)("%s", (_name, stdout, want) => expect(coderabbitAllowanceLeft(stdout)).toBe(want));
 });
 
+const user = (text: string): SessionMessage => ({ role: "user", text });
+const assistant = (text: string): SessionMessage => ({ role: "assistant", text });
+
 describe("compactionMark", () => {
-  const user = (text: string): SessionMessage => ({ role: "user", text });
-  const assistant = (text: string): SessionMessage => ({ role: "assistant", text });
   const one = `${COMPACTION_PREFIX} Summary one.`;
   const two = `${COMPACTION_PREFIX} Summary two.`;
 

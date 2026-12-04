@@ -113,53 +113,53 @@ if (process.argv[1].endsWith("gh")) {
 }
 `;
 
-describe("a deadline during the conflict merge", () => {
-  function conflictRun(trigger: string, hangOn: string, mergeHead: boolean) {
-    const dir = mkdtempSync(join(tmpdir(), "tf-mergeable-"));
+function conflictRun(trigger: string, hangOn: string, mergeHead: boolean) {
+  const dir = mkdtempSync(join(tmpdir(), "tf-mergeable-"));
 
-    made.push(dir);
+  made.push(dir);
 
-    for (const n of ["gh", "git"]) {
-      writeFileSync(join(dir, n), STUB);
+  for (const n of ["gh", "git"]) {
+    writeFileSync(join(dir, n), STUB);
 
-      chmodSync(join(dir, n), 0o755);
-    }
-
-    const log = join(dir, "log");
-
-    writeFileSync(log, "");
-
-    setEnv("PATH", dir);
-
-    setEnv("STUB_LOG", log);
-
-    setEnv("STUB_HANG", hangOn);
-
-    setEnv("STUB_MERGE_HEAD", mergeHead ? "1" : "0");
-
-    setEnv("SHIP_MERGE_POLL_RETRIES", "1");
-
-    setEnv("SHIP_MERGE_POLL_INTERVAL", "0");
-
-    const calls = (): Array<Array<string>> =>
-      readFileSync(log, "utf8")
-        .split("\n")
-        .filter(Boolean)
-        .map((l): Array<string> => JSON.parse(l));
-
-    setDeadline(1_000_000, () => (calls().some((c) => c[0] === trigger) ? 1_000_000 - 100 : 0));
-
-    let err: unknown;
-
-    try {
-      ensureMergeable("github", "feature", "main", "7");
-    } catch (error) {
-      err = error;
-    }
-
-    return { err, calls: calls() };
+    chmodSync(join(dir, n), 0o755);
   }
 
+  const log = join(dir, "log");
+
+  writeFileSync(log, "");
+
+  setEnv("PATH", dir);
+
+  setEnv("STUB_LOG", log);
+
+  setEnv("STUB_HANG", hangOn);
+
+  setEnv("STUB_MERGE_HEAD", mergeHead ? "1" : "0");
+
+  setEnv("SHIP_MERGE_POLL_RETRIES", "1");
+
+  setEnv("SHIP_MERGE_POLL_INTERVAL", "0");
+
+  const calls = (): Array<Array<string>> =>
+    readFileSync(log, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((l): Array<string> => JSON.parse(l));
+
+  setDeadline(1_000_000, () => (calls().some((c) => c[0] === trigger) ? 1_000_000 - 100 : 0));
+
+  let err: unknown;
+
+  try {
+    ensureMergeable("github", "feature", "main", "7");
+  } catch (error) {
+    err = error;
+  }
+
+  return { err, calls: calls() };
+}
+
+describe("a deadline during the conflict merge", () => {
   test("git merge killed by the deadline: the merge in progress is aborted, then the DeadlineError is rethrown", () => {
     const { err, calls } = conflictRun("fetch", "merge", true);
 

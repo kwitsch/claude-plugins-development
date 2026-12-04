@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { register } from "../src/hooks/register.ts";
 import type { Options } from "../src/hooks/types.ts";
-import { hookRegistry, toResult } from "./support/engine.js";
+import { deferred, hookRegistry, toResult } from "./support/engine.js";
 import { TOOL } from "./support/questions.js";
 import type { TestJson } from "./support/questions.js";
 
@@ -325,14 +325,10 @@ describe("timeout guard and abandonment", () => {
 
     await t.run();
 
-    let release: (n: number) => void = () => undefined;
+    const gate = deferred<number>();
     let reads = 0;
 
-    (t.$.clock as { now: () => Promise<number> }).now = () => (++reads === 2
-      ? new Promise<number>((resolve) => {
-        release = resolve;
-      })
-      : Promise.resolve(1_000_000));
+    (t.$.clock as { now: () => Promise<number> }).now = () => (++reads === 2 ? gate.promise : Promise.resolve(1_000_000));
 
     const ctl = new AbortController();
     const pending = t.run("noul", {}, ctl.signal);
@@ -345,7 +341,7 @@ describe("timeout guard and abandonment", () => {
 
     ctl.abort();
 
-    release(1_000_000);
+    gate.resolve(1_000_000);
 
     expect(await pending).toEqual({ deny: "request: the call was abandoned" });
 
@@ -400,6 +396,10 @@ describe("timeout guard and abandonment", () => {
     expect(await pending).toEqual({ deny: "request: timeout after 20000ms" });
   });
 });
+
+const boom = (): never => {
+  throw new Error("server process exited");
+};
 
 describe("fallback to $.http.fetch", () => {
   it("a server that is not connected is replaced by the fetch path, with one log line per outage", async () => {
@@ -645,10 +645,6 @@ describe("fallback to $.http.fetch", () => {
   });
 
   it("a synchronous throw of the request call falls back, marks the link down and logs once", async () => {
-    const boom = (): never => {
-      throw new Error("server process exited");
-    };
-
     const t = await rig({ onCall: boom });
 
     expect(JSON.parse((await t.run()).result ?? "null")).toEqual([NOUL_ANSWER]);
@@ -717,18 +713,18 @@ describe("fallback to $.http.fetch", () => {
   });
 });
 
+const checkTool = async (t: Rig, tool: string, origin?: { plugin: string }) => {
+  const next = Object.assign(async () => "passed", { origin });
+
+  return t.hooks.get("tool.check")?.(t.$, { tool }, next);
+};
+
 describe("tool.check keeps the model off the transport", () => {
-  const check = async (t: Rig, tool: string, origin?: { plugin: string }) => {
-    const next = Object.assign(async () => "passed", { origin });
-
-    return t.hooks.get("tool.check")?.(t.$, { tool }, next);
-  };
-
   it("allows the mod's own calls", async () => {
     const t = await rig();
 
     for (const tool of ["mcp__plugin_jev-api_http__request", "mcp__plugin_jev-api_http__cancel"]) {
-      expect(await check(t, tool, { plugin: "jev-api" })).toMatchObject({ decision: "allow" });
+      expect(await checkTool(t, tool, { plugin: "jev-api" })).toMatchObject({ decision: "allow" });
     }
   });
 
@@ -736,7 +732,7 @@ describe("tool.check keeps the model off the transport", () => {
     const t = await rig();
 
     for (const origin of [{ plugin: "engine" }, { plugin: "jevfort" }, undefined]) {
-      const r = await check(t, "mcp__plugin_jev-api_http__request", origin);
+      const r = await checkTool(t, "mcp__plugin_jev-api_http__request", origin);
 
       expect(r).toMatchObject({ decision: "deny" });
       expect(r).toMatchObject({ reason: expect.stringContaining("mcp__jev-api__request") });
@@ -747,7 +743,7 @@ describe("tool.check keeps the model off the transport", () => {
     const t = await rig();
 
     for (const tool of ["Bash", TOOL("request"), "mcp__plugin_jev-api_http", "mcp__plugin_jev-api_httpx__request", "mcp__plugin_other_http__request"]) {
-      expect(await check(t, tool, { plugin: "engine" })).toBe("passed");
+      expect(await checkTool(t, tool, { plugin: "engine" })).toBe("passed");
     }
   });
 });

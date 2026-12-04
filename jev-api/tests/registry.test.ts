@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ensureTools, MAX_RETRY_MS, registerOne, RETRY_BASE_MS } from "../src/hooks/registry.ts";
+import { deferred } from "./support/engine.js";
 
 type Engine = Parameters<typeof registerOne>[0];
 
@@ -69,20 +70,15 @@ describe("registerOne", () => {
   });
 
   it("does not record the failure of an attempt begun under an older generation", async () => {
-    let reject: (err: Error) => void = () => {};
-
-    const f = fake(() =>
-      new Promise((_resolve, rej) => {
-        reject = rej;
-      })
-    );
+    const gate = deferred<never>();
+    const f = fake(() => gate.promise);
 
     const st = fresh();
     const attempt = registerOne(f.$, st);
 
     st.gen++;
 
-    reject(new Error("late refusal"));
+    gate.reject(new Error("late refusal"));
 
     await attempt;
 

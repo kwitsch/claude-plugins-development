@@ -285,6 +285,10 @@ export function matchGlob(glob: string, basename: string) {
   return globToRegExp(glob)?.test(basename) ?? false;
 }
 
+function escapeGlobChar(s: string) {
+  return s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+}
+
 function globToRegExp(glob: string) {
   if (glob.includes("/") || glob.includes("[") || glob.includes("]") || glob.includes("!")) {
     return null;
@@ -294,7 +298,6 @@ function globToRegExp(glob: string) {
     return null;
   }
 
-  const escape = (s: string) => s.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
   let re = "";
 
   for (let i = 0; i < glob.length; i++) {
@@ -317,25 +320,25 @@ function globToRegExp(glob: string) {
         return null;
       }
 
-      re += "(?:" + glob.slice(i + 1, end).split(",").map(escape).join("|") + ")";
+      re += "(?:" + glob.slice(i + 1, end).split(",").map(escapeGlobChar).join("|") + ")";
 
       i = end;
     } else {
-      re += escape(c);
+      re += escapeGlobChar(c);
     }
   }
 
   return new RegExp("^" + re + "$");
 }
 
+function positive(v: string) {
+  const n = Number(v);
+
+  return Number.isInteger(n) && n > 0 ? n : undefined;
+}
+
 function normalizeProps(raw: Record<string, string>) {
   const out: EditorConfigProps = {};
-
-  const positive = (v: string) => {
-    const n = Number(v);
-
-    return Number.isInteger(n) && n > 0 ? n : undefined;
-  };
 
   if (raw.indent_style) {
     out.indent_style = raw.indent_style.toLowerCase();

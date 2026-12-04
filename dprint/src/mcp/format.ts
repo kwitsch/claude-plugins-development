@@ -169,6 +169,9 @@ export function lineDiff(a: Array<string>, b: Array<string>): Array<Hunk> {
   return hunks;
 }
 
+const splitLines = (t: string) => t.match(/[^\n]*\n|[^\n]+/g) ?? [];
+const joinLines = (lines: Array<string>, x: number, y: number) => lines.slice(x, y).join("");
+
 /**
  * Reduce a whole-file reformat to the part that touches the edit.
  *
@@ -188,10 +191,8 @@ export function trimToEdit(
   formatted: string,
   editLines: Array<[number, number]>,
 ) {
-  const split = (t: string) => t.match(/[^\n]*\n|[^\n]+/g) ?? [];
-  const a = split(original);
-  const b = split(formatted);
-  const render = (lines: Array<string>, x: number, y: number) => lines.slice(x, y).join("");
+  const a = splitLines(original);
+  const b = splitLines(formatted);
   const hunks = lineDiff(a, b);
   const kept: Array<number> = [];
 
@@ -226,7 +227,7 @@ export function trimToEdit(
       aB = hi;
     }
 
-    const oldString = render(a, aA, aB);
+    const oldString = joinLines(a, aA, aB);
     const i = original.indexOf(oldString);
 
     if (
@@ -234,7 +235,7 @@ export function trimToEdit(
       && i !== -1
       && original.indexOf(oldString, i + 1) === -1
     ) {
-      const newString = render(b, bA, bB);
+      const newString = joinLines(b, bA, bB);
 
       return oldString === newString ? null : { oldString, newString };
     }

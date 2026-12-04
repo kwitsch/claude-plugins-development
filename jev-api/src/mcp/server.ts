@@ -132,12 +132,19 @@ interface RpcError {
   data?: unknown;
 }
 
+const send = (msg: JSONRPCResultResponse | JSONRPCErrorResponse) => process.stdout.write(JSON.stringify(msg) + "\n");
+
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
+const toolResult = (value: Record<string, Json>, isError = false): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value, isError });
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
+const invalid = (tool: string, why: string): CallToolResult => ({ content: [{ type: "text", text: `${tool}: ${why}` }], isError: true });
+const outcomeResult = (outcome: Outcome) => toolResult(outcome, outcome.kind === "error");
+
 function startServer() {
   const byRpc = new Map<RequestId, Flight>();
   const byCall = new Map<string, Flight>();
   const config: HttpEnv = { key: field(process.env["TYPESAFE_API_KEY"]), base: field(process.env["TYPESAFE_BASE_URL"]), jevUrl: field(process.env["JEV_URL"]), model: field(process.env["TYPESAFE_DEFAULT_MODEL"]) };
   const tombstones = new Map<string, number>();
-  const send = (msg: JSONRPCResultResponse | JSONRPCErrorResponse) => process.stdout.write(JSON.stringify(msg) + "\n");
   const ok = (id: RequestId | undefined, result: JSONRPCResultResponse["result"]) => id === undefined || send({ jsonrpc: "2.0", id, result });
 
   const fail = (id: RequestId | undefined, code: number, message: string, data?: unknown) => {
@@ -153,12 +160,6 @@ function startServer() {
 
     return send({ jsonrpc: "2.0", id, error });
   };
-
-  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  const toolResult = (value: Record<string, Json>, isError = false): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value, isError });
-  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  const invalid = (tool: string, why: string): CallToolResult => ({ content: [{ type: "text", text: `${tool}: ${why}` }], isError: true });
-  const outcomeResult = (outcome: Outcome) => toolResult(outcome, outcome.kind === "error");
 
   const cancelledEarly = (callId: string) => {
     const until = tombstones.get(callId);

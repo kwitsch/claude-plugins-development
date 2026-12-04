@@ -1258,26 +1258,28 @@ const STYLELINT_CONFIG_FILENAMES = [
   "stylelint.config.mjs",
 ];
 
+function hasStylelintKey(dir: string) {
+  if (!configExists(dir, "package.json")) {
+    return false;
+  }
+
+  const pkg = path.join(dir, "package.json");
+
+  try {
+    const manifest: unknown = JSON.parse(readFileSync(pkg, "utf8"));
+
+    return (isRecord(manifest) ? manifest.stylelint ?? null : null) !== null;
+  } catch {
+    return true;
+  }
+}
+
+function stylelintConfigIn(d: string) {
+  return anyConfigExists(d, STYLELINT_CONFIG_FILENAMES) || hasStylelintKey(d);
+}
+
 function hasStylelintConfig(fileDir: string, cwd: string) {
-  const hasKey = (dir: string) => {
-    if (!configExists(dir, "package.json")) {
-      return false;
-    }
-
-    const pkg = path.join(dir, "package.json");
-
-    try {
-      const manifest: unknown = JSON.parse(readFileSync(pkg, "utf8"));
-
-      return (isRecord(manifest) ? manifest.stylelint ?? null : null) !== null;
-    } catch {
-      return true;
-    }
-  };
-
-  const found = (d: string) => anyConfigExists(d, STYLELINT_CONFIG_FILENAMES) || hasKey(d);
-
-  if (walkToRoot(fileDir, found) || walkToRoot(cwd, found)) {
+  if (walkToRoot(fileDir, stylelintConfigIn) || walkToRoot(cwd, stylelintConfigIn)) {
     return true;
   }
 
@@ -2291,6 +2293,8 @@ let journalSeq = 0;
 const JOURNAL_PRUNE_MS = 1000;
 let lastPrune = 0;
 
+const stringOrEmpty = (v: unknown) => (typeof v === "string" ? v : "");
+
 /**
  * The journal owner of a payload: the session and, inside a subagent, the agent. Findings are reported to the owner
  * of the edit only (F40): the main conversation's by its own lints and the Stop sweep, a subagent's by SubagentStop.
@@ -2299,9 +2303,7 @@ let lastPrune = 0;
  * @returns 16 hex characters, the last segment of the owner's record names.
  */
 export function ownerOf(args: PostToolUseHookInput | undefined) {
-  const part = (v: unknown) => (typeof v === "string" ? v : "");
-
-  return hashPath(`${part(args?.session_id)}\0${part(args?.agent_id)}`).slice(0, 16);
+  return hashPath(`${stringOrEmpty(args?.session_id)}\0${stringOrEmpty(args?.agent_id)}`).slice(0, 16);
 }
 
 function lastActivity(owner: string) {

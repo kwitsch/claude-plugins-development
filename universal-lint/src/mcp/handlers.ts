@@ -16,6 +16,23 @@ export type Answer = Record<string, Json | undefined>;
 
 const EMPTY_AS_ABSENT = ["agent_id", "scratchpad_dir", "file_path", "event", "key"];
 
+const mainOwner = (session: unknown) => ownerOf({ cwd: "", session_id: session });
+const inline = () => settleWaitMs(0, 0) === 0;
+
+function normalise(raw: ToolArgs) {
+  const a: ToolArgs = { ...raw };
+
+  for (const k of EMPTY_AS_ABSENT) {
+    if (a[k] === "") {
+      Reflect.deleteProperty(a, k);
+    }
+  }
+
+  a.stop_hook_active = raw.stop_hook_active === true || raw.stop_hook_active === "true";
+
+  return a;
+}
+
 /**
  * Creates the five tool handlers with their shared state.
  *
@@ -34,23 +51,6 @@ export function createHandlers() {
 
   if (process.env.CLAUDE_PROJECT_DIR) {
     capSet(roots, process.env.CLAUDE_PROJECT_DIR, true);
-  }
-
-  const mainOwner = (session: unknown) => ownerOf({ cwd: "", session_id: session });
-  const inline = () => settleWaitMs(0, 0) === 0;
-
-  function normalise(raw: ToolArgs) {
-    const a: ToolArgs = { ...raw };
-
-    for (const k of EMPTY_AS_ABSENT) {
-      if (a[k] === "") {
-        Reflect.deleteProperty(a, k);
-      }
-    }
-
-    a.stop_hook_active = raw.stop_hook_active === true || raw.stop_hook_active === "true";
-
-    return a;
   }
 
   function gate(a: ToolArgs) {

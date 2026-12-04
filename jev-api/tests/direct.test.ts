@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { register } from "../src/hooks/register.ts";
 import type { Options } from "../src/hooks/types.ts";
-import { hookRegistry, toResult } from "./support/engine.js";
+import { deferred, hookRegistry, toResult } from "./support/engine.js";
 import { one, TOOL } from "./support/questions.js";
 import type { JsonTable, TestJson } from "./support/questions.js";
 
@@ -841,17 +841,17 @@ it("an oversized error reason is cut after the redaction", async () => {
   expect(r.deny).toContain("<TYPESAFE_API_KEY>".slice(0, 5));
 });
 
+const replyWith = (detail: string) =>
+  direct({
+    env: { get: async (n: string) => (n === "JEV_URL" ? "https://jev.example/x" : undefined) },
+    http: { fetch: () => Promise.resolve({ status: 500, ok: false, headers: {}, text: JSON.stringify({ detail }) }) },
+    tool: { register: async (s: { name: string }) => ({ tool: TOOL(s.name) }) },
+  }).then(({ run }) => run("noul"));
+
 it("a blank error reason adds nothing, a cut astral text stays valid", async () => {
-  const reply = (detail: string) =>
-    direct({
-      env: { get: async (n: string) => (n === "JEV_URL" ? "https://jev.example/x" : undefined) },
-      http: { fetch: () => Promise.resolve({ status: 500, ok: false, headers: {}, text: JSON.stringify({ detail }) }) },
-      tool: { register: async (s: { name: string }) => ({ tool: TOOL(s.name) }) },
-    }).then(({ run }) => run("noul"));
+  expect((await replyWith("  ")).deny).toBe("request: HTTP 500");
 
-  expect((await reply("  ")).deny).toBe("request: HTTP 500");
-
-  const cut = (await reply("x" + "😀".repeat(1500))).deny ?? "";
+  const cut = (await replyWith("x" + "😀".repeat(1500))).deny ?? "";
 
   expect(cut).not.toMatch(/[\uD800-\uDBFF]…$/);
 });
@@ -928,23 +928,19 @@ it("a tool that hung once is waited for again at its next retry", async () => {
 
 it("a registration that fails as its wait ends is not marked stuck", async () => {
   const waits: Array<number> = [];
-  let refuse: () => void = () => undefined;
+  const gate = deferred<never>();
   let tries = 0;
 
   const { run } = await direct({
     tool: {
-      register: () => (++tries === 1
-        ? new Promise((_, rej) => {
-          refuse = () => rej(new Error("late"));
-        })
-        : new Promise(() => {})),
+      register: () => (++tries === 1 ? gate.promise : new Promise(() => {})),
     },
     ui: { log: async () => undefined },
     clock: {
       after: (ms: number, fn: () => void) => {
         waits.push(ms);
 
-        const t = ms === 1000 ? setTimeout(() => (refuse(), fn()), 0) : undefined;
+        const t = ms === 1000 ? setTimeout(() => (gate.reject(new Error("late")), fn()), 0) : undefined;
 
         return { cancel: () => clearTimeout(t) };
       },
@@ -958,6 +954,13 @@ it("a registration that fails as its wait ends is not marked stuck", async () =>
   expect(waits.filter((ms) => ms === 1000)).toHaveLength(3);
 });
 
+const next = () => Object.assign(async (e: unknown) => e, { signal: new AbortController().signal });
+
+const tick = () =>
+  new Promise((r) => {
+    setImmediate(r);
+  });
+
 it("a late wait of a stale attempt does not mark the fresh registration stuck", async () => {
   const timers: Array<{ ms: number; fn: () => void }> = [];
 
@@ -966,13 +969,7 @@ it("a late wait of a stale attempt does not mark the fresh registration stuck", 
     clock: { after: (ms: number, fn: () => void) => (timers.push({ ms, fn }), { cancel() {} }) },
   });
 
-  const next = () => Object.assign(async (e: unknown) => e, { signal: new AbortController().signal });
   const call = () => hooks.get("tool.call")?.($, one("noul"), next());
-
-  const tick = () =>
-    new Promise((r) => {
-      setImmediate(r);
-    });
 
   const a = call();
 
@@ -1182,11 +1179,7 @@ it("a JEV_URL without a host is an error, not a request", async () => {
 
 it("session.start registers after the bind although a pre-bind attempt fails after its waits", async () => {
   let bound = false;
-  let release: () => void = () => undefined;
-
-  const stale = new Promise<void>((r) => {
-    release = r;
-  });
+  const stale = deferred<void>();
 
   const tries: Array<string> = [];
   const logs: Array<string> = [];
@@ -1195,7 +1188,7 @@ it("session.start registers after the bind although a pre-bind attempt fails aft
     tool: {
       register: async (spec: { name: string }) => {
         if (!bound) {
-          await stale;
+          await stale.promise;
 
           throw new Error("session not bound");
         }
@@ -1223,7 +1216,7 @@ it("session.start registers after the bind although a pre-bind attempt fails aft
 
   expect(tries).toEqual(["request"]);
 
-  release();
+  stale.resolve();
 
   await flush();
 
@@ -1236,11 +1229,7 @@ it("session.start registers after the bind although a pre-bind attempt fails aft
 
 it("a stale attempt settling does not start a duplicate registration of a hanging tool", async () => {
   let bound = false;
-  let release: () => void = () => undefined;
-
-  const stale = new Promise<void>((r) => {
-    release = r;
-  });
+  const stale = deferred<void>();
 
   const post: Array<string> = [];
 
@@ -1248,7 +1237,7 @@ it("a stale attempt settling does not start a duplicate registration of a hangin
     tool: {
       register: async (spec: { name: string }) => {
         if (!bound) {
-          await stale;
+          await stale.promise;
 
           throw new Error("session not bound");
         }
@@ -1273,7 +1262,7 @@ it("a stale attempt settling does not start a duplicate registration of a hangin
 
   await hooks.get("session.start")?.($, { cwd: "/p" }, Object.assign(async (e: unknown) => e, { signal: new AbortController().signal }));
 
-  release();
+  stale.resolve();
 
   await flush();
 

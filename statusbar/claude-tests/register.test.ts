@@ -80,7 +80,7 @@ test("after session.start the StatusLine site shows the mod's line in place of t
 });
 
 test("before the first usage answer the site passes the command's output through", async ($, on) => {
-  let release = (): void => undefined;
+  let release!: () => void;
 
   const hold = new Promise<void>((r) => {
     release = r;

@@ -183,20 +183,20 @@ function configCommands(root: string) {
   return out;
 }
 
+function add(map: Map<string, Array<string>>, key: string, item: string) {
+  const list = map.get(key) ?? [];
+
+  if (!list.includes(item) && list.length < EVIDENCE_CAP) {
+    list.push(item);
+  }
+
+  map.set(key, list);
+}
+
 function detect(root: string) {
   const { fileIndex, commandIndex, rootFiles, ids } = loadCatalog();
   const toolEvidence = new Map<string, Array<string>>();
   const manualEvidence = new Map<string, Array<string>>();
-
-  const add = (map: Map<string, Array<string>>, key: string, item: string) => {
-    const list = map.get(key) ?? [];
-
-    if (!list.includes(item) && list.length < EVIDENCE_CAP) {
-      list.push(item);
-    }
-
-    map.set(key, list);
-  };
 
   for (const [id, paths] of findSignalFiles(root, fileIndex)) {
     for (const p of paths) {

@@ -21,6 +21,8 @@ describe("parseCheckInput", () => {
   });
 });
 
+const lensText = (n: number) => Array.from({ length: n }, (_, i) => `## Lens: l${i}\n_End of lens: l${i}_`).join("\n");
+
 describe("lensLines", () => {
   it("lists two lens sections in file order", () => {
     expect(lensLines("# Exploration reports\n\n## Lens: one\nbody\n_End of lens: one_\n\n## Lens: two\nbody\n_End of lens: two_\n")).toEqual({ lensHeaders: ["one", "two"], lensFooters: ["one", "two"] });
@@ -57,11 +59,9 @@ describe("lensLines", () => {
   });
 
   it("keeps MAX_LENSES entries per list and drops the rest", () => {
-    const text = (n: number) => Array.from({ length: n }, (_, i) => `## Lens: l${i}\n_End of lens: l${i}_`).join("\n");
+    expect(lensLines(lensText(MAX_LENSES)).lensHeaders).toHaveLength(MAX_LENSES);
 
-    expect(lensLines(text(MAX_LENSES)).lensHeaders).toHaveLength(MAX_LENSES);
-
-    const cut = lensLines(text(MAX_LENSES + 1));
+    const cut = lensLines(lensText(MAX_LENSES + 1));
 
     expect(cut.lensHeaders).toHaveLength(MAX_LENSES);
     expect(cut.lensFooters).toHaveLength(MAX_LENSES);

@@ -36,9 +36,9 @@ describe("parseInput", () => {
   });
 });
 
-describe("readAnswer", () => {
-  const answer = (over: Record<string, Json>) => JSON.stringify([{ type: "choice", choice: "M", confidence: 0.3, probabilities: { S: 0.1, M: 0.6, L: 0.2, XL: 0.1 }, ...over }]);
+const answer = (over: Record<string, Json>) => JSON.stringify([{ type: "choice", choice: "M", confidence: 0.3, probabilities: { S: 0.1, M: 0.6, L: 0.2, XL: 0.1 }, ...over }]);
 
+describe("readAnswer", () => {
   it("reads the probability of the choice, not the answer's confidence", () => {
     expect(readAnswer(answer({}))).toEqual({ size: "M", probability: 0.6 });
   });

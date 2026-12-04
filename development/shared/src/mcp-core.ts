@@ -83,6 +83,8 @@ interface JsonRpcError {
   data?: unknown;
 }
 
+const send = (msg: JSONRPCResultResponse | JSONRPCErrorResponse) => process.stdout.write(JSON.stringify(msg) + "\n");
+
 /**
  * Serves MCP over stdio until stdin closes, then runs `onClose` and exits.
  *
@@ -93,7 +95,6 @@ export function serveMcp(opts: ServeOptions) {
   const SERVER_INFO: Implementation = { name: SERVER_NAME, version: opts.version };
   const SERVER_INFO_META = { "io.modelcontextprotocol/serverInfo": SERVER_INFO };
   const inflight = new Map<RequestId, AbortController>();
-  const send = (msg: JSONRPCResultResponse | JSONRPCErrorResponse) => process.stdout.write(JSON.stringify(msg) + "\n");
   const ok = (id: RequestId | undefined, result: JSONRPCResultResponse["result"]) => id === undefined || send({ jsonrpc: "2.0", id, result });
 
   const fail = (id: RequestId | undefined, code: number, message: string, data?: unknown) => {

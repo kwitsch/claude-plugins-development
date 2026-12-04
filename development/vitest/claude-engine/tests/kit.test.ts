@@ -92,6 +92,8 @@ test("a mods API call fires through the hooks of the plugins above the caller, t
   expect(await text($.command.run({ command: "close" }))).toBe("probe saw {\"value\":\"closed\"} from p");
 });
 
+const noop = () => {};
+
 interface Seen {
   above?: AbortSignal;
   below?: AbortSignal;
@@ -108,7 +110,7 @@ test("a hook that settles before its next abandons the rest of the chain: next.s
     },
   }],
 }, async ($, on) => {
-  let release = () => {};
+  let release = noop;
 
   on("prompt.submit", (_$, _e, next) => (seen.below = next.signal,
     new Promise((r) => {

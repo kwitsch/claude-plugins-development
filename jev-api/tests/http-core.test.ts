@@ -70,9 +70,13 @@ describe("hide and hideHost", () => {
   });
 });
 
-describe("detail", () => {
-  const same = (s: string) => s;
+const same = (s: string) => s;
 
+const redactSecret = (s: string) => s.replaceAll("SECRET", "<K>");
+
+const redactNumber = (s: string) => s.replaceAll("12345678", "<K>");
+
+describe("detail", () => {
   it("reads detail, then error.message", () => {
     expect(detail(JSON.stringify({ detail: "d" }), same, false)).toBe("d");
     expect(detail(JSON.stringify({ error: { message: "m" } }), same, false)).toBe("m");
@@ -81,36 +85,34 @@ describe("detail", () => {
   });
 
   it("redacts every string and key and makes JSON text of a non-string reason", () => {
-    const red = (s: string) => s.replaceAll("SECRET", "<K>");
-
-    expect(detail(JSON.stringify({ detail: { SECRET: "has SECRET inside", n: 1 } }), red, false)).toBe("{\"<K>\":\"has SECRET inside\",\"n\":1}".replace("has SECRET inside", "has <K> inside"));
+    expect(detail(JSON.stringify({ detail: { SECRET: "has SECRET inside", n: 1 } }), redactSecret, false)).toBe("{\"<K>\":\"has SECRET inside\",\"n\":1}".replace("has SECRET inside", "has <K> inside"));
   });
 
   it("redacts a numeric key echoed as a JSON number, only when asked to", () => {
-    const red = (s: string) => s.replaceAll("12345678", "<K>");
-
-    expect(detail("{\"detail\":{\"v\":12345678}}", red, true)).toBe("{\"v\":\"<K>\"}");
-    expect(detail("{\"detail\":{\"v\":12345678}}", red, false)).toBe("{\"v\":12345678}");
+    expect(detail("{\"detail\":{\"v\":12345678}}", redactNumber, true)).toBe("{\"v\":\"<K>\"}");
+    expect(detail("{\"detail\":{\"v\":12345678}}", redactNumber, false)).toBe("{\"v\":12345678}");
   });
 });
 
-describe("contextRefusal", () => {
-  const body = (e: Record<string, Json>) => JSON.stringify({ error: { type: "exceed_context_size_error", ...e } });
+const contextBody = (e: Record<string, Json>) => JSON.stringify({ error: { type: "exceed_context_size_error", ...e } });
 
+describe("contextRefusal", () => {
   it("reads the exact numbers of a context refusal", () => {
-    expect(contextRefusal(body({ n_prompt_tokens: 40_025, n_ctx: 32_768 }))).toEqual({ tokens: 40_025, nctx: 32_768 });
+    expect(contextRefusal(contextBody({ n_prompt_tokens: 40_025, n_ctx: 32_768 }))).toEqual({ tokens: 40_025, nctx: 32_768 });
   });
 
   it("accepts only whole numbers with tokens >= nctx >= 2 and the right type", () => {
-    expect(contextRefusal(body({ n_prompt_tokens: 32_768, n_ctx: 32_768 }))).toEqual({ tokens: 32_768, nctx: 32_768 });
-    expect(contextRefusal(body({ n_prompt_tokens: 32_767, n_ctx: 32_768 }))).toBeUndefined();
-    expect(contextRefusal(body({ n_prompt_tokens: 5, n_ctx: 1 }))).toBeUndefined();
-    expect(contextRefusal(body({ n_prompt_tokens: 40_025.5, n_ctx: 32_768 }))).toBeUndefined();
-    expect(contextRefusal(body({ n_prompt_tokens: "40025", n_ctx: 32_768 }))).toBeUndefined();
+    expect(contextRefusal(contextBody({ n_prompt_tokens: 32_768, n_ctx: 32_768 }))).toEqual({ tokens: 32_768, nctx: 32_768 });
+    expect(contextRefusal(contextBody({ n_prompt_tokens: 32_767, n_ctx: 32_768 }))).toBeUndefined();
+    expect(contextRefusal(contextBody({ n_prompt_tokens: 5, n_ctx: 1 }))).toBeUndefined();
+    expect(contextRefusal(contextBody({ n_prompt_tokens: 40_025.5, n_ctx: 32_768 }))).toBeUndefined();
+    expect(contextRefusal(contextBody({ n_prompt_tokens: "40025", n_ctx: 32_768 }))).toBeUndefined();
     expect(contextRefusal(JSON.stringify({ error: { type: "other", n_prompt_tokens: 40_025, n_ctx: 32_768 } }))).toBeUndefined();
     expect(contextRefusal("not json")).toBeUndefined();
   });
 });
+
+const echo = async (u: string) => ({ status: 500, text: JSON.stringify({ detail: `no route ${new URL(u).pathname}${new URL(u).search}` }) });
 
 describe("sendRequest", () => {
   const env = { jevUrl: "https://jev.example/v1/x?token=abc", key: KEY };
@@ -216,8 +218,6 @@ describe("sendRequest", () => {
   });
 
   it("hides the whole longer secret when the key is only a part of it", async () => {
-    const echo = async (u: string) => ({ status: 500, text: JSON.stringify({ detail: `no route ${new URL(u).pathname}${new URL(u).search}` }) });
-
     const cases: Array<[Record<string, string>, RegExp]> = [
       [{ jevUrl: "https://h.example/proxy/KEY123456-tenant42/run", key: "KEY123456" }, /tenant42/],
       [{ jevUrl: "https://h.example/run?token=SECRETKEY123privatepart", key: "SECRETKEY123" }, /privatepart/],

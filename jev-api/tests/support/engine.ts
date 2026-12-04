@@ -44,3 +44,14 @@ export const toResult = (v: unknown) => {
 
   return out;
 };
+
+export function deferred<T>() {
+  const ends = { resolve: (_value: T) => {}, reject: (_reason: Error) => {} };
+
+  const promise = new Promise<T>((resolve, reject) => {
+    ends.resolve = resolve;
+    ends.reject = reject;
+  });
+
+  return { promise, resolve: ends.resolve, reject: ends.reject };
+}

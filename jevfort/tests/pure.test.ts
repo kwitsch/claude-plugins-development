@@ -29,9 +29,10 @@ test("mentionedPaths scans a 400 KB text full of quotes and paths in bounded tim
   expect(mentionedPaths(["\"abc\" a/b.ts ".repeat(30_000)])).toEqual(["a/b.ts"]);
 });
 
+const ans = (probabilities: Record<string, number>): ChoiceAnswer => ({ type: "choice", choice: "read a", probabilities, confidence: 0.9 });
+
 test("pickCandidate takes at exactly the threshold, not below it, and not without a probability", async () => {
   const cands: Array<Candidate> = [{ key: "read a", description: "a", tool: "Read", input: {} }];
-  const ans = (probabilities: Record<string, number>): ChoiceAnswer => ({ type: "choice", choice: "read a", probabilities, confidence: 0.9 });
 
   expect(pickCandidate(ans({ "read a": 0.85 }), cands, 0.85)).toBeDefined();
   expect(pickCandidate(ans({ "read a": 0.84 }), cands, 0.85)).toBeUndefined();

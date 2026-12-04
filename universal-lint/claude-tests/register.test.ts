@@ -12,6 +12,8 @@ type Answer = Json | Error;
 
 type Reply = Answer | Promise<Answer>;
 
+const noop = () => undefined;
+
 type McpCall = { server: string; tool: string; args: McpArgs };
 
 type Options = {
@@ -370,7 +372,7 @@ test("a typed prompt before the first poll stops the wake loop", async ($, on) =
 });
 
 test("a typed prompt while a poll is pending stops the loop after that poll, with no wake and no second poll", async ($, on) => {
-  let release: (v: Answer) => void = () => undefined;
+  let release: (v: Answer) => void = noop;
 
   const held = new Promise<Answer>((resolve) => {
     release = resolve;
@@ -471,7 +473,7 @@ test("busy stops after one poll", async ($, on) => {
 });
 
 test("a session.start during a pending poll stops the old loop", async ($, on) => {
-  let release: (v: Answer) => void = () => undefined;
+  let release: (v: Answer) => void = noop;
 
   const held = new Promise<Answer>((resolve) => {
     release = resolve;
@@ -509,7 +511,7 @@ test("a session.start during a pending poll stops the old loop", async ($, on) =
 });
 
 test("session.end during a pending poll stops the loop: its late ready submits nothing and starts no new poll", async ($, on) => {
-  let release: (v: Answer) => void = () => undefined;
+  let release: (v: Answer) => void = noop;
 
   const held = new Promise<Answer>((resolve) => {
     release = resolve;

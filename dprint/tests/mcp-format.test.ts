@@ -47,11 +47,11 @@ test("lineDiff: several ordered hunks around common lines", () => {
   );
 });
 
-test("lineDiff: above the size guard throws (formatPre fails open)", () => {
-  const many = (x) => Array.from({ length: 5001 }, () => x);
+const repeated = (x) => Array.from({ length: 5001 }, () => x);
 
+test("lineDiff: above the size guard throws (formatPre fails open)", () => {
   assert.throws(
-    () => lineDiff(["p", ...many("a"), "s"], ["p", ...many("b"), "s"]),
+    () => lineDiff(["p", ...repeated("a"), "s"], ["p", ...repeated("b"), "s"]),
     /too large/,
   );
 });

@@ -4,7 +4,6 @@ import { defineConfig } from "oxlint";
 import type { OxlintConfig } from "oxlint";
 
 const debt = {
-  "unicorn/consistent-function-scoping": "off",
   "landmines/test-file-names": "off",
   "landmines/test-dir-only-cross-functional": "off",
   "landmines/colocated-tests": "off",

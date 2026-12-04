@@ -297,8 +297,9 @@ test("a path named in an earlier step stays offered until it is read, and a new 
   expect(reads(Object.keys(criteriaOf(second))).sort()).toEqual(["read a/one.ts", "read b/two.ts"]);
 });
 
+const row = (n: number, input: Dict = { n }): Msg => ({ role: "assistant", text: `t${n}`, toolUses: [{ tool_use_id: `c${n}`, tool: "Read", input, text: `r${n}` }] });
+
 test("a summary of the recent steps keeps only the last 8 entries", { options: OPTIONS }, async ($, on) => {
-  const row = (n: number, input: Dict = { n }): Msg => ({ role: "assistant", text: `t${n}`, toolUses: [{ tool_use_id: `c${n}`, tool: "Read", input, text: `r${n}` }] });
   const messages: Array<Msg> = [user("fix the bug"), row(0), row(1), ...Array.from({ length: 5 }, (_, i) => row(i + 2))];
 
   const { sent } = await ask($, on, messages);
@@ -309,6 +310,8 @@ test("a summary of the recent steps keeps only the last 8 entries", { options: O
   expect(recent[0]).toEqual({ assistant: "t3" });
   expect(recent[7]).toEqual({ tool: "Read", input: "{\"n\":6}", result: "r6" });
 });
+
+const note = (s: string) => /… \[\d+ more chars\]$/.exec(s)?.[0].length ?? 0;
 
 test("the summary keeps the caps: inputs 300 and results 400 characters, errors kept", { options: OPTIONS }, async ($, on) => {
   const big = "x".repeat(5000);
@@ -332,7 +335,6 @@ test("the summary keeps the caps: inputs 300 and results 400 characters, errors 
   expect(recent.length).toBe(8);
   expect(recent[0]).toMatchObject({ tool: "Bash" });
 
-  const note = (s: string) => /… \[\d+ more chars\]$/.exec(s)?.[0].length ?? 0;
   const tools = recent.flatMap((e) => (typeof e["tool"] === "string" && typeof e["input"] === "string" ? [{ input: e["input"], result: typeof e["result"] === "string" ? e["result"] : undefined, isError: e["isError"] === true }] : []));
 
   for (const e of tools.filter((t) => t.input.length > 2)) {
@@ -566,9 +568,10 @@ test("an image-only prompt is no request", { options: OPTIONS }, async ($, on) =
   expect(sent).toEqual([]);
 });
 
+const search = (query: string): Msg => ({ role: "assistant", text: "", toolUses: [{ tool_use_id: "t1", tool: "ToolSearch", input: { query, max_results: 1 }, text: "ok" }] });
+
 test("a tool search just made is not offered again, a different one is", { options: OPTIONS }, async ($, on) => {
   const tools = [...JEV_TOOLS, { name: "slack-tools", description: "Slack messages", mcp: true }];
-  const search = (query: string): Msg => ({ role: "assistant", text: "", toolUses: [{ tool_use_id: "t1", tool: "ToolSearch", input: { query, max_results: 1 }, text: "ok" }] });
 
   const again = await ask($, on, [user("send a slack message"), search("select:slack-tools")], { tools });
 

@@ -201,7 +201,7 @@ test("get-environment runs graphmind which in the session cwd, bounded by 4000 m
 });
 
 test("a probe that outlives its 4000 ms bound spawns no CLI once the answer is out", async ($, on) => {
-  let release = () => {};
+  let release!: () => void;
 
   const binGate = new Promise<void>((r) => {
     release = r;

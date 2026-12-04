@@ -161,6 +161,8 @@ function push(branch: string) {
   }
 }
 
+const web = (h: string) => (h === "ssh.github.com" ? "github.com" : h === "altssh.gitlab.com" ? "gitlab.com" : h);
+
 function originHost(url: string) {
   let host: string;
   let ssh = false;
@@ -186,8 +188,6 @@ function originHost(url: string) {
   }
 
   host = host.toLowerCase();
-
-  const web = (h: string) => (h === "ssh.github.com" ? "github.com" : h === "altssh.gitlab.com" ? "gitlab.com" : h);
 
   host = web(host);
 

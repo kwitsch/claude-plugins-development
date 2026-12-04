@@ -250,9 +250,10 @@ test("the Haiku transcript prints each result once, keeps the tail whole and cut
   expect(prompt.split("PENDMARK").length).toBe(2);
 });
 
+const big = (id: string, c: string) => ({ role: "assistant" as const, text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: c.repeat(1000) }, text: "" }] });
+
 test("the Haiku transcript clips tool inputs at 400 characters, except in the last 6 messages", async ($, on) => {
   const asked = haikuSetup(on, "S".repeat(300));
-  const big = (id: string, c: string) => ({ role: "assistant" as const, text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: c.repeat(1000) }, text: "" }] });
 
   const messages = [
     { role: "user", text: "go", toolUses: [] },

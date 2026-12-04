@@ -63,6 +63,8 @@ function toolOf(payload: Payload | null) {
   return ev === "FileChanged" ? "file_changed" : "file_edited";
 }
 
+const start = (cwd: string) => ({ hook_event_name: "SessionStart", source: "startup", cwd });
+
 interface FileMap {
   [name: string]: string;
 }
@@ -101,7 +103,6 @@ function makeFixtures(dir: string): Array<Case> {
   const repo = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: ROOT, encoding: "utf8" }).trim();
   const post = (tool: string, f: string, extra: { structuredPatch?: unknown } = {}) => ({ hook_event_name: "PostToolUse", tool_name: tool, tool_input: { file_path: join(dir, f), content: tool === "Write" ? files[f] : undefined }, tool_response: { success: true, ...extra }, cwd: dir });
   const changed = (event: string, f: string) => ({ hook_event_name: "FileChanged", event, file_path: join(dir, f), cwd: dir });
-  const start = (cwd: string) => ({ hook_event_name: "SessionStart", source: "startup", cwd });
   const edit = { structuredPatch: [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, lines: ["-export const x = 1;", "+export const x: number = 1;", " export const y: string = \"2\";"] }] };
 
   const rows: Array<Omit<Case, "tool">> = [

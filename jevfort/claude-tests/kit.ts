@@ -249,6 +249,8 @@ export const byId = (answers: Record<string, Dict>): Jev => (q) => answers[q.id]
  */
 export const ids = (sent: Array<Asked>) => sent.map((q) => q.id);
 
+const asText = (v: unknown) => (typeof v === "string" ? v : undefined);
+
 /**
  * The parsed `state` of the i-th question asked.
  *
@@ -259,9 +261,8 @@ export const ids = (sent: Array<Asked>) => sent.map((q) => q.id);
 export const stateOf = (sent: Array<Asked>, i: number) => {
   const raw: unknown = JSON.parse(sent[i].state);
   const state = asRecord(raw);
-  const text = (v: unknown) => (typeof v === "string" ? v : undefined);
 
-  return { request: text(state["request"]) ?? "", previous_reply: text(state["previous_reply"]), effort: text(state["effort"]), delta: Array.isArray(state["delta"]) ? state["delta"].filter(isRecord) : undefined };
+  return { request: asText(state["request"]) ?? "", previous_reply: asText(state["previous_reply"]), effort: asText(state["effort"]), delta: Array.isArray(state["delta"]) ? state["delta"].filter(isRecord) : undefined };
 };
 
 /**

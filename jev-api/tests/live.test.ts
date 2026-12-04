@@ -2,23 +2,23 @@ import { describe, expect, mock, test } from "claude-code/testing";
 import { call, initOf, QUESTION, START, TOOL } from "../claude-tests/kit.js";
 import type { On, TestJson } from "../claude-tests/kit.js";
 
+function live(on: On) {
+  mock.env(on, { JEV_URL: process.env.JEV_URL ?? "", TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY ?? "", TYPESAFE_DEFAULT_MODEL: process.env.TYPESAFE_DEFAULT_MODEL ?? "" });
+
+  mock.clock(on);
+
+  on("tool.register", async (_$, e) => ({ value: { tool: TOOL(String(e.name)) } }));
+
+  on("session.start", async (_$, e) => ({ cwd: e.cwd }));
+
+  on("http.fetch", async (_$, e) => {
+    const r = await fetch(String(e.url), initOf(e.init));
+
+    return { value: { status: r.status, ok: r.ok, headers: Object.fromEntries(r.headers), text: await r.text() } };
+  });
+}
+
 describe.skipIf(!process.env.JEV_URL)("live JEV System One (JEV_URL)", () => {
-  function live(on: On) {
-    mock.env(on, { JEV_URL: process.env.JEV_URL ?? "", TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY ?? "", TYPESAFE_DEFAULT_MODEL: process.env.TYPESAFE_DEFAULT_MODEL ?? "" });
-
-    mock.clock(on);
-
-    on("tool.register", async (_$, e) => ({ value: { tool: TOOL(String(e.name)) } }));
-
-    on("session.start", async (_$, e) => ({ cwd: e.cwd }));
-
-    on("http.fetch", async (_$, e) => {
-      const r = await fetch(String(e.url), initOf(e.init));
-
-      return { value: { status: r.status, ok: r.ok, headers: Object.fromEntries(r.headers), text: await r.text() } };
-    });
-  }
-
   test("request answers a noul, a choice and a score question in one request", { timeoutMs: 60_000 }, async ($, on) => {
     live(on);
 
