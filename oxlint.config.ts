@@ -28,7 +28,6 @@ const debt = {
   "quality/no-chained-type-assertions": "off", // 21
   "landmines/no-scripts-directory": "off", // 17
   "landmines/no-conditional-expect": "off", // 17
-  "unicorn/prefer-import-meta-properties": "off", // 16
   "landmines/no-silent-catch": "off", // 15
   "vitest/no-conditional-expect": "off", // 12
   "quality/no-object-parameters": "off", // 11

@@ -4,14 +4,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { test as plainTest } from "vitest";
 import { CONFIG_NAMES as MOD_TEST_CONFIG_NAMES } from "../claude-tests/config-names.ts";
 import { CONFIG_NAMES as PROBE_CONFIG_NAMES } from "../src/hooks/probe.ts";
 import { register } from "../src/hooks/register.ts";
 import { CONFIG_NAMES } from "../src/skills/dprint/config-names.ts";
 
-const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
+const SRC = path.resolve(import.meta.dirname, "../src");
 
 plainTest("registers exactly session.start and tool.call for Bash, EnterWorktree and ExitWorktree", () => {
   const out: Array<{ event: string; matcher: unknown; hook: unknown }> = [];

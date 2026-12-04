@@ -2,11 +2,10 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach } from "vitest";
 
 /** The repository root. */
-export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+export const ROOT = resolve(import.meta.dirname, "../../..");
 
 /** The plugin package directory (`cc-knowledge/`). */
 export const PKG = join(ROOT, "cc-knowledge");
