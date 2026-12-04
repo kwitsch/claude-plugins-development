@@ -25,7 +25,7 @@ paths:
 - env: a copy of `process.env` without `CLAUDECODE` and with `JEV_API_HAIKU_CHILD=1`. Recursion guard: with `JEV_API_HAIKU_CHILD` set in the server's own environment, `askHaiku` answers `fallback: refusing to start Haiku inside a jev-api Haiku child` and spawns nothing.
 - Kill: `spawn`'s `signal` = `AbortSignal.any([AbortSignal.timeout(timeoutMs), callSignal])` with `killSignal: "SIGKILL"`; `aborted` (call signal, checked first) and `timedOut` record which fired. stdout is capped at `MAX_BODY_BYTES` (1 MiB; over it the child is killed, `tooLarge`), stderr keeps 2000 characters. A spawn error resolves with `spawnError` (`ENOENT`); `spawnClaude` never rejects.
 - Auth: the child uses the session's login (OAuth/keychain or `ANTHROPIC_API_KEY` in the environment); auth only from an `apiKeyHelper` in user settings does not reach it.
-- Measured start-up: not measured yet (the live check `JEV_API_LIVE_HAIKU=1` logs it).
+- Measured start-up: 3711 ms for one noul, one choice and one score question (live check `JEV_API_LIVE_HAIKU=1`, 2026-12-05, `claude --version` 2.1.337). jevfort's 15 s / 14 s Haiku budgets stay; a retune is a follow-up.
 
 ## Reading the reply
 
