@@ -19,5 +19,5 @@ Path-scoped rules in `.claude/rules/` load when you work on matching files and h
 ## Pitfalls
 
 - Debug against `src/`, not the built output; never edit a built file.
-- `lint-core.ts` must not start work at import: the skill driver inlines it, and a top-level server start or stdin loop there would run in the driver. Keep each entry (`server.ts`, `watch-paths.ts`, `lint-files.ts`) a separate file.
+- The modules under `src/hooks/{core,config,tools,edits,handlers}/` must not start work at import: the skill driver inlines them, and a top-level server start or stdin loop there would run in the driver. Keep each entry (`server.ts`, `watch-paths.ts`, `lint-files.ts`) a separate file.
 - `pnpm test` runs on `src/` only (no built `plugin/` needed); `pnpm test:plugin` runs the mod tests on the built plugin (needs `claude`).

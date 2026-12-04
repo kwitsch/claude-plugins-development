@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import type { EditorConfigProps } from "./editorconfig-parse.js";
 import { buildInvocation, findNativeConfig, resolveEditorconfig } from "./editorconfig.js";
-import type { EditorConfigProps, Invocation } from "./editorconfig.js";
+import type { Invocation } from "./editorconfig.js";
 import { onPath } from "./util.js";
 
 /** One formatter of a language's chain: it gets the would-be file content on stdin, its stdout is what gets written. */
@@ -24,8 +25,7 @@ export type FormatTool = {
   spawnCwd?: "base" | "fileDir";
 };
 
-/** A language's formatter chain: the first tool on PATH wins. */
-export type LangEntry = {
+type LangEntry = {
   /** The tools in order of preference. */
   chain: Array<FormatTool>;
 };
@@ -180,17 +180,8 @@ export function cargoEdition(fileDir: string, base: string) {
   }
 }
 
-/**
- * The invocation of a tool for a file: `base` for a native or fixed tool, or for a mapped one that a tool-native
- * config governs; else the `.editorconfig` of the file mapped to flags.
- *
- * @param tool - The formatter.
- * @param file - The file being written.
- * @param cwd - The project base that bounds the config walks.
- * @returns The argv, or `skip` for a style the tool cannot honor.
- */
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function resolveInvocation(tool: FormatTool, file: string, cwd: string): Invocation {
+function resolveInvocation(tool: FormatTool, file: string, cwd: string): Invocation {
   if (tool.strategy !== "mapped") {
     return buildInvocation(tool);
   }

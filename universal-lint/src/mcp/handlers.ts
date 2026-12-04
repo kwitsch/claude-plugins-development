@@ -2,8 +2,17 @@ import { randomUUID } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { CANCELLED, capSet, editedHandler, fileChangedHandler, HOOK_TIMEOUT_MS, isHeadless, markBlocked, MAX_CONTEXT_CHARS, ownerOf, runInCall, settleWaitMs, stopAlreadyBlocked, sweepHandler, truncate } from "../hooks/lint-core.js";
-import type { HookResult, Json, PostToolUseHookInput } from "../hooks/lint-core.js";
+import { CANCELLED, runInCall } from "../hooks/core/call-context.js";
+import type { HookResult, Json, PostToolUseHookInput } from "../hooks/core/hook-types.js";
+import { capSet, MAX_CONTEXT_CHARS } from "../hooks/core/limits.js";
+import { truncate } from "../hooks/core/report-text.js";
+import { HOOK_TIMEOUT_MS } from "../hooks/core/timeouts.js";
+import { ownerOf } from "../hooks/edits/records.js";
+import { isHeadless, settleWaitMs } from "../hooks/edits/settle-wait.js";
+import { markBlocked, stopAlreadyBlocked } from "../hooks/edits/stop-gate.js";
+import { editedHandler } from "../hooks/handlers/edit-handlers.js";
+import { fileChangedHandler } from "../hooks/handlers/file-changed.js";
+import { sweepHandler } from "../hooks/handlers/sweep.js";
 
 /** Longest hold of a keyed `next_report` (the mod's wake poll), in ms; a larger or missing `wait_ms` is clamped to it. */
 export const WAKE_WAIT_MS = 25_000;

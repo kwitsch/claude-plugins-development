@@ -1,66 +1,9 @@
 import { walkToRoot } from "@shared/scope.js";
 import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
-import process from "node:process";
 import { resolveEditorconfig } from "./editorconfig.js";
-import { loadJava, loadPhp, loadShell, prettier } from "./vendor/index.js";
-
-/** Version of the bundled prettier. */
-export const BUNDLED_PRETTIER_VERSION: string = String(prettier.version);
-
-const isPlugin = (value: unknown): value is prettier.Plugin => typeof value === "object" && value !== null;
-
-const isPluginEntry = (value: unknown): value is string | prettier.Plugin => typeof value === "string" || isPlugin(value);
-
-function asPlugin(ns: unknown) {
-  const plugin = typeof ns === "object" && ns !== null && "default" in ns ? (ns.default ?? ns) : ns;
-
-  if (!isPlugin(plugin)) {
-    throw new TypeError("a bundled prettier plugin module has no plugin object");
-  }
-
-  return plugin;
-}
-
-const BUNDLED_PLUGIN_NAMES = ["java", "php", "shell"] as const;
-
-const BUNDLED_PLUGIN_LOADERS = {
-  java: () => loadJava().then(asPlugin),
-  php: () => loadPhp().then(asPlugin),
-  shell: () => loadShell().then(asPlugin),
-};
-
-/** Name of a bundled plugin. */
-type BundledPluginName = (typeof BUNDLED_PLUGIN_NAMES)[number];
-
-const MARKDOWN_HOSTS: ReadonlySet<string> = new Set(["jsts", "html", "vue"]);
-const MARKDOWN_TOKEN = /\b(?:md|markdown)\b/i;
-
-/**
- * The bundled plugins a format needs: its own for java, php and shell; all three for Markdown (fenced blocks are
- * formatted through them) and for a Markdown host whose source names `md` or `markdown`; none otherwise.
- *
- * @param lang - The language key.
- * @param src - The source text; only read for a Markdown host.
- * @returns The plugin names.
- */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function bundledPluginsFor(lang: string, src = ""): Array<BundledPluginName> {
-  const all: Array<BundledPluginName> = [...BUNDLED_PLUGIN_NAMES];
-
-  if (lang === "markdown" || (MARKDOWN_HOSTS.has(lang) && MARKDOWN_TOKEN.test(src))) {
-    return all;
-  }
-
-  return all.filter((name) => name === lang);
-}
-
-process.on("unhandledRejection", (reason: unknown) => {
-  const msg = (reason instanceof Error ? reason.message : String(reason)).split("\n")[0];
-
-  process.stderr.write(`[universal-format] background plugin init failed; that language will fail open: ${msg}\n`);
-});
+import { BUNDLED_PLUGIN_LOADERS, bundledPluginsFor, isPluginEntry, resolveConfigPlugins } from "./prettier-plugins.js";
+import { prettier } from "./vendor/index.js";
 
 /** The config file names prettier searches for, from a file's directory up to the filesystem root. */
 export const PRETTIER_CONFIG_FILENAMES = [
@@ -150,39 +93,6 @@ export function shouldOverridePrintWidth(file: string, cwd: string) {
 }
 
 /**
- * Rewrites the `plugins` entries of a project config to absolute paths resolved against the project: the bundled
- * prettier would resolve a bare specifier against the server process's cwd. Non-strings and absolute paths pass.
- *
- * @param plugins - The config's `plugins` value.
- * @param cwd - The project base.
- * @returns The rewritten entries, or null when the value is no array or an entry cannot be resolved (the caller then leaves the file alone).
- */
-export function resolveConfigPlugins(plugins: unknown, cwd: string) {
-  if (!Array.isArray(plugins)) {
-    return null;
-  }
-
-  const req = createRequire(path.join(cwd, "package.json"));
-  const out: Array<unknown> = [];
-
-  for (const entry of plugins) {
-    if (typeof entry !== "string" || path.isAbsolute(entry)) {
-      out.push(entry);
-
-      continue;
-    }
-
-    try {
-      out.push(req.resolve(entry));
-    } catch {
-      return null;
-    }
-  }
-
-  return out;
-}
-
-/**
  * Formats a whole source text with the bundled prettier and the project's config. Never clears prettier's config
  * cache (see {@link clearPrettierConfigCaches}).
  *
@@ -227,84 +137,5 @@ export function clearPrettierConfigCaches() {
   try {
     void prettier.clearConfigCache();
   } catch {
-  }
-}
-
-type IgnoreState = {
-  hasRules: boolean;
-  verdicts: Map<string, boolean>;
-};
-
-const ignoreCache = new Map<string, IgnoreState>();
-
-const PRETTIER_IGNORE_FILENAME = ".prettierignore";
-
-function readIgnoreState(cwd: string) {
-  const verdicts = new Map<string, boolean>();
-  const file = path.join(cwd, PRETTIER_IGNORE_FILENAME);
-
-  if (!existsSync(file)) {
-    return { hasRules: false, verdicts };
-  }
-
-  let text: string;
-
-  try {
-    text = readFileSync(file, "utf8");
-  } catch {
-    return { hasRules: true, verdicts };
-  }
-
-  return { hasRules: text.split(/\r?\n/).some((line) => line !== "" && !line.startsWith("#")), verdicts };
-}
-
-/**
- * Whether the base's `.prettierignore` excludes a path. prettier alone decides what matches; a base without rules and
- * an already decided path are answered from the cache. Any error means not ignored.
- *
- * @param filePath - The absolute file path.
- * @param cwd - The base directory.
- * @returns True when the path is ignored.
- */
-export async function isPrettierIgnored(filePath: string, cwd: string) {
-  try {
-    let state = ignoreCache.get(cwd);
-
-    if (state === undefined) {
-      state = readIgnoreState(cwd);
-
-      ignoreCache.set(cwd, state);
-    }
-
-    if (!state.hasRules) {
-      return false;
-    }
-
-    const memo = state.verdicts.get(filePath);
-
-    if (memo !== undefined) {
-      return memo;
-    }
-
-    const info = await prettier.getFileInfo(filePath, { ignorePath: [path.join(cwd, PRETTIER_IGNORE_FILENAME)] });
-
-    state.verdicts.set(filePath, info.ignored);
-
-    return info.ignored;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Re-reads a base's `.prettierignore` and drops its verdicts. Called once a `.prettierignore` write has landed.
- *
- * @param cwd - The base directory.
- */
-export function primePrettierIgnoreCache(cwd: string) {
-  try {
-    ignoreCache.set(cwd, readIgnoreState(cwd));
-  } catch {
-    ignoreCache.delete(cwd);
   }
 }

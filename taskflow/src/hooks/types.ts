@@ -82,13 +82,13 @@ export type Engine = {
 };
 
 /** The rest of the hook chain. */
-export type Next<E, R> = ((e: E) => Promise<R>) & {
+type Next<E, R> = ((e: E) => Promise<R>) & {
   /** Aborts when the dispatch is abandoned. */
   readonly signal: AbortSignal;
 };
 
 /** A hook. */
-export type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
+type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
 
 /** A `tool.call` event: the full tool name plus the tool input. */
 type ToolCall = { tool: string } & Record<string, Json>;

@@ -1,5 +1,6 @@
 import { expect, test } from "claude-code/testing";
-import { BIN, CWD, prompt, SETUP, setup, toolCall } from "./kit.js";
+import { CWD, prompt, SETUP, setup, toolCall } from "./kit.js";
+import { BIN } from "./world.js";
 
 test("the first prompt gets the briefing and the recall, a later one only recall and new priority entries", async ($, on) => {
   const { prompts, calls, runs } = setup(on);

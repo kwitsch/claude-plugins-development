@@ -2,8 +2,10 @@
 import type { CallToolResult, DiscoverResult, Implementation, JSONRPCErrorResponse, JSONRPCRequest, JSONRPCResultResponse, ListToolsResult, ServerCapabilities, Tool } from "@modelcontextprotocol/server";
 import { readFileSync } from "node:fs";
 import process from "node:process";
-import { isRecord, messageOf, named, sendRequest } from "../shared/http.js";
-import type { HttpEnv, Json, Outcome } from "../shared/http.js";
+import { isRecord, messageOf, named } from "../shared/basics.js";
+import type { Json } from "../shared/basics.js";
+import { sendRequest } from "../shared/http.js";
+import type { HttpEnv, Outcome } from "../shared/http.js";
 
 const SERVER_NAME = "jev-api-http";
 const DEFAULT_PROTOCOL = "2025-11-25";

@@ -1,20 +1,20 @@
 import { expect, test } from "vitest";
 import { REQUEST_TOOL, TOOL_PREFIX } from "../claude-tests/world.js";
+import { pickCandidate } from "../src/hooks/actions.ts";
 import { SWITCH_AT } from "../src/hooks/agents.ts";
 import { cacheLabel } from "../src/hooks/cache.ts";
-import { mentionedPaths } from "../src/hooks/candidates.ts";
 import type { Candidate } from "../src/hooks/candidates.ts";
 import { compactInstructions } from "../src/hooks/compact.ts";
 import type { Item } from "../src/hooks/compact.ts";
-import { JEV_REQUEST, JEV_TOOL_PREFIX } from "../src/hooks/jev.ts";
-import type { ChoiceAnswer } from "../src/hooks/jev.ts";
-import { pickCandidate } from "../src/hooks/policy.ts";
+import { JEV_REQUEST, JEV_TOOL_PREFIX } from "../src/hooks/jev/tools.ts";
+import type { ChoiceAnswer } from "../src/hooks/jev/types.ts";
+import { mentionedPaths } from "../src/hooks/mentions.ts";
 
-test("the jev-api tool prefix of the mod tests equals JEV_TOOL_PREFIX of src/hooks/jev.ts", () => {
+test("the jev-api tool prefix of the mod tests equals JEV_TOOL_PREFIX of src/hooks/jev/tools.ts", () => {
   expect(TOOL_PREFIX).toBe(JEV_TOOL_PREFIX);
 });
 
-test("the request tool name of the mod tests equals JEV_REQUEST of src/hooks/jev.ts", () => {
+test("the request tool name of the mod tests equals JEV_REQUEST of src/hooks/jev/tools.ts", () => {
   expect(REQUEST_TOOL).toBe(JEV_REQUEST);
 });
 

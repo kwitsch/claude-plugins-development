@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import { ensureMergeable, ShipError } from "./mergeable.js";
+import { ShipError } from "./errors.js";
+import { ensureMergeable } from "./mergeable.js";
 
 const ARGV = process.argv.slice(2);
 

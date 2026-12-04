@@ -1,5 +1,10 @@
-import { binaryPaths, entryId, fit, isCodePrompt, isRecallable, listing, NUDGE, resolveTools, searchTerms, SETUP_SCRIPTS, shouldNudge } from "./terms.js";
-import type { Block, GmTools, SearchCall } from "./terms.js";
+import { entryId, fit, listing } from "./memory.js";
+import type { Block } from "./memory.js";
+import { shouldNudge } from "./nudge.js";
+import type { SearchCall } from "./nudge.js";
+import { isCodePrompt, isRecallable, NUDGE, searchTerms } from "./terms.js";
+import { binaryPaths, resolveTools, SETUP_SCRIPTS } from "./tools.js";
+import type { GmTools } from "./tools.js";
 
 /** One entry of `$.tool.list()`. */
 type ToolInfo = {

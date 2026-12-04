@@ -1,6 +1,12 @@
 import { expect, test } from "claude-code/testing";
-import { claudeBeneath, criteriaOf, CWD, drain, JEV_TOOLS, keysOf, recentOf, setup, stateOf, step, user } from "./kit.js";
-import type { Asked, Msg, On, Runner, SetupOpts } from "./kit.js";
+import { criteriaOf, recentOf, stateOf } from "./asked.js";
+import { claudeBeneath } from "./behaviors.js";
+import { CWD, JEV_TOOLS } from "./constants.js";
+import { keysOf } from "./records.js";
+import { setup } from "./setup.js";
+import type { SetupOpts } from "./setup.js";
+import { drain, step, user } from "./turns.js";
+import type { Asked, Msg, On, Runner } from "./types.js";
 import type { Dict } from "./world.js";
 
 const OPTIONS = { takeOnlyForBypass: false };

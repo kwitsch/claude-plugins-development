@@ -3,7 +3,8 @@ paths:
   - "src/hooks/register.ts"
   - "claude-tests/register.test.ts"
   - "claude-tests/phase3.test.ts"
-  - "claude-tests/kit.ts"
+  - "claude-tests/setup.ts"
+  - "claude-tests/behaviors.ts"
   - "hooks.template.json"
 ---
 
@@ -76,5 +77,5 @@ request tool) and `$.fs`; every `askJev` is awaited in-frame.
 
 ## Tests: the jev-api fake
 
-`claude-tests/kit.ts` `setup` stubs `tool.list` (jev-api's request tool) and `tool.call`: a request call answers `{ result: "<JSON array of answers>" }` or `{ deny: "request: <reason>" }`, an unlisted tool makes the call throw, any other tool answers `{ result: "tool output" }`. The engine takes one stub per event, so a test that needs its own answer for an event `setup` stubs hooks ahead of it with `over(event, fn)` (`below(fn)` for a tool call that is not the request tool's; `next(e)` runs the stub), and a `tool.check` stub beneath the mod is `beneathCheck(answer)` (the engine checks the mod's own request call too). It records each request question on its own (with its `type`), so assertions read per
+`claude-tests/setup.ts` `setup` stubs `tool.list` (jev-api's request tool) and `tool.call`: a request call answers `{ result: "<JSON array of answers>" }` or `{ deny: "request: <reason>" }`, an unlisted tool makes the call throw, any other tool answers `{ result: "tool output" }`. The engine takes one stub per event, so a test that needs its own answer for an event `setup` stubs hooks ahead of it with `over(event, fn)` (`below(fn)` for a tool call that is not the request tool's; `next(e)` runs the stub), and a `tool.check` stub beneath the mod is `beneathCheck(answer)` (the engine checks the mod's own request call too). It records each request question on its own (with its `type`), so assertions read per
 question. Request questions carry no id: the fake finds it by the `instructions` text (`questionId` in the kit).

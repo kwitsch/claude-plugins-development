@@ -1,5 +1,8 @@
 import { expect, mock, test } from "claude-code/testing";
-import { CWD, JEV_TOOLS, keysOf, questionsOf, REQUEST_TOOL } from "./kit.js";
+import { questionsOf } from "./asked.js";
+import { CWD, JEV_TOOLS } from "./constants.js";
+import { keysOf } from "./records.js";
+import { REQUEST_TOOL } from "./world.js";
 import type { Dict } from "./world.js";
 
 type On = Parameters<typeof mock.clock>[0];

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import process from "node:process";
 import { json } from "node:stream/consumers";
-import { watchPathsHandler } from "./lint-core.js";
+import { watchPathsHandler } from "./handlers/watch-list.js";
 
 try {
   const input = await json(process.stdin);

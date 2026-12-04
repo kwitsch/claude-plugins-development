@@ -15,7 +15,7 @@ Limits, timeouts, retry delays and git/dprint arguments are named constants or c
 ## Constraints
 
 - Every failure returns `{}` (fail open), including a diff above the size guard.
-- `hooks/watch-paths.ts` and `watch-list.ts` must not import `server.ts` (`watch-list.ts` not `format.ts` either): `watch-paths` runs as its own `command` hook (SessionStart `mcp_tool` hooks are skipped while the server connects).
+- `hooks/watch-paths.ts` and `watch-list.ts` must not import `server.ts` (`watch-list.ts` not the `mcp/` format modules either): `watch-paths` runs as its own `command` hook (SessionStart `mcp_tool` hooks are skipped while the server connects).
 - Scope never uses `process.cwd()`.
 - Every hook in `hooks.template.json` carries an English `statusMessage` (`dprint: <what the hook does>`): the person sees why a turn waits.
 - Needs dprint >= 0.50.

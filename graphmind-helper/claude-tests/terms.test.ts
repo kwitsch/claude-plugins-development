@@ -1,6 +1,7 @@
 import { expect, test } from "claude-code/testing";
-import type { SearchCall } from "../src/hooks/terms.js";
-import { CWD, OWN, prompt, SETUP, setup, toolCall } from "./kit.js";
+import type { SearchCall } from "../src/hooks/nudge.js";
+import { CWD, prompt, SETUP, setup, toolCall } from "./kit.js";
+import { OWN } from "./world.js";
 
 const ASK = "where is foo_bar defined in the code";
 const AUTO_MEMORY = "Auto-memory is ON: save decisions/patterns/conventions via gm_memory_add. Use --priority for always-injected facts. Recall via gm_memory_search.";

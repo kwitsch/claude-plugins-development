@@ -1,5 +1,8 @@
 import { expect, mock, test } from "claude-code/testing";
-import { asRecord, BAND, BENEATH, overridable, START } from "./kit.js";
+import { overridable } from "./behaviors.js";
+import { START } from "./constants.js";
+import { asRecord } from "./records.js";
+import { BAND, BENEATH } from "./ui.js";
 import type { Dict } from "./world.js";
 
 const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;

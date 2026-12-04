@@ -1,6 +1,14 @@
 import { expect, test } from "claude-code/testing";
-import { answered, autoLabel, BAND, below, BENEATH, beneathCheck, byId, claudeBeneath, criteriaOf, CWD, decision, drain, easy, followUps, ids, inOrder, JEV_TOOLS, keysOf, levelProps, mech, REQUEST_TOOL, scored, sessionStubs, setup, SID, SINGLE_TOOLS, START, stateOf, step, toolId, user } from "./kit.js";
-import type { Asked, Msg, On, Runner } from "./kit.js";
+import { byId, easy, ids, inOrder, mech, scored } from "./answers.js";
+import { criteriaOf, stateOf } from "./asked.js";
+import { below, beneathCheck, claudeBeneath, followUps } from "./behaviors.js";
+import { CWD, JEV_TOOLS, sessionStubs, SID, SINGLE_TOOLS, START } from "./constants.js";
+import { keysOf } from "./records.js";
+import { setup } from "./setup.js";
+import { answered, decision, drain, step, toolId, user } from "./turns.js";
+import type { Asked, Msg, On, Runner } from "./types.js";
+import { autoLabel, BAND, BENEATH, levelProps } from "./ui.js";
+import { REQUEST_TOOL } from "./world.js";
 import type { Dict } from "./world.js";
 
 interface ToolUseFixture extends Dict {

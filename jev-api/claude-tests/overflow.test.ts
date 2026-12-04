@@ -1,6 +1,7 @@
 import { expect, mock, test } from "claude-code/testing";
-import { asRecord, call, initOf, learned, one, QUESTION, START, TOOL, toResult } from "./kit.js";
-import type { On, StringTable, TestJson } from "./kit.js";
+import { call, one, QUESTION, START, TOOL } from "./kit.js";
+import { asRecord, initOf, learned, toResult } from "./readers.js";
+import type { On, StringTable, TestJson } from "./shapes.js";
 
 function deferred() {
   const ends = { resolve: (_value: unknown) => {}, reject: (_reason: Error) => {} };

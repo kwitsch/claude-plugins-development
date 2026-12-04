@@ -1,12 +1,21 @@
-import type { Json } from "../shared/http.js";
+import type { Json } from "../shared/basics.js";
+import type { Engine } from "./engine-types.js";
+import { isRecord } from "./guards.js";
 import { askHaiku, HAIKU_MAX_CHARS, hasAnswerShape } from "./haiku.js";
-import { cutState, DEFAULT_CONTEXT_TOKENS, DEFAULT_DENSITY, estimateTokens, isTooBig, learn, MAX_DENSITY, OPTIMISTIC_FACTOR, preflightError, refusedDensity, stateForBudget, timeBudgetTokens, tooBigError } from "./size.js";
-import type { Knowledge, TooBig } from "./size.js";
+import type { Env, Overflow } from "./options.js";
+import { questionId, questionsBody } from "./questions.js";
+import { cutState, estimateTokens, OPTIMISTIC_FACTOR, stateForBudget } from "./size/cut.js";
+import { learn } from "./size/knowledge.js";
+import type { Knowledge } from "./size/knowledge.js";
+import { timeBudgetTokens } from "./size/latency.js";
+import { DEFAULT_CONTEXT_TOKENS, DEFAULT_DENSITY, MAX_DENSITY } from "./size/limits.js";
+import { isTooBig, preflightError, refusedDensity, tooBigError } from "./size/refusal.js";
+import type { TooBig } from "./size/refusal.js";
 import { now, sendOutcome } from "./transport.js";
 import type { Link } from "./transport.js";
 import { TOOL } from "./types.js";
-import type { Engine, Env, Overflow, Question, ToolResult } from "./types.js";
-import { fail, isRecord, json, questionId, questionsBody } from "./util.js";
+import type { Question, ToolResult } from "./types.js";
+import { fail, json } from "./util.js";
 
 /** A request that System One answered with an HTTP error status (4xx or 5xx) that is not a context refusal: Haiku takes the call over. */
 type Failed = {

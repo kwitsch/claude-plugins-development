@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { applyEdit, shrinkSwap } from "../src/mcp/handlers.ts";
-import { formatInProcess, resolveConfigPlugins } from "../src/mcp/prettier.ts";
+import { applyEdit, shrinkSwap } from "../src/mcp/edit-text.ts";
+import { resolveConfigPlugins } from "../src/mcp/prettier-plugins.ts";
+import { formatInProcess } from "../src/mcp/prettier.ts";
 import { formatPre, tmp } from "./support/plugin.ts";
 import type { HookOut } from "./support/plugin.ts";
 

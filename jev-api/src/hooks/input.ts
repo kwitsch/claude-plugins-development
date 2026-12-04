@@ -1,7 +1,9 @@
+import { isOptionalString, isOverflow, isRecord, isText, isType } from "./guards.js";
+import { OVERFLOWS } from "./options.js";
+import type { Overflow } from "./options.js";
 import { MAX_LEVELS, MAX_OPTIONS, MIN_LEVELS } from "./tools.js";
-import { OVERFLOWS, TYPES } from "./types.js";
-import type { Overflow, Question, QuestionType, ToolCall } from "./types.js";
-import { isOptionalString, isOverflow, isRecord, isText, isType } from "./util.js";
+import { TYPES } from "./types.js";
+import type { Question, QuestionType, ToolCall } from "./types.js";
 
 /**
  * Validates one question's fields and builds the System One question. Values pass through unchanged.

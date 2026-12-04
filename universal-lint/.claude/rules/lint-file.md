@@ -8,7 +8,7 @@ paths:
   - "scripts/perf.ts"
 ---
 
-# `lint-core.ts` and the lint server: what must hold
+# the lint modules under `src/hooks/` and the lint server: what must hold
 
 Constraints of the lint hook, one section per area. Most of what looks odd here is deliberate.
 
@@ -26,7 +26,7 @@ Constraints of the lint hook, one section per area. Most of what looks odd here 
 - Read-only: never pass `--fix`, `--format` or `--write` to a tool, never modify the linted file, never write into the project tree (state lives in the server process; the only files are the fallback under `CLAUDE_PLUGIN_DATA` or the OS temp dir: npx stamp, watch-list output; the PATH probe memo is in server memory).
 - Linter children run through `spawnGroup` (detached process group, killed as a whole on timeout, on cancel and when the server exits; its promise settles `SETTLE_GRACE_MS` after the SIGKILL even when a pipe holder outside the group keeps `close` from firing). Every inner timeout ends before the 90 s budget: re-derive the budget when a timeout changes.
 - A linter's stdout and stderr are both captured and never ignored. Success is decided by each tool's exit-code contract (`classifyExit`), checkstyle by its output; a new tool needs its contract checked against the live tool, not only its docs.
-- `lint-core.ts` starts no work at import; each entry is a separate file (`CLAUDE.md`).
+- the lint modules under `src/hooks/` start no work at import; each entry is a separate file (`CLAUDE.md`).
 
 ## Who gets a finding, and when
 

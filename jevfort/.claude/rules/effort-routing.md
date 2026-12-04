@@ -2,6 +2,13 @@
 paths:
   - "src/hooks/policy.ts"
   - "src/hooks/candidates.ts"
+  - "src/hooks/actions.ts"
+  - "src/hooks/effort.ts"
+  - "src/hooks/effort-questions.ts"
+  - "src/hooks/estimate.ts"
+  - "src/hooks/safety.ts"
+  - "src/hooks/mentions.ts"
+  - "src/hooks/skills.ts"
   - "claude-tests/policy.test.ts"
   - "claude-tests/candidates.test.ts"
   - "claude-tests/effort-fixture.test.ts"

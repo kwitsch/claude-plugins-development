@@ -2,7 +2,9 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { DeadlineError, ensureMergeable, run, setDeadline, SPAWN_TIMEOUT_MS } from "../src/bin/mergeable.ts";
+import { DeadlineError } from "../src/bin/errors.ts";
+import { ensureMergeable } from "../src/bin/mergeable.ts";
+import { run, setDeadline, SPAWN_TIMEOUT_MS } from "../src/bin/run.ts";
 
 const made: Array<string> = [];
 

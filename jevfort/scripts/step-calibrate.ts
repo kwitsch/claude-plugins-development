@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { sendRequest } from "../../jev-api/src/shared/http.ts";
-import { EFFORT_CUTS, effortLevel, stepEffortQuestion } from "../src/hooks/policy.ts";
+import { stepEffortQuestion } from "../src/hooks/effort-questions.ts";
+import { EFFORT_CUTS, effortLevel } from "../src/hooks/effort.ts";
 
 type Delta = { id: number; label: number; request: string; delta: Array<unknown> };
 

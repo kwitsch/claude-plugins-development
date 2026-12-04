@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_TIMEOUT_S, fail, isOptionalString, isOverflow, isRecord, isText, isType, json, MAX_TIMEOUT_S, message, questionId, questionsBody, seconds, untilAbort } from "../src/hooks/util.ts";
+import { isOptionalString, isOverflow, isRecord, isText, isType } from "../src/hooks/guards.ts";
+import { questionId, questionsBody } from "../src/hooks/questions.ts";
+import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S, seconds } from "../src/hooks/timeout.ts";
+import { fail, json, message, untilAbort } from "../src/hooks/util.ts";
 
 describe("guards", () => {
   it("isOverflow takes exactly the three overflow modes", () => {

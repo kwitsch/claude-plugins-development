@@ -1,49 +1,31 @@
-import type { Json } from "../shared/http.js";
-import type { Engine, Question, ToolResult } from "./types.js";
-import { fail, isRecord, json, message, questionId, questionsBody } from "./util.js";
+import type { Json } from "../shared/basics.js";
+import type { Engine } from "./engine-types.js";
+import { isRecord } from "./guards.js";
+import { questionId, questionsBody } from "./questions.js";
+import type { Question, ToolResult } from "./types.js";
+import { fail, json, message } from "./util.js";
 
-/** The model that stands in for Jev when none of the System One variables is set. */
-export const HAIKU_MODEL = "claude-haiku-5-5";
+const HAIKU_MODEL = "claude-haiku-5-5";
 
-/** What Haiku is told: the System One answer format it has to reproduce. */
-export const HAIKU_SYSTEM = `You stand in for a text classifier. Answer every question about the given text and reply with JSON only (no prose, no code fence): {"answers":{"<id>":<answer>}} with one answer per question id.
+const HAIKU_SYSTEM = `You stand in for a text classifier. Answer every question about the given text and reply with JSON only (no prose, no code fence): {"answers":{"<id>":<answer>}} with one answer per question id.
 An answer is, by question type:
 - noul: {"type":"noul","noul":<probability 0..1 that the answer is yes>}
 - choice: {"type":"choice","choice":"<exactly one option name>","confidence":<0..1>,"probabilities":{"<option>":<0..1>,...}} with every option listed
 - score: {"type":"score","score":<number from 0 to levels-1, fractional between levels>,"confidence":<0..1>,"probabilities":{"0":<0..1>,"1":<0..1>,...}} with every level index listed
 Calibration: be a calibrated estimator, not a cautious one. For noul use the whole range: 0.97 to 0.99 when the answer is clearly yes, 0.01 to 0.03 when it is clearly no, values in between only when the case is genuinely open. For choice and score spread the probabilities honestly over neighbouring options; a score is the probability-weighted mean of the level indexes, so it is rarely a whole number. For a score over ordered levels pick the lowest level that fully handles the case: most everyday cases sit in the lower half of the scale and the top two levels are rare, so when two neighbouring levels fit, give the lower one more weight.`;
 
-/**
- * How far Haiku's `noul` probability is pushed away from 0.5 (the logit is multiplied by this). Measured 2026-11-13
- * on 120 effort prompts: Haiku says 0.8 to 0.93 where Jev says 0.95 or more, so with 2.5 the "purely mechanical"
- * share of low prompts goes from 7 to 17 of 24 (Jev: 22) and no medium prompt crosses 0.95.
- */
-export const NOUL_STRETCH = 2.5;
+const NOUL_STRETCH = 2.5;
 
 /** The most characters of a state handed to Haiku: its window (200k tokens) at the worst one token per UTF-16 unit. */
 export const HAIKU_MAX_CHARS = 150_000;
 
-/** The most output tokens a Haiku fallback call may ask for. */
-export const HAIKU_MAX_TOKENS = 16_384;
+const HAIKU_MAX_TOKENS = 16_384;
 
-/**
- * Whether a value is a probability: a finite number from 0 to 1.
- *
- * @param v - The value to test.
- * @returns True for a number in 0..1.
- */
-export function isUnit(v: unknown): v is number {
+function isUnit(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 }
 
-/**
- * Whether a value maps every key to a probability.
- *
- * @param v - The value to test.
- * @param keys - The keys it must have.
- * @returns True when each key is present with a probability.
- */
-export function hasProbabilities(v: unknown, keys: Array<string>): v is Record<string, number> {
+function hasProbabilities(v: unknown, keys: Array<string>): v is Record<string, number> {
   return isRecord(v) && keys.every((k) => isUnit(v[k]));
 }
 
@@ -78,39 +60,17 @@ export function hasAnswerShape(q: Question, a: Record<string, Json>) {
   return typeof score === "number" && Number.isFinite(score) && score >= 0 && score <= q.criteria.length - 1 && hasProbabilities(a["probabilities"], q.criteria.map((_, i) => String(i)));
 }
 
-/**
- * Pushes a probability away from 0.5 in logit space by {@link NOUL_STRETCH}: Haiku's verbal probabilities are
- * timid next to Jev's.
- *
- * @param p - A probability from 0 to 1; clamped to 0.001..0.999 so the logit stays finite.
- * @returns The stretched probability; 0.5 stays 0.5.
- */
-export function stretch(p: number) {
+function stretch(p: number) {
   const c = Math.min(Math.max(p, 0.001), 0.999);
 
   return 1 / (1 + Math.exp(-NOUL_STRETCH * Math.log(c / (1 - c))));
 }
 
-/**
- * Rounds to four decimals (the answers are model estimates; more digits mean nothing).
- *
- * @param v - The number.
- * @returns The rounded number.
- */
-export function round4(v: number) {
+function round4(v: number) {
   return Math.round(v * 10_000) / 10_000;
 }
 
-/**
- * Checks one answer Haiku gave against the System One answer format and rebuilds it without extra fields, calibrated
- * toward Jev: a `noul` is stretched ({@link stretch}), a score is the mean level index of the probabilities, and the
- * probabilities of a `choice` and of a score are normalized to sum 1 (an all-zero set is rejected).
- *
- * @param q - The question.
- * @param a - The answer as parsed from Haiku's reply.
- * @returns The answer as System One would give it, or undefined when it does not fit the question.
- */
-export function checkAnswer(q: Question, a: unknown) {
+function checkAnswer(q: Question, a: unknown) {
   if (!isRecord(a) || a["type"] !== q.type) {
     return undefined;
   }
@@ -172,14 +132,7 @@ function nameTokens(key: string) {
   return Math.ceil((key.length - other) / 3) + other;
 }
 
-/**
- * The output budget of one Haiku call: a base per question plus the tokens of every option or level the answer lists
- * with its probability (a `choice` with 255 options needs thousands of tokens), capped.
- *
- * @param questions - The questions of the call.
- * @returns The `maxTokens` to ask for.
- */
-export function haikuTokens(questions: Array<Question>) {
+function haikuTokens(questions: Array<Question>) {
   let n = 256;
 
   for (const q of questions) {

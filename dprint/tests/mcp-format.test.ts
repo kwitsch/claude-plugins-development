@@ -4,8 +4,13 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, sy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test, vi } from "vitest";
-import { applyEdit, bashFinished, bashStarted, disposeLsp, fileChanged, formatPre, inScope, lineDiff, scopeOf, trimToEdit } from "../src/mcp/format.ts";
+import { bashFinished, bashStarted } from "../src/mcp/bash.ts";
+import { applyEdit, lineDiff, trimToEdit } from "../src/mcp/edit.ts";
+import { disposeLsp } from "../src/mcp/lsp-clients.ts";
 import { applyTextEdits } from "../src/mcp/lsp.ts";
+import { formatPre } from "../src/mcp/pre.ts";
+import { inScope, scopeOf } from "../src/mcp/scope.ts";
+import { fileChanged } from "../src/mcp/write.ts";
 
 const h = (aStart, aEnd, bStart, bEnd) => ({ aStart, aEnd, bStart, bEnd });
 

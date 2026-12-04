@@ -3,7 +3,7 @@ paths:
   - "hooks.template.json"
   - "src/mcp/hook-inputs.d.ts"
   - "src/mcp/server.ts"
-  - "src/mcp/format.ts"
+  - "src/mcp/*.ts"
 ---
 
 # Hook-input contract

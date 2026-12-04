@@ -1,5 +1,6 @@
+import type { On } from "./engine-types.js";
 import { afterBash, afterSessionCwd } from "./probe.js";
-import type { NoticeState, On } from "./types.js";
+import type { NoticeState } from "./types.js";
 
 /**
  * Module entry point called by the engine.

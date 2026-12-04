@@ -1,6 +1,7 @@
 import { expect, mock, test } from "claude-code/testing";
-import { asRecord, call, initOf, one, QUESTION, START, TOOL, toResult } from "./kit.js";
-import type { JsonTable, On, Runner, StringTable, TestJson } from "./kit.js";
+import { call, one, QUESTION, START, TOOL } from "./kit.js";
+import { asRecord, initOf, toResult } from "./readers.js";
+import type { JsonTable, On, Runner, StringTable, TestJson } from "./shapes.js";
 
 type Reply = { value: { status: number; ok: boolean; headers: Record<string, string>; text: string } } | { deny: string } | Promise<never>;
 

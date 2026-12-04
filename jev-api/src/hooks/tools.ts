@@ -1,6 +1,7 @@
-import { DEFAULT_OVERFLOW, OVERFLOWS, TOOL, TYPES } from "./types.js";
-import type { ToolSpec } from "./types.js";
-import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S } from "./util.js";
+import type { ToolSpec } from "./engine-types.js";
+import { DEFAULT_OVERFLOW, OVERFLOWS } from "./options.js";
+import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S } from "./timeout.js";
+import { TOOL, TYPES } from "./types.js";
 
 const STATE = { type: "string", description: "The text the question is about." };
 

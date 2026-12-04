@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "claude-code/testing";
-import { call, initOf, QUESTION, START, TOOL } from "../claude-tests/kit.js";
-import type { On, TestJson } from "../claude-tests/kit.js";
+import { call, QUESTION, START, TOOL } from "../claude-tests/kit.js";
+import { initOf } from "../claude-tests/readers.js";
+import type { On, TestJson } from "../claude-tests/shapes.js";
 
 function live(on: On) {
   mock.env(on, { JEV_URL: process.env.JEV_URL ?? "", TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY ?? "", TYPESAFE_DEFAULT_MODEL: process.env.TYPESAFE_DEFAULT_MODEL ?? "" });

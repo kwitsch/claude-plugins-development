@@ -2,18 +2,13 @@ import { mock } from "claude-code/testing";
 import type { TestApi } from "claude-code/testing";
 import { BIN, envValue, mcpText, OWN, processOut } from "./world.js";
 
-/** The test's `on`, taken from the kit's own types. */
-export type On = Parameters<typeof mock.clock>[0];
+type On = Parameters<typeof mock.clock>[0];
 
-export { BIN, OWN };
-
-/** The kit's mock helpers. */
-export type MockKit = typeof mock;
+type MockKit = typeof mock;
 
 /** The session's working directory. */
 export const CWD = "/proj";
-/** The default user settings path. */
-export const SETTINGS = "/home/u/.claude/settings.json";
+const SETTINGS = "/home/u/.claude/settings.json";
 /** A `graphmind setup` server's tools. */
 export const SETUP = ["status", "map", "memory_list", "search"].map((t) => ({ name: `mcp__graphmind__gm_${t}`, description: "", mcp: true }));
 
@@ -28,11 +23,9 @@ export function setup(on: On, w?: World) {
   return setupWith(mock, on, w);
 }
 
-/** The test's `$`, taken from the kit's own types. */
-export type Runner = TestApi;
+type Runner = TestApi;
 
-/** What the fake world looks like. */
-export type World = {
+type World = {
   /** Tools `$.tool.list()` reports. */
   tools?: Array<{ name: string; description: string; mcp: boolean }>;
   /** Paths `fs.exists` reports (`fs.stat`: as files). */

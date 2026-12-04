@@ -1,5 +1,11 @@
 import { expect, test } from "claude-code/testing";
-import { byId, claudeBeneath, criteriaOf, CWD, drain, effortOf, keysOf, mech, scored, sessionStubs, setup, START, step, user } from "./kit.js";
+import { byId, mech, scored } from "./answers.js";
+import { criteriaOf } from "./asked.js";
+import { claudeBeneath, effortOf } from "./behaviors.js";
+import { CWD, sessionStubs, START } from "./constants.js";
+import { keysOf } from "./records.js";
+import { setup } from "./setup.js";
+import { drain, step, user } from "./turns.js";
 import type { Dict } from "./world.js";
 
 const PROMPT = [user("add a retry to the HTTP client")];

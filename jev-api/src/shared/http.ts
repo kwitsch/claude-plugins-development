@@ -1,3 +1,8 @@
+import { contextRefusal, detail } from "./answers.js";
+import { messageOf } from "./basics.js";
+import type { Json } from "./basics.js";
+import { escapeRe, hide, hideHost, hostOf, pathForms } from "./url-text.js";
+
 const DEFAULT_JEV_URL = "https://api.typesafe.ai/v1/systemone";
 
 const DEFAULT_MODEL = "jev-latest";
@@ -9,8 +14,6 @@ const HTTP_BASE = /^https?:\/\/[^/?#\s]+(?:\/[^?#\s]*)?$/i;
 const MAX_DETAIL = 1000;
 
 const MIN_REDACT_KEY = 6;
-
-const CONTEXT_ERROR = "exceed_context_size_error";
 
 /** The env values of a request, trimmed; undefined when unset or blank. */
 export type HttpEnv = {
@@ -53,134 +56,12 @@ export type Outcome =
     message: string;
   };
 
-/** Any JSON value. */
-export type Json = string | number | boolean | null | Array<Json> | { [k: string]: Json };
-
 interface RequestHeaders {
   [name: string]: string;
 }
 
 /** The HTTP call of the caller: resolves status and body text, throws on failure (an `Error` named `TimeoutError` or `AbortError` for the two ends the caller sets). */
 export type DoFetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ status: number; text: string }>;
-
-export function isRecord(v: unknown): v is Record<string, Json> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-function json(text: string, reviver?: (key: string, value: Json, context?: { source?: string }) => Json) {
-  try {
-    return JSON.parse(text, reviver) as unknown;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The message of a thrown value.
- *
- * @param err - What was thrown or rejected.
- * @returns Its message, or the value as text.
- */
-export function messageOf(err: unknown) {
-  if (err instanceof Error) {
-    return err.message;
-  }
-
-  try {
-    return String(err);
-  } catch {
-    return "unknown error";
-  }
-}
-
-/**
- * An error with the given name, the way a caller's `doFetch` tells {@link sendRequest} its two ends from any other
- * failure: `TimeoutError` (its deadline passed) and `AbortError` (it was cancelled).
- *
- * @param name - `TimeoutError` or `AbortError`.
- * @param message - The text for the model.
- * @returns The error.
- */
-export function named(name: "TimeoutError" | "AbortError", message: string) {
-  return Object.assign(new Error(message), { name });
-}
-
-/**
- * Replaces a URL in an error text, as the URL parser spells it and as given, with a placeholder.
- *
- * @param text - The error text.
- * @param url - The URL to hide.
- * @param placeholder - What stands in its place.
- * @returns The text without the URL.
- */
-export function hide(text: string, url: string, placeholder: string) {
-  let href = url;
-
-  try {
-    href = new URL(url).href;
-  } catch {
-  }
-
-  const enc = [...new Set([href, url])].map((u) => escapeRe(encodeURIComponent(u))).join("|");
-
-  return text.replaceAll(href, placeholder).replaceAll(url, placeholder).replaceAll(new RegExp(enc, "gi"), placeholder);
-}
-
-function escapeRe(text: string) {
-  return text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-}
-
-function pathForms(url: string) {
-  const forms = [url.replace(/^[a-z][a-z\d+.-]*:\/\/[^/?#]*/i, "")];
-
-  try {
-    const u = new URL(url);
-
-    forms.push(u.pathname + u.search, u.search);
-  } catch {
-  }
-
-  return [...new Set(forms)].filter((f) => f.length > 1);
-}
-
-function hostOf(url: string) {
-  try {
-    return new URL(url).hostname || "\0";
-  } catch {
-    return "\0";
-  }
-}
-
-/**
- * Replaces the bare host of a URL in an error text. A DNS failure quotes only the host (`getaddrinfo ENOTFOUND <host>`,
- * live on 2.1.325), which may be private too. Only whole host names are replaced, ignoring case: the host `jev` must
- * not turn `jev-latest` or `api.jev`, nor the host `10.0.0.5` turn `110.0.0.5`, into something else. A host right after a percent escape (`http%3A%2F%2Fhost`) counts as whole.
- *
- * @param text - The text.
- * @param url - The endpoint URL; one that does not parse changes nothing.
- * @returns The text with the host as `<host>`.
- */
-export function hideHost(text: string, url: string) {
-  let host: string;
-
-  try {
-    host = new URL(url).hostname;
-  } catch {
-    return text;
-  }
-
-  if (!host) {
-    return text;
-  }
-
-  let t = text;
-
-  for (const h of new Set([host, host.replace(/^\[(.*)\]$/, "$1")])) {
-    t = t.replaceAll(new RegExp(`(?:(?<![\\w.-])|(?<=%[0-9a-f]{2}))${escapeRe(h)}(?![\\w-])`, "gi"), "<host>");
-  }
-
-  return t;
-}
 
 /**
  * Resolves the System One endpoint: JEV_URL, else TYPESAFE_BASE_URL plus `/v1/systemone`, else the default.
@@ -200,68 +81,6 @@ export function endpoint(jev: string | undefined, base: string | undefined): { o
   }
 
   return { ok: true, url: DEFAULT_JEV_URL };
-}
-
-/**
- * Extracts the API's reason from an error body: its `detail`, else the `message` of its `error` object.
- *
- * @param text - The raw response body.
- * @param redact - Replaces what must not reach the model; applied to every string and object key of the reason before a non-string one is made into JSON text.
- * @param numbers - Whether a number can carry a secret (the key is made of number characters): only then is every number of the body redacted, which costs seconds on an error body of megabytes of numbers.
- * @returns The reason redacted (a string as is, anything else JSON-stringified), or undefined when there is none.
- */
-export function detail(text: string, redact: (s: string) => string, numbers: boolean) {
-  const body = json(text, numbers ? (_k, v, c) => (typeof v === "number" && c?.source !== undefined && redact(c.source) !== c.source ? c.source : v) : undefined);
-
-  if (!isRecord(body)) {
-    return undefined;
-  }
-
-  const error = body["error"];
-  const why = body["detail"] ?? (isRecord(error) ? error["message"] : undefined);
-
-  if (why === undefined) {
-    return undefined;
-  }
-
-  const clean = (v: unknown) => {
-    if (typeof v === "string") {
-      return redact(v);
-    }
-
-    if (typeof v === "number") {
-      return numbers && redact(String(v)) !== String(v) ? redact(String(v)) : v;
-    }
-
-    return isRecord(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [redact(k), x])) : v;
-  };
-
-  return typeof why === "string" ? redact(why) : JSON.stringify(why, (_k, v: unknown) => clean(v));
-}
-
-/**
- * Reads System One's refusal of a prompt over its context window: HTTP 400, `error.type` `exceed_context_size_error`,
- * with the exact token count of the prompt and the context size as whole numbers.
- *
- * @param text - The raw response body.
- * @returns The refused prompt's tokens and the server's context window, or undefined for any other body.
- */
-export function contextRefusal(text: string) {
-  const body = json(text);
-  const error = isRecord(body) ? body["error"] : undefined;
-
-  if (!isRecord(error) || error["type"] !== CONTEXT_ERROR) {
-    return undefined;
-  }
-
-  const tokens = error["n_prompt_tokens"];
-  const nctx = error["n_ctx"];
-
-  if (typeof tokens !== "number" || typeof nctx !== "number" || !Number.isInteger(tokens) || !Number.isInteger(nctx) || nctx < 2 || tokens < nctx) {
-    return undefined;
-  }
-
-  return { tokens, nctx };
 }
 
 /**

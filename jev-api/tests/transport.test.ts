@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { Options } from "../src/hooks/options.ts";
 import { register } from "../src/hooks/register.ts";
-import type { Options } from "../src/hooks/types.ts";
 import { deferred, hookRegistry, toResult } from "./support/engine.js";
 import { TOOL } from "./support/questions.js";
 import type { TestJson } from "./support/questions.js";

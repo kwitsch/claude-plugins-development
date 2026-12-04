@@ -2,7 +2,7 @@
 
 import { readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { lintFilesHandler } from "../../hooks/lint-core.js";
+import { lintFilesHandler } from "../../hooks/handlers/lint-files.js";
 
 const listFile = process.argv[2];
 

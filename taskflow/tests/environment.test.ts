@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { advisorConfigured, binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, COMPACTION_PREFIX, compactionMark, listedTools, pluginEnabled, TOOL_NAMES } from "../src/hooks/environment.ts";
+import { coderabbitAllowanceLeft, coderabbitAuthenticated } from "../src/hooks/coderabbit.ts";
+import { COMPACTION_PREFIX, compactionMark } from "../src/hooks/compaction.ts";
+import { advisorConfigured, binaryCandidates, listedTools, pluginEnabled, TOOL_NAMES } from "../src/hooks/environment.ts";
 import type { Json, SessionMessage } from "../src/hooks/types.ts";
 
 const FIXTURE = readFileSync(new URL("./fixtures/coderabbit-usage.json", import.meta.url), "utf8");

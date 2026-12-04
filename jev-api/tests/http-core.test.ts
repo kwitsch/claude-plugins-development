@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { contextRefusal, detail, endpoint, hide, hideHost, sendRequest } from "../src/shared/http.ts";
-import type { Json } from "../src/shared/http.ts";
+import { contextRefusal, detail } from "../src/shared/answers.ts";
+import type { Json } from "../src/shared/basics.ts";
+import { endpoint, sendRequest } from "../src/shared/http.ts";
+import { hide, hideHost } from "../src/shared/url-text.ts";
 
 const KEY = "sk-test-key-123456";
 const STATE = "A cat sat on the mat.";

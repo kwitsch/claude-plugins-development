@@ -1,14 +1,20 @@
+import type { On } from "./engine-types.js";
+import { isOverflow } from "./guards.js";
 import { askHaiku, HAIKU_MAX_CHARS } from "./haiku.js";
 import { parseInput } from "./input.js";
 import { answerJev } from "./jev.js";
+import { DEFAULT_OVERFLOW } from "./options.js";
+import type { Options } from "./options.js";
 import { ensureTools, REGISTER_WAIT_MS } from "./registry.js";
 import type { RegState } from "./registry.js";
-import { cutState, DEFAULT_CONTEXT_TOKENS, DEFAULT_DENSITY, loadKnowledge } from "./size.js";
-import type { Knowledge } from "./size.js";
+import { cutState } from "./size/cut.js";
+import { loadKnowledge } from "./size/knowledge.js";
+import type { Knowledge } from "./size/knowledge.js";
+import { DEFAULT_CONTEXT_TOKENS, DEFAULT_DENSITY } from "./size/limits.js";
+import { DEFAULT_TIMEOUT_S, seconds } from "./timeout.js";
 import { newLink, PLUGIN, SERVER_TOOL_PREFIX } from "./transport.js";
-import { DEFAULT_OVERFLOW, TOOL } from "./types.js";
-import type { On, Options } from "./types.js";
-import { DEFAULT_TIMEOUT_S, fail, isOverflow, message, seconds, untilAbort } from "./util.js";
+import { TOOL } from "./types.js";
+import { fail, message, untilAbort } from "./util.js";
 
 const REQUEST_TOOL = `mcp__${PLUGIN}__${TOOL}`;
 

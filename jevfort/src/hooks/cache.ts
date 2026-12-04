@@ -1,4 +1,4 @@
-import { isRecord } from "./jev.js";
+import { isRecord } from "./jev/answers.js";
 
 /** How long the prompt cache stays warm after the last request, by write lifetime. */
 export const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;
@@ -17,18 +17,7 @@ type CacheUsage = {
 
 const positive = (v: unknown) => typeof v === "number" && v > 0;
 
-/**
- * The cache lifetime a response's writes got, when it says.
- *
- * @remarks
- * Claude Code 2.1.322 reports a step's usage as the four token counts and the model, without `cache_creation`, so
- * there this is always `undefined` and {@link nextTtl} keeps the assumed 1 hour: a 5-minute cache (an API key,
- * Bedrock, Vertex, Foundry, a subscription past its limit) is not detected.
- *
- * @param usage - The response usage.
- * @returns `"1h"`, `"5m"`, or `undefined` when it wrote nothing or does not say.
- */
-export function cacheTtlOf(usage: unknown) {
+function cacheTtlOf(usage: unknown) {
   const c = isRecord(usage) ? usage["cache_creation"] : undefined;
 
   if (isRecord(c) && positive(c["ephemeral_1h_input_tokens"])) {

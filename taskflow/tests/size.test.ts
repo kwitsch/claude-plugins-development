@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { MAX_SUBSYSTEM_CHARS, MAX_SUBSYSTEMS, MAX_TASK_CHARS, modelPrompt, OPTIONS, parseInput, readAnswer, readModelSize, SIZES, textOf } from "../src/hooks/size.ts";
+import { readAnswer, readModelSize, textOf } from "../src/hooks/size/answer.ts";
+import { MAX_SUBSYSTEM_CHARS, MAX_SUBSYSTEMS, MAX_TASK_CHARS, parseInput } from "../src/hooks/size/input.ts";
+import { modelPrompt } from "../src/hooks/size/model.ts";
+import { OPTIONS, SIZES } from "../src/hooks/size/question.ts";
 import type { Json } from "../src/hooks/types.ts";
 
 describe("parseInput", () => {

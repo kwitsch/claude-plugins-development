@@ -1,6 +1,6 @@
 ---
 paths:
-  - "src/hooks/size.ts"
+  - "src/hooks/size/**"
   - "src/hooks/jev.ts"
   - "src/hooks/input.ts"
   - "src/hooks/register.ts"

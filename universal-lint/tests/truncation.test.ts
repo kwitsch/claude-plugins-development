@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { MAX_CONTEXT_CHARS, truncate } from "../src/hooks/lint-core.ts";
+import { MAX_CONTEXT_CHARS } from "../src/hooks/core/limits.ts";
+import { truncate } from "../src/hooks/core/report-text.ts";
 
 const wellFormed = (s: string): boolean => !/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(s);
 

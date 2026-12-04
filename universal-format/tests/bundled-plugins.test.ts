@@ -3,7 +3,8 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { test } from "vitest";
-import { bundledPluginsFor, formatInProcess } from "../src/mcp/prettier.ts";
+import { bundledPluginsFor } from "../src/mcp/prettier-plugins.ts";
+import { formatInProcess } from "../src/mcp/prettier.ts";
 import { PRETTIER_LANGS } from "../src/mcp/registry.ts";
 import { tmp } from "./support/plugin.ts";
 

@@ -1,9 +1,15 @@
 import { lensLines, MAX_READ_BYTES, parseCheckInput } from "./check-file.js";
 import type { FileCheck } from "./check-file.js";
-import { advisorConfigured, binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, compactionMark, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.js";
+import { coderabbitAllowanceLeft, coderabbitAuthenticated } from "./coderabbit.js";
+import { compactionMark } from "./compaction.js";
+import { advisorConfigured, binaryCandidates, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.js";
 import type { Environment } from "./environment.js";
-import { FALLBACK_MODEL, MIN_PROBABILITY, MODEL_SYSTEM, modelPrompt, parseInput, QUESTION, readAnswer, readModelSize, textOf } from "./size.js";
-import type { Pick, Size } from "./size.js";
+import type { Pick } from "./size/answer.js";
+import { readAnswer, readModelSize, textOf } from "./size/answer.js";
+import { parseInput } from "./size/input.js";
+import { FALLBACK_MODEL, MODEL_SYSTEM, modelPrompt } from "./size/model.js";
+import { MIN_PROBABILITY, QUESTION } from "./size/question.js";
+import type { Size } from "./size/question.js";
 import type { Engine, Json, On } from "./types.js";
 
 type ToolSpec = Parameters<Engine["tool"]["register"]>[0];

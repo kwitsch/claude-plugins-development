@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { loadKnowledge } from "../src/hooks/size.ts";
+import { loadKnowledge } from "../src/hooks/size/knowledge.ts";
 
-import type { Json } from "../src/shared/http.ts";
+import type { Json } from "../src/shared/basics.ts";
 
 type Knowledge = Parameters<typeof loadKnowledge>[1];
 

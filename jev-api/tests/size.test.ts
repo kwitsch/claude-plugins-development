@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { aimHundreds, CUT_MARGIN_TOKENS, cutState, estimateTokens, isTooBig, LATENCY_LINEAR_MS, LATENCY_MARGIN, LATENCY_QUADRATIC_MS, learn, MAX_DENSITY, MIN_BUDGET_TOKENS, MIN_DENSITY, MIN_SAMPLE_TOKENS, preflightError, PROMPT_OVERHEAD_TOKENS, refusedDensity, stateForBudget, timeBudgetTokens, tooBigError } from "../src/hooks/size.ts";
-import type { Json } from "../src/shared/http.ts";
+import { CUT_MARGIN_TOKENS, cutState, estimateTokens, stateForBudget } from "../src/hooks/size/cut.ts";
+import { learn } from "../src/hooks/size/knowledge.ts";
+import { LATENCY_LINEAR_MS, LATENCY_MARGIN, LATENCY_QUADRATIC_MS, MIN_BUDGET_TOKENS, timeBudgetTokens } from "../src/hooks/size/latency.ts";
+import { MAX_DENSITY, MIN_DENSITY, MIN_SAMPLE_TOKENS, PROMPT_OVERHEAD_TOKENS } from "../src/hooks/size/limits.ts";
+import { aimHundreds, isTooBig, preflightError, refusedDensity, tooBigError } from "../src/hooks/size/refusal.ts";
+import type { Json } from "../src/shared/basics.ts";
 
 type Engine = Parameters<typeof learn>[0];
 

@@ -4,7 +4,9 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
-import { clearPrettierConfigCaches, formatInProcess, isPrettierIgnored, PRETTIER_CONFIG_FILENAMES, primePrettierIgnoreCache } from "./prettier.js";
+import { applyEdit, shrinkSwap } from "./edit-text.js";
+import { isPrettierIgnored, primePrettierIgnoreCache } from "./prettier-ignore.js";
+import { clearPrettierConfigCaches, formatInProcess, PRETTIER_CONFIG_FILENAMES } from "./prettier.js";
 import { EXT_MAP, PRETTIER_LANGS, REGISTRY, selectFormatter } from "./registry.js";
 import type { FormatTool } from "./registry.js";
 
@@ -79,8 +81,7 @@ function findGitRoot(fileDir: string, home: string) {
   return found;
 }
 
-/** The config file names of dprint, a copy of `CONFIG_NAMES` in `dprint/src/skills/dprint/config-names.ts` (`tests/dprint-gate.test.ts` compares them). */
-export const DPRINT_CONFIG_NAMES: ReadonlyArray<string> = ["dprint.json", "dprint.jsonc", ".dprint.json", ".dprint.jsonc", ".config/dprint.json", ".config/dprint.jsonc"];
+const DPRINT_CONFIG_NAMES: ReadonlyArray<string> = ["dprint.json", "dprint.jsonc", ".dprint.json", ".dprint.jsonc", ".config/dprint.json", ".config/dprint.jsonc"];
 
 function hasDprintConfig(cwd: string) {
   let found = false;
@@ -201,95 +202,9 @@ function resolveTarget(args: FormatPreInput): Target | null {
   return { cwd, base, resolved, rel, fp, dprint: base === cwd && dprintGoverns(cwd) };
 }
 
-/**
- * Applies an Edit in memory, with the Edit tool's contract.
- *
- * @param current - The file content.
- * @param oldStr - The text to replace; an empty one is rejected (it would match everywhere).
- * @param newStr - Its replacement.
- * @param replaceAll - Replace every occurrence instead of requiring exactly one.
- * @returns The edited content, or null when `oldStr` is empty, absent or (without `replaceAll`) not unique.
- */
-export function applyEdit(current: string, oldStr: string, newStr: string, replaceAll: boolean) {
-  if (oldStr === "") {
-    return null;
-  }
+const PRETTIER_IGNORE_BASENAMES: Set<string> = new Set([".prettierignore"]);
 
-  if (replaceAll) {
-    return current.includes(oldStr) ? current.split(oldStr).join(newStr) : null;
-  }
-
-  const idx = current.indexOf(oldStr);
-
-  if (idx === -1 || current.indexOf(oldStr, idx + oldStr.length) !== -1) {
-    return null;
-  }
-
-  return current.slice(0, idx) + newStr + current.slice(idx + oldStr.length);
-}
-
-const lineStart = (s: string, i: number) => (i <= 0 ? 0 : s.lastIndexOf("\n", i - 1) + 1);
-
-const lineEnd = (s: string, i: number) => {
-  const nl = s.indexOf("\n", i);
-
-  return nl === -1 ? s.length : nl + 1;
-};
-
-const MAX_WIDENINGS = 32;
-
-/**
- * Shrinks the swap of a whole file to the smallest run of whole lines that differs. The run is widened line by line,
- * upward first, until {@link applyEdit} reproduces `formatted` from it (an empty or non-unique `old_string` never
- * does); past {@link MAX_WIDENINGS} the whole file is swapped.
- *
- * @param current - The file before the edit.
- * @param formatted - The edited and formatted file.
- * @returns The Edit strings, or null when the two texts are equal.
- */
-export function shrinkSwap(current: string, formatted: string) {
-  if (current === formatted) {
-    return null;
-  }
-
-  const max = Math.min(current.length, formatted.length);
-  let prefix = 0;
-
-  while (prefix < max && current.charCodeAt(prefix) === formatted.charCodeAt(prefix)) {
-    prefix++;
-  }
-
-  let suffix = 0;
-
-  while (suffix < max - prefix && current.charCodeAt(current.length - 1 - suffix) === formatted.charCodeAt(formatted.length - 1 - suffix)) {
-    suffix++;
-  }
-
-  let start = lineStart(current, prefix);
-  let end = lineEnd(current, Math.max(prefix, current.length - suffix - 1));
-
-  for (let i = 0; i < MAX_WIDENINGS && (start > 0 || end < current.length); i++) {
-    const swap = { old_string: current.slice(start, end), new_string: formatted.slice(start, formatted.length - (current.length - end)) };
-
-    if (applyEdit(current, swap.old_string, swap.new_string, false) === formatted) {
-      return swap;
-    }
-
-    if (start > 0) {
-      start = lineStart(current, start - 1);
-    } else {
-      end = lineEnd(current, end);
-    }
-  }
-
-  return { old_string: current, new_string: formatted };
-}
-
-/** The one ignore file; a landed write re-reads this server's ignore state of its base. */
-export const PRETTIER_IGNORE_BASENAMES: Set<string> = new Set([".prettierignore"]);
-
-/** Base names whose write changes what prettier resolves: its config files, the two package manifests, `.editorconfig` and the ignore file. */
-export const CACHE_INVALIDATING_BASENAMES: Set<string> = new Set([...PRETTIER_CONFIG_FILENAMES, "package.json", "package.yaml", ".editorconfig", ...PRETTIER_IGNORE_BASENAMES]);
+const CACHE_INVALIDATING_BASENAMES: Set<string> = new Set([...PRETTIER_CONFIG_FILENAMES, "package.json", "package.yaml", ".editorconfig", ...PRETTIER_IGNORE_BASENAMES]);
 
 function fileStamp(file: string) {
   try {

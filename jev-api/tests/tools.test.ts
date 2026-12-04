@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { parseInput } from "../src/hooks/input.ts";
+import { OVERFLOWS } from "../src/hooks/options.ts";
+import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S } from "../src/hooks/timeout.ts";
 import { MAX_LEVELS, MAX_OPTIONS, MIN_LEVELS, SPEC } from "../src/hooks/tools.ts";
-import { OVERFLOWS, TOOL, TYPES } from "../src/hooks/types.ts";
-import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S } from "../src/hooks/util.ts";
+import { TOOL, TYPES } from "../src/hooks/types.ts";
 
 type Schema = { enum?: Array<string>; description?: string; items?: { properties: Record<string, Schema>; required: Array<string> } };
 

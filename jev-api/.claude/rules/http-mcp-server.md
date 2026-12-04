@@ -1,7 +1,7 @@
 ---
 paths:
   - "src/mcp/**/*.ts"
-  - "src/shared/http.ts"
+  - "src/shared/**"
   - "src/hooks/transport.ts"
   - "src/hooks/register.ts"
   - "src/hooks/jev.ts"
@@ -53,7 +53,7 @@ paths:
 - Proxy: Node's `fetch` ignores `HTTP_PROXY` (Claude Code's `$.http.fetch` and bun honour it), so `.mcp.json` sets `NODE_USE_ENV_PROXY` to `${NODE_USE_ENV_PROXY:-1}` (Node 24.5 or later; a user can turn it off with `NODE_USE_ENV_PROXY=0`). `fetch` refuses port 9 itself (do not use it in tests).
 - No bun launcher: bun starts slower, the other gains are noise against a real request, a `.sh` is not allowed in `plugin/`, and the proxy difference is covered by the variable.
 
-## Endpoint, timeout, redaction (`src/shared/http.ts`)
+## Endpoint, timeout, redaction (`src/shared/*.ts`)
 
 - Endpoint (only with a variable set): `JEV_URL` > `${TYPESAFE_BASE_URL}/v1/systemone` > `https://api.typesafe.ai/v1/systemone`; an invalid set value is an error, never a fallback. Model `TYPESAFE_DEFAULT_MODEL` or `jev-latest`.
 - Timeout via `$.clock.after`, cancelled when the request settles: the call's optional `timeout` input in seconds, else the `userConfig` option `timeout` (`register(on, options)`), else 20 s. A value counts only as a finite number > 0, anything else falls through silently; above 30 it counts as 30 (`MAX_TIMEOUT_S`: the engine caps one `$.http.fetch` at 30 s, and the engine's `$.clock.after` is Bun's setTimeout, which fires a delay past 2^31-1 ms at once). An aborted `next.signal` answers at once.

@@ -3,10 +3,10 @@ export interface Dict {
   [key: string]: unknown;
 }
 
-/** The prefix of every jev-api tool name (equals `JEV_TOOL_PREFIX` of src/hooks/jev.ts; tests/pure.test.ts fails on drift of the source). */
+/** The prefix of every jev-api tool name (equals `JEV_TOOL_PREFIX` of src/hooks/jev/tools.ts; tests/pure.test.ts fails on drift of the source). */
 export const TOOL_PREFIX = "mcp__jev-api__";
 
-/** jev-api's request tool, the name jevfort asks Jev through (equals `JEV_REQUEST` of src/hooks/jev.ts; tests/pure.test.ts fails on drift of the source). */
+/** jev-api's request tool, the name jevfort asks Jev through (equals `JEV_REQUEST` of src/hooks/jev/tools.ts; tests/pure.test.ts fails on drift of the source). */
 export const REQUEST_TOOL = TOOL_PREFIX + "request";
 
 /**

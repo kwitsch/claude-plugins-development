@@ -5,8 +5,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, afterEach, beforeAll, test, vi } from "vitest";
-import { carryLine, editHunks, editRanges, hashPath, ownerOf, pendingRanges, recordEdit, runInCall, settleFindings, settleWaitMs, sweepHandler } from "../src/hooks/lint-core.ts";
-import type { PendingRecord } from "../src/hooks/lint-core.ts";
+import { runInCall } from "../src/hooks/core/call-context.ts";
+import { hashPath } from "../src/hooks/core/digest.ts";
+import { carryLine, editHunks, editRanges } from "../src/hooks/edits/hunks.ts";
+import { pendingRanges } from "../src/hooks/edits/pending-ranges.ts";
+import { recordEdit } from "../src/hooks/edits/record-edit.ts";
+import { ownerOf } from "../src/hooks/edits/records.ts";
+import type { PendingRecord } from "../src/hooks/edits/records.ts";
+import { settleWaitMs } from "../src/hooks/edits/settle-wait.ts";
+import { settleFindings } from "../src/hooks/edits/settle.ts";
+import { sweepHandler } from "../src/hooks/handlers/sweep.ts";
 
 const edit = (structuredPatch: unknown) => ({ cwd: "/", tool_name: "Edit", tool_response: { structuredPatch } });
 const REPLACE_L2 = [{ oldStart: 1, oldLines: 4, newStart: 1, newLines: 4, lines: [" echo a", "-echo $x", "+echo $1", " echo b", " echo $2"] }];

@@ -1,9 +1,13 @@
 #!/usr/bin/env node
 import { readManifestVersion, serveMcp } from "@shared/mcp-core.js";
 import type { ToolDef } from "@shared/mcp-core.js";
-import { bashFinished, bashStarted, cwdChanged, disposeLsp, drainNotices, fileChanged, fileWritten, formatPre, worktreeEntered, worktreeExited } from "./format.js";
-import type { HookResult } from "./format.js";
+import { bashFinished, bashStarted, drainNotices } from "./bash.js";
+import { cwdChanged, worktreeEntered, worktreeExited } from "./cwd-state.js";
 import type { HookInput, HookInputs } from "./hook-input-types.js";
+import { disposeLsp } from "./lsp-clients.js";
+import { formatPre } from "./pre.js";
+import type { HookResult } from "./result.js";
+import { fileChanged, fileWritten } from "./write.js";
 
 type Tools = { [K in keyof HookInputs]: ToolDef<HookInput<K>, HookResult> };
 

@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import type { Json } from "../hooks/types.js";
-import { DeadlineError, ensureMergeable, run, setDeadline, ShipError } from "./mergeable.js";
-import type { MergeState, Platform, RunResult } from "./mergeable.js";
+import { DeadlineError, ShipError } from "./errors.js";
+import { ensureMergeable } from "./mergeable.js";
+import type { MergeState, Platform } from "./mergeable.js";
+import { run, setDeadline } from "./run.js";
+import type { RunResult } from "./run.js";
 
 const USAGE = "usage: ship-pr.mjs <branch> <base> --title-file <path> --body-file <path> [--merge-check]";
 

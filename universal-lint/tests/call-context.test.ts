@@ -4,7 +4,16 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, test, vi } from "vitest";
-import { callCancelled, CANCELLED, capSet, configExists, editedHandler, markBlocked, ownerOf, recordEdit, runInCall, settleFindings, settleWaitMs, spawnGroup, STATE_CAP, stopAlreadyBlocked } from "../src/hooks/lint-core.ts";
+import { configExists } from "../src/hooks/config/config-lookup.ts";
+import { callCancelled, CANCELLED, runInCall } from "../src/hooks/core/call-context.ts";
+import { capSet, STATE_CAP } from "../src/hooks/core/limits.ts";
+import { recordEdit } from "../src/hooks/edits/record-edit.ts";
+import { ownerOf } from "../src/hooks/edits/records.ts";
+import { settleWaitMs } from "../src/hooks/edits/settle-wait.ts";
+import { settleFindings } from "../src/hooks/edits/settle.ts";
+import { markBlocked, stopAlreadyBlocked } from "../src/hooks/edits/stop-gate.ts";
+import { editedHandler } from "../src/hooks/handlers/edit-handlers.ts";
+import { spawnGroup } from "../src/hooks/tools/spawn.ts";
 
 afterEach(() => {
   vi.useRealTimers();

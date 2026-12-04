@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { inScope, scopeOf } from "../mcp/format.js";
+import { inScope, scopeOf } from "../mcp/scope.js";
 import { dprintFilePaths, watchDirectories } from "../mcp/watch-list.js";
 
 const str = (value: unknown) => (typeof value === "string" ? value : undefined);

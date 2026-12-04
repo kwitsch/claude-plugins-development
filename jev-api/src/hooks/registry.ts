@@ -1,6 +1,6 @@
+import type { Engine } from "./engine-types.js";
 import { SPEC } from "./tools.js";
 import { TOOL } from "./types.js";
-import type { Engine } from "./types.js";
 import { message } from "./util.js";
 
 /** How long an owned tool call waits for the tool to register before it goes on (ms; session.start waits five times as long): a registration that never answers must not hold a call. */

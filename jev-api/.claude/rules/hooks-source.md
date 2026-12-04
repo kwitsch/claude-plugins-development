@@ -9,7 +9,7 @@ paths:
 
 ## Build
 
-- A hooks module may import from outside `hooks/` (`src/shared/http.ts`, pure, also imported by the MCP server); it is inlined into both outputs. Sibling imports as `./x.js`.
+- A hooks module may import from outside `hooks/` (`src/shared/*.ts`, pure, also imported by the MCP server); it is inlined into both outputs. Sibling imports as `./x.js`.
 
 ## Hooks
 

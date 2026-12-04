@@ -1,7 +1,13 @@
 import { expect, mock, test } from "claude-code/testing";
+import type { On } from "claude-code/testing";
 import type { Json } from "../src/hooks/types.ts";
-import { ALL_FALSE, AUTH_OK, BIN, bytesOf, check, COMPACTION_PREFIX, environment, failed, FALLBACK_MODEL, fileAnswer, flags, GM_BIN, GM_SEARCH, JEV_REQUEST, jevAnswer, MAX_READ_BYTES, PROJECT_SETTINGS, said, setup, size, START, WHICH_OK } from "./world.ts";
-import type { On, Runner, SessionMessage, World } from "./world.ts";
+import { bytesOf, check, environment, fileAnswer, flags, size } from "./calls.ts";
+import { COMPACTION_PREFIX, FALLBACK_MODEL, MAX_READ_BYTES } from "./copies.ts";
+import { ALL_FALSE, AUTH_OK, failed, jevAnswer, said, WHICH_OK } from "./fixtures.ts";
+import { BIN, GM_BIN, PROJECT_SETTINGS, START } from "./paths.ts";
+import { GM_SEARCH, JEV_REQUEST } from "./tools.ts";
+import type { Runner, SessionMessage, World } from "./types.ts";
+import { setup } from "./world.ts";
 
 test("session.start registers size-task, then get-environment, then check-file, all deferred", async ($, on) => {
   const { specs } = setup(on);
