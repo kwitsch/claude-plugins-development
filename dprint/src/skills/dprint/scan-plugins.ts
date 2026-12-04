@@ -166,7 +166,7 @@ function scan(args: string[]): ScanResult {
       ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
       {
         encoding: "utf8",
-        timeout: 60000,
+        timeout: 60_000,
         // shortcut: 256 MiB of NUL-separated paths (~ millions of files), raise if a monorepo hits it
         maxBuffer: 256 * 1024 * 1024,
         stdio: ["ignore", "pipe", "pipe"],

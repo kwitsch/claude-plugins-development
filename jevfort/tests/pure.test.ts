@@ -27,7 +27,7 @@ test("mentionedPaths scans a 400 KB text full of quotes and paths in bounded tim
 
   const t0 = Date.now();
 
-  expect(mentionedPaths(["\"abc\" a/b.ts ".repeat(30000)])).toEqual(["a/b.ts"]);
+  expect(mentionedPaths(["\"abc\" a/b.ts ".repeat(30_000)])).toEqual(["a/b.ts"]);
   expect(Date.now() - t0).toBeLessThan(500);
 });
 

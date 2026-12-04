@@ -332,7 +332,7 @@ function startServer(): void {
     const modern = version !== undefined || method === "server/discover";
 
     if (version !== undefined && version !== MODERN_PROTOCOL) {
-      return fail(id, -32022, "Unsupported protocol version", { supported: [MODERN_PROTOCOL], requested: version });
+      return fail(id, -32_022, "Unsupported protocol version", { supported: [MODERN_PROTOCOL], requested: version });
     }
 
     /** Answer `id`; a modern answer gets `resultType` and, for list-like results, the cache hint. */
@@ -375,11 +375,11 @@ function startServer(): void {
       case "tools/call": {
         const name = params?.name;
 
-        if (name !== "request" && name !== "cancel") return fail(id, -32602, `unknown tool: ${String(name)}`);
+        if (name !== "request" && name !== "cancel") return fail(id, -32_602, `unknown tool: ${String(name)}`);
 
         const args = params?.arguments ?? {};
 
-        if (typeof args !== "object" || args === null || Array.isArray(args)) return fail(id, -32602, "arguments must be an object");
+        if (typeof args !== "object" || args === null || Array.isArray(args)) return fail(id, -32_602, "arguments must be an object");
 
         if (name === "cancel") return reply(runCancel(args as Record<string, unknown>));
 
@@ -403,7 +403,7 @@ function startServer(): void {
         }
       }
       default:
-        return fail(id, -32601, `method not found: ${String(method)}`);
+        return fail(id, -32_601, `method not found: ${String(method)}`);
     }
   };
 
@@ -441,7 +441,7 @@ function startServer(): void {
       process.stderr.write(`[${SERVER_NAME}] handler crash: ${e instanceof Error ? e.stack : String(e)}\n`);
 
       // a request (has an id) must always get a response, or the client hangs
-      if (req.id !== undefined) fail(req.id, -32603, `internal error: ${messageOf(e)}`);
+      if (req.id !== undefined) fail(req.id, -32_603, `internal error: ${messageOf(e)}`);
     });
   };
 

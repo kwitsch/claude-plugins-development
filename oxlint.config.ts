@@ -10,7 +10,6 @@ const debt = {
   "landmines/no-cold-start-in-test": "off", // 578
   "typescript/no-unsafe-type-assertion": "off", // 366
   "quality/no-unsafe-dictionary-type": "off", // 229
-  "unicorn/numeric-separators-style": "off", // 184
   "vitest/expect-expect": "off", // 120
   "quality/no-unknown-returns": "off", // 113
   "landmines/test-file-names": "off", // 97

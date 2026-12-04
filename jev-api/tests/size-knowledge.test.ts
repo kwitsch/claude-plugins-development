@@ -5,7 +5,7 @@ import { loadKnowledge } from "../src/hooks/size.ts";
 type Knowledge = Parameters<typeof loadKnowledge>[1];
 
 /** A fresh knowledge record; the store is read once per record. */
-const fresh = (): Knowledge => ({ density: 3, persisted: Number.NaN, samples: 0, nctx: 32768, loaded: undefined });
+const fresh = (): Knowledge => ({ density: 3, persisted: Number.NaN, samples: 0, nctx: 32_768, loaded: undefined });
 
 /** A fake `$` whose first store.get fails as `mode` says (a sync throw or an async rejection), later reads answer `stored`. */
 function fakeEngine(mode: "throw" | "reject", stored: unknown) {

@@ -8,7 +8,7 @@ type Engine = Parameters<typeof learn>[0];
 type Knowledge = Parameters<typeof learn>[1];
 
 /** A knowledge record at density 3 whose stored value is also 3. */
-const fresh = (): Knowledge => ({ density: 3, persisted: 3, samples: 0, nctx: 32768, loaded: undefined });
+const fresh = (): Knowledge => ({ density: 3, persisted: 3, samples: 0, nctx: 32_768, loaded: undefined });
 
 /** A fake `$` that records every store write; `broken` makes the write throw synchronously. */
 function fakeStore(broken = false) {
@@ -34,7 +34,7 @@ const charsAt = (density: number, tokens: number): number => density * (tokens -
 
 describe("isTooBig", () => {
   it("tells the server's context refusal from a tool result", () => {
-    expect(isTooBig({ tooBig: { tokens: 40000, limit: 32767, chars: 1, questionsChars: 1 } })).toBe(true);
+    expect(isTooBig({ tooBig: { tokens: 40_000, limit: 32_767, chars: 1, questionsChars: 1 } })).toBe(true);
     expect(isTooBig({ result: "[]" })).toBe(false);
     expect(isTooBig({ deny: "request: x", tooBig: "no object" })).toBe(false);
   });

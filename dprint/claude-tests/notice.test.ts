@@ -15,7 +15,7 @@ const PATH_DIRS = "/p1:/p2";
 const PATH_DPRINT = "/p1/dprint";
 const PATH_ARGV = [PATH_DPRINT, "--version"];
 const NPX_ARGV = ["npx", "--no", "--prefer-offline", "--", "dprint", "--version"];
-const PROBE_INIT = { cwd: HOME, timeoutMs: 10000 };
+const PROBE_INIT = { cwd: HOME, timeoutMs: 10_000 };
 const ver = (stdout) => ({ value: { exitCode: 0, stdout, stderr: "" } });
 const OK = ver("dprint 0.50.0\n");
 const EXIT_1 = { value: { exitCode: 1, stdout: "", stderr: "" } };
@@ -198,7 +198,7 @@ test("HOME unset -> the ~/.dprint/bin step is skipped, npx is probed; probes run
 
   await fire("session.start");
 
-  expect(runs).toEqual([{ argv: NPX_ARGV, init: { cwd: "/", timeoutMs: 10000 } }]);
+  expect(runs).toEqual([{ argv: NPX_ARGV, init: { cwd: "/", timeoutMs: 10_000 } }]);
   expect(toasts.length).toBe(0);
 });
 
@@ -208,7 +208,7 @@ test("HOME set to a dir that does not exist -> probes run in /, not in the missi
 
   await fire("session.start");
 
-  expect(runs).toEqual([{ argv: [PATH_DPRINT, "--version"], init: { cwd: "/", timeoutMs: 10000 } }]);
+  expect(runs).toEqual([{ argv: [PATH_DPRINT, "--version"], init: { cwd: "/", timeoutMs: 10_000 } }]);
   expect(toasts.length).toBe(0);
 });
 
@@ -239,7 +239,7 @@ for (const [label, result, problem] of REASONS) {
     await fire("session.start");
 
     expect(runs.map((r) => r.argv)).toEqual([PATH_ARGV]);
-    expect(toasts).toEqual([{ text: toastText(dir, problem), timeoutMs: 15000 }]);
+    expect(toasts).toEqual([{ text: toastText(dir, problem), timeoutMs: 15_000 }]);
   });
 }
 
@@ -269,7 +269,7 @@ for (const [label, result, problem] of NPX_CASES) {
     await fire("session.start");
 
     expect(runs.map((r) => r.argv)).toEqual([NPX_ARGV]);
-    expect(toasts).toEqual([{ text: toastText(dir, problem), timeoutMs: 15000 }]);
+    expect(toasts).toEqual([{ text: toastText(dir, problem), timeoutMs: 15_000 }]);
   });
 }
 
@@ -285,7 +285,7 @@ test("a broken PATH dprint is judged alone: no fall-through to a working ~/.dpri
   await fire("session.start");
 
   expect(runs.map((r) => r.argv)).toEqual([PATH_ARGV]);
-  expect(toasts).toEqual([{ text: toastText(dir, `${PATH_DPRINT} --version exited 1`), timeoutMs: 15000 }]);
+  expect(toasts).toEqual([{ text: toastText(dir, `${PATH_DPRINT} --version exited 1`), timeoutMs: 15_000 }]);
 });
 
 const PICK_CASES: [string, string[], string, string][] = [

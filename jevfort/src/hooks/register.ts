@@ -879,9 +879,9 @@ async function summarizeResult($: Engine, request: string, action: string, outpu
   const r = await $.model.complete({
     model: SUMMARY_MODEL,
     system: SYSTEM,
-    prompt: `Request: ${clip(request, 2000)}\nAction: ${action}\nOutput:\n${clip(output, 12000)}`,
+    prompt: `Request: ${clip(request, 2000)}\nAction: ${action}\nOutput:\n${clip(output, 12_000)}`,
     maxTokens: 600,
-    timeoutMs: 20000,
+    timeoutMs: 20_000,
     // A refused or failing request is no summary (the caller then asks Claude), never a failed step.
   }).catch((err: unknown): Completion => ({ isAnswered: false, reason: String(err).slice(0, 80) }));
 

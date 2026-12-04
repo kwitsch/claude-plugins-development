@@ -112,7 +112,7 @@ describe("the request goes through the server", () => {
     const call = t.requests()[0];
 
     expect(call.server).toBe(SERVER);
-    expect(call.args).toMatchObject({ state: BASE.state, timeoutMs: 20000, questions: { q0: { type: "noul", instructions: BASE.instructions } } });
+    expect(call.args).toMatchObject({ state: BASE.state, timeoutMs: 20_000, questions: { q0: { type: "noul", instructions: BASE.instructions } } });
     expect(call.args["callId"]).toMatch(/^[a-z0-9]+-\d+$/);
     expect(Object.keys(call.args).sort((a, b) => a.localeCompare(b))).toEqual(["callId", "questions", "state", "timeoutMs"]);
     // the server reads its own environment: no config call precedes the request
@@ -181,8 +181,8 @@ describe("the request goes through the server", () => {
       ["the call's timeout in seconds", { timeout: 4 }, undefined, 4000],
       ["the option when the call gives none", {}, 7, 7000],
       ["the call over the option", { timeout: 3 }, 7, 3000],
-      ["30 s at most", { timeout: 99 }, undefined, 30000],
-      ["20 s when nothing valid is given", { timeout: -1 }, undefined, 20000],
+      ["30 s at most", { timeout: 99 }, undefined, 30_000],
+      ["20 s when nothing valid is given", { timeout: -1 }, undefined, 20_000],
     ] as [string, Args, number | undefined, number][]
   ) {
     it(`timeoutMs is ${what}`, async () => {
@@ -223,7 +223,7 @@ describe("outcomes become the tool results of 0.4.0", () => {
   });
 
   it("a context refusal is the translated refusal in error mode", async () => {
-    const t = await rig({ onCall: () => outcome({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40025, nctx: 32768 } }) });
+    const t = await rig({ onCall: () => outcome({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40_025, nctx: 32_768 } }) });
 
     const r = await t.run("noul", { overflow: "error" });
 
@@ -233,7 +233,7 @@ describe("outcomes become the tool results of 0.4.0", () => {
   it("a context refusal in truncate mode sends one more, shorter request through the server", async () => {
     let n = 0;
 
-    const t = await rig({ onCall: () => (n++ === 0 ? outcome({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40025, nctx: 32768 } }) : okOutcome) });
+    const t = await rig({ onCall: () => (n++ === 0 ? outcome({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40_025, nctx: 32_768 } }) : okOutcome) });
 
     const r = await t.run("noul", { overflow: "truncate", state: "x".repeat(2000) });
 
@@ -253,10 +253,10 @@ describe("timeout guard and abandonment", () => {
 
     await t.until("request", 1);
 
-    expect(t.timers.some((x) => x.ms === 21500 && !x.cancelled)).toBe(true);
-    expect(t.timers.some((x) => x.ms === 21499)).toBe(false);
+    expect(t.timers.some((x) => x.ms === 21_500 && !x.cancelled)).toBe(true);
+    expect(t.timers.some((x) => x.ms === 21_499)).toBe(false);
 
-    t.fire(21500);
+    t.fire(21_500);
 
     expect(await pending).toEqual({ deny: "request: timeout after 20000ms" });
 
@@ -286,7 +286,7 @@ describe("timeout guard and abandonment", () => {
 
     ctl.abort();
 
-    t.fire(21500);
+    t.fire(21_500);
 
     await new Promise((r) => setImmediate(r));
 
@@ -344,12 +344,12 @@ describe("timeout guard and abandonment", () => {
 
     ctl.abort();
 
-    t.fire(21500);
+    t.fire(21_500);
 
     await new Promise((r) => setImmediate(r));
 
     expect(t.cancels()).toHaveLength(0);
-    expect(t.timers.filter((x) => x.ms === 21500).every((x) => x.cancelled)).toBe(true);
+    expect(t.timers.filter((x) => x.ms === 21_500).every((x) => x.cancelled)).toBe(true);
   });
 
   it("a failing cancel call never fails the answer", async () => {
@@ -359,7 +359,7 @@ describe("timeout guard and abandonment", () => {
 
     await t.until("request", 1);
 
-    t.fire(21500);
+    t.fire(21_500);
 
     expect(await pending).toEqual({ deny: "request: timeout after 20000ms" });
   });
@@ -803,7 +803,7 @@ describe("Haiku takes over after an HTTP error status", () => {
         onCall: (c) => {
           if (c.tool === "request") t.clock.now += used;
 
-          return outcome({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40025, nctx: 32768 } });
+          return outcome({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40_025, nctx: 32_768 } });
         },
       });
 
@@ -821,7 +821,7 @@ describe("Haiku takes over after an HTTP error status", () => {
         onCall: (c) => {
           if (c.tool === "request") t.clock.now += used;
 
-          return outcome({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40025, nctx: 32768 } });
+          return outcome({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40_025, nctx: 32_768 } });
         },
       });
 
@@ -873,7 +873,7 @@ describe("Haiku takes over after an HTTP error status", () => {
   it("a call abandoned after a context refusal, while the time left is read, is not handed to Haiku", async () => {
     const ac = new AbortController();
 
-    const t = await rig({ complete: () => HAIKU_OK, onCall: () => outcome({ kind: "http", status: 400, refusal: { tokens: 40000, nctx: 32768 } }) });
+    const t = await rig({ complete: () => HAIKU_OK, onCall: () => outcome({ kind: "http", status: 400, refusal: { tokens: 40_000, nctx: 32_768 } }) });
 
     const real = t.$.clock.now;
 
@@ -885,7 +885,7 @@ describe("Haiku takes over after an HTTP error status", () => {
   });
 
   it("a context refusal still follows the overflow mode, not Haiku", async () => {
-    const refusal = outcome({ kind: "http", status: 400, refusal: { tokens: 40000, nctx: 32768 } });
+    const refusal = outcome({ kind: "http", status: 400, refusal: { tokens: 40_000, nctx: 32_768 } });
 
     const t = await rig({ complete: () => HAIKU_OK, onCall: () => refusal });
 

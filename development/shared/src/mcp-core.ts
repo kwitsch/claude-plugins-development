@@ -139,7 +139,7 @@ export function serveMcp(opts: ServeOptions): void {
     const modern = version !== undefined || method === "server/discover";
 
     if (version !== undefined && version !== MODERN_PROTOCOL) {
-      return fail(id, -32022, "Unsupported protocol version", { supported: [MODERN_PROTOCOL], requested: version });
+      return fail(id, -32_022, "Unsupported protocol version", { supported: [MODERN_PROTOCOL], requested: version });
     }
 
     /** Answer `id`; a modern answer gets `resultType` and, for list-like results, the cache hint. */
@@ -172,13 +172,13 @@ export function serveMcp(opts: ServeOptions): void {
         const toolName = params?.name;
 
         if (typeof toolName !== "string" || !Object.hasOwn(TOOLS, toolName)) {
-          return fail(id, -32602, `unknown tool: ${String(toolName)}`);
+          return fail(id, -32_602, `unknown tool: ${String(toolName)}`);
         }
 
         const args = params?.arguments ?? {};
 
         if (typeof args !== "object" || args === null || Array.isArray(args)) {
-          return fail(id, -32602, "arguments must be an object");
+          return fail(id, -32_602, "arguments must be an object");
         }
 
         // a cancelled call stops being waited for and gets no answer (spec); handler work already past its last
@@ -196,7 +196,7 @@ export function serveMcp(opts: ServeOptions): void {
             new Promise<undefined>((resolve) => call.signal.addEventListener("abort", () => resolve(undefined), { once: true })),
           ]);
         } catch (e) {
-          if (!call.signal.aborted) return fail(id, -32603, `tool error: ${errMsg(e)}`);
+          if (!call.signal.aborted) return fail(id, -32_603, `tool error: ${errMsg(e)}`);
         } finally {
           if (id !== undefined) inflight.delete(id);
         }
@@ -210,7 +210,7 @@ export function serveMcp(opts: ServeOptions): void {
         return reply({ content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result });
       }
       default:
-        return fail(id, -32601, `method not found: ${String(method)}`);
+        return fail(id, -32_601, `method not found: ${String(method)}`);
     }
   };
 
@@ -248,7 +248,7 @@ export function serveMcp(opts: ServeOptions): void {
       process.stderr.write(`[${SERVER_NAME}] handler crash: ${e instanceof Error ? e.stack : String(e)}\n`);
 
       // a request (has an id) must always get a response, or the client hangs
-      if (req.id !== undefined) fail(req.id, -32603, `internal error: ${errMsg(e)}`);
+      if (req.id !== undefined) fail(req.id, -32_603, `internal error: ${errMsg(e)}`);
     });
   };
 

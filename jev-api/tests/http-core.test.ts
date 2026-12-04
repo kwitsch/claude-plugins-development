@@ -98,16 +98,16 @@ describe("contextRefusal", () => {
   const body = (e: Record<string, unknown>) => JSON.stringify({ error: { type: "exceed_context_size_error", ...e } });
 
   it("reads the exact numbers of a context refusal", () => {
-    expect(contextRefusal(body({ n_prompt_tokens: 40025, n_ctx: 32768 }))).toEqual({ tokens: 40025, nctx: 32768 });
+    expect(contextRefusal(body({ n_prompt_tokens: 40_025, n_ctx: 32_768 }))).toEqual({ tokens: 40_025, nctx: 32_768 });
   });
 
   it("accepts only whole numbers with tokens >= nctx >= 2 and the right type", () => {
-    expect(contextRefusal(body({ n_prompt_tokens: 32768, n_ctx: 32768 }))).toEqual({ tokens: 32768, nctx: 32768 });
-    expect(contextRefusal(body({ n_prompt_tokens: 32767, n_ctx: 32768 }))).toBeUndefined();
+    expect(contextRefusal(body({ n_prompt_tokens: 32_768, n_ctx: 32_768 }))).toEqual({ tokens: 32_768, nctx: 32_768 });
+    expect(contextRefusal(body({ n_prompt_tokens: 32_767, n_ctx: 32_768 }))).toBeUndefined();
     expect(contextRefusal(body({ n_prompt_tokens: 5, n_ctx: 1 }))).toBeUndefined();
-    expect(contextRefusal(body({ n_prompt_tokens: 40025.5, n_ctx: 32768 }))).toBeUndefined();
-    expect(contextRefusal(body({ n_prompt_tokens: "40025", n_ctx: 32768 }))).toBeUndefined();
-    expect(contextRefusal(JSON.stringify({ error: { type: "other", n_prompt_tokens: 40025, n_ctx: 32768 } }))).toBeUndefined();
+    expect(contextRefusal(body({ n_prompt_tokens: 40_025.5, n_ctx: 32_768 }))).toBeUndefined();
+    expect(contextRefusal(body({ n_prompt_tokens: "40025", n_ctx: 32_768 }))).toBeUndefined();
+    expect(contextRefusal(JSON.stringify({ error: { type: "other", n_prompt_tokens: 40_025, n_ctx: 32_768 } }))).toBeUndefined();
     expect(contextRefusal("not json")).toBeUndefined();
   });
 });
@@ -265,9 +265,9 @@ describe("sendRequest", () => {
   });
 
   it("reads a context refusal of a 400 into refusal, next to the reason", async () => {
-    const text = JSON.stringify({ error: { code: 400, type: "exceed_context_size_error", message: "too big", n_prompt_tokens: 40025, n_ctx: 32768 } });
+    const text = JSON.stringify({ error: { code: 400, type: "exceed_context_size_error", message: "too big", n_prompt_tokens: 40_025, n_ctx: 32_768 } });
 
-    expect(await sendRequest(env, STATE, QUESTIONS, fake({ status: 400, text }).doFetch)).toEqual({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40025, nctx: 32768 } });
+    expect(await sendRequest(env, STATE, QUESTIONS, fake({ status: 400, text }).doFetch)).toEqual({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40_025, nctx: 32_768 } });
 
     expect(await sendRequest(env, STATE, QUESTIONS, fake({ status: 500, text }).doFetch)).not.toHaveProperty("refusal");
   });

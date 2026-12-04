@@ -78,7 +78,7 @@ async function direct(overrides: Record<string, unknown>, options?: Record<strin
 for (const [label, state, timeout] of [["a refused full state", "word ".repeat(20_000), 30], ["a refused first cut", "x".repeat(150_000), 20]] as const) {
   it(`an abandoned truncate call sends no retry after ${label}`, async () => {
     const ctl = new AbortController();
-    const refusal = JSON.stringify({ error: { type: "exceed_context_size_error", n_prompt_tokens: 46000, n_ctx: 32768, message: "too big" } });
+    const refusal = JSON.stringify({ error: { type: "exceed_context_size_error", n_prompt_tokens: 46_000, n_ctx: 32_768, message: "too big" } });
     let sent = 0;
 
     const { hooks, $ } = await direct({
@@ -1053,7 +1053,7 @@ it("a secret used as an object key in an error reason is redacted, the host plac
 it("a numeric key echoed as a JSON number in an error reason is redacted", async () => {
   const { run } = await direct({
     env: { get: async (n: string) => (n === "JEV_URL" ? "https://host/x" : n === "TYPESAFE_API_KEY" ? "12345678" : undefined) },
-    http: { fetch: () => Promise.resolve({ status: 400, ok: false, headers: {}, text: JSON.stringify({ detail: { token: 12345678, list: [912345678] } }) }) },
+    http: { fetch: () => Promise.resolve({ status: 400, ok: false, headers: {}, text: JSON.stringify({ detail: { token: 12_345_678, list: [912_345_678] } }) }) },
     tool: { register: async (s: { name: string }) => ({ tool: TOOL(s.name) }) },
   });
 

@@ -64,7 +64,7 @@ test("a failed npx probe is cached for NPX_RETRY_MS, and a wall clock stepped ba
   assert.equal(probes(), 2);
 
   // 31 s later the cached failure of the new stamp has expired, so it probes again
-  clock.mockReturnValue(T0 - 3_600_000 + RETRY_MS + 1_000);
+  clock.mockReturnValue(T0 - 3_600_000 + RETRY_MS + 1000);
 
   assert.equal(await findDprint(), null);
 

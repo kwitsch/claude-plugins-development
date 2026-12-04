@@ -206,7 +206,7 @@ export async function formatInProcess(src: string, filePath: string, cwd: string
   }
 
   // a finite width prettier resolved itself is the project's (an `.editorconfig` section glob the own resolver cannot match)
-  if ((lang === "json" || lang === "yaml") && !Number.isFinite(config.printWidth ?? NaN) && shouldOverridePrintWidth(filePath, cwd)) config.printWidth = 99999; // prettier rejects Infinity
+  if ((lang === "json" || lang === "yaml") && !Number.isFinite(config.printWidth ?? NaN) && shouldOverridePrintWidth(filePath, cwd)) config.printWidth = 99_999; // prettier rejects Infinity
 
   // bundled plugins last: a project config naming the same plugin cannot leave prettier without a parser
   const bundled = await Promise.all(bundledPluginsFor(lang, src).map((name) => BUNDLED_PLUGIN_LOADERS[name]()));

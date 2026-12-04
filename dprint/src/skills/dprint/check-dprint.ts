@@ -74,7 +74,7 @@ async function check(args: string[]): Promise<CheckResult> {
     out = String(
       execFileSync(...dprintArgv(cmd, ["--version"]), {
         encoding: "utf8",
-        timeout: 10000,
+        timeout: 10_000,
         stdio: ["ignore", "pipe", "pipe"],
       }),
     );

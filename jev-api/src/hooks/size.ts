@@ -8,7 +8,7 @@ import type { Engine, ToolResult } from "./types.js";
 import { fail, isRecord, MAX_TIMEOUT_S } from "./util.js";
 
 /** The context window of System One in tokens (`n_ctx`, measured live 2026-11-14: a prompt of this many tokens is refused, one less passes). The server's own `n_ctx` replaces it once a rejection reports it. */
-export const DEFAULT_CONTEXT_TOKENS = 32768;
+export const DEFAULT_CONTEXT_TOKENS = 32_768;
 
 /** The tokens of an otherwise empty request (measured live 2026-11-14), counted on top of the state and the questions. */
 export const PROMPT_OVERHEAD_TOKENS = 26;
@@ -241,12 +241,12 @@ export function cutState(state: string, keep: number): string {
   let head = state.slice(0, headLength);
   const last = head.charCodeAt(head.length - 1);
 
-  if (last >= 0xd800 && last <= 0xdbff) head = head.slice(0, -1); // not a lone high surrogate
+  if (last >= 0xd8_00 && last <= 0xdb_ff) head = head.slice(0, -1); // not a lone high surrogate
 
   let tail = tailLength > 0 ? state.slice(-tailLength) : "";
   const first = tail.charCodeAt(0);
 
-  if (first >= 0xdc00 && first <= 0xdfff) tail = tail.slice(1); // not a lone low surrogate
+  if (first >= 0xdc_00 && first <= 0xdf_ff) tail = tail.slice(1); // not a lone low surrogate
 
   return `${head}\n[... ${state.length - head.length - tail.length} characters omitted ...]\n${tail}`;
 }

@@ -53,7 +53,7 @@ export type HookResult = {
 };
 
 /** How long a CLI formatter may run; the hook's `timeout` in `hooks.json` is the backstop. */
-const SPAWN_TIMEOUT_MS = 30000;
+const SPAWN_TIMEOUT_MS = 30_000;
 
 /** {@link findGitRoot} by directory, for the life of the process. */
 const gitRootCache = new Map<string, string>();

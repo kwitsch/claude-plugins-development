@@ -825,7 +825,7 @@ test("the Haiku timeout is a whole number of milliseconds", async ($, on) => {
 // enough (3*10^5 characters, about 10^11 steps if quadratic) that a quadratic cleanup stalls the run for minutes. A
 // synchronous regex cannot be cut off by `timeoutMs` (probed: a quadratic `\s+$` hung vitest for over 200 s), so a
 // regression shows as a stalled job, not as a fast failure; the linear cleanup finishes in milliseconds.
-test("a Haiku reply with a long whitespace run is cleaned in linear time", { timeoutMs: 5_000 }, async ($, on) => {
+test("a Haiku reply with a long whitespace run is cleaned in linear time", { timeoutMs: 5000 }, async ($, on) => {
   const pad = " ".repeat(300_000);
 
   haiku(on, () => said(`{"answers":{"q0":{"type":"noul","noul":0.5}${pad}}}`));
@@ -905,7 +905,7 @@ test("the Haiku output budget is capped at 16384", async ($, on) => {
 
   await call($, "choice", { criteria });
 
-  expect(asked[0]["maxTokens"]).toBe(16384);
+  expect(asked[0]["maxTokens"]).toBe(16_384);
 });
 
 test("a blank TYPESAFE_DEFAULT_MODEL counts as unset: jev-latest", async ($, on) => {

@@ -143,7 +143,7 @@ test("the 10 s timer redraws a changed 5h figure without any turn.complete", asy
 
   state.five = 95;
 
-  await w.clock.advance(9_999);
+  await w.clock.advance(9999);
 
   expect(w.seen.at(-1)).toBe(line(85, Y));
 

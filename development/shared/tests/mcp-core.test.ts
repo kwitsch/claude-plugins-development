@@ -104,7 +104,7 @@ test("a request naming another protocol version is refused with -32022 and the s
 
   const e = (await s.answer(1)).error;
 
-  assert.equal(e?.code, -32022);
+  assert.equal(e?.code, -32_022);
 
   assert.deepEqual(e?.data, { supported: ["2026-07-28"], requested: "2025-11-25" });
 
@@ -184,7 +184,7 @@ test("tools/call rejects an unknown tool (also an inherited name) and non-object
 
   s.send({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: 7 } });
 
-  for (const id of [1, 2, 3, 5]) assert.equal((await s.answer(id)).error?.code, -32602, `id ${id}`);
+  for (const id of [1, 2, 3, 5]) assert.equal((await s.answer(id)).error?.code, -32_602, `id ${id}`);
 
   assert.deepEqual((await s.answer(4)).result?.structuredContent, { echo: {} }, "null arguments count as missing (`??`), like the old servers");
 
@@ -202,7 +202,7 @@ test("a throwing handler answers -32603 with its message and the server keeps se
 
   const e = (await s.answer(1)).error;
 
-  assert.equal(e?.code, -32603);
+  assert.equal(e?.code, -32_603);
 
   assert.match(e?.message ?? "", /kaput/);
 
@@ -224,7 +224,7 @@ test("ping, an unknown method (-32601) and notifications: a notification never g
 
   s.send({ jsonrpc: "2.0", id: 2, method: "ping", params: MODERN });
 
-  assert.equal((await s.answer(1)).error?.code, -32601);
+  assert.equal((await s.answer(1)).error?.code, -32_601);
 
   assert.deepEqual((await s.answer(2)).result, { resultType: "complete" });
 
@@ -359,7 +359,7 @@ test("a failure of the loop itself (a result that cannot be serialized) is answe
 
   const e = (await s.answer(1)).error;
 
-  assert.equal(e?.code, -32603);
+  assert.equal(e?.code, -32_603);
 
   assert.match(e?.message ?? "", /internal error/);
 

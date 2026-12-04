@@ -25,7 +25,7 @@ const httpReply = (status: number, text: string): Reply => ({ value: { status, o
 const okReply = (tokens?: number): Reply => httpReply(200, JSON.stringify({ model: "d1-3b", answers: { q0: { type: "noul", noul: 0.9 } }, usage: tokens === undefined ? {} : { input_tokens: tokens, output_tokens: 0 } }));
 
 /** The server's rejection of a prompt over its context window, as measured live on 2026-11-14. */
-const tooBig = (tokens: number, nctx = 32768): Reply => httpReply(400, JSON.stringify({ error: { code: 400, message: `request (${tokens} tokens) exceeds the available context size (${nctx} tokens), try increasing it`, type: "exceed_context_size_error", n_prompt_tokens: tokens, n_ctx: nctx } }));
+const tooBig = (tokens: number, nctx = 32_768): Reply => httpReply(400, JSON.stringify({ error: { code: 400, message: `request (${tokens} tokens) exceeds the available context size (${nctx} tokens), try increasing it`, type: "exceed_context_size_error", n_prompt_tokens: tokens, n_ctx: nctx } }));
 
 /** The `$.store` of a test: records every set and can be primed or made to fail. */
 type Store = { data: Map<string, unknown>; sets: [string, unknown][]; gets: string[]; failGet: boolean; failSet: boolean; late?: Promise<unknown> };
@@ -258,7 +258,7 @@ test("a store read that fails is never overwritten by a density learned from one
 
   store.failGet = true;
 
-  await call($, "noul", { state: "a".repeat(20000), timeout: 30 });
+  await call($, "noul", { state: "a".repeat(20_000), timeout: 30 });
 
   expect(store.sets.length).toBe(0);
 });
@@ -375,12 +375,12 @@ const allowedState = (f: Fetched, tokens: number, limit: number) => {
 const BIG = { state: "a".repeat(100_000), timeout: 30, overflow: "error" };
 
 test("the server's context rejection becomes a clear refusal with the numbers and a size to aim for", async ($, on) => {
-  const { fetched } = setup(on, { replies: [tooBig(40025)] });
+  const { fetched } = setup(on, { replies: [tooBig(40_025)] });
 
   const r = await call($, "noul", BIG);
 
   // The 30 s timeout allows fewer tokens than the limit, so the aim is sized to the timeout.
-  const aim = allowedState(fetched[0], 40025, Math.min(budgetTokens(30), 32767));
+  const aim = allowedState(fetched[0], 40_025, Math.min(budgetTokens(30), 32_767));
 
   expect(r.deny).toBe(`request: state too large for System One: the request has 40025 tokens, the limit is 32767; shorten the state to about ${aim} characters`);
   expect(fetched.length).toBe(1);
@@ -398,25 +398,25 @@ test("the size to aim for after a refusal fits the timeout at the refusal's exac
 });
 
 test("the limit is the server's n_ctx minus one", async ($, on) => {
-  const { fetched } = setup(on, { replies: [tooBig(20000, 16384)] });
+  const { fetched } = setup(on, { replies: [tooBig(20_000, 16_384)] });
 
   const r = await call($, "noul", BIG);
 
   expect(r.deny).toContain("the limit is 16383;");
-  expect(r.deny).toContain(`about ${allowedState(fetched[0], 20000, 16383)} characters`);
+  expect(r.deny).toContain(`about ${allowedState(fetched[0], 20_000, 16_383)} characters`);
 });
 
 test("a rejection teaches the density from its exact token count", async ($, on) => {
-  const { store, fetched } = setup(on, { replies: [tooBig(20000, 16384)] });
+  const { store, fetched } = setup(on, { replies: [tooBig(20_000, 16_384)] });
 
   await call($, "noul", BIG);
 
-  expect(near((store.sets[0][1] as { v: number }).v, smoothed(3, promptChars(fetched[0]) / (20000 - 26)))).toBe(true);
+  expect(near((store.sets[0][1] as { v: number }).v, smoothed(3, promptChars(fetched[0]) / (20_000 - 26)))).toBe(true);
 });
 
 test("a learned context window does not outlive a model switch", async ($, on) => {
   const env: Record<string, string> = { ...JEV, TYPESAFE_DEFAULT_MODEL: "small-ctx" };
-  const { fetched } = setup(on, { env, replies: [tooBig(15000, 8192), okReply()] });
+  const { fetched } = setup(on, { env, replies: [tooBig(15_000, 8192), okReply()] });
 
   expect((await call($, "noul", { state: "word ".repeat(12_000), timeout: 20, overflow: "error" })).deny).toContain("the limit is 8191");
 
@@ -719,7 +719,7 @@ test("truncate mode with a state that cannot keep a character refuses and sends 
 });
 
 test("after the server's refusal truncate retries once with the exact cut and answers", async ($, on) => {
-  const { fetched } = setup(on, { replies: [tooBig(40025, 8192), okReply()] });
+  const { fetched } = setup(on, { replies: [tooBig(40_025, 8192), okReply()] });
   const state = "A".repeat(60_000) + "B".repeat(40_000);
 
   const r = await call($, "noul", { state, timeout: 30, overflow: "truncate" });
@@ -727,7 +727,7 @@ test("after the server's refusal truncate retries once with the exact cut and an
   expect(r.deny).toBeUndefined();
   expect(fetched.length).toBe(2);
 
-  const keep = Math.max(0, Math.floor((8191 - 26 - 64) * ((state.length + NOUL_QUESTION_CHARS) / (40025 - 26))) - NOUL_QUESTION_CHARS);
+  const keep = Math.max(0, Math.floor((8191 - 26 - 64) * ((state.length + NOUL_QUESTION_CHARS) / (40_025 - 26))) - NOUL_QUESTION_CHARS);
 
   expect(fetched[1].body.state).toBe(cut(state, keep));
 });
@@ -748,7 +748,7 @@ test("after a refusal the cut also respects the timeout, sized with the exact de
 });
 
 test("a second refusal after the retry is answered with the numbers and nothing is sent a third time", async ($, on) => {
-  const { fetched } = setup(on, { replies: [tooBig(40025, 8192), tooBig(9000, 8192)] });
+  const { fetched } = setup(on, { replies: [tooBig(40_025, 8192), tooBig(9000, 8192)] });
 
   const r = await call($, "noul", { state: "a".repeat(100_000), timeout: 30, overflow: "truncate" });
 
@@ -757,7 +757,7 @@ test("a second refusal after the retry is answered with the numbers and nothing 
 });
 
 test("an HTTP error on the cut request after a refusal is taken over by Haiku", async ($, on) => {
-  setup(on, { replies: [tooBig(40025, 8192), httpReply(500, "boom")] });
+  setup(on, { replies: [tooBig(40_025, 8192), httpReply(500, "boom")] });
 
   on("model.complete", () => ({ value: { isAnswered: false, reason: "overloaded" } }));
 
@@ -779,7 +779,7 @@ test("an HTTP error on the cut request of the preflight path is taken over by Ha
 });
 
 test("after the server's refusal haiku answers through the model", async ($, on) => {
-  const { fetched } = setup(on, { replies: [tooBig(40025)] });
+  const { fetched } = setup(on, { replies: [tooBig(40_025)] });
 
   on("model.complete", () => ({ value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } } }), usage: {} } }));
 
@@ -799,7 +799,7 @@ test("a request with several questions is cut and answered like one question, wi
   expect(fetched[0].body.state).toContain("characters omitted");
 });
 
-for (const [name, text] of [["another error type", JSON.stringify({ error: { code: 400, type: "invalid_request_error", message: "bad request", n_prompt_tokens: 40025, n_ctx: 32768 } })], ["no token counts", JSON.stringify({ error: { code: 400, type: "exceed_context_size_error", message: "too big" } })], ["a non-numeric token count", JSON.stringify({ error: { code: 400, type: "exceed_context_size_error", message: "too big", n_prompt_tokens: "40025", n_ctx: 32768 } })], ["not JSON", "<html>400</html>"]] as const) {
+for (const [name, text] of [["another error type", JSON.stringify({ error: { code: 400, type: "invalid_request_error", message: "bad request", n_prompt_tokens: 40_025, n_ctx: 32_768 } })], ["no token counts", JSON.stringify({ error: { code: 400, type: "exceed_context_size_error", message: "too big" } })], ["a non-numeric token count", JSON.stringify({ error: { code: 400, type: "exceed_context_size_error", message: "too big", n_prompt_tokens: "40025", n_ctx: 32_768 } })], ["not JSON", "<html>400</html>"]] as const) {
   test(`a 400 with ${name} keeps the generic HTTP error text`, async ($, on) => {
     setup(on, { replies: [httpReply(400, text)] });
 

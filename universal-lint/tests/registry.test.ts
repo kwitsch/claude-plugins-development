@@ -424,11 +424,11 @@ test("tsBuildInfoPathFor: falls back to the OS temp dir (not cwd/'.') when CLAUD
 });
 
 test("slotDeadlineMs: the FileChanged slot wait stops at 85 s minus the file's lint reservation (.ts 75 s, .rs 45 s, other 30 s)", () => {
-  assert.equal(slotDeadlineMs(".ts"), 10000);
+  assert.equal(slotDeadlineMs(".ts"), 10_000);
 
-  assert.equal(slotDeadlineMs(".rs"), 40000);
+  assert.equal(slotDeadlineMs(".rs"), 40_000);
 
-  assert.equal(slotDeadlineMs(".sh"), 55000);
+  assert.equal(slotDeadlineMs(".sh"), 55_000);
 });
 
 // The stale-slot cases (dead pid, mtime 90 s old or ahead) are gone with slotStale: the slots live in the server's memory.
@@ -641,11 +641,11 @@ test("coalesceProjectCheck: without a stamp it runs once and a second call for t
 
   const { run, calls } = stubRun();
 
-  assert.equal((await coalesceProjectCheck("m1", file, 45000, run))?.status, 0);
+  assert.equal((await coalesceProjectCheck("m1", file, 45_000, run))?.status, 0);
 
   assert.equal(calls.n, 1);
 
-  assert.equal(await coalesceProjectCheck("m1", file, 45000, run), null);
+  assert.equal(await coalesceProjectCheck("m1", file, 45_000, run), null);
 
   assert.equal(calls.n, 1);
 });
@@ -655,13 +655,13 @@ test("coalesceProjectCheck: the coverage stamp is per session: another session r
 
   const { run, calls } = stubRun();
 
-  assert.equal((await coalesceProjectCheck("m2", file, 45000, run, "s1"))?.status, 0);
+  assert.equal((await coalesceProjectCheck("m2", file, 45_000, run, "s1"))?.status, 0);
 
-  assert.equal((await coalesceProjectCheck("m2", file, 45000, run, "s2"))?.status, 0);
+  assert.equal((await coalesceProjectCheck("m2", file, 45_000, run, "s2"))?.status, 0);
 
   assert.equal(calls.n, 2);
 
-  assert.equal(await coalesceProjectCheck("m2", file, 45000, run, "s1"), null);
+  assert.equal(await coalesceProjectCheck("m2", file, 45_000, run, "s1"), null);
 
   assert.equal(calls.n, 2);
 });
@@ -671,13 +671,13 @@ test("coalesceProjectCheck: a file changed after the run is not covered", async 
 
   const { run, calls } = stubRun();
 
-  await coalesceProjectCheck("m3", file, 45000, run);
+  await coalesceProjectCheck("m3", file, 45_000, run);
 
   await sleep(20);
 
   writeFileSync(file, "export const a = 2;\n");
 
-  assert.equal((await coalesceProjectCheck("m3", file, 45000, run))?.status, 0);
+  assert.equal((await coalesceProjectCheck("m3", file, 45_000, run))?.status, 0);
 
   assert.equal(calls.n, 2);
 });
@@ -687,9 +687,9 @@ test("coalesceProjectCheck: an errored run is returned, writes no stamp (the nex
 
   const { run, calls } = stubRun({ error: new Error("x") });
 
-  assert.equal((await coalesceProjectCheck("m4", file, 45000, run))?.error?.message, "x");
+  assert.equal((await coalesceProjectCheck("m4", file, 45_000, run))?.error?.message, "x");
 
-  assert.equal((await coalesceProjectCheck("m4", file, 45000, run))?.error?.message, "x");
+  assert.equal((await coalesceProjectCheck("m4", file, 45_000, run))?.error?.message, "x");
 
   assert.equal(calls.n, 2);
 });
@@ -697,11 +697,11 @@ test("coalesceProjectCheck: an errored run is returned, writes no stamp (the nex
 test("coalesceProjectCheck: a throwing run releases the lock", async () => {
   const file = await oldFile();
 
-  await assert.rejects(coalesceProjectCheck("m5", file, 45000, () => Promise.reject(new Error("boom"))), /boom/);
+  await assert.rejects(coalesceProjectCheck("m5", file, 45_000, () => Promise.reject(new Error("boom"))), /boom/);
 
   const { run, calls } = stubRun();
 
-  assert.equal((await coalesceProjectCheck("m5", file, 45000, run))?.status, 0);
+  assert.equal((await coalesceProjectCheck("m5", file, 45_000, run))?.status, 0);
 
   assert.equal(calls.n, 1);
 });
@@ -712,8 +712,8 @@ test("coalesceProjectCheck: a second caller waits while the first runs and is th
   let open = (): void => {};
   const gate = new Promise<void>((r) => (open = r));
   const { run, calls } = stubRun({}, () => gate);
-  const first = coalesceProjectCheck("m6", file, 45000, run);
-  const second = coalesceProjectCheck("m6", file, 45000, run);
+  const first = coalesceProjectCheck("m6", file, 45_000, run);
+  const second = coalesceProjectCheck("m6", file, 45_000, run);
 
   assert.equal(await Promise.race([second.then(() => "done"), sleep(150).then(() => "pending")]), "pending");
 
@@ -732,7 +732,7 @@ test("coalesceProjectCheck: past the lock-wait deadline it runs unlocked", async
   let open = (): void => {};
   const gate = new Promise<void>((r) => (open = r));
   const { run, calls } = stubRun({}, () => gate);
-  const first = coalesceProjectCheck("m7", file, 45000, run);
+  const first = coalesceProjectCheck("m7", file, 45_000, run);
   // reserveMs 1e9: FILE_CHANGED_BUDGET_MS - reserveMs is already past, so no wait for the held lock
   const second = coalesceProjectCheck("m7", file, 1e9, run);
 

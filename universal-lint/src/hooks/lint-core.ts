@@ -49,7 +49,7 @@ function createHash(algorithm: string): Hash {
 }
 
 /** Inner linter timeout: kills the child's whole process group (SIGTERM, SIGKILL after `KILL_GRACE_MS`); the call's own deadline (`HOOK_TIMEOUT_MS`, 90 s) is the backstop. */
-const SPAWN_TIMEOUT_MS = 30000;
+const SPAWN_TIMEOUT_MS = 30_000;
 
 /**
  * Budget of every npx-route spawn: bare `npx --yes` (a cold install can exceed SPAWN_TIMEOUT_MS) and the npx-cached
@@ -58,7 +58,7 @@ const SPAWN_TIMEOUT_MS = 30000;
  * (55 + 45 + 2 s) or a late-slotted npx-route FileChanged lint can pass 90 s and is lost (hook-design.md "Timeout
  * budget", Accepted). A timeout kills the child's whole process group (SIGTERM, SIGKILL after `KILL_GRACE_MS`).
  */
-const NPX_SPAWN_TIMEOUT_MS = 55000;
+const NPX_SPAWN_TIMEOUT_MS = 55_000;
 
 /**
  * How long a package in npx's cache runs directly (runNpx) before one lint goes through `npx --yes` again: npx (npm
@@ -82,14 +82,14 @@ const MAX_BUFFER_BYTES = 10 * 1024 * 1024;
  * doesn't arrive too late to be useful. A timeout kills the child's whole process group (SIGTERM, SIGKILL after
  * `KILL_GRACE_MS`). Runs at once with the chain unless an oxlint `typeCheck` config exists (`lintResolved`).
  */
-const TSC_SPAWN_TIMEOUT_MS = 45000;
+const TSC_SPAWN_TIMEOUT_MS = 45_000;
 
 /**
  * cargo check/clippy compile the crate; slower than a single-file/dir tool (SPAWN_TIMEOUT_MS), same budget rationale
  * as TSC_SPAWN_TIMEOUT_MS; stays under the call deadline (`HOOK_TIMEOUT_MS`). A timeout kills the child's whole process
  * group (SIGTERM, SIGKILL after `KILL_GRACE_MS`): rustc/clippy-driver grandchildren die with cargo.
  */
-const CARGO_SPAWN_TIMEOUT_MS = 45000;
+const CARGO_SPAWN_TIMEOUT_MS = 45_000;
 
 /** SIGKILL follows the timeout's SIGTERM to the process group after this long (a child trapping SIGTERM must still die). */
 const KILL_GRACE_MS = 1000;
@@ -134,7 +134,7 @@ export function capSet<K, V>(map: Map<K, V>, key: K, value: V): void {
 }
 
 /** Budget of each git call (ls-files for the watch list, status for the FileChanged gate). */
-const GIT_TIMEOUT_MS = 10000;
+const GIT_TIMEOUT_MS = 10_000;
 
 /** `execFile` as a promise: the FileChanged git gate, so no tool call blocks the server process. */
 const execFileAsync = promisify(execFile);
@@ -143,7 +143,7 @@ const execFileAsync = promisify(execFile);
  * Budget of one tool call (90 s): what a Write/Edit or FileChanged lint of the server may take, per tool call (the
  * `mcp_tool` hook timeout lies above it). Re-derive with hook-design.md "Timeout budget" when hooks.json changes.
  */
-export const HOOK_TIMEOUT_MS = 90000;
+export const HOOK_TIMEOUT_MS = 90_000;
 
 /**
  * FileChanged nominal worst case per tool call (85 s of call time, `elapsedMs`): git status + slot wait + lint end by
@@ -1772,7 +1772,7 @@ export function truncate(text: string, max = MAX_CONTEXT_CHARS): string {
 
   const last = collapsed.charCodeAt(max - 1);
 
-  return collapsed.slice(0, last >= 0xd800 && last <= 0xdbff ? max - 1 : max) + "\n… (truncated)";
+  return collapsed.slice(0, last >= 0xd8_00 && last <= 0xdb_ff ? max - 1 : max) + "\n… (truncated)";
 }
 
 /**
@@ -2269,7 +2269,7 @@ export function editRanges(args: PostToolUseHookInput): Array<[number, number]> 
 }
 
 /** Default quiet time (ms): held findings are reported once their agent made no Write/Edit for this long (F40; 5 s fixed in F34). */
-export const SETTLE_MS = 20000;
+export const SETTLE_MS = 20_000;
 /** How often a held lint looks at the journal and the activity stamp (ms). */
 const SETTLE_POLL_MS = 250;
 /** Journal records and activity stamps older than this are pruned (ms): longer than any turn or agent run is expected to last. */

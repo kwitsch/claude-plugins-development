@@ -35,7 +35,7 @@ const termRows = [
   { name: "identifiers first, stopwords dropped", text: "where is parseConfig and foo_bar defined", terms: "parseconfig foo_bar defined" },
   { name: "a dotted identifier with a camelCase first part (grep -oE leftmost-longest)", text: "how does userService.findById work", terms: "userservice.findbyid userservice findbyid work" },
   // Was also a wall-clock check (< 100 ms); tests take no wall-clock thresholds: the kit's 5000 ms test timeout is the backstop.
-  { name: "a long unbroken token is dropped", text: `where is ${"a".repeat(80000)} parseConfig`, terms: "parseconfig" },
+  { name: "a long unbroken token is dropped", text: `where is ${"a".repeat(80_000)} parseConfig`, terms: "parseconfig" },
 ];
 
 for (const c of termRows) {
@@ -81,7 +81,7 @@ const codeRows = [
   { text: "thanks\nplease add a guard to the parser", code: true },
   { text: "ok fix it, then fix the bug in x", code: true },
   // Was a wall-clock check (linear on a long line); the kit's 5000 ms test timeout is the backstop. `parser` gives a search term.
-  { text: `${"add ".repeat(80000)}parser`, code: false },
+  { text: `${"add ".repeat(80_000)}parser`, code: false },
 ];
 
 for (const c of codeRows) {

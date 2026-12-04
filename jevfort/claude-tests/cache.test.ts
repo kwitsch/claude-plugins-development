@@ -72,7 +72,7 @@ test("a warm read after the 5-minute lifetime shows the 1-hour lifetime", async 
 
   await respond($);
 
-  await clock.advance(CACHE_TTL["5m"] + 1_000);
+  await clock.advance(CACHE_TTL["5m"] + 1000);
 
   state.usage = warmRead;
 
@@ -546,7 +546,7 @@ test("a repeated session.start (reload) replaces the cache tick instead of addin
 
   await respond($);
 
-  await clock.advance(CACHE_TTL["1h"] + 1_000);
+  await clock.advance(CACHE_TTL["1h"] + 1000);
 
   const before = reads;
 
@@ -574,7 +574,7 @@ test("a response that lands while the cold tick reads the clock keeps the warm c
 
   await respond($);
 
-  await clock.advance(CACHE_TTL["1h"] - 5_000);
+  await clock.advance(CACHE_TTL["1h"] - 5000);
 
   armed = true;
 
@@ -658,7 +658,7 @@ for (
 
     state.hold = true;
 
-    await clock.advance(CACHE_TTL["1h"] + 1_000);
+    await clock.advance(CACHE_TTL["1h"] + 1000);
 
     await during($, clock);
 
