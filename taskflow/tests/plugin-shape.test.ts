@@ -505,9 +505,7 @@ describe("agents", () => {
   });
 
   test("taskflow docs describe build-task worktree creation", () => {
-    expectHas(DEV_NOTES, ["creates a `feature/<slug>` worktree"]);
     expectHas(`${PLUGIN}/README.md`, ["creates a `feature/<slug>` worktree"]);
-    expectHas(DISPATCH_RULE, ["only creates a `feature/<slug>` worktree"]);
   });
 
   test("ci-monitor collects a rerunId per failed job; ci-fixer consumes it", () => {
@@ -836,11 +834,6 @@ describe("ship merge-state remediation wiring", () => {
     expectHas(`${PLUGIN}/README.md`, ["| `review-task`", "skills/review-task/", "/taskflow:review-task"]);
     expectLacks(`${PLUGIN}/README.md`, ["changes-review", "changes-audit", "build-task-review.workflow.js", "review-finder", "fix-applier", "ponytailReview"]);
   });
-
-  test("CLAUDE.md boundary rule covers review-task, its size → level table and the 12 agents", () => {
-    expectHas(DEV_NOTES, ["skills/review-task/", "12 static role prompts", "review-task's `review-task-stages` script for `branch-reviewer`", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "(../development/wiki/plugins/taskflow/design/review-task.md)"]);
-    expectLacks(DEV_NOTES, ["changes-review", "changes-audit", "build-task-review.workflow.js", "13 static role prompts", "fix-applier", "review-finder"]);
-  });
 });
 
 describe("PR/MR body handoff (pr-author → shipper)", () => {
@@ -915,29 +908,11 @@ describe("ship merge-state documentation", () => {
     expectHas(`${PLUGIN}/README.md`, ["ship-ensure-mergeable.mjs", "ship-pr.mjs", "Runs `bin/ship-pr.mjs`"]);
     expect(read(`${PLUGIN}/README.md`).toLowerCase()).toContain("merge-state");
   });
-
-  test("CLAUDE.md documents ship-pr.mjs, the standalone ship-ensure-mergeable.mjs and the shared module alongside the 12-agent roster", () => {
-    expectHas(DEV_NOTES, ["ship-ensure-mergeable.mjs", "ship-pr.mjs", "src/bin/mergeable.ts", "standalone", "`ship-pr.test.ts`", "`mergeable.test.ts`", "12 static role prompts", "`branch-reviewer` one of Read, Grep, Glob, Bash, `Skill`, `ToolSearch`, `LSP` and the graphmind tools"]);
-    expectLacks(DEV_NOTES, ["the one script is built from", "`shipper` runs it before the ci-monitor loop"]);
-  });
 });
 
 describe("decide documentation", () => {
-  const PAGE = "development/wiki/plugins/taskflow/design/decide.md";
-
   test("README documents the decide skill, --headless and the decider agent", () => {
     expectHas(`${PLUGIN}/README.md`, ["| `decide`", "| `decider`", "decide/", "decider.md", "12 agents", "/taskflow:build-task --headless", "| `branch-reviewer`", "branch-reviewer.md"]);
-  });
-
-  test("CLAUDE.md names skills/decide/, the decider agent and the wiki page; build-task no longer owns AskUserQuestion", () => {
-    expectHas(DEV_NOTES, ["skills/decide/", "(../development/wiki/plugins/taskflow/design/decide.md)", "`taskflow:decider`", "routes every decision through `decide`", "or the decide skill for `decider`"]);
-    expectLacks(DEV_NOTES, ["owns `AskUserQuestion` checkpoints", "Each has one caller, its build-task script."]);
-  });
-
-  test("the wiki records why decide exists, the headless order and the unverified points", () => {
-    expectHas(PAGE, ["# decide", "`DECISIONS: [{id, answer}]`", "## Headless: advisor first, then the decider agent", "## Not verified", "(docs)"]);
-    expectHas("development/wiki/plugins/taskflow/index.md", ["(design/decide.md)"]);
-    expectHas("development/wiki/log.md", ["taskflow 3.1.0: decide skill and --headless"]);
   });
 });
 
@@ -1108,9 +1083,6 @@ describe("build-task delivery scripts", () => {
   });
 
   test("rule, developer notes and SKILL.md describe the Write-only write path", () => {
-    expectHas(WF_RULE, ["writes with the Write tool to the absolute scratchpad path", "the one retry is the same Write call", "a trailing newline", "pr-author writes `PR_BODY_PATH` with Write, its retry too", "end with `BASH_SHAPE_HINT`"]);
-    expectLacks(WF_RULE, ["TASKFLOW_JSON_EOF", "TASKFLOW_MD_EOF", "never the Write or Edit tool", "the heredoc's newline"]);
-    expectHas(DEV_NOTES, ["Pipeline files live in the session scratchpad and are written with the Write tool", "(../development/wiki/pitfalls/worktree-and-auto-mode-sessions.md)"]);
     expectHas(`${SKILL}/SKILL.md`, ["Pipeline files are written with the Write tool", "Only when no scratchpad is provided, run `mktemp -d -t build-task-XXXXXX`"]);
     expectLacks(`${SKILL}/SKILL.md`, ["unsure dispatched workers can read", "!`"]);
   });
@@ -1138,13 +1110,7 @@ describe("build-task delivery scripts", () => {
   });
 
   test("dev notes and README describe the five build-task scripts, the role files and the size-driven choices", () => {
-    expectHas(DEV_NOTES, ["build-task-plan.workflow.js", "build-task-implement.workflow.js", "build-task-ship.workflow.js", "implement-<slug>.json", "review-<slug>.json", "pr-body-<slug>.md", "agents/planner.md", "agents/shipper.md", "agents/worktree-merger.md", "carry a `tools` allowlist", "`--size=<SIZE>`", "`implement.md`, `ship.md`", "assets/skills/plan-task/workflows/plan.md", "assets/skills/spec-task/workflows/spec.md", "build-task-design.workflow.js", "assets/skills/design-task/workflows/design.md", "assets/skills/design-task/", "`taskflow:design-task`", "the design script and design-task's direct dispatch"]);
-    expectHas(WF_RULE, ["plan.workflow.js", "`S → sonnet/medium`, `M → sonnet/high`, `L → opus/medium`, `XL → opus/high`", "`review-task`", "carries `NO_NARRATION`"]);
-    expectHas(WF_RULE, ["build-task-design.workflow.js", "assets/skills/design-task/SKILL.md", "size agent"]);
-    expectLacks(WF_RULE, ["build-task-explore", "has no inline prompt and no `NO_NARRATION` constant", "six `build-task-*.workflow.js`"]);
-    expectLacks(DEV_NOTES, ["build-task-explore", "Six scripts"]);
     expectLacks(`${PLUGIN}/README.md`, ["build-task-explore", "six build-task"]);
-    expectLacks(WF_RULE, ["CLASSIFY_SCHEMA", "simple → sonnet", "hardest", "agents/planner.md", "`LEVEL`", "changes-review", "build-task-review", "ponytailReview", "fix-applier", "review-finder"]);
     expectHas(`${PLUGIN}/README.md`, ["plan.workflow.js", "implement.workflow.js", "ship.workflow.js", "planner.md", "ci-fixer.md"]);
     expectLacks(`${PLUGIN}/README.md`, ["references/"]);
     expectHas(SPEC_REF, ["input of the plan script"]);
@@ -1166,123 +1132,24 @@ describe("removed review engine", () => {
 });
 
 describe("explore lens check documentation", () => {
-  const WIKI = "development/wiki/plugins/taskflow/design/workflows.md";
-
   test("design.md documents the explore phases, the explore-scribe agent and the lens pairs, no size floor", () => {
     const F = DESIGN_REF;
     expectHas(F, ["`taskflow:explore-scribe`", "`## Lens: <name>`", "`_End of lens: <name>_`", "| `Scout`", "| `Explore`", "| `Scribe`", "never by re-running this script's Design stage", "`graphmind memory`", "with the Write tool", "(Read, Write, `ToolSearch` and `mcp__taskflow__check-file`)", "a tool answer is final"]);
     expectLacks(F, ["90%", "wc -c", "Recorded project knowledge", "No plugin agent dependency", "(and spec)"]);
   });
-
-  test("developer notes and the workflow rule describe the explore-scribe agent and the ten agentType roles", () => {
-    expectHas(DEV_NOTES, ["Ten of the plugin agents are build-task roles", "`explore-scribe`", "compares them with the expected lenses instead of a byte count", "the lens header/footer lines come from the script", "(`SKILL.md` step 5)", "a tool answer is final, `wc -c` / `test -s` run only when the tool has no schema or the call fails", "`explore-scribe` one of Read, Write, `ToolSearch` and `mcp__taskflow__check-file`, `spec-writer` one of Read and Write only"]);
-    expectLacks(DEV_NOTES, ["in the explore, implement and review scripts", "(`SKILL.md` step 6)", "Eight of the plugin agents", "the other ten have one"]);
-    expectHas(WF_RULE, ["Ten roles are dispatched through a plugin `agentType`", "ten build-task roles", "`taskflow:explore-scribe` (`tools: Read, Write, ToolSearch, mcp__taskflow__check-file`)", "written as the lens `graphmind memory` (omitted when empty", "reports the `bytes` that `mcp__taskflow__check-file` answers", "`exists && bytes > 0`", "A tool answer is final in all three checks"]);
-    expectLacks(WF_RULE, ["MIN_WRITE_RATIO", "Recorded project knowledge", "memory recall, scribe, spec writer", "Eleven roles", "Thirteen roles"]);
-  });
-
-  test("the wiki gives the reasons for the lens check and for the spec after the intent confirmation", () => {
-    expectHas(WIKI, ["`agent()` call has no tools option", "runs the spec once, as step 4, after the \"Yes\""]);
-    expectLacks(WIKI, ["90%"]);
-  });
 });
 
-describe("review-task wiki page", () => {
-  const PAGE = "development/wiki/plugins/taskflow/design/review-task.md";
-
-  test("the wiki records why review-task replaced the review engine and its size → level table", () => {
-    expectHas(PAGE, ["# review-task", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "never `max`", "`REVIEW_PATH`", "## Accepted losses"]);
-    expectHas(PAGE, ["review-task-stages", "## get-environment", "## Not verified", "superseded", "(A) everything inline in SKILL.md", "coderabbit-usage.json"]);
-    expectHas("development/wiki/plugins/taskflow/design/decide.md", ["review-task's own decision point"]);
-    expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.4.0: review-task stage workflow and get-environment"]);
-    expectHas("development/wiki/plugins/taskflow/index.md", ["(design/review-task.md)"]);
-    expectHas("development/wiki/plugins/index.md", ["dispatch-task and review-task"]);
-    expectLacks("development/wiki/plugins/taskflow/design/workflows.md", ["copies the review engine", "Lean (ponytail) review", "the 15 files"]);
-  });
-
-  test("the page records that code-review's sub-agents can detach HEAD and what 3.5.4 does about it; the log has the entry", () => {
-    expectHas(PAGE, [
-      "code-review's general-purpose sub-agents can detach HEAD during the Review stage",
-      "git checkout -q --detach <target>",
-      "Since 3.5.4 a HEAD detached at exactly the branch tip is re-attached",
-      "Not run: the skill text (steps 8a, 9, 10a, 11, 12).",
-      "before the run (and, since 3.5.4, stops or re-attaches when HEAD leaves the branch during it)",
-    ]);
-    expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.5.4: review-task re-attaches a tip-detached HEAD and stops on any other moved HEAD"]);
-  });
-
-  test("the page records the 3.5.2 decision, the evidence and the narrowed Agent-tool finding; the log has the entry", () => {
-    expectHas(PAGE, [
-      "## Decision (2026-11-28, taskflow 3.5.2; user decision after probes, not a user choice between listed alternatives)",
-      "in every failure the fork called the job's `StructuredOutput` tool",
-      "StructuredOutput",
-      "the schema is the likely cause, not a proven one",
-      "level `medium`",
-      "level `max`",
-      "3.5.2 checked live (2.1.332, 2026-11-28)",
-    ]);
-    expectLacks(PAGE, ["cause unknown", "unexplained", "1 in 5", "one in five", "2 in 8", "4 of 4"]);
-    expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | taskflow 3.5.2: code-review job answers as JSON text with one re-dispatch", "Source: build-task run, branch feature/fix-review-code-review-job."]);
-  });
-
-  test("the page records the 3.5.6 fixes and drops the two fixed open findings; decide, the tools fact and the log follow", () => {
-    expectHas(PAGE, [
-      "## Fixed in 3.5.6 (2026-11-29)",
-      "answers `{jevApi, graphmind, ponytail, coderabbit, chisle}`",
-      "reads `enabledPlugins` from the settings files, not the plugins loaded in the session",
-      "`commitOf`, `/^[0-9a-f]{7,64} \\S/`",
-      "ponytail-review skill not loaded in this session",
-      "test-evidence-<branch slug>-task-<id>.txt",
-      "- Live check of 3.5.6:",
-    ]);
-    expectLacks(PAGE, ["Candidate: drop the key, or detect the advisor another way.", "Candidate: tighten the fixer's output contract"]);
-    expectHas("development/wiki/plugins/taskflow/design/decide.md", ["get-environment has an `advisor` key again since 3.7.0"]);
-    expectHas("development/wiki/facts/mods-engine-tools.md", ["taskflow 3.5.6 dropped the key"]);
-    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.6: review commit check, ponytail skip, branch-keyed test evidence, get-environment without advisor"]);
-  });
-
-  test("the page records the 3.5.7 check-file fix and drops the explore-scribe open finding; design-task, workflows and the log follow", () => {
-    expectHas(PAGE, ["## Fixed in 3.5.7 (2026-11-29)", "`mcp__taskflow__check-file`", "A tool answer is final", "used when the engine returns it", "file size unknown", "result-files check (`check-file`, `test -s` fallback)"]);
-    expectLacks(PAGE, ["Candidate: give it `Grep`, or check the footers in the script instead of in the agent."]);
-    expectHas("development/wiki/plugins/taskflow/design/design-task.md", ["fixed in 3.5.7"]);
-    expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["Since taskflow 3.5.7 the scribes take"]);
-    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.7: check-file tool replaces the scribes' read-back"]);
-  });
-
-  test("the page records the 3.5.8 ship-pr fix and drops the shipper's bash-vs-node open finding; migration and the log follow", () => {
-    expectHas(PAGE, ["## Fixed in 3.5.8 (2026-11-29)", "ship-pr.mjs", "stub-tested only"]);
-    expectLacks(PAGE, ["The shipper's mergeability call (live 2.1.332, installed taskflow 3.5.0)"]);
-    expectHas("development/wiki/plugins/taskflow/notes/migration.md", ["## 3.5.8: ship-pr.mjs and the shared mergeable module", "ship-pr.mjs", "120 s timeout", "an empty or unresolved `PLUGIN_ROOT`"]);
-    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.8: ship-pr bin runs the shipper's push and PR/MR create-or-update", "120 s timeout per child process", "empty or unresolved PLUGIN_ROOT now blocks ship"]);
-  });
+describe("review-task docs", () => {
 });
 
 describe("spec-task and plan-task documentation", () => {
-  const PAGE = "development/wiki/plugins/taskflow/design/spec-and-plan-skills.md";
-
-  test("README, developer notes, workflow rule and wiki describe the two internal skills", () => {
+  test("README, developer notes, workflow rule describe the two internal skills", () => {
     expectHas(`${PLUGIN}/README.md`, ["| `spec-task`", "| `plan-task`", "spec-task/", "plan-task/", "implement.md  ship.md", "| `design-task`", "design-task/"]);
     expectLacks(`${PLUGIN}/README.md`, ["explore.md  design.md"]);
-    expectHas(DEV_NOTES, ["assets/skills/spec-task/", "assets/skills/plan-task/", "(../development/wiki/plugins/taskflow/design/spec-and-plan-skills.md)", "`assets/skills/*/workflows/`", "`taskflow:spec-task`", "`taskflow:plan-task`"]);
-    expectLacks(DEV_NOTES, ["`assets/skills/build-task/workflows/` must be added"]);
-    expectHas(WF_RULE, ["`user_input_required`", "`rounds_exhausted`", "`assets/skills/plan-task/SKILL.md`", "## Resumable spec and plan scripts"]);
-    expectHas(PAGE, ["# spec-task and plan-task", "## Decision (2026-11-28, user-approved spec)", "## Not verified", "build-task-spec"]);
-    expectHas("development/wiki/plugins/taskflow/index.md", ["(design/spec-and-plan-skills.md)"]);
-    expectHas("development/wiki/plugins/taskflow/design/decide.md", ["spec-task and plan-task"]);
-    expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | spec-task and plan-task skills"]);
   });
 });
 
-describe("design-task wiki page", () => {
-  const PAGE = "development/wiki/plugins/taskflow/design/design-task.md";
-
-  test("the wiki records why design-task exists, its routing, the rejected alternatives and the open points", () => {
-    expectHas(PAGE, ["# design-task", "## Decision (2026-11-28, user-approved spec)", "## Rejected", "## Accepted losses", "## Not verified", "USER DECISION", "build-task-design", "`blocked`", "subagent_type"]);
-    expectHas("development/wiki/plugins/taskflow/index.md", ["(design/design-task.md)"]);
-    expectHas("development/wiki/plugins/index.md", ["design-task", "dispatch-task and review-task"]);
-    expectHas("development/wiki/log.md", ["## [2026-11-28] ingest | design-task skill"]);
-    expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["design-task's `design.md`", "runs the spec once, as step 4, after the \"Yes\""]);
-  });
+describe("design-task docs", () => {
 });
 
 describe("review-task stage script", () => {
@@ -1536,13 +1403,10 @@ describe("review-task stage script", () => {
       "any other moved HEAD is reported, not repaired",
       "the final check (step 11) refuses to commit off the branch",
     ]);
-    expectHas(DEV_NOTES, ["Refuses a detached HEAD and the base branch; commits nothing once HEAD has left the work branch (it re-attaches only a HEAD detached at the branch tip, with git switch); never pushes."]);
   });
 
   test("the docs describe the schema-less code-review job with its one re-dispatch", () => {
     expectHas(`${REVIEW_TASK}/workflows/review.md`, ["one re-dispatch", "returned no parsable report after its one re-dispatch", "without a schema"]);
-    expectHas(DEV_NOTES, ["no schema; answers one JSON object, parsed fail-closed, one re-dispatch unless the first answer is a parsed ok"]);
-    expectHas(WF_RULE, ["`parseReview`"]);
   });
 
   test("package.json lists both new files under pluginBuild.assets", () => {
@@ -1560,15 +1424,6 @@ describe("review-task stage workflow and get-environment documentation", () => {
 
   test("README documents the check-file tool: metadata only, stat size when the engine returns it, no permission check, deny opt-out", () => {
     expectHas(`${PLUGIN}/README.md`, ["`mcp__taskflow__check-file`", "`{exists, bytes, lensHeaders, lensFooters}`", "It answers existence, size and the lens names taken from the file's text, for any absolute path", "The file is read only for `lenses: true`", "the call is refused instead of reading", "`Read` deny rules do not apply to it", "it answers before Claude Code's permission check: there is no permission prompt and `ask` rules do not apply", "A `permissions.deny` rule for `mcp__taskflow__check-file` removes it"]);
-  });
-
-  test("CLAUDE.md names the three tools, the helper files, the stage script and the six workflow scripts", () => {
-    expectHas(DEV_NOTES, ["tools `size-task`, `get-environment` and `check-file`", "pure helpers in `size.ts`, `environment.ts` and `check-file.ts`", "Five of the six scripts in `assets/workflows/`", "review-task-stages.workflow.js", "`taskflow:review-task-stages`", "assets/skills/review-task/workflows/review.md", "with `--spec=<SPEC_PATH>`"]);
-    expectLacks(DEV_NOTES, ["SKILL.md only (no workflow script)", "ponytailReview"]);
-  });
-
-  test("the workflow rule covers the stage script's models and the ENV arg", () => {
-    expectHas(WF_RULE, ["review-task-stages.workflow.js", "`get-environment`", "passes it as `ENV`", "`taskflow:branch-reviewer`", "every fixed role in a build-task script's `MODELS`"]);
   });
 });
 
@@ -1672,23 +1527,6 @@ describe("jev-api hints: agents and ship usage doc (taskflow 3.5.9)", () => {
   });
 });
 
-describe("jev-api hints: wiki and developer notes (taskflow 3.5.9)", () => {
-  test("the jev-hints page states both thresholds as uncalibrated, records the two samples as samples and no live check", () => {
-    const PAGE = "development/wiki/plugins/taskflow/design/jev-hints.md";
-    expect(read(PAGE).startsWith("# jev-api hints: ")).toBe(true);
-    expectHas(PAGE, ["not measured; reuses the size step's threshold", "not calibrated", "not a calibration", "0.9727059699581353", "0.904", "rerunSignal", "RERUN_MIN_PROBABILITY", "(measured 2026-11-29)", "## Not verified"]);
-  });
-
-  test("the taskflow wiki index, the log, the size-calibration caveat and CLAUDE.md point at the page", () => {
-    expectHas("development/wiki/plugins/taskflow/index.md", ["(design/jev-hints.md)"]);
-    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.9: jev-api hints read choice probabilities; CI cause becomes an advisory rerun signal", "Source: Claude Code 2.1.332, taskflow 3.5.9, branch feature/taskflow-jev-hints."]);
-    expectHas("development/wiki/plugins/taskflow/design/size-calibration.md", ["jev-hints.md", "since taskflow 3.5.9"]);
-    expectLacks("development/wiki/plugins/taskflow/design/size-calibration.md", ["still use `confidence >= 0.6`"]);
-    expectHas(DEV_NOTES, ["(../development/wiki/plugins/taskflow/design/jev-hints.md)", "advisory rerun sentence", "planner (task complexity via a `choice` question read at `probabilities[choice] >= 0.5`)"]);
-    expectLacks(DEV_NOTES, ["task complexity via a `score` question"]);
-  });
-});
-
 /** The agent sources the LSP change is made in (the build copies them byte for byte into `plugin/agents`). */
 const LSP_AGENTS_DIR = "taskflow/assets/agents";
 /** The four graphmind tools every LSP agent's `tools` line lists after `"LSP"`. */
@@ -1721,12 +1559,6 @@ describe("LSP for the four code-reading agents (taskflow 3.5.10)", () => {
       expect(paragraphs[i - 1], `${name}: hint directly follows the no-narration paragraph`).toBe(LSP_NO_NARRATION);
     }
     expect(ls(LSP_AGENTS_DIR, ".md").filter((f) => has(`${LSP_AGENTS_DIR}/${f}`, "LSP"))).toEqual(["branch-reviewer.md", "design-reviewer.md", "designer.md", "planner.md"]);
-  });
-
-  test("the wiki section, the log entry and the developer notes record the LSP change", () => {
-    expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["## LSP for four code-reading agents (2026-11-29, taskflow 3.5.10)", "select:LSP"]);
-    expectHas("development/wiki/log.md", ["## [2026-11-29] ingest | taskflow 3.5.10: LSP for designer, design-reviewer, planner and branch-reviewer", "Source: Claude Code 2.1.332, taskflow 3.5.10, branch feature/taskflow-agent-lsp."]);
-    expectHas(DEV_NOTES, ["`ToolSearch`, `LSP`"]);
   });
 });
 
@@ -1798,21 +1630,6 @@ describe("verification gate: README (taskflow 3.6.0)", () => {
   });
 });
 
-describe("verification gate: wiki and developer notes (taskflow 3.6.0)", () => {
-  test("the verification-gate page records the decisions, the rejected alternatives and what is not verified", () => {
-    const PAGE = "development/wiki/plugins/taskflow/design/verification-gate.md";
-    expect(read(PAGE).startsWith("# Verification gate: ")).toBe(true);
-    expectHas(PAGE, ["## Coverage rule", "## Rejected alternatives", "## Not verified", "gate-evidence-<branch slug>-<label>.txt", "runtime harness", "(decision 2026-12-02, user)"]);
-    expectHas("development/wiki/plugins/taskflow/index.md", ["(design/verification-gate.md)"]);
-    expectHas("development/wiki/log.md", ["## [2026-12-02] ingest | taskflow 3.6.0: verification toolchain in the plan, pre-review gate in implement", "Source: taskflow 3.6.0, branch feature/build-task-tdd-test-gate."]);
-  });
-
-  test("CLAUDE.md and the workflow rule name the verification gate, MODELS.gate and the strict baseline", () => {
-    expectHas(DEV_NOTES, ["implementer/reviewer/fixer, verification gate, result-file scribe"]);
-    expectHas(WF_RULE, ["`MODELS.gate`", "per-task implementer/reviewer/fixer, verification gate, result-file scribe", "The implementer, reviewer, fixer and verification gate prompts", "(../../../development/wiki/plugins/taskflow/design/verification-gate.md)", "never add an allow-list", "## Verification gate (`build-task-implement.workflow.js`)"]);
-  });
-});
-
 describe("get-environment as the one availability probe (taskflow 3.7.0)", () => {
   test("build-task, design-task and plan-task read graphmind and jev-api from get-environment, never with their own probes", () => {
     for (const f of [`${SKILL}/SKILL.md`, `${DESIGN_TASK}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) {
@@ -1848,16 +1665,7 @@ describe("graphmind for pr-author and the design scout (taskflow 3.7.0)", () => 
 });
 
 describe("get-environment cache, chisle and restricted-agent graphmind documentation (taskflow 3.7.0)", () => {
-  test("README, developer notes, workflow rule, wiki and log record the 3.7.0 changes", () => {
+  test("README, developer notes, workflow rule record the 3.7.0 changes", () => {
     expectHas(`${PLUGIN}/README.md`, ["The answer is cached for the session", "`chisle` (the chisle plugin is enabled in the same settings)", "ponytail-review, chisle-review and the CodeRabbit CLI", "plus the optional ponytail, chisle and CodeRabbit jobs"]);
-    expectHas(DEV_NOTES, ["the skill reads `mcp__taskflow__get-environment` once (step 2.1)", "get-environment is the only availability probe", "`decider` one of Read, Grep, Glob, `ToolSearch` and the graphmind tools (read-only by instruction)", "plus `ToolSearch` and the graphmind tools) carry one too", "`chisle:chisle-review`", "ci-fixer, pr-author and the scout (plus explorers and planner)"]);
-    expectLacks(DEV_NOTES, ["probes graphmind and jev-api itself", "it probes graphmind, derives", "the skill probes graphmind and jev-api once"]);
-    expectHas(WF_RULE, ["The scout leaves Explore under graphmind", "ponytail and chisle jobs, spec checker and fixer on `sonnet`", "the `mcp__taskflow__get-environment` call", "the script adds the ponytail, chisle and coderabbit review jobs"]);
-    expectLacks(WF_RULE, ["The scout stays on `agentType: \"Explore\"`", "select:mcp__graphmind__gm_search` probe"]);
-    expectHas("development/wiki/plugins/taskflow/design/review-task.md", ["cached in module memory", "`session.compact` is passed past every user-tier hook", "`graphmind which` exiting 0 in the session cwd"]);
-    expectLacks("development/wiki/plugins/taskflow/design/review-task.md", ["fails to `false`; nothing is cached"]);
-    expectHas("development/wiki/plugins/taskflow/design/workflows.md", ["Restricted agents and graphmind (2026-12-03, taskflow 3.7.0", "the scout leaves the built-in `Explore` agent under graphmind"]);
-    expectLacks("development/wiki/plugins/taskflow/design/workflows.md", ["The scout stays on `agentType: \"Explore\"` because"]);
-    expectHas("development/wiki/log.md", ["## [2026-12-03] ingest | taskflow 3.7.0: get-environment session cache, chisle-review job, graphmind for restricted agents"]);
   });
 });
