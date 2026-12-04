@@ -4,10 +4,20 @@ packages:
   - "development/shared"
 
 catalog:
+  "@cloudflare/oxlint-config": 0.2.0
+  "@interfere/landmines": 0.4.0
+  "@kwitsch/claude-code-plugin-cli": 0.3.1
   "@kwitsch/tsdown-preset-claude-code": 0.5.1
+  "@kwitsch/vitest-plugin-claude-code-mod": 0.26.1
   "@modelcontextprotocol/server": 2.4.0
+  "@prettier/plugin-php": 0.25.0
   "@types/node": 26.6.11
+  oxlint: 1.96.0
   oxlint-tsgolint: 7.0.2008
+  prettier: 3.9.10
+  prettier-plugin-java: 2.11.0
+  prettier-plugin-sh: 0.16.1
+  sh-syntax: 0.4.2
   tsdown: 0.23.7
   vitest: 5.1.2
 

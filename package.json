@@ -8,10 +8,10 @@
     "lint": "oxlint && pnpm -r lint"
   },
   "devDependencies": {
-    "@cloudflare/oxlint-config": "0.2.0",
-    "@interfere/landmines": "^0.4.0",
+    "@cloudflare/oxlint-config": "catalog:",
+    "@interfere/landmines": "catalog:",
     "@types/node": "catalog:",
-    "oxlint": "1.96.0",
+    "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "vitest": "catalog:"
   },

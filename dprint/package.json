@@ -19,9 +19,9 @@
     "lint": "claude-code-hook-types --check"
   },
   "devDependencies": {
-    "@kwitsch/claude-code-plugin-cli": "0.3.1",
+    "@kwitsch/claude-code-plugin-cli": "catalog:",
     "@kwitsch/tsdown-preset-claude-code": "catalog:",
-    "@kwitsch/vitest-plugin-claude-code-mod": "0.26.1",
+    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
     "@modelcontextprotocol/server": "catalog:",
     "tsdown": "catalog:"
   },

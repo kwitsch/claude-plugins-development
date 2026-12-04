@@ -14,5 +14,5 @@ paths:
 - Every package's `test` script is `vitest run --config "$(git rev-parse --show-toplevel)/vitest.config.mts"` (vitest does not search parent dirs for a config).
 - Tooling (`oxlint`, `oxlint-tsgolint`, `vitest`, `@types/node`) is a root devDependency only; the build (`@kwitsch/tsdown-preset-claude-code`, `tsdown`) is a devDependency of each plugin.
 - `oxlint.config.ts` extends `@cloudflare/oxlint-config` and the `@interfere/landmines` `all` preset. Rules that fire on existing code sit in its `debt` block set to `off`: fix a rule's findings, then delete its line.
-- External dependency versions are exact; shared ones live in the `catalog:` of `pnpm-workspace.yaml` and packages reference them as `catalog:`. `oxlint` is pinned exactly at the root. `@kwitsch/vitest-plugin-claude-code-mod` is pinned per plugin (plugins run different versions).
+- Every external dependency version is exact and lives only in the `catalog:` of `pnpm-workspace.yaml`; `package.json` files say `"catalog:"` and never a version. Add a new dependency to the catalog first.
 - `packageManager` stays `pnpm@11.20.0`: pnpm 12 made a dprint MCP-server test fail on every CI run while it passed on pnpm 11 (cause not found; that test no longer exists, so re-check before moving to pnpm 12).

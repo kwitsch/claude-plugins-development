@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",
-    "@kwitsch/vitest-plugin-claude-code-mod": "0.23.0",
+    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
     "tsdown": "catalog:"
   },
   "claudePlugin": {}

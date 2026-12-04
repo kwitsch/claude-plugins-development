@@ -19,11 +19,11 @@
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",
     "@modelcontextprotocol/server": "catalog:",
-    "@prettier/plugin-php": "0.25.0",
-    "prettier": "3.9.10",
-    "prettier-plugin-java": "2.11.0",
-    "prettier-plugin-sh": "0.16.1",
-    "sh-syntax": "0.4.2",
+    "@prettier/plugin-php": "catalog:",
+    "prettier": "catalog:",
+    "prettier-plugin-java": "catalog:",
+    "prettier-plugin-sh": "catalog:",
+    "sh-syntax": "catalog:",
     "tsdown": "catalog:"
   },
   "claudePlugin": {},
