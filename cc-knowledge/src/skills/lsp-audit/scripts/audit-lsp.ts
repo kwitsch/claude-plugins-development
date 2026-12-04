@@ -398,6 +398,7 @@ function applyProposals(
       // other sibling extensions the caller didn't target.
       // (the block exists here: it was found above or created just before)
       const languages = result[p.server].extensionToLanguage ?? (result[p.server].extensionToLanguage = {});
+
       languages[p.ext] = p.languageId;
 
       applied.push(p.ext);
