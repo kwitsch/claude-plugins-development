@@ -22,13 +22,11 @@ test("the band words: 1 minute left reads <1m, 2 read 1m, 59 read 58m, none is c
   expect(cacheLabel(0)).toBe("cache cold");
 });
 
-test("mentionedPaths scans a 400 KB text full of quotes and paths in bounded time", async () => {
+// the per-test timeout is the bound: a quadratic scan would not finish in it
+test("mentionedPaths scans a 400 KB text full of quotes and paths in bounded time", { timeout: 2000 }, async () => {
   const { mentionedPaths } = await import("../src/hooks/candidates.ts");
 
-  const t0 = Date.now();
-
   expect(mentionedPaths(["\"abc\" a/b.ts ".repeat(30_000)])).toEqual(["a/b.ts"]);
-  expect(Date.now() - t0).toBeLessThan(500);
 });
 
 test("pickCandidate takes at exactly the threshold, not below it, and not without a probability", async () => {
