@@ -27,7 +27,7 @@ export function isExcludedPath(rel: string): boolean {
     return true;
   }
 
-  return segments[segments.length - 1].includes(".local.");
+  return (segments.at(-1) ?? "").includes(".local.");
 }
 
 /**

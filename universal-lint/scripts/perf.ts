@@ -476,7 +476,7 @@ function stats(xs: Array<number>): { med: number; min: number; max: number } {
   const mid = Math.floor(s.length / 2);
   const med = s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 
-  return { med: Math.round(med), min: Math.round(s[0]), max: Math.round(s[s.length - 1]) };
+  return { med: Math.round(med), min: Math.round(s[0]), max: Math.round(s.at(-1) ?? med) };
 }
 
 /** Parse the arguments, run every case `1 + runs` times per PATH variant, print header and table, set the exit code. */

@@ -41,7 +41,6 @@ const debt = {
   "typescript/no-non-null-assertion": "off", // 7
   "landmines/max-file-lines": "off", // 6
   "eqeqeq": "off", // 4
-  "unicorn/prefer-at": "off", // 4
   "typescript/use-unknown-in-catch-callback-variable": "off", // 4
   "unicorn/prefer-structured-clone": "off", // 3
   "react-hooks/rules-of-hooks": "off", // 3

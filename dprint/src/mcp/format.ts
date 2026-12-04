@@ -216,7 +216,7 @@ export function trimToEdit(
   }
 
   const first = kept[0];
-  const last = kept[kept.length - 1];
+  const last = kept.at(-1) ?? first;
   let aA = hunks[first].aStart;
   let bA = hunks[first].bStart;
   let aB = hunks[last].aEnd;

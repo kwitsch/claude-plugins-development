@@ -3491,7 +3491,7 @@ async function sweepFile(names: ReadonlyArray<string>, args: PostToolUseHookInpu
     return [];
   } // no time left: stays pending
 
-  if (!journal.delete(names[names.length - 1])) {
+  if (!journal.delete(names.at(-1) ?? "")) {
     throw new Error("claimed");
   } // the claim: a held lint took it first
 
