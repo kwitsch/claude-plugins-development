@@ -19,7 +19,6 @@ const debt = {
   "landmines/no-fixed-sleep": "off", // 48
   "landmines/test-dir-only-cross-functional": "off", // 43
   "landmines/colocated-tests": "off", // 37
-  "vitest/no-standalone-expect": "off", // 34
   "landmines/no-test-doubles": "off", // 28
   "landmines/max-exports-per-module": "off", // 27
   "landmines/no-scripts-directory": "off", // 17
@@ -86,6 +85,11 @@ export default defineConfig({
     "typescript/no-misused-spread": "off",
   },
   overrides: [
+    {
+      // these tests run through the kit's own `test` (the engine under test), which the vitest rules do not recognise
+      files: ["development/vitest/claude-engine/tests/**"],
+      rules: { "vitest/no-standalone-expect": "off" },
+    },
     {
       files: ["*/tests/**", "*/claude-tests/**"],
       rules: relaxedInTests,
