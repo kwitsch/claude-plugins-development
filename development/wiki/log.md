@@ -465,4 +465,10 @@ Source: taskflow 3.7.0, branch feature/env-cache-chisle, user remark that the ad
 - Update 2026-12-04: plugin 0.26.1 fixes tooling#208, #209 and #232 (`strictSandbox: { size: false }`); nothing is blocked any more. Original state: the sandbox check refuses `src/hooks/register.ts` (73874 characters, limit 65536; built bundle 42477), so all 361 fail under vitest (against the built `register.js` 355 pass); six tests that hook ahead of a mock's stub with closures throw `mock: pass the test's own on` under vitest and pass under the engine. Filed as kwitsch/claude-code-plugin-tooling#208 (mod source above the size limit), #209 (mock with a wrapped `on`) and #210 (`clock.set` backwards); the other lax points are #205, #206, #207. Related to tooling#197, #33, #203 (jevfort needs no controlled `Date.now()`).
 - Page: `development/wiki/plugins/jevfort/design/vitest-plugin-migration.md`.
 
+## [2026-12-04] ingest | dprint 0.15.1 moved to @kwitsch/vitest-plugin-claude-code-mod 0.26.1
+
+- `dprint`: the notice hook tests moved to `claude-tests/notice.test.ts` (in-memory file tree instead of temp dirs, `node:assert` as `expect`, `session.start` with `cwd`): 48 cases with identical names under vitest and `claude plugin test`, replacing the 6 binary-only duplicates. `claude-engine-vitest` is no longer a dependency of dprint.
+- tooling#203 was closed as by design: a mod's own `Date.now()` is the real clock in both runners, only `$.clock.now()` follows `mock.clock`. dprint took the second route: `probe.ts` reads the time through `clockNow($)` (`$.clock.now()`, wall clock when the engine refuses it), `withinMs` takes the current time, and the 7 tests that stepped `Date.now()` with `vi.setSystemTime` now step `clock.advance`.
+- Pitfall found by the concurrency test: the toast check and the `st.shownAt` stamp must stay one synchronous step, so the clock is read before the check (an `await` between them let two concurrent events both toast); `dprintProblem` reads the clock before its cache check for the same reason.
+
 Source: claude-code-plugin-tooling#41.

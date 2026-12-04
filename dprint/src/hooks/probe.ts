@@ -42,14 +42,25 @@ export const MIN_VERSION = "0.50.0";
 export const NOT_INSTALLED = "no dprint is installed (none on PATH, in $DPRINT_INSTALL/bin (default ~/.dprint/bin) or in the npx cache)";
 
 /**
- * Whether `since` (a `Date.now()` stamp) is less than `ms` ago; a stamp in the future (the wall clock stepped back) counts as expired.
+ * The engine's clock (`$.clock.now()`, which `mock.clock` moves in tests); the wall clock when the engine refuses it.
  *
- * @param since - Earlier `Date.now()` value.
+ * @param $ - Engine interface.
+ * @returns Milliseconds since the epoch.
+ */
+async function clockNow($: Engine): Promise<number> {
+  return $.clock.now().catch(() => Date.now());
+}
+
+/**
+ * Whether `since` (a `$.clock.now()` stamp) is less than `ms` before `now`; a stamp in the future (the clock stepped back) counts as expired.
+ *
+ * @param since - Earlier `$.clock.now()` value.
  * @param ms - Window in ms.
+ * @param now - The current `$.clock.now()` value.
  * @returns Whether the window is still open.
  */
-export function withinMs(since: number, ms: number): boolean {
-  const age = Date.now() - since;
+export function withinMs(since: number, ms: number, now: number): boolean {
+  const age = now - since;
   return age >= 0 && age < ms;
 }
 
@@ -108,9 +119,11 @@ export async function judge($: Engine, argv: string[], cwd: string, name: string
  * @param st - The entry's state (probe cache, success flag).
  * @returns Why the pick is unusable, `null` when it is usable.
  */
-export function dprintProblem($: Engine, st: NoticeState): Promise<string | null> {
+export async function dprintProblem($: Engine, st: NoticeState): Promise<string | null> {
+  // the clock is read first: the cache check and the `st.probe` assignment below stay one synchronous step, so concurrent callers still share one probe
+  const now = await clockNow($);
   const prev = st.probe;
-  if (prev && (prev.failedAt === undefined || withinMs(prev.failedAt, PROBE_RETRY_MS))) return prev.problem;
+  if (prev && (prev.failedAt === undefined || withinMs(prev.failedAt, PROBE_RETRY_MS, now))) return prev.problem;
   const entry: Probe = {
     problem: (async () => {
       const [home, pathVar, install] = await Promise.all([$.env.get("HOME"), $.env.get("PATH"), $.env.get("DPRINT_INSTALL")]);
@@ -136,12 +149,12 @@ export function dprintProblem($: Engine, st: NoticeState): Promise<string | null
     })(),
   };
   // a rejected chain (env.get, fs.exists) is retried like a failed one, never cached for good
-  const fail = () => {
-    entry.failedAt = Date.now();
+  const fail = async () => {
+    entry.failedAt = await clockNow($);
   };
   entry.problem.then((problem) => {
     if (problem === null) st.dprintRuns = true;
-    else fail();
+    else void fail();
   }, fail);
   st.probe = entry;
   return entry.problem;
@@ -159,11 +172,11 @@ export function dprintProblem($: Engine, st: NoticeState): Promise<string | null
  * @returns Resolves once the check (and any toast) is done.
  */
 export async function warnIfNoDprint($: Engine, st: NoticeState, dir: string): Promise<void> {
-  const recentlyShown = () => st.shownAt !== undefined && withinMs(st.shownAt, TOAST_MS);
+  const recentlyShown = (now: number) => st.shownAt !== undefined && withinMs(st.shownAt, TOAST_MS, now);
   // handled even when skipped below: a Bash call in this dir does not ask again
   if (dir) st.lastDir = dir;
   // before the config walk: these events cost no filesystem work
-  if (!dir || st.dprintRuns || recentlyShown()) return;
+  if (!dir || st.dprintRuns || recentlyShown(await clockNow($))) return;
   const sep = dir.includes("\\") && !dir.includes("/") ? "\\" : "/";
   let found = false;
   for (let d = dir; d && !found; d = parentOf(d)) {
@@ -175,8 +188,10 @@ export async function warnIfNoDprint($: Engine, st: NoticeState, dir: string): P
   if (!found) return; // the project does not use dprint: nothing to warn about, nothing spawned
   const problem = await dprintProblem($, st);
   if (problem === null) return; // before the dedupe, so a dir whose probe succeeds never takes a slot
-  if (recentlyShown()) return; // a concurrent event may have toasted while the probe ran
-  st.shownAt = Date.now();
+  // the clock is read first: the check and the stamp stay one synchronous step, so a concurrent event cannot toast between them
+  const now = await clockNow($);
+  if (recentlyShown(now)) return; // a concurrent event may have toasted while the probe ran
+  st.shownAt = now;
   $.ui.toast(`dprint: ${dir} (or a parent up to the git root) has a dprint config but ${problem}; run /dprint:dprint init`, { timeoutMs: TOAST_MS });
 }
 

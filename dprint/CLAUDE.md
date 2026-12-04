@@ -14,6 +14,6 @@ Plugin parts, each with its own path-scoped rule in `.claude/rules/` (loaded whe
 
 The shared vitest config sets `testTimeout: 30_000` for the files that spawn processes.
 
-Unit tests import `src/`; process tests spawn `plugin/mcp/server.mjs`, `plugin/hooks/watch-paths.mjs` and the three skill scripts; `claude-tests/register.test.ts` runs on the built `register.js` (`pnpm --filter dprint test:plugin`).
+Unit tests import `src/`; process tests spawn `plugin/mcp/server.mjs`, `plugin/hooks/watch-paths.mjs` and the three skill scripts. The notice hook's mod tests, `claude-tests/notice.test.ts` (48 cases), run on `src/hooks/register.ts` through `@kwitsch/vitest-plugin-claude-code-mod` (`vitest.config.ts`, `portable: "error"`) and unchanged on the built `register.js` (`pnpm --filter dprint test:plugin`). The mod reads the time through `$.clock.now()` (a mod's own `Date.now()` is not moved by `mock.clock`, [claude-code-plugin-tooling#203](https://github.com/kwitsch/claude-code-plugin-tooling/issues/203)), so the toast and retry windows are stepped with `clock.advance` in the same file; `tests/notice.test.ts` keeps the engine-free checks.
 
 `tests/skill.test.ts` pins the `package.json` `description`: line 3 of `assets/README.md` (copied to `plugin/README.md`) must equal it, and regexes fix its phrases (the toast clause, `needs node and dprint >= 0.50 on PATH or in ~/.dprint/bin, or npx).`). A changed description, also a new `MIN_VERSION` in it, needs the README line and those regexes updated.
