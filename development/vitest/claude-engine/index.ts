@@ -838,14 +838,14 @@ class Engine {
       return nodes(site.tree);
     };
 
-    const use = (event: string, type: string, key: string, act: (n: UiElement) => unknown) => this.control(event, { plugin: e.plugin, requestId: e.requestId, key }, type, act, site);
+    const controlOn = (event: string, type: string, key: string, act: (n: UiElement) => unknown) => this.control(event, { plugin: e.plugin, requestId: e.requestId, key }, type, act, site);
 
     return {
       find: async (q) => (await drawn()).find((n) => matches(n, q)),
       findAll: async (q = {}) => (await drawn()).filter((n) => matches(n, q)),
-      press: ({ key }) => use("ui.press", "Button", key, (b) => handle(b, "onPress")),
-      input: ({ key, text, kind }) => use("ui.input", "Input", key, (n) => (kind === "change" ? handle(n, "onInput", text) : handle(n, "onSubmit", text))),
-      select: ({ key, value }) => use("ui.select", "Select", key, (n) => handle(n, "onSelect", value)),
+      press: ({ key }) => controlOn("ui.press", "Button", key, (b) => handle(b, "onPress")),
+      input: ({ key, text, kind }) => controlOn("ui.input", "Input", key, (n) => (kind === "change" ? handle(n, "onInput", text) : handle(n, "onSubmit", text))),
+      select: ({ key, value }) => controlOn("ui.select", "Select", key, (n) => handle(n, "onSelect", value)),
       unmount: async () => {
         await site.drawing;
 
