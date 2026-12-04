@@ -890,7 +890,9 @@ for (const [single, expectBypass] of [[0.95, true], [0.3, false]] as const) {
     const id = toolId(first.chunks);
 
     if (!expectBypass) {
+      // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
       expect(id).toBe("");
+      // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
       expect(seen.length).toBe(1);
 
       return;
@@ -1148,11 +1150,7 @@ for (
 
     await drain($.turn.step({ ...step, turnId: "t2" }));
 
-    if (blocked) {
-      expect((offered[1] ?? []).includes("skill changelog")).toBe(false);
-    } else {
-      expect(offered[1]).toContain("skill changelog");
-    }
+    expect((offered[1] ?? []).includes("skill changelog")).toBe(!blocked);
   });
 }
 

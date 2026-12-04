@@ -129,9 +129,12 @@ describe("the request goes through the server", () => {
       const r = await t.run("noul", { timeout: 4 });
 
       if (expected === undefined) {
+        // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
         expect(t.requests()).toHaveLength(0);
+        // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
         expect(r.deny).toContain("timeout after 4000ms");
       } else {
+        // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
         expect(t.requests()[0].args["timeoutMs"]).toBe(expected);
       }
     }
@@ -466,11 +469,16 @@ describe("fallback to $.http.fetch", () => {
       const r = await t.run("noul", { timeout: 4 });
 
       if (left === 0) {
+        // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
         expect(t.fetched).toHaveLength(0);
+        // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
         expect(r.deny).toBe("request: timeout after 4000ms");
       } else {
+        // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
         expect(t.fetched).toHaveLength(1);
+        // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
         expect(t.timers.filter((x) => x.ms === left)).toHaveLength(1);
+        // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
         expect(t.timers.filter((x) => x.ms === 4000 && !x.cancelled)).toHaveLength(0);
       }
     }
@@ -835,6 +843,7 @@ describe("Haiku takes over after an HTTP error status", () => {
       expect(t.completed[0]?.["timeoutMs"]).toBe(expected);
 
       if (expected === undefined) {
+        // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
         expect(r.deny).toMatch(/state too large/);
       }
     }
@@ -861,6 +870,7 @@ describe("Haiku takes over after an HTTP error status", () => {
 
       // sized to the 500 ms left (the 1000-token floor), not to the 4 s the call started with
       if (expected !== undefined) {
+        // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
         expect(String(t.requests()[1].args["state"]).length).toBeLessThan(400);
       } // the 4 s budget would keep about 900
     }

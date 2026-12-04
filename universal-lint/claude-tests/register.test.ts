@@ -353,10 +353,7 @@ for (const row of arming) {
     await w.clock.settle();
 
     expect(polls(w.calls).length).toBe(row.armed ? 1 : 0);
-
-    if (row.armed) {
-      expect(polls(w.calls)[0]?.args.key).toBe("K1");
-    }
+    expect(polls(w.calls)[0]?.args.key).toBe(row.armed ? "K1" : undefined);
   });
 }
 
