@@ -147,7 +147,7 @@ function followedBy(head: string, next: string, rel: string): boolean {
 }
 
 /** The AsyncFunction constructor: its body parser is the Workflow runtime's implicit async wrapper. */
-const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor as new(body: string) => unknown;
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new(body: string) => unknown;
 
 /**
  * Parses a workflow script as an async function body; throws a SyntaxError when it does not parse.

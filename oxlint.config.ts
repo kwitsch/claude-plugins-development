@@ -51,7 +51,6 @@ const debt = {
   "react-hooks/rules-of-hooks": "off", // 3
   "no-useless-assignment": "off", // 3
   "import/no-namespace": "off", // 3
-  "prefer-arrow-callback": "off", // 2
   "unicorn/no-useless-spread": "off", // 2
   "unicorn/prefer-number-properties": "off", // 2
   "vitest/require-mock-type-parameters": "off", // 2

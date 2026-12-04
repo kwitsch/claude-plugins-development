@@ -167,7 +167,7 @@ test("plan memory fetches docs and writes plan.json plus a filled workflow.js", 
   expect(wf).toContain("cc-knowledge/assets/skills/cc-reference/SKILL.md");
 
   // The Workflow script body must parse as an async function body (top-level await/return).
-  const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor as new(...a: string[]) => unknown;
+  const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new(...a: string[]) => unknown;
 
   expect(() => new AsyncFunction("agent", "pipeline", "phase", wf.replace(/^export /m, ""))).not.toThrow();
 });
