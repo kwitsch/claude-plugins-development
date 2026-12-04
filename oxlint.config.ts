@@ -7,7 +7,6 @@ const debt = {
   "landmines/test-file-names": "off",
   "landmines/test-dir-only-cross-functional": "off",
   "landmines/colocated-tests": "off",
-  "landmines/max-file-lines": "off",
   "landmines/declared-test-inputs": "off",
   "landmines/no-scripts-directory": "off",
   "landmines/package-scripts": "off",
@@ -73,6 +72,10 @@ export default defineConfig({
     "typescript/no-misused-spread": "off",
   },
   overrides: [
+    {
+      files: ["jevfort/src/hooks/register.ts"],
+      rules: { "landmines/max-file-lines": "off" },
+    },
     {
       files: [
         "cc-knowledge/tests/update-cc-references.test.ts",

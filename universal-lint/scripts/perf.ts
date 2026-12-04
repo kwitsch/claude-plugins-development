@@ -3,25 +3,17 @@ import { execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, homedir, loadavg, release, tmpdir, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import type { PostToolUseHookInput } from "../src/hooks/core/hook-types.ts";
+import { RUN_TIMEOUT_MS, startServer } from "./perf/server.ts";
+import type { Payload, Server } from "./perf/server.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SERVER = join(ROOT, "plugin/mcp/server.mjs");
 const WATCH = join(ROOT, "plugin/hooks/watch-paths.mjs");
 const rootManifest: unknown = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 const VERSION = String(typeof rootManifest === "object" && rootManifest !== null && "version" in rootManifest ? rootManifest.version : undefined);
-const RUN_TIMEOUT_MS = 120_000;
 const TOOLS = ["shellcheck", "ruff", "yamllint", "markdownlint-cli2", "eslint", "oxlint", "stylelint"];
 const USAGE = "usage: node universal-lint/scripts/perf.ts [runs=5]";
 const SESSION = "perf";
-
-type Answer = { key?: unknown; context?: unknown; hookSpecificOutput?: unknown; state?: unknown };
-
-type Payload = Partial<PostToolUseHookInput>;
-
-type Rpc = { id?: number; result?: { structuredContent?: Answer }; error?: { message?: string } };
-
-const isRpc = (v: unknown): v is Rpc => typeof v === "object" && v !== null;
 
 interface Case {
   name: string;
@@ -37,12 +29,6 @@ interface Run {
   status: number | null;
   stdout: string;
   stderr: string;
-}
-
-interface Server {
-  key: string;
-  call(tool: string, args: Payload & { wait_ms?: number }): Promise<Answer>;
-  close(): Promise<void>;
 }
 
 function git(cwd: string, ...args: Array<string>) {
@@ -223,106 +209,6 @@ function runOnce(c: Case, payloadFile: string, env: NodeJS.ProcessEnv): Promise<
   });
 }
 
-async function startServer(env: NodeJS.ProcessEnv, cwd: string) {
-  const child = spawn(SERVER, [], { env, cwd, stdio: ["pipe", "pipe", "pipe"] });
-
-  const closed = new Promise<void>((resolve) => {
-    child.on("close", () => resolve());
-  });
-
-  child.stderr.resume();
-
-  const waiting = new Map<number, { resolve: (answer: Answer) => void; reject: (e: Error) => void }>();
-  let gone: Error | undefined;
-
-  const failAll = (e: Error) => {
-    gone ??= e;
-
-    for (const w of waiting.values()) {
-      w.reject(e);
-    }
-
-    waiting.clear();
-  };
-
-  child.on("error", (e) => failAll(e));
-
-  child.on("close", (code) => failAll(new Error(`the server exited (${String(code)}) before it answered`)));
-
-  let id = 0;
-  let buf = "";
-
-  child.stdout.setEncoding("utf8").on("data", (d: string) => {
-    buf += d;
-
-    for (let i = buf.indexOf("\n"); i >= 0; i = buf.indexOf("\n")) {
-      const parsed: unknown = JSON.parse(buf.slice(0, i));
-
-      buf = buf.slice(i + 1);
-
-      if (!isRpc(parsed)) {
-        continue;
-      }
-
-      const m = parsed;
-
-      if (m.id !== undefined) {
-        if (m.error) {
-          waiting.get(m.id)?.reject(new Error(`the server answered an error: ${m.error.message ?? JSON.stringify(m.error)}`));
-        } else {
-          waiting.get(m.id)?.resolve(m.result?.structuredContent ?? {});
-        }
-
-        waiting.delete(m.id);
-      }
-    }
-  });
-
-  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  const call = (tool: string, args: Payload & { wait_ms?: number }): Promise<Answer> => {
-    if (gone) {
-      return Promise.reject(gone);
-    }
-
-    const n = ++id;
-
-    return new Promise((resolve, reject) => {
-      waiting.set(n, { resolve, reject });
-
-      child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: n, method: "tools/call", params: { name: tool, arguments: args } }) + "\n");
-    });
-  };
-
-  let key: string;
-  const timer = setTimeout(() => child.kill("SIGKILL"), RUN_TIMEOUT_MS);
-
-  try {
-    key = String((await call("next_report", { session_id: SESSION, wait_ms: 0 })).key);
-  } catch (error) {
-    child.kill("SIGKILL");
-
-    await closed;
-
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
-
-  return {
-    key,
-    call,
-    close: async () => {
-      const timer = setTimeout(() => child.kill("SIGKILL"), RUN_TIMEOUT_MS);
-
-      child.stdin.end();
-
-      await closed;
-
-      clearTimeout(timer);
-    },
-  };
-}
-
 async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: Server) {
   if (c.tool === null) {
     return runOnce(c, payloadFile, env);
@@ -408,7 +294,7 @@ async function main() {
     const envs = paths.map((PATH) => ({ ...base, PATH }));
 
     for (const env of envs) {
-      servers.push(await startServer(env, dir));
+      servers.push(await startServer(SERVER, SESSION, env, dir));
     }
 
     // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
