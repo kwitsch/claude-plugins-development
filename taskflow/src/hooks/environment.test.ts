@@ -12,16 +12,16 @@ describe("listedTools", () => {
 
   const rows: Array<[string, Array<string>, { jevApi: boolean; graphmind: boolean }]> = [
     ["nothing listed", [], none],
-    ["jev-api only", ["mcp__jev-api__request"], { ...none, jevApi: true }],
+    ["jev-api only", ["mcp__plugin_jev-api_jev__request"], { ...none, jevApi: true }],
     ["graphmind only", ["mcp__graphmind__gm_search"], { ...none, graphmind: true }],
-    ["both among others", ["Read", "mcp__jev-api__request", "advisor", "mcp__graphmind__gm_search", "mcp__other__x"], { jevApi: true, graphmind: true }],
-    ["similar names do not count", ["mcp__jev-api__request_x", "advisor2", "mcp__graphmind__gm_fn"], none],
+    ["both among others", ["Read", "mcp__plugin_jev-api_jev__request", "advisor", "mcp__graphmind__gm_search", "mcp__other__x"], { jevApi: true, graphmind: true }],
+    ["similar names do not count", ["mcp__plugin_jev-api_jev__request_x", "advisor2", "mcp__graphmind__gm_fn"], none],
   ];
 
   test.each(rows)("%s", (_name, names, want) => expect(listedTools(names)).toEqual(want));
 
   test("TOOL_NAMES are the names the existing probes use, without the advisor", () => {
-    expect(TOOL_NAMES).toEqual({ jevApi: "mcp__jev-api__request", graphmind: "mcp__graphmind__gm_search" });
+    expect(TOOL_NAMES).toEqual({ jevApi: "mcp__plugin_jev-api_jev__request", graphmind: "mcp__graphmind__gm_search" });
   });
 });
 

@@ -1,6 +1,6 @@
+import type { Json, ToolResult } from "../types.js";
 import { SIZES } from "./question.js";
 import type { Size } from "./question.js";
-import type { Json, ToolResult } from "../types.js";
 
 /** A System One choice answer read for the size. */
 export type Pick = {
@@ -11,7 +11,7 @@ export type Pick = {
 };
 
 /**
- * Reads the text `mcp__jev-api__request` returns for one `choice` question.
+ * Reads the text `mcp__plugin_jev-api_jev__request` returns for one `choice` question.
  *
  * @param text - The result text: a JSON array of answers.
  * @returns The choice and its probability, or undefined when the text is not a valid choice answer.

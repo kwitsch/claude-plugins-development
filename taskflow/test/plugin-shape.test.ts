@@ -1190,7 +1190,7 @@ describe("build-task delivery scripts", () => {
   });
 
   test("moved role files: ci-monitor is Bash-only by instruction, pr-author names the result files, planner stays English", () => {
-    expectHas(`${AGENTS}/ci-monitor.md`, ["never Write, Edit or NotebookEdit, and never a Bash command that changes files or git state.", "tools: [\"Bash\", \"ToolSearch\", \"mcp__jev-api__request\"]", "the orchestrating workflow re-dispatches you"]);
+    expectHas(`${AGENTS}/ci-monitor.md`, ["never Write, Edit or NotebookEdit, and never a Bash command that changes files or git state.", "tools: [\"Bash\", \"ToolSearch\", \"mcp__plugin_jev-api_jev__request\"]", "the orchestrating workflow re-dispatches you"]);
 
     expectHas(`${AGENTS}/pr-author.md`, ["names the pipeline result files (implement result, review result) plus the spec and plan paths", "Match the repo's documentation language (README/existing PRs)."]);
 
@@ -1223,7 +1223,7 @@ describe("build-task delivery scripts", () => {
     }
 
     for (const n of ["plan", "ship"]) {
-      expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["A.JEV_AVAILABLE === true", "mcp__jev-api__request"]);
+      expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["A.JEV_AVAILABLE === true", "mcp__plugin_jev-api_jev__request"]);
     }
 
     expectHas(`${SKILL}/SKILL.md`, ["JEV_AVAILABLE = ENV.jevApi === true"]);
@@ -1681,7 +1681,7 @@ describe("jev-api hints: agents and ship usage doc (taskflow 3.5.9)", () => {
   test("ci-monitor.md records cause and causeProbability only from jev-api's answer and carries no number", () => {
     const F = `${AGENTS}/ci-monitor.md`;
 
-    expectHas(F, ["causeProbability", "never from your own judgment", "failedJobs [{name, reason, logExcerpt, rerunId, cause?, causeProbability?}]", "the orchestrating workflow re-dispatches you", "tools: [\"Bash\", \"ToolSearch\", \"mcp__jev-api__request\"]"]);
+    expectHas(F, ["causeProbability", "never from your own judgment", "failedJobs [{name, reason, logExcerpt, rerunId, cause?, causeProbability?}]", "the orchestrating workflow re-dispatches you", "tools: [\"Bash\", \"ToolSearch\", \"mcp__plugin_jev-api_jev__request\"]"]);
 
     expectLacks(F, ["0.7"]);
   });
@@ -1709,7 +1709,7 @@ const LSP_GRAPHMIND = "\"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outli
 const LSP_AGENT_ROWS: Array<[string, string]> = [
   ["designer", `tools: ["Read", "Write", "Grep", "Glob", "ToolSearch", "LSP", ${LSP_GRAPHMIND}]`],
   ["design-reviewer", `tools: ["Read", "Grep", "Glob", "Bash", "ToolSearch", "LSP", ${LSP_GRAPHMIND}]`],
-  ["planner", `tools: ["Read", "Write", "Grep", "Glob", "ToolSearch", "LSP", ${LSP_GRAPHMIND}, "mcp__jev-api__request"]`],
+  ["planner", `tools: ["Read", "Write", "Grep", "Glob", "ToolSearch", "LSP", ${LSP_GRAPHMIND}, "mcp__plugin_jev-api_jev__request"]`],
   ["branch-reviewer", `tools: ["Read", "Grep", "Glob", "Bash", "Skill", "ToolSearch", "LSP", ${LSP_GRAPHMIND}]`],
 ];
 
@@ -1820,7 +1820,7 @@ describe("get-environment as the one availability probe (taskflow 3.7.0)", () =>
 
       expectHas(f, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "not a JSON object"]);
 
-      expectLacks(f, ["graphmind which", "select:mcp__jev-api__request", "select:mcp__graphmind__gm_search\")"]);
+      expectLacks(f, ["graphmind which", "select:mcp__plugin_jev-api_jev__request", "select:mcp__graphmind__gm_search\")"]);
     }
 
     for (const f of [`${SKILL}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) {
@@ -1862,5 +1862,17 @@ describe("graphmind for pr-author and the design scout (taskflow 3.7.0)", () => 
 describe("get-environment cache, chisle and restricted-agent graphmind documentation (taskflow 3.7.0)", () => {
   test("README, developer notes, workflow rule record the 3.7.0 changes", () => {
     expectHas(`${PLUGIN}/README.md`, ["The answer is cached for the session", "`chisle` (the chisle plugin is enabled in the same settings)", "ponytail-review, chisle-review and the CodeRabbit CLI", "plus the optional ponytail, chisle and CodeRabbit jobs"]);
+  });
+});
+
+describe("jev-api 0.8 tool name and permissions (taskflow 3.7.4)", () => {
+  test("README gives the permissions.allow entry for jev hints in headless and dispatch-task runs", () => {
+    expectHas(`${PLUGIN}/README.md`, ["\"permissions\": { \"allow\": [\"mcp__plugin_jev-api_jev__request\"] }", "means no hint"]);
+  });
+
+  test("the agents and the hint texts name the new tool", () => {
+    expectHas(`${AGENTS}/planner.md`, ["\"mcp__plugin_jev-api_jev__request\"]"]);
+    expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["select:mcp__plugin_jev-api_jev__request"]);
+    expectHas(`${WORKFLOWS}/build-task-ship.workflow.js`, ["select:mcp__plugin_jev-api_jev__request"]);
   });
 });

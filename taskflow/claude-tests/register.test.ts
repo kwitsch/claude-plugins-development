@@ -158,12 +158,24 @@ test("a get-environment call before session.start registers only that tool and a
   expect(specs.map((s) => s.name)).toEqual(["get-environment"]);
 });
 
-test("get-environment reports jevApi when mcp__jev-api__request is listed", async ($, on) => {
-  setup(on, { world: { tools: ["mcp__jev-api__request", "mcp__other__x"] } });
+test("get-environment reports jevApi when mcp__plugin_jev-api_jev__request is listed", async ($, on) => {
+  setup(on, { world: { tools: [JEV_REQUEST, "mcp__other__x"] } });
 
   await $.session.start(START);
 
   expect(flags(await environment($))).toEqual({ ...ALL_FALSE, jevApi: true });
+});
+
+test("a call of jev-api's request without taskflow's origin (a model's) keeps a bare ask", async ($, on) => {
+  setup(on, { check: { decision: "ask" } });
+
+  expect(await $.tool.check({ tool: JEV_REQUEST, input: { state: "x" } })).toMatchObject({ decision: "ask" });
+});
+
+test("another tool keeps the verdict beneath", async ($, on) => {
+  setup(on, { check: { decision: "ask" } });
+
+  expect(await $.tool.check({ tool: "Bash", input: { command: "ls" } })).toMatchObject({ decision: "ask" });
 });
 
 const GRAPHMIND_ROWS: Array<[string, World, boolean]> = [
@@ -640,4 +652,10 @@ test("a check-file read that never answers is refused at 4000 ms, not before", a
   await clock.advance(1);
 
   expect((await pending).deny).toBe("check-file: the file check timed out");
+});
+
+test("size-task's own jev-api call survives a bare ask beneath (the real engine checks it under test:plugin)", async ($, on) => {
+  setup(on, { jev: { result: jevAnswer("L", 0.8) }, check: { decision: "ask" } });
+
+  expect((await size($, { task: "Port a plugin", subsystems: ["a - b"] })).result).toBe("L (jev-api, probability 0.80)");
 });

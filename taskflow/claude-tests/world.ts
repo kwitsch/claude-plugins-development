@@ -6,13 +6,14 @@ import type { Jev, Model, World } from "./types.ts";
 
 /**
  * Stubs every `$` op the module uses; `jev` answers jev-api's tool, `model` the plain model call, `world` the probes and
- * the file check. One call per test, before the first `$` call.
+ * the file check, `check` Claude Code's verdict beneath the module (default `allow`). One call per test, before the first
+ * `$` call.
  *
  * @param on - The test's `on`.
- * @param opts - What jev-api, the model and the machine answer.
+ * @param opts - What jev-api, the model, the machine and the permission check answer.
  * @returns What the module did: the registered specs, jev-api and model calls, CLI runs, `fs` calls and the fake clock.
  */
-export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } = {}) {
+export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World; check?: { decision: string; rule?: string } } = {}) {
   // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- records the engine's own open event data
   const specs: Array<Record<string, unknown>> = [];
   // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- records the engine's own open event data
@@ -45,7 +46,7 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
     return opts.jev ?? { deny: "request: not installed" };
   });
 
-  on("tool.check", () => ({ decision: "allow" }));
+  on("tool.check", () => opts.check ?? { decision: "allow" });
 
   on("model.complete", (_$, e) => {
     asked.push(e);
