@@ -47,7 +47,6 @@ const debt = {
   "eqeqeq": "off", // 4
   "unicorn/prefer-at": "off", // 4
   "typescript/use-unknown-in-catch-callback-variable": "off", // 4
-  "prefer-object-has-own": "off", // 3
   "unicorn/prefer-structured-clone": "off", // 3
   "react-hooks/rules-of-hooks": "off", // 3
   "no-useless-assignment": "off", // 3

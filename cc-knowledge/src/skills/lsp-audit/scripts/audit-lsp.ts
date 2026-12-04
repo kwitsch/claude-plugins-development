@@ -189,7 +189,7 @@ function mergeLegacyRoot(pluginConfig: LspConfig, legacyConfig: LspConfig, legac
   const clone: LspConfig = { ...pluginConfig };
 
   for (const [server, block] of Object.entries(legacyConfig)) {
-    if (!Object.prototype.hasOwnProperty.call(clone, server)) {
+    if (! Object.hasOwn(clone, server)) {
       clone[server] = block;
     } else if (!isDeepStrictEqual(clone[server], block)) {
       fail(`Conflicting "${server}" server in both ${legacyPath} and ${pluginPath} — reconcile manually; nothing written`);
@@ -277,7 +277,7 @@ function buildPlan(counts: Map<string, number>, covered: Set<string>, config: Ls
         ext,
         server: hit.server,
         languageId: hit.languageId,
-        newServer: !Object.prototype.hasOwnProperty.call(config, hit.server),
+        newServer: ! Object.hasOwn(config, hit.server),
         note: hit.note,
         fileCount,
       });
@@ -359,7 +359,7 @@ function applyProposals(
 
       applied.push(p.ext);
     } else {
-      if (!Object.prototype.hasOwnProperty.call(result, p.server)) {
+      if (! Object.hasOwn(result, p.server)) {
         const canon = (catalog.get(p.ext) as CatalogHit).canonical;
 
         result[p.server] = {
