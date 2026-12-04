@@ -209,7 +209,7 @@ function hostOf(url: string): string {
  * @returns The text with the host as `<host>`.
  */
 export function hideHost(text: string, url: string): string {
-  let host = "";
+  let host: string;
 
   try {
     host = new URL(url).hostname;

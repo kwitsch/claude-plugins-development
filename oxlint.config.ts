@@ -35,7 +35,6 @@ const debt = {
   "landmines/package-scripts": "off", // 9
   "landmines/declared-test-inputs": "off", // 9
   "landmines/max-file-lines": "off", // 6
-  "no-useless-assignment": "off", // 3
   "landmines/no-github-scripts": "off", // 1
 } as const;
 

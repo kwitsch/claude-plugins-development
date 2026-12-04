@@ -276,7 +276,7 @@ function readIgnoreState(cwd: string): IgnoreState {
     return { hasRules: false, verdicts };
   }
 
-  let text = "";
+  let text: string;
 
   try {
     text = readFileSync(file, "utf8");

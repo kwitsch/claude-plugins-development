@@ -238,7 +238,7 @@ function push(branch: string): void {
  * @returns The host in lower case.
  */
 function originHost(url: string): string {
-  let host = "";
+  let host: string;
   let ssh = false;
 
   if (url.includes("://")) {
