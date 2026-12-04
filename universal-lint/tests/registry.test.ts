@@ -1,13 +1,16 @@
 // Unit tests of the exports of src/hooks/lint-core.ts (ported from test/universal-lint/registry.test.mjs).
 import assert from "node:assert/strict";
 import type { SpawnSyncReturns } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { test, vi } from "vitest";
 import { acquireSlot, admitGit, buildArgv, classifyCheckstyleOutput, classifyExit, coalesceProjectCheck, configExists, editRanges, FILE_CHANGED_SLOTS, fileChangedHandler, gateFinding, GIT_GATE_MAX, hasProjectMarkdownlintConfig, hasProjectYamllintConfig, isToolAvailable, lintFileHandler, lintFilesHandler, looksLikeSolutionStyleTsconfig, onPath, oxlintConfigTypeChecks, recordWritten, REGISTRY, resolveCargoManifest, resolveCheckstyleConfig, resolveLintTarget, resolveOxlintConfig, resolveTsconfig, runInCall, scopedTarget, slotDeadlineMs, stripTrailingCommas, truncate, tsBuildInfoPathFor, tscOutputHasSourceDiagnostic, WATCH_LIMIT, writtenContent } from "../src/hooks/lint-core.ts";
 import { makeEnv } from "./support/lint-hook.ts";
+
+/** Lets pending promise callbacks and queued I/O callbacks run once. */
+const flush = (): Promise<void> => new Promise<void>((resolve) => setImmediate(resolve));
 
 /** The hook input type; the tests pass partial payloads on purpose (a Write, a missing patch). */
 type HookInput = Parameters<typeof writtenContent>[0];
@@ -545,7 +548,7 @@ test("admitGit: GIT_GATE_MAX concurrent spawns, further callers wait in arrival 
   const w1 = admitGit().then((r) => (order.push(1), r));
   const w2 = admitGit().then((r) => (order.push(2), r));
 
-  await sleep(10);
+  await flush();
 
   assert.deepEqual(order, [], "every spawn is taken: both wait");
 
@@ -557,7 +560,7 @@ test("admitGit: GIT_GATE_MAX concurrent spawns, further callers wait in arrival 
 
   held[0](); // a second release does nothing: w2 keeps waiting
 
-  await sleep(10);
+  await flush();
 
   assert.deepEqual(order, [1]);
 
@@ -649,7 +652,9 @@ async function oldFile(): Promise<string> {
 
   writeFileSync(file, "export const a = 1;\n");
 
-  await sleep(20);
+  const past = new Date(Date.now() - 5000);
+
+  utimesSync(file, past, past); // older than any stamp written from here on
 
   return file;
 }
@@ -692,9 +697,11 @@ test("coalesceProjectCheck: a file changed after the run is not covered", async 
 
   await coalesceProjectCheck("m3", file, 45_000, run);
 
-  await sleep(20);
-
   writeFileSync(file, "export const a = 2;\n");
+
+  const later = new Date(Date.now() + 5000);
+
+  utimesSync(file, later, later); // newer than the stamp the run wrote
 
   assert.equal((await coalesceProjectCheck("m3", file, 45_000, run))?.status, 0);
 
@@ -755,7 +762,7 @@ test("coalesceProjectCheck: past the lock-wait deadline it runs unlocked", async
   // reserveMs 1e9: FILE_CHANGED_BUDGET_MS - reserveMs is already past, so no wait for the held lock
   const second = coalesceProjectCheck("m7", file, 1e9, run);
 
-  await sleep(0);
+  await flush();
 
   assert.equal(calls.n, 2);
 
@@ -1840,6 +1847,7 @@ test("fileChangedHandler: a call that was aborted while it waited for a git perm
     const ac = new AbortController();
     const run = runInCall(ac.signal, () => fileChangedHandler(args));
 
+    // oxlint-disable-next-line landmines/no-fixed-sleep -- the call waits for a permit on real timers; nothing observable signals that it is waiting
     await sleep(50); // the call waits for a permit
 
     ac.abort("deadline");

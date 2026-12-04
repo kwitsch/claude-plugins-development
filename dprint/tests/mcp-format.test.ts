@@ -486,6 +486,7 @@ test("format_pre Edit: a file that grows over the cap while git check-ignore run
       tool_input: { file_path: file, old_string: "1", new_string: "2" },
     });
 
+    // oxlint-disable-next-line landmines/no-fixed-sleep -- real git/dprint child processes are in flight; nothing observable signals that they are still running
     await new Promise((r) => setTimeout(r, 300)); // git check-ignore is still running
 
     writeFileSync(file, "{\"x\":[" + Array.from({ length: 150_000 }, (_, i) => `${i}  `).join(",") + "]}\n");
@@ -561,6 +562,7 @@ test("file_changed: a file that grows over the cap while it waits for a slot is 
       calls.push(fileChanged(args(i)));
     }
 
+    // oxlint-disable-next-line landmines/no-fixed-sleep -- real git/dprint child processes are in flight; nothing observable signals that they are still running
     await new Promise((r) => setTimeout(r, 300)); // the ninth event is now waiting for a slot
 
     writeFileSync(path.join(repo, "f9.json"), "{\"x\":[" + Array.from({ length: 150_000 }, (_, i) => `${i}  `).join(",") + "]}\n");

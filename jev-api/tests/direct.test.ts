@@ -5,6 +5,9 @@ import { expect, it, vi } from "vitest";
 import { register } from "../src/hooks/register.ts";
 import { one, TOOL } from "./support/questions.js";
 
+/** Lets pending promise callbacks and queued I/O callbacks run once. */
+const flush = (): Promise<void> => new Promise<void>((resolve) => setImmediate(resolve));
+
 // The API's answer object per type (shapes as the live server answers: score is the expected level, legend and probabilities are keyed by level index).
 const ANSWERS: Record<string, unknown> = {
   noul: { type: "noul", noul: 0.9 },
@@ -214,7 +217,7 @@ it("session.start retries tools whose pre-bind attempt fails during its wait", a
 
   const call = run("noul");
 
-  await new Promise((r) => setTimeout(r, 10));
+  await flush();
 
   bound = true;
 
@@ -258,7 +261,7 @@ it("session.start retries a pre-bind attempt that was the tool's second refusal"
 
   const call = run("noul"); // second attempt, in flight at the bind
 
-  await new Promise((r) => setTimeout(r, 10));
+  await flush();
 
   bound = true;
 
@@ -671,7 +674,7 @@ it("a Haiku call that rejects after it was abandoned raises no unhandled rejecti
 
   rejectIt(new Error("late"));
 
-  await new Promise((r) => setTimeout(r, 20));
+  await flush();
 
   process.off("unhandledRejection", h);
 
@@ -940,7 +943,7 @@ it("a tool that hung once is waited for again at its next retry", async () => {
 
   rejectFirst?.();
 
-  await new Promise((r) => setTimeout(r, 5));
+  await flush();
 
   await run("noul"); // the retry is waited for again
 
@@ -1241,7 +1244,7 @@ it("session.start registers after the bind although a pre-bind attempt fails aft
 
   release();
 
-  await new Promise((r) => setTimeout(r, 20));
+  await flush();
 
   expect(logs).toEqual(["registering request failed: real failure"]);
 
@@ -1289,7 +1292,7 @@ it("a stale attempt settling does not start a duplicate registration of a hangin
 
   release();
 
-  await new Promise((r) => setTimeout(r, 20));
+  await flush();
 
   await run("noul");
 

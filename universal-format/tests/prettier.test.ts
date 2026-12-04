@@ -108,6 +108,7 @@ test("config cache: an Edit of an existing .prettierrc is picked up once it has 
 
   assert.deepEqual(await formatPre({ cwd, tool_name: "Edit", tool_input: { file_path: rc, old_string: "false", new_string: "true" } }), {});
 
+  // oxlint-disable-next-line landmines/no-fixed-sleep -- the file system stamps whole milliseconds, so real time must pass between the two writes
   await new Promise((r) => setTimeout(r, 5)); // keep the mtime distinguishable on coarse filesystems
 
   writeFileSync(rc, JSON.stringify({ semi: true })); // the Edit tool lands it

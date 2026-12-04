@@ -2,6 +2,9 @@
 import { expect, test as vitest } from "vitest";
 import { createKit } from "../index.ts";
 
+/** Lets pending promise callbacks and queued I/O callbacks run once. */
+const flush = (): Promise<void> => new Promise<void>((resolve) => setImmediate(resolve));
+
 const { test } = createKit({ module: new URL("./mods/probe.ts", import.meta.url), plugin: "probe", options: { a: 1, b: 1 } });
 
 /** The `text` of a command.run result. */
@@ -142,7 +145,7 @@ test("a hook dispatched after its chain was abandoned passes the abort on", {
 
   open();
 
-  await new Promise((r) => setTimeout(r, 0));
+  await flush();
 
   expect(late?.aborted).toBe(true);
 });

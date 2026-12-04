@@ -574,6 +574,7 @@ test("settleFindings: a change outside Write/Edit during the hold reports nothin
 
   const held = settleFindings([found(w.proj, [3])], w.file, rec, digestOf(SIX), digestOf(SIX), w.main);
 
+  // oxlint-disable-next-line landmines/no-fixed-sleep -- the code under test holds for a real quiet time (UNIVERSAL_LINT_SETTLE_MS), so the test lets real time pass
   await sleep(100);
 
   writeFileSync(w.file, SIX.replace("l3", "fixed by sed -i"));
@@ -613,6 +614,7 @@ test("settleFindings: the quiet time starts again with every Write/Edit of the o
   const f = [found(w.proj, [3])];
   const held = settleFindings(f, w.file, rec, digestOf(SIX), digestOf(SIX), w.main);
 
+  // oxlint-disable-next-line landmines/no-fixed-sleep -- the code under test holds for a real quiet time (UNIVERSAL_LINT_SETTLE_MS), so the test lets real time pass
   await sleep(300);
 
   assert.ok(recordEdit(other, realpathSync(other), null, null, null, w.main)); // the owner edits another file: quiet again from here
@@ -624,6 +626,7 @@ test("settleFindings: the quiet time starts again with every Write/Edit of the o
   const rec2 = journalEdit(w, "", SIX, null);
   const held2 = settleFindings(f, w.file, rec2, digestOf(SIX), digestOf(SIX), w.main);
 
+  // oxlint-disable-next-line landmines/no-fixed-sleep -- the code under test holds for a real quiet time (UNIVERSAL_LINT_SETTLE_MS), so the test lets real time pass
   await sleep(300);
 
   assert.ok(recordEdit(other, realpathSync(other), null, null, null, w.agent));
