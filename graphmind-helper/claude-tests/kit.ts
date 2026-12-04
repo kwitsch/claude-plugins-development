@@ -65,10 +65,13 @@ export type World = {
   compactSkip?: boolean;
 };
 
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- the engine's open event data
+type EventData = Record<string, unknown>;
+
 function setupWith(mock: MockKit, on: On, w: World = {}) {
   const prompts: Array<{ context?: ReadonlyArray<string> }> = [];
   const toasts: Array<string> = [];
-  const calls: Array<{ tool: string; [k: string]: unknown }> = [];
+  const calls: Array<{ tool: string } & EventData> = [];
   const runs: Array<Array<string>> = [];
   const clock = mock.clock(on);
   const files = w.files ?? [BIN];
@@ -144,7 +147,7 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
  * @param input - The tool call event.
  * @returns The result with the context the module added.
  */
-export async function toolCall($: Runner, input: Record<string, unknown>) {
+export async function toolCall($: Runner, input: EventData) {
   const result = await $.tool.call(input);
 
   const out: { context?: Array<string> } = typeof result === "object" && result !== null ? result : {};
@@ -159,6 +162,6 @@ export async function toolCall($: Runner, input: Record<string, unknown>) {
  * @param text - The prompt.
  * @param extra - Event fields to override.
  */
-export async function prompt($: Runner, text: string, extra: Record<string, unknown> = {}) {
+export async function prompt($: Runner, text: string, extra: EventData = {}) {
   await $.prompt.submit({ text, origin: { kind: "composer" }, ...extra });
 }

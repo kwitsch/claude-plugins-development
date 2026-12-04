@@ -1,15 +1,16 @@
 import { expect, mock, test } from "claude-code/testing";
 import { CWD, JEV_TOOLS, keysOf, questionsOf, REQUEST_TOOL } from "./kit.js";
+import type { Dict } from "./world.js";
 
 type On = Parameters<typeof mock.clock>[0];
 
-type Msg = { role: "user" | "assistant"; text: string; toolUses: Array<Record<string, unknown>> };
+type Msg = { role: "user" | "assistant"; text: string; toolUses: Array<Dict> };
 
 type Asked = { type: string; instructions: string; state: string; criteria?: unknown };
 
-function base(on: On, jev: (q: Asked) => Record<string, unknown>, messages: Array<Msg> = []) {
+function base(on: On, jev: (q: Asked) => Dict, messages: Array<Msg> = []) {
   const sent: Array<Asked> = [];
-  let beneath: (e: Record<string, unknown>) => unknown = () => ({ result: undefined });
+  let beneath: (e: Dict) => unknown = () => ({ result: undefined });
 
   mock.store(on, {});
 

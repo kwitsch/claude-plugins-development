@@ -1,3 +1,8 @@
+export interface Dict {
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- test doubles stand in for engine payloads, which are open-ended
+  [key: string]: unknown;
+}
+
 /** The prefix of every jev-api tool name (equals `JEV_TOOL_PREFIX` of src/hooks/jev.ts; tests/pure.test.ts fails on drift of the source). */
 export const TOOL_PREFIX = "mcp__jev-api__";
 
@@ -24,7 +29,7 @@ export function questionId(instructions: string): string | undefined {
 }
 
 /** What the fake answers a question the test leaves open, by type: not true, leave it to Claude, an unconfident score. */
-export const NEUTRAL: Record<string, Record<string, unknown>> = {
+export const NEUTRAL: Record<string, Dict> = {
   noul: { type: "noul", noul: 0 },
   choice: { type: "choice", choice: "claude", probabilities: { claude: 1 }, confidence: 1 },
   score: { type: "score", score: 0, probabilities: {}, confidence: 0 },

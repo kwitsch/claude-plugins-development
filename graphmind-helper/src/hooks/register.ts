@@ -19,7 +19,7 @@ type ToolResult = {
   text?: unknown;
   /** Context for the model added by a hook. */
   context?: unknown;
-} & Record<string, unknown>;
+};
 
 /** The part of the engine interface `$` this module uses. */
 type Engine = {
@@ -35,7 +35,7 @@ type Engine = {
   tool: {
     list(): Promise<Array<ToolInfo>>;
     /** Runs a tool through every hook but the calling one; resolves its result or `{ deny }`. */
-    call(input: { tool: string } & Record<string, unknown>): Promise<ToolResult>;
+    call(input: { tool: string } & Record<string, string | number | boolean>): Promise<ToolResult>;
   };
   /** Child processes. */
   process: { run(argv: Array<string>, init?: { cwd?: string; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }> };
@@ -64,7 +64,7 @@ type PromptEvent = {
   context?: ReadonlyArray<string>;
   /** Who submitted the prompt. */
   origin?: { kind?: string };
-} & Record<string, unknown>;
+};
 
 /** A `tool.call` event; the tool's input fields sit on the event itself. */
 type ToolCall = SearchCall;
@@ -75,7 +75,7 @@ type CompactEvent = {
   trigger: string;
   /** Set for a subagent's or fork's own transcript; absent for the main conversation. */
   agentId?: string;
-} & Record<string, unknown>;
+};
 
 /** The `on` the engine passes to `register`, one overload per hooked event. */
 type On = {
@@ -136,7 +136,7 @@ function textOf(r: ToolResult) {
   return parts.length ? parts.join("\n") : undefined;
 }
 
-async function callText($: Engine, tool: string, cwd: string, input: Record<string, unknown> = {}) {
+async function callText($: Engine, tool: string, cwd: string, input: Record<string, string | number | boolean> = {}) {
   return textOf(await $.tool.call({ tool, project: cwd, ...input }).catch(() => ({ deny: "failed" })));
 }
 

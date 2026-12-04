@@ -1,6 +1,7 @@
 import { expect, test } from "claude-code/testing";
 import { answered, autoLabel, BAND, below, BENEATH, beneathCheck, byId, claudeBeneath, criteriaOf, CWD, decision, drain, easy, followUps, ids, inOrder, JEV_TOOLS, keysOf, levelProps, mech, REQUEST_TOOL, scored, sessionStubs, setup, SID, SINGLE_TOOLS, START, stateOf, step, toolId, user } from "./kit.js";
 import type { Asked, Msg, On, Runner } from "./kit.js";
+import type { Dict } from "./world.js";
 
 test("Jev takes a confident Read step without asking Claude", { options: { takeOnlyForBypass: false } }, async ($, on) => {
   const seen: Array<unknown> = [];
@@ -1587,7 +1588,7 @@ test("A mid-turn cd away from the package.json drops its scripts", { options: { 
 });
 
 test("A call's result that arrives a step later is still scanned for file paths", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const call: { tool_use_id: string; tool: string; input: Record<string, unknown>; text?: string } = { tool_use_id: "c1", tool: "Bash", input: { command: "tsc" } };
+  const call: { tool_use_id: string; tool: string; input: Dict; text?: string } = { tool_use_id: "c1", tool: "Bash", input: { command: "tsc" } };
   const messages: Array<Msg> = [user("fix the build"), { role: "assistant", text: "", toolUses: [call] }];
   const { sent } = setup(on, { messages, files: [`${CWD}/src/x.ts`], jev: () => undefined });
 

@@ -2,6 +2,9 @@ import { expect, mock, test } from "claude-code/testing";
 import type { TestApi } from "claude-code/testing";
 import { CONFIG_NAMES } from "./config-names.js";
 
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- the engine's open event data
+type EventData = Record<string, unknown>;
+
 type On = Parameters<typeof mock.clock>[0];
 
 const HOME = "/home/u";
@@ -48,14 +51,14 @@ interface SetupOptions {
   home?: unknown;
   path?: string | null;
   bins?: Array<string>;
-  toolResult?: (e: Record<string, unknown>) => unknown;
+  toolResult?: (e: EventData) => unknown;
   install?: string;
 }
 
 function setup($: TestApi, on: On, { cwd = "", exists, run = () => OK, home = HOME, path: pathVar = PATH_DIRS, bins = [PATH_DPRINT], toolResult = () => NEXT, install }: SetupOptions = {}) {
   const exist = exists ?? ((p) => ({ value: p === HOME || bins.includes(p) || files.has(p) }));
   const toasts: Array<{ text: string; timeoutMs?: number }> = [];
-  const runs: Array<{ argv: Array<string>; init: Record<string, unknown> }> = [];
+  const runs: Array<{ argv: Array<string>; init: EventData }> = [];
   const envGets: Array<string> = [];
   let current: unknown = cwd;
   let cwdCount = 0;
@@ -105,7 +108,7 @@ function setup($: TestApi, on: On, { cwd = "", exists, run = () => OK, home = HO
 
   const clock = mock.clock(on);
 
-  const fire = async (event: string, e: Record<string, unknown> = event === "session.start" ? START : {}) => {
+  const fire = async (event: string, e: EventData = event === "session.start" ? START : {}) => {
     const [ns, name] = event.split(".");
 
     const r = await $[ns][name](e);

@@ -1,3 +1,5 @@
+import type { Json } from "./types.js";
+
 /** The size cap (bytes): a file whose stat size is larger than this is never read for lenses; `lenses: true` is denied. */
 export const MAX_READ_BYTES = 8 * 1024 * 1024;
 
@@ -31,7 +33,7 @@ const ABSOLUTE = /^\/|^[A-Za-z]:[\\/]/;
  * @param input - The `tool.call` event, read as the tool input (`path`, optional `lenses`).
  * @returns The absolute path and whether to list lenses (absent means false), or the error.
  */
-export function parseCheckInput(input: Record<string, unknown>) {
+export function parseCheckInput(input: Record<string, Json>) {
   const path = input["path"];
 
   if (typeof path !== "string" || !ABSOLUTE.test(path)) {

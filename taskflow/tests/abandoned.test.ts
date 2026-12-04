@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { register } from "../src/hooks/register.ts";
-import type { Engine } from "../src/hooks/types.ts";
+import type { Engine, Json } from "../src/hooks/types.ts";
 
 const GET_ENVIRONMENT = "mcp__taskflow__get-environment";
 const CHECK_FILE = "mcp__taskflow__check-file";
@@ -25,7 +25,7 @@ function toolCallHook() {
   // oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- test double: only the engine members this test reaches are faked
   register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
 
-  return (...args: [Engine, Record<string, unknown>, AbortSignal]) => hooks.get("tool.call")?.(args[0], args[1], Object.assign(async () => ({}), { signal: args[2] }));
+  return (...args: [Engine, Record<string, Json>, AbortSignal]) => hooks.get("tool.call")?.(args[0], args[1], Object.assign(async () => ({}), { signal: args[2] }));
 }
 
 it("an abandoned get-environment call answers a refusal and caches nothing: the next call probes again", async () => {

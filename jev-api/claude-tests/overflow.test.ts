@@ -1,10 +1,10 @@
 import { expect, mock, test } from "claude-code/testing";
 import { asRecord, call, initOf, learned, one, QUESTION, START, TOOL, toResult } from "./kit.js";
-import type { On } from "./kit.js";
+import type { On, TestJson } from "./kit.js";
 
 type Reply = { value: { status: number; ok: boolean; headers: Record<string, string>; text: string } } | { deny: string };
 
-type Fetched = { url: string; body: { model: string; state: string; questions: Record<string, Record<string, unknown>> } };
+type Fetched = { url: string; body: { model: string; state: string; questions: Record<string, { type: string; instructions: string; criteria: TestJson }> } };
 
 const near = (a: number, b: number) => Math.abs(a - b) < 5e-7;
 
@@ -18,8 +18,9 @@ const tooBig = (tokens: number, nctx = 32_768): Reply => httpReply(400, JSON.str
 
 type Store = { data: Map<string, unknown>; sets: Array<[string, unknown]>; gets: Array<string>; failGet: boolean; failSet: boolean; late?: Promise<unknown> };
 
-function setup(on: On, opts: { env?: Record<string, string>; replies?: Array<Reply>; store?: Record<string, unknown> } = {}) {
+function setup(on: On, opts: { env?: Record<string, string>; replies?: Array<Reply>; store?: Record<string, TestJson> } = {}) {
   const fetched: Array<Fetched> = [];
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event payload, typed by the engine
   const specs: Array<Record<string, unknown>> = [];
   const store: Store = { data: new Map(Object.entries(opts.store ?? {})), sets: [], gets: [], failGet: false, failSet: false };
   const env = opts.env ?? JEV;
@@ -545,6 +546,7 @@ const HUGE = "a".repeat(100_000);
 test("without an option or an input the overflow mode is haiku", async ($, on) => {
   const answers = { answers: { q0: { type: "noul", noul: 0.5 } } };
   const t = setup(on);
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event payload, typed by the engine
   const asked: Array<Record<string, unknown>> = [];
 
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify(answers), usage: {} } }));
@@ -584,6 +586,7 @@ for (const bad of ["fail"]) {
 
 test("haiku mode answers an oversized call through the model with the whole state and sends no request", async ($, on) => {
   const { fetched } = setup(on);
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event payload, typed by the engine
   const asked: Array<Record<string, unknown>> = [];
 
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } } }), usage: {} } }));
@@ -599,6 +602,7 @@ test("haiku mode answers an oversized call through the model with the whole stat
 test("haiku mode cuts a state over 150000 characters, a state of exactly 150000 is passed whole", async ($, on) => {
   setup(on);
 
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event payload, typed by the engine
   const asked: Array<Record<string, unknown>> = [];
 
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } } }), usage: {} } }));
@@ -790,6 +794,7 @@ test("a cut sent after the preflight said no, then refused, is cut once more at 
 test("a state over 150000 characters is cut for the Haiku stand-in when no Jev access is configured", async ($, on) => {
   setup(on, { env: {} });
 
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event payload, typed by the engine
   const asked: Array<Record<string, unknown>> = [];
 
   on("model.complete", (_$, e) => (asked.push(e), { value: { isAnswered: true, text: JSON.stringify({ answers: { q0: { type: "noul", noul: 0.9 } } }), usage: {} } }));

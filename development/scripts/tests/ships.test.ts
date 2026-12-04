@@ -34,7 +34,9 @@ function write(file: string, content: string): void {
   writeFileSync(f, content);
 }
 
-const pkg = (name: string, extra: Record<string, unknown> = {}): string => `${JSON.stringify({ name, version: "1.0.0", scripts: { test: "vitest run" }, claudePlugin: {}, ...extra }, null, 2)}\n`;
+type PkgExtra = { description?: string; version?: string; scripts?: Record<string, string>; devDependencies?: Record<string, string> };
+
+const pkg = (name: string, extra: PkgExtra = {}): string => `${JSON.stringify({ name, version: "1.0.0", scripts: { test: "vitest run" }, claudePlugin: {}, ...extra }, null, 2)}\n`;
 
 let base = "";
 

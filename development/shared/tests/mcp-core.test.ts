@@ -6,7 +6,9 @@ import { test } from "vitest";
 const FIXTURE = path.join(import.meta.dirname, "fixtures", "echo-server.ts");
 const MODERN = { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } };
 
-type Msg = { id?: number; result?: Record<string, unknown>; error?: { code: number; message: string; data?: unknown } };
+type Json = string | number | boolean | null | Array<Json> | { [key: string]: Json };
+
+type Msg = { id?: number; result?: Record<string, Json>; error?: { code: number; message: string; data?: unknown } };
 
 type ListedTool = { name: string; _meta: unknown; inputSchema: unknown };
 
@@ -15,7 +17,7 @@ const isListedTool = (v: unknown): v is ListedTool => typeof v === "object" && v
 const toolsOf = (r: Msg["result"]): Array<ListedTool> => {
   const tools = r?.["tools"];
 
-  return Array.isArray(tools) ? tools.filter(isListedTool) : [];
+  return Array.isArray(tools) ? tools.flatMap((t) => (isListedTool(t) ? [t] : [])) : [];
 };
 
 const parseMsg = (text: string): Msg => {
@@ -59,7 +61,7 @@ function start() {
   };
 
   return {
-    send: (msg: Record<string, unknown>) => child.stdin.write(JSON.stringify(msg) + "\n"),
+    send: (msg: Record<string, Json>) => child.stdin.write(JSON.stringify(msg) + "\n"),
     raw: (text: string) => child.stdin.write(text + "\n"),
     answer: async (id: number): Promise<Msg> => {
       await until(() => answers.some((a) => a.id === id), `answer ${id}`);

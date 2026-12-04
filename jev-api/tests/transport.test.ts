@@ -1,25 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { register } from "../src/hooks/register.ts";
+import type { Options } from "../src/hooks/types.ts";
 import { hookRegistry, toResult } from "./support/engine.js";
 import { TOOL } from "./support/questions.js";
+import type { TestJson } from "./support/questions.js";
 
 const SERVER = "plugin:jev-api:http";
 const NOUL_ANSWER = { type: "noul", noul: 0.9 };
 const OK_TEXT = JSON.stringify({ answers: { q0: NOUL_ANSWER }, usage: {} });
 const BASE = { instructions: "Is this text about animals?", state: "A cat sat on the mat." };
 
-type Args = Record<string, unknown>;
+type Args = Record<string, TestJson>;
 
 type McpResult = { isError: boolean; content: Array<{ type: string; text: string }>; structuredContent?: unknown };
 
 type Call = { server: string; tool: string; args: Args };
+
+const stateOf = (c: Call) => {
+  const state = c.args["state"];
+
+  return typeof state === "string" ? state : "";
+};
 
 const outcome = (o: Args): McpResult => ({ isError: o["kind"] === "error", content: [{ type: "text", text: JSON.stringify(o) }], structuredContent: o });
 const okOutcome = outcome({ kind: "ok", status: 200, text: OK_TEXT });
 
 type Rig = Awaited<ReturnType<typeof rig>>;
 
-async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) => unknown; noMcp?: boolean; complete?: (r: Args) => unknown; store?: () => Promise<unknown>; register?: () => Promise<unknown>; options?: Record<string, unknown>; env?: Record<string, string> } = {}) {
+async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) => unknown; noMcp?: boolean; complete?: (r: Args) => unknown; store?: () => Promise<unknown>; register?: () => Promise<unknown>; options?: Options; env?: Record<string, string> } = {}) {
   const { hooks, on } = hookRegistry();
 
   register(on, opts.options);
@@ -251,8 +259,8 @@ describe("outcomes become the tool results of 0.4.0", () => {
 
     expect(JSON.parse(r.result ?? "null")).toEqual([NOUL_ANSWER]);
     expect(t.requests()).toHaveLength(2);
-    expect(String(t.requests()[1].args["state"]).length).toBeLessThan(2000);
-    expect(String(t.requests()[1].args["state"])).toContain("characters omitted");
+    expect(stateOf(t.requests()[1]).length).toBeLessThan(2000);
+    expect(stateOf(t.requests()[1])).toContain("characters omitted");
     expect(t.fetched).toHaveLength(0);
   });
 });
@@ -888,7 +896,7 @@ describe("Haiku takes over after an HTTP error status", () => {
 
       if (expected !== undefined) {
         // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
-        expect(String(t.requests()[1].args["state"]).length).toBeLessThan(400);
+        expect(stateOf(t.requests()[1]).length).toBeLessThan(400);
       }
     }
   });

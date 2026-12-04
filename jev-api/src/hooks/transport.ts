@@ -1,5 +1,5 @@
 import { named, sendRequest } from "../shared/http.js";
-import type { DoFetch, HttpEnv, Outcome } from "../shared/http.js";
+import type { DoFetch, HttpEnv, Json, Outcome } from "../shared/http.js";
 import type { Engine, McpResult } from "./types.js";
 import { isRecord, json, message } from "./util.js";
 
@@ -206,7 +206,7 @@ async function ensureServer($: Engine, link: Link) {
   return link.connecting;
 }
 
-function isOutcome(sc: Record<string, unknown>): sc is Outcome & Record<string, unknown> {
+function isOutcome(sc: Record<string, Json>): sc is Outcome & Record<string, Json> {
   if (sc["kind"] === "ok") {
     return typeof sc["status"] === "number" && typeof sc["text"] === "string";
   }
@@ -235,7 +235,7 @@ function readOutcome(r: McpResult | null | undefined): Outcome | undefined {
   return r.isError === true && text !== undefined ? { kind: "error", code: "network", message: text.replace(/^request: /, "") } : undefined;
 }
 
-async function callServer($: Engine, server: string, callId: string, state: string, questionsObject: Record<string, unknown>, timeoutMs: number, signal: AbortSignal) {
+async function callServer($: Engine, server: string, callId: string, state: string, questionsObject: Record<string, Json>, timeoutMs: number, signal: AbortSignal) {
   let wait: Stop | undefined;
 
   const cancel = () => {
@@ -294,7 +294,7 @@ async function callServer($: Engine, server: string, callId: string, state: stri
  * @param signal - Aborts when the call is abandoned.
  * @returns The outcome; never rejects.
  */
-export async function sendOutcome($: Engine, link: Link, env: HttpEnv, state: string, questionsObject: Record<string, unknown>, timeoutMs: number, signal: AbortSignal) {
+export async function sendOutcome($: Engine, link: Link, env: HttpEnv, state: string, questionsObject: Record<string, Json>, timeoutMs: number, signal: AbortSignal) {
   const started = await now($);
 
   const gate = stopOn($, timeoutMs, signal);

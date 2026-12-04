@@ -1,5 +1,6 @@
 import { mock } from "claude-code/testing";
 import type { On, TestApi } from "claude-code/testing";
+import type { Json } from "../src/hooks/types.ts";
 
 export type { On };
 
@@ -124,8 +125,11 @@ export function jevAnswer(choice: string, probability: number): string {
  * @returns What the module did: the registered specs, jev-api and model calls, CLI runs, `fs` calls and the fake clock.
  */
 export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } = {}) {
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- records the engine's own open event data
   const specs: Array<Record<string, unknown>> = [];
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- records the engine's own open event data
   const jevCalls: Array<Record<string, unknown>> = [];
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- records the engine's own open event data
   const asked: Array<Record<string, unknown>> = [];
   const runs: Array<Array<string>> = [];
   const inits: Array<unknown> = [];
@@ -257,7 +261,7 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World } 
  * @param input - The tool input (default a typo task).
  * @returns The tool's result or refusal.
  */
-export const size = async ($: Runner, input: Record<string, unknown> = { task: "Fix a typo in the README." }) => answerOf(await $.tool.call({ tool: SIZE_TASK, ...input }));
+export const size = async ($: Runner, input: Record<string, Json> = { task: "Fix a typo in the README." }) => answerOf(await $.tool.call({ tool: SIZE_TASK, ...input }));
 
 const answerOf = (value: unknown) => {
   const answer: { result?: string; deny?: string } = typeof value === "object" && value !== null ? value : {};
@@ -279,7 +283,7 @@ export const environment = async ($: Runner) => answerOf(await $.tool.call({ too
  * @param r - The tool's answer.
  * @returns The six flags.
  */
-export const flags = (r: { result?: string }): Record<string, unknown> => JSON.parse(r.result ?? "null");
+export const flags = (r: { result?: string }): Record<string, Json> => JSON.parse(r.result ?? "null");
 
 /**
  * Calls check-file.
@@ -288,7 +292,7 @@ export const flags = (r: { result?: string }): Record<string, unknown> => JSON.p
  * @param input - The tool input.
  * @returns The tool's result or refusal.
  */
-export const check = async ($: Runner, input: Record<string, unknown>) => answerOf(await $.tool.call({ tool: CHECK_FILE, ...input }));
+export const check = async ($: Runner, input: Record<string, Json>) => answerOf(await $.tool.call({ tool: CHECK_FILE, ...input }));
 
 /**
  * The JSON text check-file answers, keys in the answer's order.

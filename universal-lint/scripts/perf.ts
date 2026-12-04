@@ -3,6 +3,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, homedir, loadavg, release, tmpdir, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import type { PostToolUseHookInput } from "../src/hooks/lint-core.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SERVER = join(ROOT, "plugin/mcp/server.mjs");
@@ -14,7 +15,9 @@ const TOOLS = ["shellcheck", "ruff", "yamllint", "markdownlint-cli2", "eslint", 
 const USAGE = "usage: node universal-lint/scripts/perf.ts [runs=5]";
 const SESSION = "perf";
 
-type Answer = Record<string, unknown>;
+type Answer = { key?: unknown; context?: unknown; hookSpecificOutput?: unknown; state?: unknown };
+
+type Payload = Partial<PostToolUseHookInput>;
 
 type Rpc = { id?: number; result?: { structuredContent?: Answer }; error?: { message?: string } };
 
@@ -23,7 +26,7 @@ const isRpc = (v: unknown): v is Rpc => typeof v === "object" && v !== null;
 interface Case {
   name: string;
   cwd: string;
-  payload: Record<string, unknown> | null;
+  payload: Payload | null;
   expect: number;
   tool: "file_edited" | "file_changed" | null;
   observable?: "watchPaths" | "skipped";
@@ -38,7 +41,7 @@ interface Run {
 
 interface Server {
   key: string;
-  call(tool: string, args: Record<string, unknown>): Promise<Answer>;
+  call(tool: string, args: Payload & { wait_ms?: number }): Promise<Answer>;
   close(): Promise<void>;
 }
 
@@ -46,7 +49,7 @@ function git(cwd: string, ...args: Array<string>) {
   execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd, stdio: "ignore" });
 }
 
-function toolOf(payload: Record<string, unknown> | null) {
+function toolOf(payload: Payload | null) {
   if (payload === null) {
     return null;
   }
@@ -92,7 +95,7 @@ function makeFixtures(dir: string): Array<Case> {
   git(dir, "commit", "-q", "-m", "fixture");
 
   const repo = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: ROOT, encoding: "utf8" }).trim();
-  const post = (tool: string, f: string, extra: Record<string, unknown> = {}) => ({ hook_event_name: "PostToolUse", tool_name: tool, tool_input: { file_path: join(dir, f), content: tool === "Write" ? files[f] : undefined }, tool_response: { success: true, ...extra }, cwd: dir });
+  const post = (tool: string, f: string, extra: { structuredPatch?: unknown } = {}) => ({ hook_event_name: "PostToolUse", tool_name: tool, tool_input: { file_path: join(dir, f), content: tool === "Write" ? files[f] : undefined }, tool_response: { success: true, ...extra }, cwd: dir });
   const changed = (event: string, f: string) => ({ hook_event_name: "FileChanged", event, file_path: join(dir, f), cwd: dir });
   const start = (cwd: string) => ({ hook_event_name: "SessionStart", source: "startup", cwd });
   const edit = { structuredPatch: [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, lines: ["-export const x = 1;", "+export const x: number = 1;", " export const y: string = \"2\";"] }] };
@@ -271,7 +274,7 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string) {
   });
 
   // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  const call = (tool: string, args: Record<string, unknown>): Promise<Answer> => {
+  const call = (tool: string, args: Payload & { wait_ms?: number }): Promise<Answer> => {
     if (gone) {
       return Promise.reject(gone);
     }
@@ -289,7 +292,7 @@ async function startServer(env: NodeJS.ProcessEnv, cwd: string) {
   const timer = setTimeout(() => child.kill("SIGKILL"), RUN_TIMEOUT_MS);
 
   try {
-    key = String((await call("next_report", { session_id: SESSION, wait_ms: 0 }))["key"]);
+    key = String((await call("next_report", { session_id: SESSION, wait_ms: 0 })).key);
   } catch (error) {
     child.kill("SIGKILL");
 
@@ -326,10 +329,10 @@ async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: 
   const answer = await s.call(c.tool, args);
 
   const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-  let context = typeof answer["context"] === "string" ? answer["context"] : "";
+  let context = typeof answer.context === "string" ? answer.context : "";
 
   if (c.tool === "file_changed") {
-    const drained = (await s.call("prompt_submitted", { cwd: c.cwd, session_id: SESSION }))["hookSpecificOutput"];
+    const drained = (await s.call("prompt_submitted", { cwd: c.cwd, session_id: SESSION })).hookSpecificOutput;
 
     if (typeof drained === "object" && drained !== null && "additionalContext" in drained && typeof drained.additionalContext === "string") {
       context = drained.additionalContext;
@@ -342,7 +345,7 @@ async function runCase(c: Case, payloadFile: string, env: NodeJS.ProcessEnv, s: 
 async function skipped(s: Server, dir: string) {
   await s.call("file_changed", { hook_event_name: "FileChanged", event: "change", file_path: join(dir, "a.sh"), cwd: dir, session_id: SESSION });
 
-  const state = (await s.call("next_report", { session_id: SESSION, key: s.key, wait_ms: 0 }))["state"];
+  const state = (await s.call("next_report", { session_id: SESSION, key: s.key, wait_ms: 0 })).state;
 
   await s.call("prompt_submitted", { cwd: dir, session_id: SESSION });
 

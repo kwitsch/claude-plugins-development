@@ -1,3 +1,5 @@
+export type Json = string | number | boolean | null | Array<Json> | { [k: string]: Json };
+
 /** The result of `$.tool.call`. */
 export type ToolResult = {
   /** The refusal text. */
@@ -23,9 +25,9 @@ export type Engine = {
   /** Tools. */
   tool: {
     /** Registers a tool; resolves the full name the engine gave it. */
-    register(spec: { name: string; description: string; inputSchema: { type: "object"; properties: Record<string, unknown>; required: Array<string> }; isDeferred?: boolean }): Promise<{ tool?: string } | undefined>;
+    register(spec: { name: string; description: string; inputSchema: { type: "object"; properties: Record<string, Json>; required: Array<string> }; isDeferred?: boolean }): Promise<{ tool?: string } | undefined>;
     /** Calls a tool of any plugin (through every hook but this plugin's own tool.call). */
-    call(input: { tool: string } & Record<string, unknown>): Promise<ToolResult>;
+    call(input: { tool: string } & Record<string, Json>): Promise<ToolResult>;
     /** Lists the session's tools by full name. */
     list(): Promise<Array<{ name: string }>>;
   };
@@ -89,10 +91,10 @@ export type Next<E, R> = ((e: E) => Promise<R>) & {
 export type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
 
 /** A `tool.call` event: the full tool name plus the tool input. */
-type ToolCall = { tool: string } & Record<string, unknown>;
+type ToolCall = { tool: string } & Record<string, Json>;
 
 /** What a `tool.call` hook resolves. */
-type ToolAnswer = { result?: unknown; deny?: string } & Record<string, unknown>;
+type ToolAnswer = { result?: Json; deny?: string };
 
 /** The `on` registrar of the module. */
 export type On = {

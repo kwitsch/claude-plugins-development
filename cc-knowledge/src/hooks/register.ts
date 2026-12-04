@@ -1,7 +1,7 @@
 const REROUTE_TARGET = "cc-knowledge:claude-code-expert";
 
 /** An `Agent`/`Task` call as the hook sees it: the tool name plus its input fields. */
-type AgentCall = { tool: string; subagent_type?: unknown } & Record<string, unknown>;
+type AgentCall = { tool: string; subagent_type?: unknown };
 
 /** The rest of the hook chain: passes the (possibly rewritten) call on. */
 type Next = (e: AgentCall) => Promise<unknown>;

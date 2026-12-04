@@ -1,3 +1,6 @@
+/** A JSON-like test payload; `undefined` stands for a field a test leaves out or breaks on purpose. */
+export type TestJson = string | number | boolean | null | undefined | Array<TestJson> | { [k: string]: TestJson };
+
 /**
  * The full name the engine gives a tool of jev-api.
  *
@@ -10,7 +13,7 @@ export const TOOL = (type: string) => `mcp__jev-api__${type}`;
 export const STATE = "Hello there!";
 
 /** One valid question per type, as the request carries it. */
-export const QUESTION: Record<string, Record<string, unknown>> = {
+export const QUESTION: Record<string, Record<string, TestJson>> = {
   noul: { type: "noul", instructions: "Is this text a greeting?", criteria: { true: "a greeting", false: "anything else" } },
   choice: { type: "choice", instructions: "What is this text?", criteria: { greeting: "says hello", question: "asks something" } },
   score: { type: "score", instructions: "Rate the sentiment", criteria: ["negative", "neutral", "positive"] },
@@ -23,9 +26,9 @@ export const QUESTION: Record<string, Record<string, unknown>> = {
  * @param over - `instructions` and `criteria` replace the question's (also when `undefined`); every other field is the call's (`state`, `timeout`, `overflow`, or a whole `questions` array).
  * @returns The `tool.call` input.
  */
-export const one = (type: string, over: Record<string, unknown> = {}) => {
+export const one = (type: string, over: Record<string, TestJson> = {}) => {
   const { instructions, criteria, ...input } = over;
-  const question: Record<string, unknown> = { ...QUESTION[type] };
+  const question: Record<string, TestJson> = { ...QUESTION[type] };
 
   if ("instructions" in over) {
     question["instructions"] = instructions;

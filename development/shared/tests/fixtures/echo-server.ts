@@ -14,7 +14,7 @@ core.serveMcp({
   name: "fixture-hooks",
   version: "9.8.7",
   tools: {
-    echo: { description: "returns its arguments", handler: (args: Record<string, unknown>) => ({ echo: args }) },
+    echo: { description: "returns its arguments", handler: (args: Record<string, number>) => ({ echo: args }) },
     boom: {
       description: "throws",
       handler: () => {
@@ -33,7 +33,7 @@ core.serveMcp({
     slow: {
       description: "waits for its abort signal",
       handler: (_args: never, signal: AbortSignal) =>
-        new Promise<Record<string, unknown>>((resolve) => {
+        new Promise<{ late: boolean }>((resolve) => {
           signal.addEventListener("abort", () => {
             process.stderr.write("fixture: slow saw abort\n");
 

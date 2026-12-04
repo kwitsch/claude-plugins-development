@@ -4,7 +4,7 @@ import { advisorConfigured, binaryCandidates, coderabbitAllowanceLeft, coderabbi
 import type { Environment } from "./environment.js";
 import { FALLBACK_MODEL, MIN_PROBABILITY, MODEL_SYSTEM, modelPrompt, parseInput, QUESTION, readAnswer, readModelSize, textOf } from "./size.js";
 import type { Pick, Size } from "./size.js";
-import type { Engine, On } from "./types.js";
+import type { Engine, Json, On } from "./types.js";
 
 type ToolSpec = Parameters<Engine["tool"]["register"]>[0];
 
@@ -315,7 +315,7 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
   return { result: json };
 }
 
-async function answerCheckFile($: Engine, input: Record<string, unknown>, next: { readonly signal: AbortSignal }) {
+async function answerCheckFile($: Engine, input: Record<string, Json>, next: { readonly signal: AbortSignal }) {
   const parsed = parseCheckInput(input);
 
   if ("error" in parsed) {

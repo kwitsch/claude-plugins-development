@@ -20,7 +20,7 @@ type RequestId = JSONRPCRequest["id"];
  * object as it is (the trust boundary is the handler).
  * @typeParam R - The handler's result object.
  */
-export type ToolDef<A = never, R = Record<string, unknown>> = {
+export type ToolDef<A = never, R = object> = {
   /** Human-readable purpose shown in `tools/list`. */
   description: string;
   /** Lets the model call the tool (`_meta.ui.visibility` `["model", "app"]`); a tool a mod reaches through `$.mcp.call` needs it. Default: hook-only. */
@@ -163,7 +163,7 @@ export function serveMcp(opts: ServeOptions) {
           inflight.set(id, call);
         }
 
-        let result: Record<string, unknown> | undefined;
+        let result: object | undefined;
 
         try {
           result = await Promise.race([

@@ -1,4 +1,5 @@
-import { head } from "./context.js";
+import type { Json } from "./context.js";
+import { head, text } from "./context.js";
 
 /** One action Jev may take. */
 export type Candidate = {
@@ -9,7 +10,7 @@ export type Candidate = {
   /** The tool that carries it out. */
   tool: "Read" | "Bash" | "Skill" | "ToolSearch";
   /** The tool input. */
-  input: Record<string, unknown>;
+  input: Record<string, Json>;
 };
 
 /** How many file reads a turn may be offered. */
@@ -128,7 +129,7 @@ export const isSafeToOffer = (file: string, cwd?: string) => !/(^|\/)\.\.(\/|$)/
 export const absolute = (cwd: string, p: string) => (p.startsWith("/") ? p : `${cwd}/${p}`).replaceAll(/\/(?:\.\/)+/g, "/");
 
 /** A tool call, for comparison. */
-type Call = { tool: string; input: Record<string, unknown> };
+type Call = { tool: string; input: Record<string, Json> };
 
 /**
  * Whether two calls are the same action, by the argument that matters per tool.
@@ -147,7 +148,7 @@ export function sameCall(a: Call, b: Call) {
   }
 
   if (a.tool === "Bash") {
-    return String(a.input.command).trim() === String(b.input.command).trim();
+    return text(a.input.command).trim() === text(b.input.command).trim();
   }
 
   if (a.tool === "Skill") {

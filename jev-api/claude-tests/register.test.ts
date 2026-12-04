@@ -1,12 +1,12 @@
 import { expect, mock, test } from "claude-code/testing";
 import { asRecord, call, initOf, one, QUESTION, START, TOOL, toResult } from "./kit.js";
-import type { On, Runner } from "./kit.js";
+import type { On, Runner, TestJson } from "./kit.js";
 
 type Reply = { value: { status: number; ok: boolean; headers: Record<string, string>; text: string } } | { deny: string } | Promise<never>;
 
-type Fetched = { url: string; method: string; headers: Record<string, string>; body: { model: string; state: string; questions: Record<string, Record<string, unknown>> } };
+type Fetched = { url: string; method: string; headers: Record<string, string>; body: { model: string; state: string; questions: Record<string, { type: string; instructions: string; criteria: TestJson }> } };
 
-const ANSWERS: Record<string, unknown> = {
+const ANSWERS: Record<string, TestJson> = {
   noul: { type: "noul", noul: 0.9 },
   choice: { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.8, question: 0.2 } },
   score: { type: "score", score: 1.6, confidence: 0.4, legend: { 0: "negative", 1: "neutral", 2: "positive" }, probabilities: { 0: 0.04, 1: 0.31, 2: 0.65 } },
@@ -27,6 +27,7 @@ type Setup = {
 };
 
 function setup(on: On, opts: Setup) {
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event payload, typed by the engine
   const specs: Array<Record<string, unknown>> = [];
   const fetched: Array<Fetched> = [];
 
@@ -112,6 +113,7 @@ type Completion = { value: { isAnswered: true; text: string; usage: Record<strin
 const said = (text: string): Completion => ({ value: { isAnswered: true, text, usage: { input_tokens: 1, output_tokens: 1 } } });
 
 function haiku(on: On, reply: () => Completion) {
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event payload, typed by the engine
   const asked: Array<Record<string, unknown>> = [];
 
   on("model.complete", (_$, e) => {
@@ -123,13 +125,13 @@ function haiku(on: On, reply: () => Completion) {
   return asked;
 }
 
-const HAIKU_ANSWERS: Record<string, unknown> = {
+const HAIKU_ANSWERS: Record<string, TestJson> = {
   noul: { type: "noul", noul: 0.9 },
   choice: { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.8, question: 0.2 } },
   score: { type: "score", score: 3, confidence: 0.4, probabilities: { 0: 0.1, 1: 0.2, 2: 0.7 } },
 };
 
-const CALIBRATED: Record<string, unknown> = {
+const CALIBRATED: Record<string, TestJson> = {
   noul: { type: "noul", noul: 0.9959 },
   choice: HAIKU_ANSWERS["choice"],
   score: { type: "score", score: 1.6, confidence: 0.4, legend: { 0: "negative", 1: "neutral", 2: "positive" }, probabilities: { 0: 0.1, 1: 0.2, 2: 0.7 } },
@@ -139,10 +141,10 @@ const SYSTEMONE = "https://api.typesafe.ai/v1/systemone";
 
 const URL_RULE: Record<string, string> = { JEV_URL: "an http(s) URL", TYPESAFE_BASE_URL: "an http(s) URL without query or fragment" };
 const QUESTIONS = (["noul", "choice", "score"] as const).map((type) => QUESTION[type]);
-const many = ($: Runner, input: Record<string, unknown> = {}) => call($, "noul", { questions: QUESTIONS, ...input });
-const answersReply = (answers: Record<string, unknown>) => httpReply(200, JSON.stringify({ model: "jev-1", answers, usage: {} }));
+const many = ($: Runner, input: Record<string, TestJson> = {}) => call($, "noul", { questions: QUESTIONS, ...input });
+const answersReply = (answers: Record<string, TestJson>) => httpReply(200, JSON.stringify({ model: "jev-1", answers, usage: {} }));
 
-async function timesOutAfter($: Runner, on: On, ms: number, input: Record<string, unknown> = {}, type = "noul") {
+async function timesOutAfter($: Runner, on: On, ms: number, input: Record<string, TestJson> = {}, type = "noul") {
   const { clock, fetched } = setup(on, { env: { TYPESAFE_API_KEY: "k" }, reply: () => new Promise<never>(() => {}) });
   let settled = false;
   const pending = call($, type, input).finally(() => (settled = true));
@@ -234,7 +236,7 @@ test("Haiku's noul is stretched away from 0.5 and its score is the mean of its n
   const ask = async (type: string, answer: unknown) => {
     reply = answer;
 
-    const parsed: Array<Record<string, unknown>> = JSON.parse((await call($, type)).result ?? "[]");
+    const parsed: Array<Record<string, TestJson>> = JSON.parse((await call($, type)).result ?? "[]");
 
     return parsed[0];
   };
@@ -316,7 +318,7 @@ test("a tool call before session.start registers the tool once", async ($, on) =
 
 test("invalid input is rejected without a request", async ($, on) => {
   const { fetched } = setup(on, { env: { JEV_URL: "https://jev.example/v1/systemone" } });
-  const bad = (type: string, input: Record<string, unknown>, message: string) => call($, type, input).then((r) => expect(r).toEqual({ deny: `request: ${message}` }));
+  const bad = (type: string, input: Record<string, TestJson>, message: string) => call($, type, input).then((r) => expect(r).toEqual({ deny: `request: ${message}` }));
 
   await bad("noul", { instructions: undefined }, "questions[0]: instructions must be a non-empty string");
 
@@ -462,7 +464,7 @@ for (const type of ["choice", "score"]) {
     expect(fetched[0]?.body.questions.q0).toEqual(QUESTION[type]);
     expect(res).toEqual(result(ANSWERS[type]));
 
-    const parsed: Array<Record<string, unknown>> = JSON.parse(String(res.result));
+    const parsed: Array<Record<string, TestJson>> = JSON.parse(String(res.result));
 
     expect(parsed[0].probabilities).toBeDefined();
   });

@@ -1,3 +1,4 @@
+import type { Json } from "../shared/http.js";
 import type { Engine, Question, ToolResult } from "./types.js";
 import { fail, isRecord, json, message, questionId, questionsBody } from "./util.js";
 
@@ -53,7 +54,7 @@ export function hasProbabilities(v: unknown, keys: Array<string>): v is Record<s
  * @param a - The answer.
  * @returns True when the answer fits the question.
  */
-export function hasAnswerShape(q: Question, a: Record<string, unknown>) {
+export function hasAnswerShape(q: Question, a: Record<string, Json>) {
   if (a["type"] !== q.type) {
     return false;
   }
@@ -253,7 +254,7 @@ export async function askHaiku($: Engine, state: string, questions: Array<Questi
 
     const body = json(r.text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, ""));
     const answers = isRecord(body) ? body["answers"] : undefined;
-    const list: Array<Record<string, unknown>> = [];
+    const list: Array<NonNullable<ReturnType<typeof checkAnswer>>> = [];
 
     for (const [i, q] of questions.entries()) {
       const answer = checkAnswer(q, isRecord(answers) ? answers[ids[i]] : undefined);

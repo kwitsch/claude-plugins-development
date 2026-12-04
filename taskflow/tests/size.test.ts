@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_SUBSYSTEM_CHARS, MAX_SUBSYSTEMS, MAX_TASK_CHARS, modelPrompt, OPTIONS, parseInput, readAnswer, readModelSize, SIZES, textOf } from "../src/hooks/size.ts";
+import type { Json } from "../src/hooks/types.ts";
 
 describe("parseInput", () => {
   it("joins the trimmed task and subsystem lines with newlines", () => {
@@ -36,7 +37,7 @@ describe("parseInput", () => {
 });
 
 describe("readAnswer", () => {
-  const answer = (over: Record<string, unknown>) => JSON.stringify([{ type: "choice", choice: "M", confidence: 0.3, probabilities: { S: 0.1, M: 0.6, L: 0.2, XL: 0.1 }, ...over }]);
+  const answer = (over: Record<string, Json>) => JSON.stringify([{ type: "choice", choice: "M", confidence: 0.3, probabilities: { S: 0.1, M: 0.6, L: 0.2, XL: 0.1 }, ...over }]);
 
   it("reads the probability of the choice, not the answer's confidence", () => {
     expect(readAnswer(answer({}))).toEqual({ size: "M", probability: 0.6 });
@@ -48,7 +49,7 @@ describe("readAnswer", () => {
     ["empty array", "[]"],
     ["a score answer", answer({ type: "score" })],
     ["an unknown choice", answer({ choice: "XXL" })],
-    ["no probabilities", answer({ probabilities: undefined })],
+    ["no probabilities", answer({ probabilities: null })],
     ["a missing probability", answer({ probabilities: { S: 1 } })],
     ["a non-number probability", answer({ probabilities: { M: "high" } })],
   ])("returns undefined for %s", (_name, text) => {

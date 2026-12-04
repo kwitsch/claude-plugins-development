@@ -3,7 +3,7 @@ import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { CANCELLED, capSet, editedHandler, fileChangedHandler, HOOK_TIMEOUT_MS, isHeadless, markBlocked, MAX_CONTEXT_CHARS, ownerOf, runInCall, settleWaitMs, stopAlreadyBlocked, sweepHandler, truncate } from "../hooks/lint-core.js";
-import type { HookResult, PostToolUseHookInput } from "../hooks/lint-core.js";
+import type { HookResult, Json, PostToolUseHookInput } from "../hooks/lint-core.js";
 
 /** Longest hold of a keyed `next_report` (the mod's wake poll), in ms; a larger or missing `wait_ms` is clamped to it. */
 export const WAKE_WAIT_MS = 25_000;
@@ -12,7 +12,7 @@ export const WAKE_WAIT_MS = 25_000;
 export type ToolArgs = PostToolUseHookInput & { key?: unknown; wait_ms?: unknown };
 
 /** A tool's answer object (the call's `structuredContent`). */
-export type Answer = Record<string, unknown>;
+export type Answer = Record<string, Json | undefined>;
 
 const EMPTY_AS_ABSENT = ["agent_id", "scratchpad_dir", "file_path", "event", "key"];
 

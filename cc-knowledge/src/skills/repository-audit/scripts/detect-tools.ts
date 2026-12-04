@@ -12,7 +12,9 @@ const COMMAND_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/;
 
 const EVIDENCE_CAP = 5;
 
-type JsonObject = Record<string, unknown>;
+type Json = string | number | boolean | null | Array<Json> | { [k: string]: Json };
+
+type JsonObject = Record<string, Json>;
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -354,7 +356,7 @@ function main() {
   const skillExists = existsSync(skillDir);
   const listed = skillExists ? skillToolIds(skillDir, found.ids) : null;
   const missingTools = listed ? found.tools.map((t) => t.id).filter((id) => !listed.includes(id)) : null;
-  const out: Record<string, unknown> = { root, tools: found.tools, manual: found.manual, skillDir, skillExists, missingTools };
+  const out: Record<string, Json> = { root, tools: found.tools, manual: found.manual, skillDir, skillExists, missingTools };
 
   if (write) {
     const wrote = found.tools.length > 0 && !skillExists;

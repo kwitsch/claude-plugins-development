@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contextRefusal, detail, endpoint, hide, hideHost, sendRequest } from "../src/shared/http.ts";
+import type { Json } from "../src/shared/http.ts";
 
 const KEY = "sk-test-key-123456";
 const STATE = "A cat sat on the mat.";
@@ -94,7 +95,7 @@ describe("detail", () => {
 });
 
 describe("contextRefusal", () => {
-  const body = (e: Record<string, unknown>) => JSON.stringify({ error: { type: "exceed_context_size_error", ...e } });
+  const body = (e: Record<string, Json>) => JSON.stringify({ error: { type: "exceed_context_size_error", ...e } });
 
   it("reads the exact numbers of a context refusal", () => {
     expect(contextRefusal(body({ n_prompt_tokens: 40_025, n_ctx: 32_768 }))).toEqual({ tokens: 40_025, nctx: 32_768 });

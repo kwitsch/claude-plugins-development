@@ -1,4 +1,4 @@
-import type { ToolResult } from "./types.js";
+import type { Json, ToolResult } from "./types.js";
 
 /** The sizes, smallest first. */
 export const SIZES = ["S", "M", "L", "XL"] as const;
@@ -52,7 +52,7 @@ export function buildState(task: string, subsystems: ReadonlyArray<string>) {
  * @param input - The `tool.call` event (task, optional subsystems).
  * @returns The state, or the reason the input is refused.
  */
-export function parseInput(input: Record<string, unknown>) {
+export function parseInput(input: Record<string, Json>) {
   const task = input["task"];
 
   if (typeof task !== "string" || task.trim() === "") {
@@ -64,13 +64,16 @@ export function parseInput(input: Record<string, unknown>) {
   }
 
   const subs = input["subsystems"];
+  const list = subs === undefined ? [] : subs;
 
-  if (subs !== undefined && (!Array.isArray(subs) || subs.length > MAX_SUBSYSTEMS || subs.some((s) => typeof s !== "string" || s.trim() === ""))) {
+  if (!isNonBlankStrings(list) || list.length > MAX_SUBSYSTEMS) {
     return { error: `subsystems must be at most ${MAX_SUBSYSTEMS} non-blank strings` };
   }
 
-  return buildState(task, ((subs as Array<string> | undefined) ?? []).map((s) => Array.from(s).slice(0, MAX_SUBSYSTEM_CHARS).join("")));
+  return buildState(task, list.map((s) => Array.from(s).slice(0, MAX_SUBSYSTEM_CHARS).join("")));
 }
+
+const isNonBlankStrings = (value: Json): value is Array<string> => Array.isArray(value) && value.every((s) => typeof s === "string" && s.trim() !== "");
 
 /** A System One choice answer read for the size. */
 export type Pick = {
@@ -112,7 +115,7 @@ export function readAnswer(text: string) {
   return typeof p === "number" && Number.isFinite(p) ? { size: choice, probability: p } : undefined;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+const isRecord = (value: unknown): value is Record<string, Json> => typeof value === "object" && value !== null;
 
 /**
  * Whether a string is a size.

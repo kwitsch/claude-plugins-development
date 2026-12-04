@@ -1,14 +1,16 @@
 import { expect, it, vi } from "vitest";
 import { register } from "../src/hooks/register.ts";
+import type { Options } from "../src/hooks/types.ts";
 import { hookRegistry, toResult } from "./support/engine.js";
 import { one, TOOL } from "./support/questions.js";
+import type { TestJson } from "./support/questions.js";
 
 const flush = (): Promise<void> =>
   new Promise<void>((resolve) => {
     setImmediate(resolve);
   });
 
-const ANSWERS: Record<string, unknown> = {
+const ANSWERS: Record<string, TestJson> = {
   noul: { type: "noul", noul: 0.9 },
   choice: { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.8, question: 0.2 } },
   score: { type: "score", score: 1.6, confidence: 0.4, legend: { 0: "negative", 1: "neutral", 2: "positive" }, probabilities: { 0: 0.04, 1: 0.31, 2: 0.65 } },
@@ -43,7 +45,9 @@ it("an abandoned call answers at once instead of waiting for the request", async
   expect(await pending).toEqual({ deny: "request: the call was abandoned" });
 });
 
-async function direct(overrides: Record<string, unknown>, options?: Record<string, unknown>) {
+type Overrides = { env?: object; http?: object; clock?: object; store?: object; model?: object; tool?: object; ui?: object; mcp?: object };
+
+async function direct(overrides: Overrides, options?: Options) {
   const { hooks, on } = hookRegistry();
 
   register(on, options);
@@ -58,7 +62,7 @@ async function direct(overrides: Record<string, unknown>, options?: Record<strin
     ...overrides,
   };
 
-  const run = async (type: string, signal: unknown = new AbortController().signal, input: Record<string, unknown> = {}) => {
+  const run = async (type: string, signal: unknown = new AbortController().signal, input: Record<string, TestJson> = {}) => {
     const r = toResult(await hooks.get("tool.call")?.($, one(type, input), Object.assign(async () => ({}), { signal })));
 
     return r.deny === undefined ? r : { ...r, deny: r.deny.replace(/; fallback: [\s\S]*$/, "") };

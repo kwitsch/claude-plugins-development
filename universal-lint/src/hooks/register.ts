@@ -1,6 +1,16 @@
 /** The one prompt the idle wake submits; the findings themselves reach the model as `prompt_submitted` hook context. */
 export const WAKE_TEXT = "universal-lint: files that changed while the session was idle have lint findings. They are attached to this message as hook context. Fix them, or say why not.";
 
+type CallArgs = {
+  session_id: string;
+  wait_ms?: number;
+  cwd?: string;
+  agent_id?: string;
+  tool_name?: string;
+  tool_input?: { file_path?: string; content?: unknown };
+  tool_response?: { structuredPatch?: unknown; originalFile?: unknown };
+};
+
 /** The part of a `$.mcp.call` answer the mod reads: the JSON text of the first content item. */
 type McpResult = { content?: Array<{ text?: unknown }>; isError?: unknown } | undefined;
 
@@ -11,7 +21,7 @@ type Engine = {
     /** Connects to the plugin's own server by its `.mcp.json` key; answers the full name (`plugin:<plugin>:<key>`) that `call` takes. */
     connect(key: string): Promise<{ isConnected: boolean; server: string }>;
     /** Calls a server tool; there is no timeout and a cancelled dispatch does not cancel the call, so the server enforces its own deadlines. */
-    call(server: string, tool: string, args: Record<string, unknown>): Promise<McpResult>;
+    call(server: string, tool: string, args: CallArgs & { key?: string }): Promise<McpResult>;
   };
   /** The session id and the calling agent's cwd. */
   session: {
@@ -101,7 +111,7 @@ type Answer = {
   state?: unknown;
 };
 
-async function callOnce($: Engine, st: State, tool: string, args: Record<string, unknown>) {
+async function callOnce($: Engine, st: State, tool: string, args: CallArgs) {
   st.server ??= (await $.mcp.connect("lint")).server;
 
   const r = await $.mcp.call(st.server, tool, { ...args, key: st.keys.get(String(args.session_id)) });
@@ -119,7 +129,7 @@ async function callOnce($: Engine, st: State, tool: string, args: Record<string,
   return parsed;
 }
 
-async function callKeyed($: Engine, st: State, tool: string, args: Record<string, unknown>) {
+async function callKeyed($: Engine, st: State, tool: string, args: CallArgs) {
   const sid = String(args.session_id);
 
   try {
@@ -163,7 +173,7 @@ async function callKeyed($: Engine, st: State, tool: string, args: Record<string
   }
 }
 
-async function call($: Engine, st: State, tool: string, args: Record<string, unknown>) {
+async function call($: Engine, st: State, tool: string, args: CallArgs) {
   const sid = String(args.session_id);
 
   for (let first = st.shakes.get(sid); first && !st.keys.has(sid); first = st.shakes.get(sid)) {

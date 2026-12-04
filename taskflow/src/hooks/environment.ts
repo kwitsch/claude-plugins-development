@@ -1,4 +1,4 @@
-import type { SessionMessage } from "./types.js";
+import type { Json, SessionMessage } from "./types.js";
 
 /** Which optional helpers the session can use; the result of `get-environment`, in this key order. */
 export type Environment = {
@@ -148,7 +148,7 @@ export function compactionMark(rows: ReadonlyArray<SessionMessage>) {
   return `${count}:${last}`;
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
+function isRecord(v: unknown): v is Record<string, Json> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 

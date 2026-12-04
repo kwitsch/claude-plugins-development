@@ -1,5 +1,6 @@
 import { expect, test } from "claude-code/testing";
 import { byId, claudeBeneath, criteriaOf, CWD, drain, effortOf, keysOf, mech, scored, sessionStubs, setup, START, step, user } from "./kit.js";
+import type { Dict } from "./world.js";
 
 const PROMPT = [user("add a retry to the HTTP client")];
 
@@ -14,7 +15,7 @@ test("without a usable score the session effort stays, unclamped", async ($, on)
 });
 
 test("a low confidence score still counts, a NaN score does not", async ($, on) => {
-  let answer: Record<string, unknown> = scored(0.2, 0.4);
+  let answer: Dict = scored(0.2, 0.4);
 
   setup(on, {
     messages: PROMPT,

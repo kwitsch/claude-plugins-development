@@ -1,3 +1,4 @@
+import type { Json } from "../shared/http.js";
 import { askHaiku, HAIKU_MAX_CHARS, hasAnswerShape } from "./haiku.js";
 import { cutState, DEFAULT_CONTEXT_TOKENS, DEFAULT_DENSITY, estimateTokens, isTooBig, learn, MAX_DENSITY, OPTIMISTIC_FACTOR, preflightError, refusedDensity, stateForBudget, timeBudgetTokens, tooBigError } from "./size.js";
 import type { Knowledge, TooBig } from "./size.js";
@@ -68,7 +69,7 @@ export async function ask($: Engine, state: string, questions: Array<Question>, 
   }
 
   const answers = isRecord(body) ? body["answers"] : undefined;
-  const list: Array<Record<string, unknown>> = [];
+  const list: Array<Record<string, Json>> = [];
 
   for (const [i, q] of questions.entries()) {
     const answer = isRecord(answers) ? answers[ids[i]] : undefined;

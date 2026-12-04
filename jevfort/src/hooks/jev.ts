@@ -1,3 +1,5 @@
+import type { Json } from "./context.js";
+
 /** The first pause after a timeout of Jev, in ms; it doubles with every further timeout up to {@link MAX_PAUSE_MS}. */
 export const PAUSE_MS = 30_000;
 
@@ -71,7 +73,7 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
  * @param v - The value to test.
  * @returns True for an object, so its members can be read as `unknown`.
  */
-export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+export const isRecord = (v: unknown): v is { [k: string]: Json } => typeof v === "object" && v !== null;
 
 /**
  * Whether a request answer has the asked type and the fields jevfort reads from it.

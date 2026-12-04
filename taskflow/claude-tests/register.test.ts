@@ -1,4 +1,5 @@
 import { expect, mock, test } from "claude-code/testing";
+import type { Json } from "../src/hooks/types.ts";
 import { ALL_FALSE, AUTH_OK, BIN, bytesOf, check, COMPACTION_PREFIX, environment, failed, FALLBACK_MODEL, fileAnswer, flags, GM_BIN, GM_SEARCH, JEV_REQUEST, jevAnswer, MAX_READ_BYTES, PROJECT_SETTINGS, said, setup, size, START, WHICH_OK } from "./world.ts";
 import type { On, Runner, SessionMessage, World } from "./world.ts";
 
@@ -81,7 +82,9 @@ test("nothing answered: a refusal naming the tool", async ($, on) => {
   expect((await size($)).deny).toBe("size-task: neither jev-api nor the model gave a size");
 });
 
-for (const input of [{}, { task: " " }, { task: "x", subsystems: "a" }]) {
+const INVALID_INPUTS: Array<Record<string, Json>> = [{}, { task: " " }, { task: "x", subsystems: "a" }];
+
+for (const input of INVALID_INPUTS) {
   test(`invalid input ${JSON.stringify(input)} is refused before anything is asked`, async ($, on) => {
     const { jevCalls, asked } = setup(on, { jev: { result: jevAnswer("S", 0.9) } });
 
@@ -534,7 +537,7 @@ test("check-file on a missing file answers exists false, bytes 0, empty lists", 
   expect((await check($, { path: "/s/missing.json", lenses: true })).result).toBe(fileAnswer({ exists: false, bytes: 0 }));
 });
 
-const BAD_CHECK_INPUTS: Array<[Record<string, unknown>, string]> = [
+const BAD_CHECK_INPUTS: Array<[Record<string, Json>, string]> = [
   [{ path: "a/b" }, "check-file: path must be an absolute path"],
   [{ path: "" }, "check-file: path must be an absolute path"],
   [{ path: 5 }, "check-file: path must be an absolute path"],

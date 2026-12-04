@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import type { Json } from "../hooks/types.js";
 
 /** A code host the Ship phase supports. */
 export type Platform = "github" | "gitlab";
@@ -126,7 +127,7 @@ function parse(out: string) {
   }
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+const isRecord = (value: unknown): value is Record<string, Json> => typeof value === "object" && value !== null;
 
 function get(doc: unknown, key: string) {
   if (doc === null) {

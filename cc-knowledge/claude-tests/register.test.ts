@@ -3,14 +3,17 @@ import type { mock, TestApi } from "claude-code/testing";
 
 type Runner = TestApi;
 
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- the engine's open event data
+type Call = Record<string, unknown>;
+
 type On = Parameters<typeof mock.clock>[0];
 
 const TARGET = "cc-knowledge:claude-code-expert";
 
-async function seen(call: Record<string, unknown>, $: Runner, on: On): Promise<Record<string, unknown>> {
-  let got: Record<string, unknown> = {};
+async function seen(call: Call, $: Runner, on: On): Promise<Call> {
+  let got: Call = {};
 
-  on("tool.call", (_$: unknown, e: Record<string, unknown>) => {
+  on("tool.call", (_$: unknown, e: Call) => {
     got = e;
 
     return { result: "ok" };

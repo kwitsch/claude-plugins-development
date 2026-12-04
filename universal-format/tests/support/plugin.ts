@@ -29,7 +29,7 @@ export interface HookIn {
   /** `Write` or `Edit`. */
   tool_name: string;
   /** The tool's input. */
-  tool_input: Record<string, unknown>;
+  tool_input: { file_path?: string; content?: string; old_string?: string; new_string?: string; replace_all?: boolean };
 }
 
 /**

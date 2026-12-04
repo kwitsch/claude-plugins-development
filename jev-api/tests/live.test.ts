@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from "claude-code/testing";
 import { call, initOf, QUESTION, START, TOOL } from "../claude-tests/kit.js";
-import type { On } from "../claude-tests/kit.js";
+import type { On, TestJson } from "../claude-tests/kit.js";
 
 describe.skipIf(!process.env.JEV_URL)("live JEV System One (JEV_URL)", () => {
   function live(on: On) {
@@ -28,7 +28,7 @@ describe.skipIf(!process.env.JEV_URL)("live JEV System One (JEV_URL)", () => {
 
     expect(res.deny).toBeUndefined();
 
-    const [noul, choice, score]: Array<Record<string, unknown>> = JSON.parse(String(res.result));
+    const [noul, choice, score]: Array<Record<string, TestJson>> = JSON.parse(String(res.result));
 
     expect([noul.type, choice.type, score.type]).toEqual(["noul", "choice", "score"]);
     expect(typeof noul.noul).toBe("number");

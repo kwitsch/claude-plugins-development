@@ -5,7 +5,8 @@ import { absolute, AUTH_TOOL, bash, BUILTIN_COMMANDS, clipScript, dedupeSkills, 
 import type { Candidate } from "./candidates.js";
 import { COMPACT_MAX_TOKENS, COMPACT_MODEL, COMPACT_SYSTEM, compactInstructions, compactItems, haikuTranscript, RELEVANCE } from "./compact.js";
 import { clip, splitTurn, summarize, toolCalls } from "./context.js";
-import type { SessionMessage, ToolUse, TurnContext } from "./context.js";
+import type { Json, SessionMessage, ToolUse, TurnContext } from "./context.js";
+import { text } from "./context.js";
 import { choice, COMPACT_API_TIMEOUT_S, COMPACT_TIMEOUT_MS, HAIKU_API_TIMEOUT_S, HAIKU_TIMEOUT_MS, isAnswer, isRecord, JEV_API_TIMEOUT_S, JEV_REQUEST, JEV_TOOL_PREFIX, JEV_TOOLS, MAX_CHOICE_OPTIONS, MAX_ERROR, MAX_PAUSE_MS, missingJevTools, noul, PAUSE_MS, score, TIMEOUT_MS } from "./jev.js";
 import type { Answer, JevResult, Question } from "./jev.js";
 import { bounds, EFFORT_ORDER, effortQuestion, estimateEffort, EVERY_TURN_MODELS, inBandRange, inScratchpad, isEffort, mechanicalQuestion, modelFamily, nextActionQuestion, pickCandidate, singleActionQuestion, STEP_EFFORT_CUTS, stepEffortQuestion, taskEndQuestion } from "./policy.js";
@@ -60,7 +61,7 @@ type Engine = {
   tool: {
     list(): Promise<Array<ToolInfo>>;
     /** Runs a tool through every hook but the calling one; resolves its result or `{ deny }` (it rejects only for an unknown tool or an abort). */
-    call(input: { tool: string } & Record<string, unknown>): Promise<ToolResult>;
+    call(input: { tool: string } & Payload): Promise<ToolResult>;
   };
   /** Model requests. */
   model: { complete(spec: { model: string; system: string; prompt: string; maxTokens: number; timeoutMs: number }): Promise<Completion> };
@@ -72,11 +73,11 @@ type Engine = {
     invalidate(event: "ui.render"): void;
     resolve(e: unknown): {
       /** Layout container. */
-      Box: (props: Record<string, unknown>) => unknown;
+      Box: (props: Payload) => unknown;
       /** Styled text run. */
-      Text: (props: Record<string, unknown>) => unknown;
+      Text: (props: Payload) => unknown;
       /** Pressable button. */
-      Button: (props: Record<string, unknown>) => unknown;
+      Button: (props: Payload) => unknown;
     };
   };
 };
@@ -87,8 +88,13 @@ type Next<E, R> = (e: E) => Promise<R>;
 /** A function hook taking event `E` and resolving `R`. */
 type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
 
+interface Payload {
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event, tool and UI payloads are owned by the engine and open-ended
+  [key: string]: unknown;
+}
+
 /** A step's token usage as `turn.step` reports it; `null` when unknown. */
-type Usage = Record<string, unknown> | null;
+type Usage = Record<string, Json> | null;
 
 /** One chunk of a `turn.step` stream. */
 type Chunk =
@@ -104,34 +110,34 @@ type StepResult = { turnId: string; index: number; answer: string; toolUses: Rea
 type StepRun = AsyncGenerator<Chunk, StepResult, unknown>;
 
 /** A `turn.step` event. */
-type Step = { turnId: string; index: number; model: string; effort?: unknown; agentId?: string } & Record<string, unknown>;
+type Step = { turnId: string; index: number; model: string; effort?: unknown; agentId?: string } & Payload;
 
 /** A `tool.call` event. */
-type ToolCall = { tool: string; tool_use_id?: string; agentId?: string } & Record<string, unknown>;
+type ToolCall = { tool: string; tool_use_id?: string; agentId?: string } & Payload;
 
 /** A `tool.call` event of the Agent tool. */
 type AgentCall = ToolCall & { subagent_type?: string; prompt: string; description: string };
 
 /** A `tool.call` result. */
-type ToolResult = { deny?: unknown; isError?: boolean } & Record<string, unknown>;
+type ToolResult = { deny?: unknown; isError?: boolean } & Payload;
 
 /** A `tool.check` event. */
-type Check = { tool: string; tool_use_id?: string; agentId?: string; input?: unknown } & Record<string, unknown>;
+type Check = { tool: string; tool_use_id?: string; agentId?: string; input?: unknown } & Payload;
 
 /** A `tool.check` result; `rule` is the settings rule that decided, absent for a tool's own check. */
-type Verdict = { decision: string; reason?: string; rule?: string } & Record<string, unknown>;
+type Verdict = { decision: string; reason?: string; rule?: string } & Payload;
 
 /** An `agent.offer` event. */
-type OfferEvent = { agent: string; description: string } & Record<string, unknown>;
+type OfferEvent = { agent: string; description: string } & Payload;
 
 /** A `session.compact` event. */
-type CompactEvent = { agentId?: string; trigger: string; messages: ReadonlyArray<SessionMessage>; instructions?: string } & Record<string, unknown>;
+type CompactEvent = { agentId?: string; trigger: string; messages: ReadonlyArray<SessionMessage>; instructions?: string } & Payload;
 
 /** A `ui.render` event of the band above the prompt. */
-type BandEvent = { props: { hasSurvey: boolean } } & Record<string, unknown>;
+type BandEvent = { props: { hasSurvey: boolean } } & Payload;
 
 /** A `turn.complete` event. */
-type TurnEnd = { turnId: string; reason?: string; agentId?: string; answer?: string } & Record<string, unknown>;
+type TurnEnd = { turnId: string; reason?: string; agentId?: string; answer?: string } & Payload;
 
 type PathScan = {
   request?: string;
@@ -172,7 +178,7 @@ type On = {
 };
 
 /** The plugin options the engine passes to `register` (the manifest's `userConfig` values). */
-type Options = Partial<Record<string, unknown>>;
+type Options = Partial<Payload>;
 
 const CACHE_TICK_MS = 15_000;
 const MAX_TAKES_PER_TURN = 3;
@@ -615,7 +621,7 @@ async function buildCandidates($: Engine, request: string, steps: ReadonlyArray<
     texts.push(c.text);
   });
 
-  const alreadyRead = new Set(calls.flatMap((c) => (c.tool === "Read" ? [absolute(cwd, String(c.input.file_path))] : [])));
+  const alreadyRead = new Set(calls.flatMap((c) => (c.tool === "Read" ? [absolute(cwd, text(c.input.file_path))] : [])));
   const offered = new Set<string>();
   let reads = 0;
   let probes = 0;
@@ -669,7 +675,7 @@ async function buildCandidates($: Engine, request: string, steps: ReadonlyArray<
       out.push({ key: `skill ${c.name}`, description: `Use the skill or command "${c.name}": ${clipScript(c.description)}`, tool: "Skill", input: { skill: c.name } });
     }
 
-    const loaded = new Set(calls.flatMap((c) => (c.tool === "ToolSearch" ? [String(c.input.query)] : [])));
+    const loaded = new Set(calls.flatMap((c) => (c.tool === "ToolSearch" ? [text(c.input.query)] : [])));
 
     const tools = (await (toolListing ?? $.tool.list()).catch(() => [])).filter((t) => t.mcp && !AUTH_TOOL.test(t.name) && !t.name.startsWith(JEV_TOOL_PREFIX) && !loaded.has(`select:${t.name}`));
 
@@ -1325,7 +1331,7 @@ export const register = (on: On, options: Options) => {
 
     const previous = e.index === 0 && !e.agentId ? previousReply(messages) : undefined;
 
-    const state: Record<string, unknown> = { request: clip(ctx.request, 4000) };
+    const state: Payload = { request: clip(ctx.request, 4000) };
 
     if (previous) {
       state["previous_reply"] = previous;
@@ -1429,7 +1435,7 @@ export const register = (on: On, options: Options) => {
       return { ...base, decision: "allow", reason: "Jev pilot: vetted action from its read-only/project-script list" };
     }
 
-    const input: Record<string, unknown> = isRecord(e.input) ? e.input : {};
+    const input: Record<string, Json> = isRecord(e.input) ? e.input : {};
 
     if (WRITE_TOOLS.has(e.tool) && !settled(base)) {
       scratchpad ??= {

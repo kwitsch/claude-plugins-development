@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { advisorConfigured, binaryCandidates, coderabbitAllowanceLeft, coderabbitAuthenticated, COMPACTION_PREFIX, compactionMark, listedTools, pluginEnabled, TOOL_NAMES } from "../src/hooks/environment.ts";
-import type { SessionMessage } from "../src/hooks/types.ts";
+import type { Json, SessionMessage } from "../src/hooks/types.ts";
 
 const FIXTURE = readFileSync(new URL("./fixtures/coderabbit-usage.json", import.meta.url), "utf8");
 
@@ -36,7 +36,7 @@ describe("advisorConfigured", () => {
 });
 
 describe("pluginEnabled", () => {
-  const s = (entries: Record<string, unknown>) => JSON.stringify({ enabledPlugins: entries });
+  const s = (entries: Record<string, Json>) => JSON.stringify({ enabledPlugins: entries });
 
   const rows: Array<[string, Array<string | undefined>, boolean]> = [
     ["enabled in the only scope", [s({ "ponytail@m": true })], true],
@@ -107,7 +107,7 @@ function exhaust(v: unknown, scope = false): unknown {
     return v;
   }
 
-  const o: Record<string, unknown> = Object.fromEntries(Object.entries(v));
+  const o: Record<string, Json> = Object.fromEntries(Object.entries(v));
   const limitKey = Object.keys(o).find((k) => inReview(k, scope) && typeof o[k] === "number" && LIMIT.test(k) && !USED.test(k) && o[k] > 0);
 
   return Object.fromEntries(

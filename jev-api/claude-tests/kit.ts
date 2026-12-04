@@ -24,6 +24,7 @@ export const TOOL = (type: string) => `mcp__jev-api__${type}`;
  * @param v - The value.
  * @returns The object; throws for anything else.
  */
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- narrows an untyped engine value of any shape
 export const asRecord = (v: unknown): Record<string, unknown> => {
   if (typeof v === "object" && v !== null && !Array.isArray(v)) {
     return Object.fromEntries(Object.entries(v));
@@ -77,11 +78,14 @@ export const learned = (v: unknown) => {
   return { v: Number(o["v"]), n: Number(o["n"]) };
 };
 
+/** A JSON-like test payload; `undefined` stands for a field a test leaves out or breaks on purpose. */
+export type TestJson = string | number | boolean | null | undefined | Array<TestJson> | { [k: string]: TestJson };
+
 /** The state every default call asks about. */
 export const STATE = "Hello there!";
 
 /** One valid question per type, as the request carries it. */
-export const QUESTION: Record<string, Record<string, unknown>> = {
+export const QUESTION: Record<string, Record<string, TestJson>> = {
   noul: { type: "noul", instructions: "Is this text a greeting?", criteria: { true: "a greeting", false: "anything else" } },
   choice: { type: "choice", instructions: "What is this text?", criteria: { greeting: "says hello", question: "asks something" } },
   score: { type: "score", instructions: "Rate the sentiment", criteria: ["negative", "neutral", "positive"] },
@@ -97,9 +101,9 @@ export const START = { source: "startup", cwd: "/proj", surface: "terminal", isI
  * @param over - `instructions` and `criteria` replace the question's (also when `undefined`); every other field is the call's (`state`, `timeout`, `overflow`, or a whole `questions` array).
  * @returns The `tool.call` input.
  */
-export const one = (type: string, over: Record<string, unknown> = {}) => {
+export const one = (type: string, over: Record<string, TestJson> = {}) => {
   const { instructions, criteria, ...input } = over;
-  const question: Record<string, unknown> = { ...QUESTION[type] };
+  const question: Record<string, TestJson> = { ...QUESTION[type] };
 
   if ("instructions" in over) {
     question["instructions"] = instructions;
@@ -121,7 +125,7 @@ export const one = (type: string, over: Record<string, unknown> = {}) => {
  * @param input - Overrides, as {@link one} takes them.
  * @returns The tool result.
  */
-export const call = async ($: Runner, type: string, input: Record<string, unknown> = {}): Promise<Result> => {
+export const call = async ($: Runner, type: string, input: Record<string, TestJson> = {}): Promise<Result> => {
   const r = toResult(await $.tool.call(one(type, input)));
 
   return r.deny === undefined ? r : { ...r, deny: r.deny.replace(/; fallback: [\s\S]*$/, "") };

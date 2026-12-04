@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
+import type { Json } from "../hooks/types.js";
 import { DeadlineError, ensureMergeable, run, setDeadline, ShipError } from "./mergeable.js";
 import type { MergeState, Platform, RunResult } from "./mergeable.js";
 
@@ -256,7 +257,7 @@ function detectPlatform(host: string) {
   throw new ShipError(`cannot tell the platform of origin host ${host}: ${why}; run gh auth login --hostname ${host} (GitHub) or glab auth login --hostname ${host} (GitLab)`);
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+const isRecord = (value: unknown): value is Record<string, Json> => typeof value === "object" && value !== null;
 
 function parseObject(out: string) {
   try {
@@ -310,7 +311,7 @@ function githubCreateOrUpdate(host: string, a: Args, title: string) {
     }
 
     if (state !== "MERGED" && state !== "CLOSED") {
-      throw new ShipError(`gh pr view ${a.branch} failed: unexpected state ${String(state)}`);
+      throw new ShipError(`gh pr view ${a.branch} failed: unexpected state ${typeof state === "string" ? state : JSON.stringify(state)}`);
     }
   } else if (!/no (open )?pull requests? found/i.test(view.err)) {
     throw new ShipError(`gh pr view ${a.branch} failed: ${why(view)}`);
@@ -363,7 +364,7 @@ function gitlabCreateOrUpdate(a: Args, title: string, body: string) {
 
   if (own.length > 0) {
     const first: unknown = own[0];
-    const mr: Record<string, unknown> = isRecord(first) ? first : {};
+    const mr: Record<string, Json> = isRecord(first) ? first : {};
 
     keepBase(mr.target_branch, a.base);
 

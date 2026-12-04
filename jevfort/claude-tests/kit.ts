@@ -1,5 +1,6 @@
 import { mock } from "claude-code/testing";
 import type { TestApi } from "claude-code/testing";
+import type { Dict } from "./world.js";
 import { NEUTRAL, questionId, REQUEST_TOOL, TOOL_PREFIX } from "./world.js";
 
 /** The test's `on`, taken from the kit's own types. */
@@ -21,11 +22,11 @@ export const SINGLE_TOOLS = ["noul", "choice", "score"].map((t) => ({ name: TOOL
 export type Asked = { id: string; type: string; instructions: string; state: string; criteria?: unknown; timeout?: unknown; call: number };
 
 /** The fake Jev, called once per request question: the answer object, a raw result string (the whole request result), a number (an HTTP error status: the request denies), `undefined` (a neutral answer), or a Promise that never settles (no answer). */
-export type Jev = (q: Asked) => Record<string, unknown> | string | number | undefined | Promise<Record<string, unknown> | string | number | undefined>;
+export type Jev = (q: Asked) => Dict | string | number | undefined | Promise<Dict | string | number | undefined>;
 
-export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+export const isRecord = (v: unknown): v is Dict => typeof v === "object" && v !== null;
 
-export const asRecord = (v: unknown): Record<string, unknown> => (isRecord(v) ? v : {});
+export const asRecord = (v: unknown): Dict => (isRecord(v) ? v : {});
 
 export const keysOf = (v: unknown) => (isRecord(v) ? Object.keys(v) : []);
 
@@ -35,15 +36,15 @@ export const criteriaOf = (q: { criteria?: unknown } | undefined): Record<string
 /** The questions of a request call, read from its raw input. */
 export const questionsOf = (v: unknown) => (Array.isArray(v) ? v.filter(isRecord).map((b) => ({ type: typeof b["type"] === "string" ? b["type"] : "", instructions: typeof b["instructions"] === "string" ? b["instructions"] : "", criteria: b["criteria"] })) : []);
 
-export type Msg = { role: "user" | "assistant"; text: string; toolUses: Array<Record<string, unknown>>; toolResults?: Array<Record<string, unknown>> };
+export type Msg = { role: "user" | "assistant"; text: string; toolUses: Array<Dict>; toolResults?: Array<Dict> };
 
-export type Chunk = { kind: string; [k: string]: unknown };
+export type Chunk = { kind: string } & Dict;
 
 /** The test's `$` (the kit does not export its type): `$.<ns>.<event>` fires an event. */
 export type Runner = TestApi;
 
 /** The options of `setup`: the messages, Jev's answers and what the environment holds; `wrapMocks` lets `over` reach the clock and store stubs (see {@link overridable}). */
-export type SetupOpts = { messages: Array<Msg>; jev: Jev; cwd?: () => string; files?: Array<string>; links?: Array<string>; packageJson?: object | string; makefile?: string; env?: Record<string, string>; store?: Record<string, unknown>; existsDenied?: boolean; statHangs?: boolean; locks?: Array<string>; sizes?: Record<string, number>; tools?: Array<{ name: string; description: string; mcp: boolean }> | null; wrapMocks?: boolean };
+export type SetupOpts = { messages: Array<Msg>; jev: Jev; cwd?: () => string; files?: Array<string>; links?: Array<string>; packageJson?: object | string; makefile?: string; env?: Record<string, string>; store?: Dict; existsDenied?: boolean; statHangs?: boolean; locks?: Array<string>; sizes?: Record<string, number>; tools?: Array<{ name: string; description: string; mcp: boolean }> | null; wrapMocks?: boolean };
 
 /** A hook function, taken from the kit's own types. */
 type Hook = Parameters<On>[2];
@@ -64,7 +65,7 @@ export const below = (fn: Hook): Hook => (a, e, next) => (e.tool === REQUEST_TOO
  * @param answer - The verdict beneath the mod.
  * @returns The stub for `on("tool.check", ...)`.
  */
-export const beneathCheck = (answer: Record<string, unknown>): Hook => (_$, e) => (e.tool === REQUEST_TOOL ? { decision: "allow" } : answer);
+export const beneathCheck = (answer: Dict): Hook => (_$, e) => (e.tool === REQUEST_TOOL ? { decision: "allow" } : answer);
 
 /**
  * Wraps the test's `on` so that every stub registered through the wrapper answers through the test's override of its
@@ -95,11 +96,11 @@ export function overridable(testOn: On, wrapMocks = false) {
       const over = overrides.get(event);
 
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the engine's `next` is a callable with members; the double fakes them
-      return over ? over(a, e, Object.assign((x: Record<string, unknown>) => fn(a, x, next), { to: next.to, origin: next.origin, event: next.event, signal: next.signal }) as typeof next) : fn(a, e, next);
+      return over ? over(a, e, Object.assign((x: Dict) => fn(a, x, next), { to: next.to, origin: next.origin, event: next.event, signal: next.signal }) as typeof next) : fn(a, e, next);
     };
 
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the matcher argument of the engine's `on` overload
-    return rest.length === 1 ? testOn(event, wrapped) : testOn(event, rest[0] as Record<string, unknown>, wrapped);
+    return rest.length === 1 ? testOn(event, wrapped) : testOn(event, rest[0] as Dict, wrapped);
   }) as On;
 
   const over = (event: string, fn: Hook) => {
@@ -223,7 +224,7 @@ export function followUps(on: On) {
   return submitted;
 }
 
-export const answered = (turnId: string, answer: string, extra: Record<string, unknown> = {}) => ({ turnId, reason: "answer", answer, durationMs: 1, isAborted: false, ...extra });
+export const answered = (turnId: string, answer: string, extra: Dict = {}) => ({ turnId, reason: "answer", answer, durationMs: 1, isAborted: false, ...extra });
 
 export const user = (text: string): Msg => ({ role: "user", text, toolUses: [] });
 
@@ -239,7 +240,7 @@ export const mech = (p: number) => ({ type: "noul", noul: p });
  * @param answers - The answers by question id.
  * @returns The fake.
  */
-export const byId = (answers: Record<string, Record<string, unknown>>): Jev => (q) => answers[q.id];
+export const byId = (answers: Record<string, Dict>): Jev => (q) => answers[q.id];
 /**
  * The ids of the questions asked so far, in call order.
  *
@@ -283,7 +284,7 @@ export const recentOf = (sent: Array<Asked>) => {
  * that whole call.
  * @returns The fake.
  */
-export const inOrder = (...rounds: Array<Record<string, Record<string, unknown>> | number>): Jev => (q) => {
+export const inOrder = (...rounds: Array<Record<string, Dict> | number>): Jev => (q) => {
   const round = rounds[Math.min(q.call, rounds.length - 1)];
 
   return typeof round === "number" ? round : round[q.id];
@@ -358,7 +359,7 @@ export const toolId = (chunks: Array<Chunk>) => {
   return typeof id === "string" ? id : "";
 };
 
-export const decision = async ($: Runner, input: Record<string, unknown>) => asRecord(await $.tool.check(input))["decision"];
+export const decision = async ($: Runner, input: Dict) => asRecord(await $.tool.check(input))["decision"];
 
 /** The `session.start` input of every test that starts a session. */
 export const START = { source: "startup", cwd: CWD, surface: "terminal", isInteractive: true };
@@ -378,7 +379,7 @@ export const BAND = { plugin: "jevfort", component: "AbovePrompt", props: { hasS
 export const BENEATH = { type: "Text", props: {}, children: ["beneath"] };
 
 /** The part of a mounted site the band helpers read. */
-export type Site = { find(q: { type?: string; text?: string | RegExp; key?: string }): Promise<{ props: Record<string, unknown> } | undefined> };
+export type Site = { find(q: { type?: string; text?: string | RegExp; key?: string }): Promise<{ props: Dict } | undefined> };
 
 /**
  * The props of the band's Text for one effort level.

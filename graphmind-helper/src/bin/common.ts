@@ -4,6 +4,8 @@ import { accessSync, constants, readFileSync, realpathSync, statSync } from "nod
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
 
+type McpServers = { graphmind?: unknown };
+
 /**
  * The graphmind binary: the first executable file on PATH, else in the places the setup scripts add to PATH (`binaryDirs`, the same
  * `@shared/graphmind-paths.js` list as the hooks). Like `command -v`, a directory or a non-executable `graphmind` is skipped.
@@ -77,7 +79,7 @@ export function setupMcpPresent(configDir: string = process.env.CLAUDE_CONFIG_DI
     }
 
     const parsed: unknown = JSON.parse(text);
-    const json: { mcpServers?: Record<string, unknown>; projects?: Record<string, { mcpServers?: Record<string, unknown>; disabledMcpServers?: unknown }> } = typeof parsed === "object" && parsed !== null ? parsed : {};
+    const json: { mcpServers?: McpServers; projects?: Record<string, { mcpServers?: McpServers; disabledMcpServers?: unknown }> } = typeof parsed === "object" && parsed !== null ? parsed : {};
     const p = json.projects?.[claudeProjectKey(cwd)];
 
     if (Array.isArray(p?.disabledMcpServers) && p.disabledMcpServers.includes("graphmind")) {

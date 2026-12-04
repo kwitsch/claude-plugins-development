@@ -10,6 +10,7 @@ interface Origin {
 }
 
 /** An event's input, and the fields a matcher compares. */
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event input: the test double carries whatever the mod under test fires
 type Data = Record<string, unknown>;
 
 /** What `$.clock.every` and `$.clock.after` return. */
@@ -35,6 +36,7 @@ interface Next {
 }
 
 /** A hook function as a mod registers it (or a test stub): its `$`, the event's input and `next`. */
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event input: the test double carries whatever the mod under test fires
 type HookFn = ($: HookApi, e: Data, next: Next) => unknown;
 
 /** What `on(...)` returns. */
@@ -59,6 +61,7 @@ type HookApi = {
   /** Drawing. */
   ui: {
     /** The element factories of a render site. */
+    // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event input: the test double carries whatever the mod under test fires
     resolve: (e?: unknown) => Record<string, (props?: Data) => UiElement>;
     /** Queues a redraw of the sites of an event. */
     invalidate: (...args: Array<unknown>) => void;
@@ -72,17 +75,21 @@ type HookApi = {
   } & Record<string, Call>;
 } & Record<string, Record<string, Call>>;
 
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event input: the test double carries whatever the mod under test fires
 type Fire = (input?: Data) => Promise<unknown>;
 
 type TestApi = {
   ui: {
+    // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event input: the test double carries whatever the mod under test fires
     mount: (e: Data) => Promise<Mounted>;
     press: (target: { plugin: string; requestId?: string; key: string }) => Promise<unknown>;
   } & Record<string, Fire>;
   turn: {
+    // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event input: the test double carries whatever the mod under test fires
     step: (input?: Data) => AsyncGenerator<unknown, unknown>;
   } & Record<string, Fire>;
   process: {
+    // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event input: the test double carries whatever the mod under test fires
     spawn: (input?: Data) => AsyncGenerator<unknown, unknown>;
   } & Record<string, Fire>;
 } & Record<string, Record<string, Fire>>;
@@ -139,7 +146,7 @@ interface UiElement {
   /** The element name. */
   type: string;
   /** Its props. */
-  props: Record<string, unknown>;
+  props: Data;
   /** Its children. */
   children: Array<unknown>;
 }

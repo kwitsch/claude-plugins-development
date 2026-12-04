@@ -1,3 +1,5 @@
+export type Json = string | number | boolean | null | Array<Json> | { [k: string]: Json };
+
 /** One tool call of an assistant message, with its outcome once known. */
 export type ToolUse = {
   /** The call's id. */
@@ -5,7 +7,7 @@ export type ToolUse = {
   /** The tool name. */
   tool: string;
   /** The call's input. */
-  input: Record<string, unknown>;
+  input: Record<string, Json>;
   /** The result text, once the tool ran. */
   text?: string;
   /** Whether the tool failed. */
@@ -210,3 +212,5 @@ export function summarize(steps: ReadonlyArray<SessionMessage>, limit = 8) {
 
   return out.slice(-limit);
 }
+
+export const text = (v: Json | undefined) => (typeof v === "string" ? v : typeof v === "object" && v !== null ? JSON.stringify(v) : String(v));

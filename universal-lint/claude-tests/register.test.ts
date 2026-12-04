@@ -4,7 +4,9 @@ const WAKE_TEXT = "universal-lint: files that changed while the session was idle
 
 type On = Parameters<typeof mock.clock>[0];
 
-type McpCall = { server: string; tool: string; args: Record<string, unknown> };
+type McpArgs = { key?: unknown; session_id?: unknown; wait_ms?: unknown; cwd?: unknown; agent_id?: unknown; tool_input?: unknown };
+
+type McpCall = { server: string; tool: string; args: McpArgs };
 
 type Options = {
   entrypoint?: string | Error;
@@ -187,7 +189,7 @@ test("file_edited payload follows the session cwd per edit", async ($, on) => {
 
 const contextOf = (v: unknown) => ({ context: typeof v === "object" && v !== null && "context" in v ? v.context : undefined });
 
-const write = async (call: (input?: Record<string, unknown>) => Promise<unknown>, file = "/proj/a.sh", content = "x") => contextOf(await call({ tool: "Write", file_path: file, content }));
+const write = async (call: (input?: { tool: string; file_path: string; content: string }) => Promise<unknown>, file = "/proj/a.sh", content = "x") => contextOf(await call({ tool: "Write", file_path: file, content }));
 
 test("overlapping edits of a session the mod has no key for both reach the server with the issued key", async ($, on) => {
   const w = world(on, { answer: gateServer() });

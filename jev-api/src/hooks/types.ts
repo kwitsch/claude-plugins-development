@@ -1,3 +1,5 @@
+import type { Json } from "../shared/http.js";
+
 /** The System One question types a `request` question may have. */
 export const TYPES = ["noul", "choice", "score"] as const;
 
@@ -55,7 +57,7 @@ export type ToolSpec = {
     /** Always an object schema. */
     type: "object";
     /** The input fields, by name. */
-    properties: Record<string, unknown>;
+    properties: Record<string, Json>;
     /** The input fields that must be given. */
     required: Array<string>;
   };
@@ -85,7 +87,7 @@ export type Engine = {
     /** Connects to a server of this plugin by its `.mcp.json` key; waits for the connection. `server` is the namespaced name `call` takes. */
     connect(key: string): Promise<{ isConnected: boolean; server?: string; message?: string }>;
     /** Calls a tool of a connected server; resolves the MCP tool result. Neither a timeout nor a signal can be given, and the dispatch's abandonment does not cancel it (measured live, 2.1.325). */
-    call(server: string, tool: string, args: Record<string, unknown>): Promise<McpResult>;
+    call(server: string, tool: string, args: Record<string, Json>): Promise<McpResult>;
   };
   /** User-visible output. */
   ui: {
@@ -143,7 +145,7 @@ export type Next<E, R> = ((e: E) => Promise<R>) & {
 export type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
 
 /** A `tool.call` event: the full tool name plus the tool input fields. */
-export type ToolCall = { tool: string } & Record<string, unknown>;
+export type ToolCall = { tool: string } & Record<string, Json | undefined>;
 
 /** What a `tool.call` hook resolves: the tool result for the model, or a refusal it reads as an error. */
 export type ToolResult = {
@@ -151,7 +153,7 @@ export type ToolResult = {
   result?: unknown;
   /** The error text; the model reads it as an error result (core drops a hook's own `isError`). */
   deny?: string;
-} & Record<string, unknown>;
+} & Record<string, Json>;
 
 /** The env values a call uses, trimmed; undefined when unset or blank. */
 export type Env = {
@@ -166,7 +168,7 @@ export type Env = {
 };
 
 /** The plugin's `userConfig` values as the engine passes them to `register`; any value may be missing or invalid. */
-export type Options = Partial<Record<string, unknown>>;
+export type Options = Partial<Record<string, Json>>;
 
 /** The `on` registrar of the module: one overload per hooked event. */
 export type On = {

@@ -4,7 +4,6 @@ import { defineConfig } from "oxlint";
 import type { OxlintConfig } from "oxlint";
 
 const debt = {
-  "quality/no-unsafe-dictionary-type": "off",
   "landmines/no-cold-start-in-test": "off",
   "quality/no-unknown-returns": "off",
   "quality/no-known-value-widening": "off",

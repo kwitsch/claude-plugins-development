@@ -1,3 +1,4 @@
+import type { Json } from "../shared/http.js";
 import { OVERFLOWS, TOOL, TYPES } from "./types.js";
 import type { Overflow, Question, QuestionType, ToolResult } from "./types.js";
 
@@ -26,7 +27,7 @@ export function isOverflow(v: unknown): v is Overflow {
  * @param v - The value to test.
  * @returns True for a plain object.
  */
-export function isRecord(v: unknown): v is Record<string, unknown> {
+export function isRecord(v: unknown): v is Record<string, Json> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 

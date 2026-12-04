@@ -11,7 +11,9 @@ import process from "node:process";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+export type Json = string | number | boolean | null | Array<Json> | { [key: string]: Json };
+
+const isRecord = (v: unknown): v is Record<string, Json> => typeof v === "object" && v !== null;
 
 const isStrings = (v: unknown): v is Array<string> => Array.isArray(v) && v.every((l) => typeof l === "string");
 
@@ -166,6 +168,7 @@ export interface PostToolUseHookInput {
   tool_input?: { file_path?: unknown; content?: unknown };
   /** The tool's result; `success: false` marks a failed Write/Edit, `structuredPatch` holds the Edit tool's diff hunks, `originalFile` the content they apply to. */
   tool_response?: { success?: boolean; structuredPatch?: unknown; originalFile?: unknown };
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- Claude Code hook payload we do not own; every field is checked before use
   [key: string]: unknown;
 }
 

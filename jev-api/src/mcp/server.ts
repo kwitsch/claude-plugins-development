@@ -3,7 +3,7 @@ import type { CallToolResult, DiscoverResult, Implementation, JSONRPCErrorRespon
 import { readFileSync } from "node:fs";
 import process from "node:process";
 import { isRecord, messageOf, named, sendRequest } from "../shared/http.js";
-import type { HttpEnv, Outcome } from "../shared/http.js";
+import type { HttpEnv, Json, Outcome } from "../shared/http.js";
 
 const SERVER_NAME = "jev-api-http";
 const DEFAULT_PROTOCOL = "2025-11-25";
@@ -149,7 +149,7 @@ function startServer() {
   };
 
   // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  const toolResult = (value: Record<string, unknown>, isError = false): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value, isError });
+  const toolResult = (value: Record<string, Json>, isError = false): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }], structuredContent: value, isError });
   // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   const invalid = (tool: string, why: string): CallToolResult => ({ content: [{ type: "text", text: `${tool}: ${why}` }], isError: true });
   const outcomeResult = (outcome: Outcome) => toolResult(outcome, outcome.kind === "error");
@@ -166,7 +166,7 @@ function startServer() {
     return Date.now() < until;
   };
 
-  const runRequest = async (args: Record<string, unknown>, flight: Flight) => {
+  const runRequest = async (args: Record<string, Json>, flight: Flight) => {
     const { callId, state, questions, timeoutMs } = args;
 
     if (typeof callId !== "string" || !CALL_ID.test(callId)) {
@@ -230,7 +230,7 @@ function startServer() {
     }
   };
 
-  const runCancel = (args: Record<string, unknown>) => {
+  const runCancel = (args: Record<string, Json>) => {
     const { callId } = args;
 
     if (typeof callId !== "string" || !CALL_ID.test(callId)) {

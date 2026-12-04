@@ -53,10 +53,13 @@ export type Outcome =
     message: string;
   };
 
+/** Any JSON value. */
+export type Json = string | number | boolean | null | Array<Json> | { [k: string]: Json };
+
 /** The HTTP call of the caller: resolves status and body text, throws on failure (an `Error` named `TimeoutError` or `AbortError` for the two ends the caller sets). */
 export type DoFetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<{ status: number; text: string }>;
 
-export function isRecord(v: unknown): v is Record<string, unknown> {
+export function isRecord(v: unknown): v is Record<string, Json> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
@@ -267,7 +270,7 @@ export function contextRefusal(text: string) {
  * @returns The outcome; never rejects. Every text in it that may carry the endpoint or the key is redacted.
  */
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export async function sendRequest(env: HttpEnv, state: string, questionsObject: Record<string, unknown>, doFetch: DoFetch): Promise<Outcome> {
+export async function sendRequest(env: HttpEnv, state: string, questionsObject: Record<string, Json>, doFetch: DoFetch): Promise<Outcome> {
   const target = endpoint(env.jevUrl, env.base);
 
   if (!target.ok) {

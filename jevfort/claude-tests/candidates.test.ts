@@ -1,6 +1,7 @@
 import { expect, test } from "claude-code/testing";
 import { claudeBeneath, criteriaOf, CWD, drain, JEV_TOOLS, keysOf, recentOf, setup, stateOf, step, user } from "./kit.js";
 import type { Asked, Msg, On, Runner, SetupOpts } from "./kit.js";
+import type { Dict } from "./world.js";
 
 const OPTIONS = { takeOnlyForBypass: false };
 
@@ -297,7 +298,7 @@ test("a path named in an earlier step stays offered until it is read, and a new 
 });
 
 test("a summary of the recent steps keeps only the last 8 entries", { options: OPTIONS }, async ($, on) => {
-  const row = (n: number, input: Record<string, unknown> = { n }): Msg => ({ role: "assistant", text: `t${n}`, toolUses: [{ tool_use_id: `c${n}`, tool: "Read", input, text: `r${n}` }] });
+  const row = (n: number, input: Dict = { n }): Msg => ({ role: "assistant", text: `t${n}`, toolUses: [{ tool_use_id: `c${n}`, tool: "Read", input, text: `r${n}` }] });
   const messages: Array<Msg> = [user("fix the bug"), row(0), row(1), ...Array.from({ length: 5 }, (_, i) => row(i + 2))];
 
   const { sent } = await ask($, on, messages);

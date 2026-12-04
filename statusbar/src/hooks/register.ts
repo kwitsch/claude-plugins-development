@@ -48,7 +48,7 @@ type Engine = {
 };
 
 /** A `ui.render` event of the StatusLine site; `props.text` is the status line command's output. */
-type RenderEvent = { props: { text?: string } & Record<string, unknown> };
+type RenderEvent = { props: { text?: string } };
 
 /** Continues the hook chain with an event. */
 type Next<E, R> = (e: E) => Promise<R>;

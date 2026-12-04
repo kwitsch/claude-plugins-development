@@ -57,7 +57,18 @@ export function searchTerms(prompt: string) {
 }
 
 /** A tool call as the nudge rule reads it: the tool name and the input fields the engine puts on the event. */
-export type SearchCall = { tool: string } & Record<string, unknown>;
+export type SearchCall = {
+  /** The full tool name. */
+  tool: string;
+  /** A `Bash` command. */
+  command?: unknown;
+  /** A `Bash` description. */
+  description?: unknown;
+  /** The agent type of an `Agent` call. */
+  subagent_type?: unknown;
+  /** The prompt of an `Agent` call. */
+  prompt?: unknown;
+};
 
 function str(v: unknown) {
   return typeof v === "string" ? v : "";

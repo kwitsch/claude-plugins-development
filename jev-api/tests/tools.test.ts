@@ -35,10 +35,10 @@ describe("SPEC", () => {
   it("a call holding only what the schema requires, one per question type, passes the validator", () => {
     expect(question?.required).toEqual(["type", "instructions"]);
 
-    const criteria: Record<string, unknown> = { noul: undefined, choice: { a: "first" }, score: ["low", "high"] };
+    const criteria = { choice: { a: "first" }, score: ["low", "high"] };
 
     for (const type of TYPES) {
-      const r = parseInput({ tool: `mcp__jev-api__${TOOL}`, state: "text", questions: [{ type, instructions: "Q", criteria: criteria[type] }] });
+      const r = parseInput({ tool: `mcp__jev-api__${TOOL}`, state: "text", questions: [type === "noul" ? { type, instructions: "Q" } : { type, instructions: "Q", criteria: criteria[type] }] });
 
       expect(typeof r, `${type}: ${JSON.stringify(r)}`).toBe("object");
     }

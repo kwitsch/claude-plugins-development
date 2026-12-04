@@ -1,5 +1,6 @@
 import { expect, mock, test } from "claude-code/testing";
 import { asRecord, BAND, BENEATH, overridable, START } from "./kit.js";
+import type { Dict } from "./world.js";
 
 const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;
 const COMPACT_MAX_TOKENS = 16_000;
@@ -423,7 +424,7 @@ function chatSetup(testOn: Parameters<typeof mock.clock>[0], percent: number, ru
   mock.store(mockOn, {});
 
   const clock = mock.clock(mockOn);
-  const state = { compacts: 0, hold: false, held: [] as Array<() => void>, usage: usage1h as Record<string, unknown> };
+  const state = { compacts: 0, hold: false, held: [] as Array<() => void>, usage: usage1h as Dict };
 
   on("session.cwd", () => ({ value: "/proj" }));
 
