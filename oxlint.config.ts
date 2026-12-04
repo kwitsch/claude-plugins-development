@@ -4,7 +4,6 @@ import { defineConfig } from "oxlint";
 import type { OxlintConfig } from "oxlint";
 
 const debt = {
-  "landmines/test-file-names": "off",
   "landmines/test-dir-only-cross-functional": "off",
   "landmines/colocated-tests": "off",
   "landmines/declared-test-inputs": "off",

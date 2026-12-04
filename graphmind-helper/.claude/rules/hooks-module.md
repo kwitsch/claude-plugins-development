@@ -1,9 +1,9 @@
 ---
 paths:
   - "src/hooks/**"
-  - "tests/register.test.ts"
-  - "tests/terms.test.ts"
-  - "tests/support/**"
+  - "test/register.test.ts"
+  - "test/terms.test.ts"
+  - "test/support/**"
   - "claude-tests/**"
 ---
 

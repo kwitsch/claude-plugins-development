@@ -3,7 +3,7 @@ import type { NoticeState, Probe, Problem } from "./types.js";
 
 /**
  * dprint's config file names. A copy of `CONFIG_NAMES` (`skills/dprint/config-names.ts`): a hooks module
- * takes nothing from the skill scripts (they import node: modules); `tests/notice.test.ts` fails on drift.
+ * takes nothing from the skill scripts (they import node: modules); `test/notice.test.ts` fails on drift.
  */
 export const CONFIG_NAMES = [
   "dprint.json",

@@ -13,10 +13,10 @@
     }
   },
   "include": [
-    "*/tests/**/*.ts",
-    "*/tests/**/*.mts",
+    "*/test/**/*.ts",
+    "*/test/**/*.mts",
     "*/claude-tests/**/*.ts",
-    "development/shared/tests/**/*.ts",
-    "development/scripts/tests/**/*.ts"
+    "development/shared/test/**/*.ts",
+    "development/scripts/test/**/*.ts"
   ]
 }

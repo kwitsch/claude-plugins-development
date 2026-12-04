@@ -11,6 +11,6 @@
 ## Tests
 
 - `claude-tests/` is the mod test set: `pnpm test` runs it on the source, `pnpm test:plugin` on the built plugin (same tests, same names).
-- `tests/mcp.test.ts` (vitest only) tests the pure functions of the MCP wrapper from `src/` with a temp `HOME`.
+- `test/mcp.test.ts` (vitest only) tests the pure functions of the MCP wrapper from `src/` with a temp `HOME`.
 - Run `pnpm --filter graphmind-helper test:plugin` (needs `claude`) before merge; CI does not.
 - Constraints: `.claude/rules/hook-tests.md` (root).

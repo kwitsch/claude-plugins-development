@@ -6,9 +6,9 @@ paths:
   - "src/hooks/register.ts"
   - "src/hooks/jev.ts"
   - "mcp.template.json"
-  - "tests/server.test.ts"
-  - "tests/transport.test.ts"
-  - "tests/http-core.test.ts"
+  - "test/server.test.ts"
+  - "test/transport.test.ts"
+  - "test/http-core.test.ts"
 ---
 
 # jev-api HTTP transport (bundled MCP server)

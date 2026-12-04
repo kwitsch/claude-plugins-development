@@ -4,7 +4,7 @@ paths:
   - "src/mcp/**"
   - "hooks.template.json"
   - "mcp.template.json"
-  - "tests/*.test.ts"
+  - "test/*.test.ts"
   - "scripts/perf.ts"
 ---
 

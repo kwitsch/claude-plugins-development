@@ -5,7 +5,7 @@ paths:
   - "plugin/mcp/**"
   - "plugin/hooks/watch-paths.mjs"
   - "mcp.template.json"
-  - "tests/mcp-*.test.ts"
+  - "test/mcp-*.test.ts"
 ---
 
 # dprint-hooks MCP server

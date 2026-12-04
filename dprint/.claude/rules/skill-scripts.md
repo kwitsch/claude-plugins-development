@@ -2,7 +2,7 @@
 paths:
   - "src/skills/dprint/**"
   - "assets/skills/dprint/**"
-  - "tests/{check-dprint,scan-plugins,run-dprint,skill}.test.ts"
+  - "test/{check-dprint,scan-plugins,run-dprint,skill}.test.ts"
   - "assets/README.md"
 ---
 
@@ -18,7 +18,7 @@ paths:
 ## Changing `MIN_VERSION`
 
 Defined only in `check-dprint.ts`. Edit it there, update the "Minimum dprint version" line in `assets/README.md`, rebuild,
-and change the inlined copy in `src/hooks/probe.ts` too (`tests/notice.test.ts` fails while the two differ). Tests
+and change the inlined copy in `src/hooks/probe.ts` too (`test/notice.test.ts` fails while the two differ). Tests
 read the value from the `.ts` source (the built script is minified).
 
 ## Refreshing `dprint-plugins.json`

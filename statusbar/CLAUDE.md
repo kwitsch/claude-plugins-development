@@ -4,7 +4,7 @@ Mod-only plugin: every hook and every `$` use is in `src/hooks/register.ts`; `sr
 
 ## Constraints
 
-- `statusLine` stays identical to the script's output: glyphs, `\x1b[0;3Xm` / `\x1b[0m` codes, thresholds, `" | "`, round half to even; any change needs a row in `tests/line.test.ts`.
+- `statusLine` stays identical to the script's output: glyphs, `\x1b[0;3Xm` / `\x1b[0m` codes, thresholds, `" | "`, round half to even; any change needs a row in `test/line.test.ts`.
 - The `ui.render` hook (`{ component: "StatusLine" }`) makes no `$` call: `next(e)` unchanged until the first line exists, then `next` with only `props.text` replaced. No own tree, no append, no `$.ui.status`.
 - The 10 s `$.clock.every(10_000, ...)` timer is armed only in `session.start`, after cancelling the previous one.
 - `gitBranch` gets closures over `$.fs.exists` / `$.fs.read`, never `$.fs` itself (the engine rejects a bare `$.<noun>` value).

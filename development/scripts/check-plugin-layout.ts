@@ -40,7 +40,7 @@ const stray = (existsSync(root) ? list(root) : [])
   .filter((f) => !(ALLOWED.test(f) || assets.has(f)) || lstatSync(path.join(root, f)).isSymbolicLink());
 
 if (stray.length) {
-  console.error(`${root} holds files the shipped plugin may not contain (sources and tests belong in src/ and tests/):`);
+  console.error(`${root} holds files the shipped plugin may not contain (sources and tests belong in src/ and test/):`);
 
   for (const f of stray) {
     console.error(`  ${f}`);

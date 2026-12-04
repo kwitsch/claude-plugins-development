@@ -1,7 +1,7 @@
 ---
 paths:
   - "*/src/**"
-  - "*/tests/**"
+  - "*/test/**"
   - "*/claude-tests/**"
 ---
 

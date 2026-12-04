@@ -10,14 +10,14 @@ type Row = { id: number; label: number; scores: Array<number> };
 const argv = process.argv.slice(2);
 const flag = (name: string, fallback: string) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined) ?? fallback;
 const RUNS = Number(flag("--runs", "5"));
-const OUT = new URL(flag("--out", "../tests/fixtures/step-effort-scores.json"), import.meta.url);
+const OUT = new URL(flag("--out", "../test/fixtures/step-effort-scores.json"), import.meta.url);
 const SESSION_EFFORT = "medium";
 const CONCURRENCY = 4;
 
 const trim = (name: string) => process.env[name]?.trim() || undefined;
 const env = { key: trim("TYPESAFE_API_KEY"), base: trim("TYPESAFE_BASE_URL"), jevUrl: trim("JEV_URL"), model: trim("TYPESAFE_DEFAULT_MODEL") };
 const isDelta = (v: unknown): v is Delta => typeof v === "object" && v !== null && "id" in v && typeof v.id === "number" && "label" in v && typeof v.label === "number" && "request" in v && typeof v.request === "string" && "delta" in v && Array.isArray(v.delta);
-const rawDeltas: unknown = JSON.parse(readFileSync(new URL("../tests/fixtures/step-deltas.json", import.meta.url), "utf8"));
+const rawDeltas: unknown = JSON.parse(readFileSync(new URL("../test/fixtures/step-deltas.json", import.meta.url), "utf8"));
 const deltas = Array.isArray(rawDeltas) ? rawDeltas.filter(isDelta) : [];
 
 async function scoreOnce(d: Delta) {

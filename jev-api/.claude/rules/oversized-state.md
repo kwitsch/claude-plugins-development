@@ -5,7 +5,7 @@ paths:
   - "src/hooks/input.ts"
   - "src/hooks/register.ts"
   - "claude-tests/overflow.test.ts"
-  - "tests/size-knowledge.test.ts"
+  - "test/size-knowledge.test.ts"
 ---
 
 # jev-api oversized state

@@ -47,5 +47,5 @@ Spec-driven design and delivery pipeline. `build-task` is the inline orchestrato
 
 ## Tests
 
-- `tests/*.test.ts` pin literal strings of this file, the rules and the assets (`plugin-shape.test.ts`): grep `taskflow/tests/` before renaming or moving a section.
-- `claude-tests/copies.ts` holds literal copies of a few `src/` constants (no `src/` import), kept in sync by `tests/world-drift.test.ts`. Constraints: `.claude/rules/hook-tests.md`.
+- `test/*.test.ts` pin literal strings of this file, the rules and the assets (`plugin-shape.test.ts`): grep `taskflow/test/` before renaming or moving a section.
+- `claude-tests/copies.ts` holds literal copies of a few `src/` constants (no `src/` import), kept in sync by `test/world-drift.test.ts`. Constraints: `.claude/rules/hook-tests.md`.

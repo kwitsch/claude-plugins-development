@@ -2,7 +2,7 @@
 paths:
   - "src/hooks/**"
   - "hooks.template.json"
-  - "tests/hook.test.ts"
+  - "test/hook.test.ts"
   - "claude-tests/**"
 ---
 

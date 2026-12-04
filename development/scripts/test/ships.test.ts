@@ -55,7 +55,7 @@ beforeAll(() => {
 
   write("p/tsdown.config.ts", "export default {};\n");
 
-  write("p/tests/a.test.ts", "// test\n");
+  write("p/test/a.test.ts", "// test\n");
 
   write("p/plugin/x.mjs", "export{};\n");
 
@@ -105,7 +105,7 @@ function expectState(dir: string, state: string, from = base): void {
 }
 
 test("a test file only -> none", () => {
-  change({ "p/tests/a.test.ts": "// changed\n" });
+  change({ "p/test/a.test.ts": "// changed\n" });
 
   expectState("p", "none");
 });
@@ -266,16 +266,16 @@ test("test-set.sh: docs paths that no test names add nothing and exit 0 (git gre
 
 test("test-set.sh: a package whose tests name the changed docs path is added", () => {
   change({
-    "q/tests/r.test.ts": "readFileSync(\"docs/fixture-page.md\")\n",
+    "q/test/r.test.ts": "readFileSync(\"docs/fixture-page.md\")\n",
     "docs/fixture-page.md": "x\n",
   });
 
   expectSet("q\n");
 });
 
-test("test-set.sh: a reader under a nested tests/ folder resolves to its owning package", () => {
+test("test-set.sh: a reader under a nested test/ folder resolves to its owning package", () => {
   change({
-    "q/assets/tests/x.test.ts": "readFileSync(\"docs/fixture-nested.md\")\n",
+    "q/assets/test/x.test.ts": "readFileSync(\"docs/fixture-nested.md\")\n",
     "docs/fixture-nested.md": "x\n",
   });
 
@@ -284,7 +284,7 @@ test("test-set.sh: a reader under a nested tests/ folder resolves to its owning 
 
 test("test-set.sh: a renamed docs page is looked up under its old path too", () => {
   change({
-    "q/tests/r.test.ts": "readFileSync(\"docs/fixture-old.md\")\n",
+    "q/test/r.test.ts": "readFileSync(\"docs/fixture-old.md\")\n",
     "docs/fixture-old.md": null,
     "docs/fixture-new.md": "x\n",
   });
@@ -317,7 +317,7 @@ test("test-set.sh: package files are pnpm's, the script adds nothing", () => {
   change({
     "p/tsconfig.json": "{}\n",
     "p/package.json": pkg("p", { description: "d" }),
-    "q/tests/x.test.ts": "// t\n",
+    "q/test/x.test.ts": "// t\n",
     "development/vitest/e/package.json": pkg("e"),
     "development/vitest/e/src/x.ts": "export {};\n",
   });

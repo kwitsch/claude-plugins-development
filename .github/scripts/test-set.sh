@@ -36,8 +36,8 @@ done <<<"$files"
 dirs=
 args=()
 for f in "${docs[@]}"; do args+=(-e "$f"); done
-hits=$(git grep -lF "${args[@]}" "$to" -- '*/tests/*' || [ $? -eq 1 ]) # tests naming a changed path; status 1 = no test names it: not an error
-while IFS= read -r h; do                                               # "<to>:<path>"; the owning package, not a cut at /tests/ (a nested <pkg>/assets/tests/ has no package.json)
+hits=$(git grep -lF "${args[@]}" "$to" -- '*/test/*' || [ $? -eq 1 ]) # tests naming a changed path; status 1 = no test names it: not an error
+while IFS= read -r h; do                                              # "<to>:<path>"; the owning package, not a cut at /test/ (a nested <pkg>/assets/test/ has no package.json)
   [ -n "$h" ] && dirs+=$'\n'$(pkg_dir "${h#*:}")
 done <<<"$hits"
 sort -u <<<"$dirs" | while read -r d; do
