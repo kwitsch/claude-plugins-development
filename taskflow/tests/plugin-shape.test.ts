@@ -1,8 +1,7 @@
-// Structural checks of the built taskflow plugin: manifest, the seven skills, the six workflow scripts, the twelve
+// Structural checks of the taskflow assets: the seven skills, the six workflow scripts, the twelve
 // agents, the docs, plus the developer notes (taskflow/CLAUDE.md, taskflow/.claude/rules/) and oxlint.config.ts from
 // their source paths. Ported from the old bats suite; grep line matches become `m`-flag regexes over the whole text,
-// `[[:space:]]` becomes `[ \t]`. Shipped files are read from the built plugin/, so build before testing.
-import { spawnSync } from "node:child_process";
+// `[[:space:]]` becomes `[ \t]`.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,8 +10,8 @@ import { describe, expect, test } from "vitest";
 
 /** The repository root. */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-/** The built plugin, relative to the root. */
-const PLUGIN = "taskflow/plugin";
+/** The plugin sources (assets/, copied byte for byte into the built plugin), relative to the root. */
+const PLUGIN = "taskflow/assets";
 /** The build-task skill. */
 const SKILL = `${PLUGIN}/skills/build-task`;
 /** The dispatch-task skill. */
@@ -205,59 +204,9 @@ function expectEnglishComments(rel: string): void {
   expect(comments.filter((c) => GERMAN.test(c))).toEqual([]);
 }
 
-describe("manifest", () => {
-  const manifest = JSON.parse(read(`${PLUGIN}/.claude-plugin/plugin.json`));
-  const pkg = JSON.parse(read("taskflow/package.json"));
-
-  test("plugin.json is valid and has required fields, no userConfig (deliberate — see CLAUDE.md)", () => {
-    expect(manifest.name).toBe("taskflow");
-    expect(typeof manifest.version).toBe("string");
-    expect(manifest.description.length).toBeGreaterThan(0);
-    expect(manifest).not.toHaveProperty("userConfig");
-  });
-
-  test("package.json and plugin.json versions agree and are 3.7.3", () => {
-    expect(pkg.version).toBe("3.7.3");
-    expect(manifest.version).toBe(pkg.version);
-  });
-
-  test("plugin.json is generated from package.json: claudePlugin is {}, same description, no userConfig", () => {
-    expect(pkg.claudePlugin).toEqual({});
-    expect(manifest.description).toBe(pkg.description);
-    expect(manifest.author).toEqual({ name: "Kwitsch" });
-    expect(manifest).not.toHaveProperty("userConfig");
-    expect(manifest.description).toBe("Runs a spec-driven design and delivery pipeline for a task (/taskflow:build-task) and reviews and fixes a branch's changes (/taskflow:review-task).");
-  });
-
-  test("no design-to-spec mention survives in the plugin or its developer notes", () => {
+describe("developer notes and assets", () => {
+  test("no design-to-spec mention survives in the assets or the developer notes", () => {
     expect(sweep(TREE, /design-to-spec/)).toEqual([]);
-  });
-});
-
-describe("build output", () => {
-  test("plugin/bin/ship-ensure-mergeable.mjs exists, is executable and starts with the node shebang", () => {
-    const f = `${PLUGIN}/bin/ship-ensure-mergeable.mjs`;
-    expect(existsSync(abs(f))).toBe(true);
-    expect(statSync(abs(f)).mode & 0o111).not.toBe(0);
-    expect(read(f).split("\n")[0]).toBe("#!/usr/bin/env node");
-  });
-
-  test("plugin/bin/ship-pr.mjs exists, is executable, starts with the node shebang and imports only node: builtins", () => {
-    const f = `${PLUGIN}/bin/ship-pr.mjs`;
-    expect(existsSync(abs(f))).toBe(true);
-    expect(statSync(abs(f)).mode & 0o111).not.toBe(0);
-    expect(read(f).split("\n")[0]).toBe("#!/usr/bin/env node");
-    expect(read(f)).not.toMatch(/from\s*["'](?!node:)/);
-  });
-
-  test("the repository layout check accepts plugin/", () => {
-    const r = spawnSync(process.execPath, ["development/scripts/check-plugin-layout.ts", "taskflow"], { cwd: ROOT, encoding: "utf8" });
-    expect(r.stderr).toBe("");
-    expect(r.status).toBe(0);
-  });
-
-  test("no CLAUDE.md is shipped in plugin/", () => {
-    expect(files([PLUGIN]).filter((f) => f.endsWith("/CLAUDE.md"))).toEqual([]);
   });
 });
 

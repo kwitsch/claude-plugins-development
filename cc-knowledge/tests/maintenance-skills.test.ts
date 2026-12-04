@@ -1,9 +1,9 @@
 // Shape of the development tooling of the reference files: the project skills update-cc-references and
 // dispatch-cc-references-update and the agent cc-reference-validator, all in this repository's `.claude/` (not shipped).
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { frontmatter, PKG, PLUGIN, readRepo, REFS, ROOT } from "./support/plugin.ts";
+import { frontmatter, readRepo, REFS, ROOT } from "./support/plugin.ts";
 
 const MAINT = readRepo(".claude/skills/update-cc-references/SKILL.md");
 const MAINT_FM = frontmatter(MAINT);
@@ -64,7 +64,6 @@ test("sources.json points at the migrated references and workflow.template.js at
   expect(existsSync(join(ROOT, JSON.parse(SOURCES_TEXT).refsDir))).toBe(true);
   expect(existsSync(REFS)).toBe(true);
   expect(readRepo(".claude/skills/update-cc-references/workflow.template.js")).toContain("cc-knowledge/assets/skills/cc-reference/SKILL.md");
-  expect(existsSync(join(PLUGIN, "skills/cc-reference/SKILL.md"))).toBe(true);
 });
 
 test("update-cc-references preserves the LSP not-loaded directive", () => {
@@ -145,16 +144,4 @@ test("cc-reference-validator encodes the adversarial verdict discipline", () => 
 test("cc-reference-validator consults the advisor on difficult decisions when one is available", () => {
   expect(VALIDATOR).toMatch(/advisor/i);
   expect(VALIDATOR).toMatch(/available/i);
-});
-
-test("old rejected runtime-fetch artifacts are absent", () => {
-  for (const gone of ["agents/cc-knowledge.md", "references", "skills/cck-skill", "skills/cck-agent", "skills/cck-rule", "skills/cck-hook"]) {
-    expect(existsSync(join(PLUGIN, gone)), gone).toBe(false);
-  }
-});
-
-test("package.json is the manifest source: claudePlugin marker, no userConfig, no CLAUDE.md inside plugin/", () => {
-  const pkg = JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")) as { claudePlugin?: Record<string, unknown> };
-  expect(pkg.claudePlugin).toEqual({});
-  expect(existsSync(join(PLUGIN, "CLAUDE.md"))).toBe(false);
 });

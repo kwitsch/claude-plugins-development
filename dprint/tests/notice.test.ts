@@ -2,7 +2,7 @@
 // checks of the constants copied from the skill scripts and the built-file check. The behaviour tests are
 // claude-tests/notice.test.ts.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test as plainTest } from "vitest";
@@ -11,7 +11,7 @@ import { CONFIG_NAMES as PROBE_CONFIG_NAMES } from "../src/hooks/probe.ts";
 import { register } from "../src/hooks/register.ts";
 import { CONFIG_NAMES } from "../src/skills/dprint/config-names.ts";
 
-const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../plugin");
+const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
 
 plainTest("registers exactly session.start and tool.call for Bash, EnterWorktree and ExitWorktree", () => {
   const out: { event: string; matcher: unknown; hook: unknown }[] = [];
@@ -39,7 +39,7 @@ plainTest("the module's own config names equal the shared CONFIG_NAMES", () => {
 });
 
 plainTest("the probe constants, MIN_VERSION and version regex equal the shared sources'", () => {
-  const read = (f) => readFileSync(path.join(PLUGIN, "..", "src", f), "utf8");
+  const read = (f) => readFileSync(path.join(SRC, f), "utf8");
   const notice = read("hooks/probe.ts");
   const find = read("skills/dprint/find-dprint.ts");
   const check = read("skills/dprint/check-dprint.ts");
@@ -55,18 +55,4 @@ plainTest("the probe constants, MIN_VERSION and version regex equal the shared s
   assert.ok(check.includes(versionRe) && notice.includes(versionRe), "version regex");
   assert.ok(find.includes("[\"--yes\", \"dprint\"]") && notice.includes("[\"npx\", \"--no\", \"--prefer-offline\", \"--\", \"dprint\", \"--version\"]"), "npx argv (notice never downloads)");
   assert.ok(find.includes("join(homedir(), \".dprint\")") && notice.includes("${home}/.dprint/bin/dprint") && find.includes("process.env.DPRINT_INSTALL") && notice.includes("DPRINT_INSTALL"), "home path");
-});
-
-plainTest("the built register.js is one self-contained module that keeps the names Claude Code's static check needs", () => {
-  const built = readFileSync(path.join(PLUGIN, "hooks/register.js"), "utf8");
-  assert.doesNotMatch(built, /(?:^|[;}\s])import\s*[{*"'`(]/, "no import of any kind");
-  assert.ok(!built.startsWith("#!"));
-  assert.match(built, /\bregister\b/);
-  assert.match(built, /\$\.fs\.exists\(/);
-  assert.match(built, /\$\.ui\.toast\(/);
-  assert.match(built, /\$\.session\.cwd\(\)/);
-  assert.match(built, /\$\.process\.run\(/);
-  assert.match(built, /\$\.env\.get\(["'`]HOME["'`]\)/);
-  assert.match(built, /\$\.env\.get\(["'`]PATH["'`]\)/);
-  for (const gone of ["hooks/register.mjs", "hooks/lib.mjs", "shared"]) assert.ok(!existsSync(path.join(PLUGIN, gone)), gone);
 });

@@ -25,4 +25,4 @@ Every plugin is built by `tsdown` with `@kwitsch/tsdown-preset-claude-code` (ver
 - `validate: false` only for a by-design warning, with a one-line comment.
 - After a change of `src/`, `assets/`, a template, `package.json` or `tsdown.config.ts`: `pnpm lint && pnpm --filter <name> build && pnpm --filter <name> test`, then commit only sources. `pnpm lint` passes with 0 findings; no `oxlint-disable` without a stated reason.
 - Build steps that clean or write under `plugin/` must not follow symlinks (`lstat`, skip links).
-- Unit tests import `src/`, process tests spawn the built `plugin/**/*.mjs`: [hook-tests.md](hook-tests.md).
+- Tests import `src/` and never touch `plugin/`: [hook-tests.md](hook-tests.md).

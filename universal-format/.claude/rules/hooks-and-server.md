@@ -12,7 +12,7 @@ Most of what looks odd is deliberate.
 ## Hook contract
 
 - One hook: PreToolUse `Write|Edit`, `mcp_tool`, server `plugin:universal-format:universal-format-hooks` (the namespaced name, never the bare `.mcp.json` key), tool `format_pre`, `timeout: 60`, no `async`, no `if`. Never add a hook that runs after the write, a `CwdChanged` hook or an `EnterWorktree` hook.
-- Every hook carries an English `statusMessage` `universal-format: <what the hook does>` (lower case after the prefix); `tests/manifest.test.ts` pins it.
+- Every hook carries an English `statusMessage` `universal-format: <what the hook does>` (lower case after the prefix).
 - The hook's `input` template is required and lists exactly the fields the handler reads (`cwd`, `scratchpad_dir`, `tool_name`, `tool_input.file_path/content/old_string/new_string/replace_all`): without `input` the tool gets `{}`. A new field the handler reads needs its placeholder there.
 - The template substitutes text: a boolean arrives as `"true"`/`"false"`, a field the tool call lacks as `""`. Keep the comparison of `replace_all` against both `true` and `"true"`.
 - `format_pre` never sets `permissionDecision`; it answers `updatedInput` plus the `additionalContext` notice, or `{}`.
@@ -38,7 +38,7 @@ Most of what looks odd is deliberate.
 
 - Inside a cwd that dprint governs (a dprint config found by dprint's own walk from the cwd, and the dprint plugin enabled in the most specific settings file) the handler answers `{}` for every language; a file outside the cwd is still formatted.
 - Neither the config walk nor the settings are cached. A config-file write is noted before the gate returns.
-- `DPRINT_CONFIG_NAMES` is a copy of dprint's `CONFIG_NAMES`; `tests/dprint-gate.test.ts` compares them.
+- `DPRINT_CONFIG_NAMES` is a copy of dprint's `CONFIG_NAMES`; keep them in sync by hand.
 
 ## Bundled prettier
 

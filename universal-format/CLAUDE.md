@@ -6,4 +6,4 @@ Path-scoped rules in `.claude/rules/`: `hooks-and-server.md` (hook, server, hand
 
 ## No `userConfig` (deliberate, permanent)
 
-`package.json` has `"claudePlugin": {}`: the hook is the whole plugin, so disabling it equals uninstalling it. The opt-outs are `.prettierignore` for the prettier languages and not installing the tool for a CLI language. The dprint deferral is detected at runtime, not a toggle. `tests/manifest.test.ts` asserts that no `userConfig` exists.
+`package.json` has `"claudePlugin": {}`: the hook is the whole plugin, so disabling it equals uninstalling it. The opt-outs are `.prettierignore` for the prettier languages and not installing the tool for a CLI language. The dprint deferral is detected at runtime, not a toggle.

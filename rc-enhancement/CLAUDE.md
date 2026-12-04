@@ -8,7 +8,7 @@ Command-hook plugin (no mods module, no skills/agents, no `userConfig`). Two fix
 Constraints:
 
 - Line 1 of each hook source stays `#!/usr/bin/env node`.
-- The block `reason` (`REASON` in `stop.ts`) names the `CRITICAL RULE` and its `Output format` section of the session-start text and stays short: keep the wording in both files in step (a test checks the token on both sides).
+- The block `reason` (`REASON` in `stop.ts`) names the `CRITICAL RULE` and its `Output format` section of the session-start text and stays short: keep the wording in both files in step.
 - Subagents are never gated: the hook returns silently when the payload carries `agent_id`; `SubagentStop` is not wired. It also returns silently on `stop_hook_active` (at most one block per stop, also when another plugin's hook caused the continuation), on a missing `last_assistant_message` and on an unreadable payload (fails open).
 - The rule stays in the session-start text, not only in the Stop reason: a rule that is absent until a violation makes the model violate far more often, and each retry costs a full request. Not a mods module.
 - Never re-add the gate to `coding-toolbox` or the rule hook to kwitsch/claude-plugins.

@@ -1,6 +1,4 @@
-// Shared helpers of the cc-knowledge tests: paths, file reads, frontmatter, throwaway directories, spawning a built
-// script. The scripts export nothing, so their tests spawn the built `plugin/`; the hook's unit tests load `src/`.
-import { spawnSync } from "node:child_process";
+// Shared helpers of the cc-knowledge tests: paths, file reads, frontmatter, throwaway directories.
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -13,22 +11,11 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..")
 /** The plugin package directory (`cc-knowledge/`). */
 export const PKG = join(ROOT, "cc-knowledge");
 
-/** The built plugin directory (`cc-knowledge/plugin/`). */
-export const PLUGIN = join(PKG, "plugin");
-
-/** The cc-reference skill directory. */
-export const SKILL = join(PLUGIN, "skills", "cc-reference");
+/** The cc-reference skill directory in the sources. */
+export const SKILL = join(PKG, "assets", "skills", "cc-reference");
 
 /** The bundled reference files directory. */
 export const REFS = join(SKILL, "references");
-
-/**
- * Reads a file of the built plugin.
- *
- * @param rel - Path relative to `cc-knowledge/plugin/`.
- * @returns The file text.
- */
-export const readPlugin = (rel: string): string => readFileSync(join(PLUGIN, rel), "utf8");
 
 /**
  * Reads a file of the repository.
@@ -37,14 +24,6 @@ export const readPlugin = (rel: string): string => readFileSync(join(PLUGIN, rel
  * @returns The file text.
  */
 export const readRepo = (rel: string): string => readFileSync(join(ROOT, rel), "utf8");
-
-/**
- * Parses a JSON file of the built plugin.
- *
- * @param rel - Path relative to `cc-knowledge/plugin/`.
- * @returns The parsed value.
- */
-export const readPluginJson = (rel: string): ReturnType<typeof JSON.parse> => JSON.parse(readPlugin(rel));
 
 /**
  * Splits a markdown file into its YAML frontmatter and body. Only top-level `key: value` lines are read (a value
@@ -105,26 +84,4 @@ export function put(path: string, content: string, mode?: number): void {
  */
 export function makeStub(binDir: string, name: string, lines: string[]): void {
   put(join(binDir, name), `#!/usr/bin/env bash\n${lines.join("\n")}\n`, 0o755);
-}
-
-/** The result of {@link run}. */
-export type Run = { status: number | null; stdout: string; stderr: string };
-
-/**
- * Runs a built script (or any program) and collects its output.
- *
- * @param file - The program; a path ending in `.mjs` runs under the current node.
- * @param args - Arguments.
- * @param opts - `cwd`, `env` (replaces the environment when given; the default keeps the current one) and `input` (stdin).
- * @returns Exit status and output.
- */
-export function run(file: string, args: string[] = [], opts: { cwd?: string; env?: Record<string, string>; input?: string } = {}): Run {
-  const isNode = file.endsWith(".mjs");
-  const r = spawnSync(isNode ? process.execPath : file, isNode ? [file, ...args] : args, {
-    cwd: opts.cwd,
-    env: opts.env ?? process.env,
-    input: opts.input,
-    encoding: "utf8",
-  });
-  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }

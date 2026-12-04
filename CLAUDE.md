@@ -9,7 +9,7 @@ Development repository for Claude Code plugins. One top-level directory per plug
 ```bash
 pnpm install                 # once, at repo root (workspace)
 pnpm -r build                # build every plugin
-pnpm -r test                 # run every plugin's tests; needs a built plugin/ (pnpm -r build) in a fresh clone or worktree
+pnpm -r test                 # run every plugin's tests (no build needed)
 pnpm lint                    # oxlint (lint + type check) over the workspace, then plugin-specific lint scripts
 pnpm --filter <name> build   # one plugin
 pnpm --filter <name> test:plugin   # a mod's integration tests (needs claude)

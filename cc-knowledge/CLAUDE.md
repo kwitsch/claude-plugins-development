@@ -13,7 +13,7 @@ Project skills `update-cc-references` (refreshes the reference files from the of
 - Adding a component needs a deliberate design decision.
 - `cc-author`, `memory-audit` and `cc-author-planner` extend the lookup-review pair into lookup-author-review, all sourced from `cc-reference`: no duplicated reference text. `claude-code-expert` answers only from `cc-reference` (never from training memory); live docs only through `cc-reference`'s `WebFetch` fallback.
 - `memory-audit`, `lsp-audit` and `repository-audit` deliberately have no `cc-` prefix: do not "restore" one.
-- Reference files and the other markdown the layout check allows in `plugin/` are named `*.reference.md` (`SKILL.md` aside). Renaming one means updating the `cc-reference` section index, `sources.json`, the README, the agents and the tests.
+- Reference files and the other markdown shipped in `plugin/` are named `*.reference.md` (`SKILL.md` aside). Renaming one means updating the `cc-reference` section index, `sources.json`, the README, the agents and the tests.
 - Versioning is the root rule: `version` only in `package.json`, no description date stamp, no manual tags.
 - No `userConfig`: `claudePlugin` is `{}`.
 - A plugin name must not start with `claude-` (Claude Code reserves those for its own plugins).

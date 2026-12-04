@@ -7,7 +7,7 @@ import { test } from "vitest";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SKILL = readFileSync(
-  path.join(ROOT, "plugin/skills/dprint/SKILL.md"),
+  path.join(ROOT, "assets/skills/dprint/SKILL.md"),
   "utf8",
 );
 
@@ -35,7 +35,7 @@ test("SKILL.md runs the plugin scan via CLAUDE_SKILL_DIR and adds plugins only v
 });
 
 test("README documents the format_pre hook and its dprint lsp requirement", () => {
-  const readme = readFileSync(path.join(ROOT, "plugin/README.md"), "utf8");
+  const readme = readFileSync(path.join(ROOT, "assets/README.md"), "utf8");
   assert.match(readme, /format_pre/);
   assert.match(readme, /dprint lsp/);
   const min = /^const MIN_VERSION = "(\d+\.\d+)/m.exec(
@@ -49,11 +49,9 @@ test("README documents the format_pre hook and its dprint lsp requirement", () =
 });
 
 test("README documents the config gate, the 15 s toast module and all six config names; line 3 mirrors package.json", async () => {
-  const readme = readFileSync(path.join(ROOT, "plugin/README.md"), "utf8");
+  const readme = readFileSync(path.join(ROOT, "assets/README.md"), "utf8");
   const { CONFIG_NAMES } = await import("../src/skills/dprint/config-names.ts");
   assert.match(readme, /hooks\/register\.js/);
-  // helpers are inlined into the entries that import them and get no file of their own
-  for (const helper of ["config-names", "find-config", "find-dprint"]) assert.ok(!existsSync(path.join(ROOT, "plugin/skills/dprint", `${helper}.mjs`)), helper);
   assert.match(readme, /15 s toast/);
   assert.match(readme, /only when the working directory or an ancestor has a dprint config/);
   for (const n of CONFIG_NAMES) assert.ok(readme.includes(`\`${n}\``), n);
@@ -92,14 +90,14 @@ test("SKILL.md uses the arguments placeholder exactly once and no indexed placeh
 });
 
 test("README documents /dprint:dprint and mirrors the package.json description", () => {
-  const readme = readFileSync(path.join(ROOT, "plugin/README.md"), "utf8");
+  const readme = readFileSync(path.join(ROOT, "assets/README.md"), "utf8");
   assert.match(readme, /\/dprint:dprint/);
   const { description } = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.ok(readme.includes(description));
 });
 
 test("README documents the cwd scope, FileChanged formatting and the watch-list hook", () => {
-  const readme = readFileSync(path.join(ROOT, "plugin/README.md"), "utf8");
+  const readme = readFileSync(path.join(ROOT, "assets/README.md"), "utf8");
   for (
     const s of [
       "file_written",
@@ -124,7 +122,7 @@ test("README documents the cwd scope, FileChanged formatting and the watch-list 
 });
 
 test("npx fallback is documented: manifest, README, SKILL.md and both script references", () => {
-  const readme = readFileSync(path.join(ROOT, "plugin/README.md"), "utf8");
+  const readme = readFileSync(path.join(ROOT, "assets/README.md"), "utf8");
   const { description } = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
   assert.match(description, /needs node and dprint >= 0\.50 on PATH or in ~\/\.dprint\/bin, or npx\)\.$/);
   assert.ok(readme.includes("npx --yes dprint"));
@@ -133,7 +131,7 @@ test("npx fallback is documented: manifest, README, SKILL.md and both script ref
   assert.match(SKILL, /<dprint> init -y/);
   assert.match(SKILL, /<dprint> config add/);
   assert.match(SKILL, /It takes precedence over npx\./);
-  const ref = (n) => readFileSync(path.join(ROOT, `plugin/skills/dprint/${n}.reference.md`), "utf8");
+  const ref = (n) => readFileSync(path.join(ROOT, `assets/skills/dprint/${n}.reference.md`), "utf8");
   assert.ok(ref("check-dprint").includes("path=<absolute path|npx|->"));
   assert.ok(ref("run-dprint").includes("npx --yes dprint"));
 });

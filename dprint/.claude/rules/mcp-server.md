@@ -17,11 +17,11 @@ Limits, timeouts, retry delays and git/dprint arguments are named constants or c
 - Every failure returns `{}` (fail open), including a diff above the size guard.
 - `hooks/watch-paths.ts` and `watch-list.ts` must not import `server.ts` (`watch-list.ts` not `format.ts` either): `watch-paths` runs as its own `command` hook (SessionStart `mcp_tool` hooks are skipped while the server connects).
 - Scope never uses `process.cwd()`.
-- Every hook in `hooks.template.json` carries an English `statusMessage` (`dprint: <what the hook does>`), pinned by `mcp-server.test.ts`: the person sees why a turn waits.
+- Every hook in `hooks.template.json` carries an English `statusMessage` (`dprint: <what the hook does>`): the person sees why a turn waits.
 - Needs dprint >= 0.50.
 - The config's `excludes` are not evaluated here: `dprint lsp` returns no edits for an excluded file.
 - dprint strips a UTF-8 BOM, so a formatted file loses it. The decoder keeps the BOM (`ignoreBOM`) only so its digest agrees with `fileWritten`'s.
-- Every tool in `tools/list` carries `HOOK_ONLY_META` (`ui.visibility: ["app"]`; a plugin cannot ship a deny rule, and the docs name the field only for cloud sessions, so `mcp-server.test.ts` pins it).
+- Every tool in `tools/list` carries `HOOK_ONLY_META` (`ui.visibility: ["app"]`; a plugin cannot ship a deny rule, and the docs name the field only for cloud sessions).
 - Dual-era (`.claude/rules/mcp-dual-era.md`), no tasks (every tool is a short hook call).
 - `notifications/cancelled`: handlers get the `AbortSignal` as second argument (`formatOnDisk` checks it also after the slot wait). A format already sent to `dprint lsp` runs on until the LSP answers or times out.
 
