@@ -347,7 +347,7 @@ test.skipIf(!realDprint)("format_pre: more concurrent roots than the client cap 
 
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 test("trimToEdit: a highly repetitive file jumps to the widest span after the step cap instead of blocking", () => {
   // 10 identical 2000-line blocks: no span under ~18000 lines is unique
@@ -507,7 +507,7 @@ test("format_pre Edit: a file that grows over the cap while git check-ignore run
 
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 30_000);
+});
 
 test("file_changed: a file that grows over the cap while it waits for a slot is skipped, not read", async () => {
   const tmp = mkdtempSync(path.join(tmpdir(), "dprint-cap-"));
@@ -645,4 +645,4 @@ test.skipIf(!realDprint)("format_pre: a file inside scratchpad_dir is skipped; a
 
     rmSync(repo, { recursive: true, force: true });
   }
-}, 60_000);
+});

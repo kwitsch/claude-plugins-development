@@ -11,5 +11,5 @@ export default defineConfig({
       { find: "@shared", replacement: fileURLToPath(new URL("./development/shared/src", import.meta.url)) },
     ],
   },
-  test: { testTimeout: 30_000, exclude: [...configDefaults.exclude, "**/claude-tests/**"] },
+  test: { exclude: [...configDefaults.exclude, "**/claude-tests/**"] },
 });
