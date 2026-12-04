@@ -23,7 +23,6 @@
     "@kwitsch/tsdown-preset-claude-code": "0.5.1",
     "@kwitsch/vitest-plugin-claude-code-mod": "0.26.1",
     "@modelcontextprotocol/server": "2.4.0",
-    "claude-engine-vitest": "workspace:*",
     "tsdown": "0.23.7"
   },
   "claudePlugin": {}

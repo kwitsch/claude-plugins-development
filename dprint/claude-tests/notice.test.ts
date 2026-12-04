@@ -1,12 +1,10 @@
 // Mod tests of the dprint notice hook (src/hooks/register.ts) on the vitest plugin (vitest.config.ts) and, unchanged, under
 // `claude plugin test` on the built plugin: stubs answer fs.exists (an in-memory file tree), session.cwd, env.get,
-// process.run and ui.toast, and mock.clock(on).settle() waits for the detached check. The tests that step the wall clock
-// past a toast or retry window stay in tests/notice.test.ts: a mod's Date.now() is the real clock under both runners
-// (claude-code-plugin-tooling issue linked in dprint/CLAUDE.md).
+// process.run and ui.toast, and mock.clock(on).settle() waits for the detached check; the toast and retry windows are
+// stepped with clock.advance (the mod reads $.clock.now(), which mock.clock moves).
 import { expect, mock, test } from "claude-code/testing";
 import type { TestApi } from "claude-code/testing";
 import { CONFIG_NAMES } from "./config-names.js";
-
 
 /** The test's `on`, taken from the kit's own types. */
 type On = Parameters<typeof mock.clock>[0];
@@ -129,7 +127,6 @@ function setup($: TestApi, on: On, { cwd = "", exists, run = () => OK, home = HO
   };
   return { fire, bashIn, clock, toasts, runs, envGets, cwdReads: () => cwdCount, existsCalls: () => existsCount };
 }
-
 
 test("no config in the cwd or above (up to .git) -> no process.run and no toast on every hook path", async ($, on) => {
   const dir = repo();
@@ -366,4 +363,129 @@ test("DPRINT_INSTALL/bin/dprint is the fallback when set (and ~/.dprint/bin is t
   expect(runs.map((r) => r.argv)).toEqual([["/opt/dprint-install/bin/dprint", "--version"]]);
   expect(toasts.length).toBe(0);
   expect(probed.includes(`${HOME}/.dprint/bin/dprint`)).toBe(false);
+});
+
+test("a config in an ancestor below the git root counts; above the git root it does not; a worktree is its own root", async ($, on) => {
+  const outer = withConfig(repo()); // above the repo root: must not count
+  const root = `${outer}/repo`;
+  files.add(`${root}/.git`);
+  const sub = `${root}/pkg`;
+  const sub2 = `${root}/pkg2`;
+  const wt = `${root}/wt`;
+  files.add(`${wt}/.git`); // a worktree has a .git file, which counts as a root like a .git dir
+  const { bashIn, clock, runs, toasts } = setup($, on, { run: () => DENY });
+  await bashIn(sub);
+  expect(runs).toEqual([]);
+  expect(toasts.length).toBe(0);
+  withConfig(root); // at the repo root: counts for pkg2
+  await bashIn(sub2);
+  expect(runs.length).toBe(1);
+  expect(toasts.map((t) => t.text)).toEqual([toastText(sub2, COULD_NOT_START)]);
+  // the failed probe is cached and the toast window is over, so a found config would toast again: no new toast
+  // proves the walk stopped at wt
+  await clock.advance(16_000);
+  await bashIn(`${wt}/src`);
+  expect(toasts.length).toBe(1);
+});
+
+test("one toast per 15 s across hooks and dirs (the cause is machine-wide), the next one after 15 s", async ($, on) => {
+  const dir = withConfig(repo());
+  const other = withConfig(repo());
+  const third = withConfig(repo());
+  const { fire, bashIn, clock, toasts } = setup($, on, { cwd: dir, run: () => DENY });
+  await fire("tool.call", { tool: "EnterWorktree" });
+  await bashIn(dir); // already checked by EnterWorktree: no-op
+  // other is recorded as handled during the window and not re-checked later (accepted: the cause was just toasted)
+  await bashIn(other);
+  expect(toasts.length).toBe(1);
+  await clock.advance(16_000);
+  await bashIn(third);
+  expect(toasts.map((t) => t.text)).toEqual([toastText(dir, COULD_NOT_START), toastText(third, COULD_NOT_START)]);
+});
+
+test("worktree tools check the dir their result names; Bash checks the session cwd", async ($, on) => {
+  const stale = withConfig(repo()); // the session cwd: has a config, must never be the dir checked
+  const bare = repo();
+  const restored = withConfig(repo());
+  const moved = withConfig(repo());
+  const { fire, bashIn, clock, runs, toasts } = setup($, on, { cwd: stale, run: () => DENY });
+  await fire("tool.call", { tool: "EnterWorktree", tool_response: { worktreePath: bare } });
+  expect(runs).toEqual([]);
+  expect(toasts.length).toBe(0);
+  await fire("tool.call", { tool: "ExitWorktree", tool_response: { restoredCwd: restored } });
+  expect(toasts.map((t) => t.text)).toEqual([toastText(restored, COULD_NOT_START)]);
+  await bashIn(bare);
+  expect(await bashIn({ deny: "boom" })).toEqual({ result: NEXT }); // a refused session.cwd leaves the Bash result unchanged
+  expect(runs.length).toBe(1);
+  expect(toasts.length).toBe(1);
+  await clock.advance(16_000); // past the toast window
+  await bashIn(moved);
+  expect(toasts.map((t) => t.text)).toEqual([toastText(restored, COULD_NOT_START), toastText(moved, COULD_NOT_START)]);
+});
+
+test("a failed probe is cached for 30 s (the new dir still gets its toast), then re-probed", async ($, on) => {
+  const a = withConfig(repo());
+  const b = withConfig(repo());
+  const c = withConfig(repo());
+  let result: unknown = DENY;
+  const { bashIn, clock, runs, toasts } = setup($, on, { run: () => result });
+  await bashIn(a);
+  expect(runs.length).toBe(1);
+  await clock.advance(16_000);
+  await bashIn(b);
+  expect(runs.length).toBe(1); // within 30 s: no re-probe
+  expect(toasts.map((t) => t.text)).toEqual([toastText(a, COULD_NOT_START), toastText(b, COULD_NOT_START)]);
+  await clock.advance(15_000); // 31 s after the first probe
+  result = OK;
+  await bashIn(c);
+  expect(runs.length).toBe(2); // re-probed, the PATH dprint runs
+  expect(toasts.length).toBe(2);
+});
+
+test("a rejecting env.get is cached as a failed probe for 30 s, then re-probed; no toast", async ($, on) => {
+  const a = withConfig(repo());
+  const b = withConfig(repo());
+  const c = withConfig(repo());
+  const { bashIn, clock, runs, toasts, envGets } = setup($, on, { home: { deny: "boom" }, run: () => DENY });
+  await bashIn(a);
+  expect(envGets.length).toBe(3); // HOME, PATH and DPRINT_INSTALL are read together and all reject before any probe
+  await clock.advance(10_000);
+  await bashIn(b);
+  expect(envGets.length).toBe(3); // within 30 s: no re-probe
+  await clock.advance(21_000); // 31 s after the first probe
+  await bashIn(c);
+  expect(envGets.length).toBe(6); // re-probed
+  expect(runs).toEqual([]);
+  expect(toasts.length).toBe(0);
+});
+
+test("same dir after the toast window is not re-checked, another dir is", async ($, on) => {
+  const a = withConfig(repo());
+  const b = withConfig(repo());
+  const { bashIn, clock, toasts, existsCalls } = setup($, on, { run: () => DENY });
+  await bashIn(a);
+  expect(toasts.map((t) => t.text)).toEqual([toastText(a, COULD_NOT_START)]);
+  await clock.advance(16_000);
+  const before = existsCalls();
+  await bashIn(a);
+  expect(existsCalls()).toBe(before); // same dir: no walk
+  expect(toasts.length).toBe(1);
+  await bashIn(b);
+  expect(toasts.map((t) => t.text)).toEqual([toastText(a, COULD_NOT_START), toastText(b, COULD_NOT_START)]);
+});
+
+test("worktree tool output in the engine's { result } shape: ExitWorktree checks restoredCwd, never the worktree it left", async ($, on) => {
+  const left = withConfig(repo()); // ExitWorktree's output also names the worktree just left
+  const restored = withConfig(repo());
+  const entered = withConfig(repo());
+  const { fire, clock, toasts } = setup($, on, {
+    cwd: "",
+    run: () => DENY,
+    toolResult: (e) => (e.tool === "ExitWorktree" ? { worktreePath: left, restoredCwd: restored } : { worktreePath: entered }),
+  });
+  await fire("tool.call", { tool: "ExitWorktree" });
+  expect(toasts.map((t) => t.text)).toEqual([toastText(restored, COULD_NOT_START)]);
+  await clock.advance(16_000);
+  await fire("tool.call", { tool: "EnterWorktree" });
+  expect(toasts.map((t) => t.text)).toEqual([toastText(restored, COULD_NOT_START), toastText(entered, COULD_NOT_START)]);
 });

@@ -17,13 +17,13 @@ export type Problem = {
 export type Probe = {
   /** Why the dprint `findDprint` would pick is not usable, `null` when it is. */
   problem: Promise<string | null>;
-  /** When the probe resolved with a problem or rejected (`Date.now()`); unset while in flight and after a success. */
+  /** When the probe resolved with a problem or rejected (`$.clock.now()`); unset while in flight and after a success. */
   failedAt?: number;
 };
 
 /** What one `register()` call remembers between events (never module-level: the test kit reloads only the entry). */
 export type NoticeState = {
-  /** When the last toast was shown (`Date.now()`); the cause is machine-wide, so one toast per toast window covers every directory. */
+  /** When the last toast was shown (`$.clock.now()`); the cause is machine-wide, so one toast per toast window covers every directory. */
   shownAt: number | undefined;
   /** The latest dprint probe; a success is kept for the life of the module, a failure for the retry window. */
   probe: Probe | null;
@@ -52,6 +52,11 @@ export type Engine = {
   session: {
     /** Absolute cwd of the session. */
     cwd(): Promise<string>;
+  };
+  /** Clock. */
+  clock: {
+    /** Milliseconds since the epoch (followed by `mock.clock` in tests). */
+    now(): Promise<number>;
   };
   /** Environment of the Claude Code process. */
   env: {
