@@ -5,7 +5,7 @@ paths:
 
 # Rule: the `description` in a plugin's `package.json`
 
-The `description` becomes the plugin's `description` in `plugin.json` and is what an end user reads in the plugin list to decide whether to install it. User decision 2026-11-17 (rc-enhancement 0.4.0).
+The `description` becomes the plugin's `description` in `plugin.json` and is what an end user reads in the plugin list to decide whether to install it.
 
 - It says what the user **gets**, in plain words: the behaviour or capability, not how it is built. One sentence, short (aim for 120 characters, at most 200), English, third person, starting with a verb (`Makes …`, `Runs …`, `Adds …`).
 - Left out: how it is implemented (hooks, mods, MCP servers, skills internals, build or file names, algorithms), configuration (environment variables, options), requirements and version numbers, tool lists, limits and edge cases. They belong in the plugin's `README.md`.

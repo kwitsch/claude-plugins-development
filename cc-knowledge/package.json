@@ -1,6 +1,6 @@
 {
   "name": "cc-knowledge",
-  "version": "2.2.5",
+  "version": "2.2.6",
   "private": true,
   "description": "Answers questions about authoring Claude Code skills, agents, hooks, MCP servers, plugins and settings from bundled references, and reviews, creates, compresses and audits them.",
   "keywords": [
@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",
-    "@kwitsch/vitest-plugin-claude-code-mod": "0.18.0",
+    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
     "tsdown": "catalog:"
   },
   "claudePlugin": {},

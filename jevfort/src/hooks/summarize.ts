@@ -1,10 +1,3 @@
-/**
- * Whole-turn bypass: once Jev has taken the one action a simple request needs, a small model reports the result
- * instead of the main Claude model. Pure: the model call (`summarizeResult`) lives in `register.ts`.
- *
- * @packageDocumentation
- */
-
 /** The small model that reports the result. */
 export const SUMMARY_MODEL = "claude-haiku-5-5";
 

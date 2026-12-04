@@ -1,38 +1,23 @@
-/**
- * How the System One request leaves the mod: through the plugin's own MCP server (`.mcp.json` key `http`), which
- * enforces the per-call timeout and can cancel a request, or, while that server is not available, through
- * `$.http.fetch` (`fetchViaEngine`, which can neither be cancelled nor given a timeout by the engine).
- *
- * @remarks
- * Measured live (Claude Code 2.1.325): `$.mcp.call` is not cancelled when the dispatch is abandoned and has no timeout,
- * so the mod guards the call itself and tells the server to abort with a second call, `cancel`. A hidden tool
- * (`_meta.ui.visibility` without `model`) is not callable by `$.mcp.call`, so the server's tools are visible and the
- * model is refused by the `tool.check` hook of `register.ts`.
- *
- * @packageDocumentation
- */
-
-import { named, sendRequest } from "../shared/http.js";
+import { named } from "../shared/basics.js";
+import type { Json } from "../shared/basics.js";
+import { sendRequest } from "../shared/http.js";
 import type { DoFetch, HttpEnv, Outcome } from "../shared/http.js";
-import type { Engine, McpResult } from "./types.js";
-import { isRecord, json, message } from "./util.js";
+import type { Engine, McpResult } from "./engine-types.js";
+import { isRecord } from "./guards.js";
+import { json, message } from "./util.js";
 
 /** This plugin's name: the origin of its own calls in `tool.check`, and part of its server's tool names. */
 export const PLUGIN = "jev-api";
 
-/** The `.mcp.json` key of the transport server. */
 const SERVER_KEY = "http";
 
 /** What the full names of the server's tools start with: `mcp__plugin_<plugin>_<key>__`. */
 export const SERVER_TOOL_PREFIX = `mcp__plugin_${PLUGIN}_${SERVER_KEY}__`;
 
-/** How long a server that was not available is left alone before the next connect (ms). */
 const RETRY_CONNECT_MS = 60_000;
 
-/** How long the mod waits beyond `timeoutMs` for the server's answer before it gives the call up (ms): the server ends the request at `timeoutMs` itself. */
 const SERVER_GUARD_MS = 1500;
 
-/** The longest the mod waits for `$.mcp.connect` (ms). */
 const CONNECT_WAIT_MS = 3000;
 
 /** The mod's state about the transport server, one per module instance. */
@@ -54,80 +39,73 @@ export type Link = {
  *
  * @returns The link.
  */
-export function newLink(): Link {
+export function newLink() {
   return { server: undefined, retryAt: 0, counter: 0, logged: false, connecting: undefined };
 }
 
-/** What stops a wait: its time ran out, or the call was abandoned. */
 type Stop = {
-  /** Settles with `timeout` or `aborted`, whichever comes first. */
   stop: Promise<"timeout" | "aborted">;
-  /** Cancels the timer and removes the abort listener (a signal shared by many calls must not collect listeners); called when the race is over. */
   done(): void;
 };
 
-/**
- * Starts the wait of a request: `timeout` after `ms`, `aborted` when the signal aborts (at once if it already has).
- *
- * @param $ - The engine.
- * @param ms - How long until `timeout`.
- * @param signal - Aborts when the call is abandoned.
- * @returns The wait.
- */
-function stopOn($: Engine, ms: number, signal: AbortSignal): Stop {
+function stopOn($: Engine, ms: number, signal: AbortSignal) {
   let timer: { cancel(): void } | undefined;
   let onAbort: (() => void) | undefined;
+
   const stop = new Promise<"timeout" | "aborted">((resolve) => {
     timer = $.clock.after(ms, () => resolve("timeout"));
-    if (signal.aborted) resolve("aborted");
-    else {
+
+    if (signal.aborted) {
+      resolve("aborted");
+    } else {
       onAbort = () => resolve("aborted");
+
       signal.addEventListener("abort", onAbort, { once: true });
     }
   });
+
   return {
     stop,
     done: () => {
       timer?.cancel();
-      if (onAbort) signal.removeEventListener("abort", onAbort);
+
+      if (onAbort) {
+        signal.removeEventListener("abort", onAbort);
+      }
     },
   };
 }
 
-/**
- * The outcome of a call that used up its timeout.
- *
- * @param ms - The call's whole timeout.
- * @returns The outcome.
- */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function timedOut(ms: number): Outcome {
   return { kind: "error", code: "timeout", message: `timeout after ${ms}ms` };
 }
 
-/** The outcome of a call whose dispatch was abandoned. */
 const ABANDONED = { kind: "error", code: "aborted", message: "the call was abandoned" } as const satisfies Outcome;
 
-/**
- * The HTTP call through the engine's `$.http.fetch`: it races the request against the timeout and the abandonment of
- * the dispatch, because the engine's fetch has no signal and no timeout option (a timed-out or abandoned request runs
- * on until it settles or hits the engine's 30 s cap).
- *
- * @param $ - The engine.
- * @param timeoutMs - How long the request may take before it ends as a `TimeoutError`.
- * @param signal - Aborts when the call is abandoned: the request then ends as an `AbortError` at once.
- * @returns The `doFetch` for `sendRequest`.
- */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 function fetchViaEngine($: Engine, timeoutMs: number, signal: AbortSignal): DoFetch {
   return async (url, init) => {
     let wait: Stop | undefined;
+
     try {
       const request = $.http.fetch(url, init);
-      request.catch(() => undefined); // a late rejection after the timeout or an abort won must not go unhandled
-      // The engine does not stop a hook's request when its dispatch is abandoned: answer at once instead of lingering.
+
+      // oxlint-disable-next-line landmines/no-silent-catch -- late rejection of an already answered call: only keep it from going unhandled
+      request.catch(() => undefined);
+
       wait = stopOn($, timeoutMs, signal);
+
       const res = await Promise.race([request, wait.stop]);
-      if (res === "timeout") throw named("TimeoutError", `timeout after ${timeoutMs}ms`);
-      if (res === "aborted") throw named("AbortError", ABANDONED["message"]);
+
+      if (res === "timeout") {
+        throw named("TimeoutError", `timeout after ${timeoutMs}ms`);
+      }
+
+      if (res === "aborted") {
+        throw named("AbortError", ABANDONED["message"]);
+      }
+
       return { status: res.status, text: res.text };
     } finally {
       wait?.done();
@@ -141,7 +119,7 @@ function fetchViaEngine($: Engine, timeoutMs: number, signal: AbortSignal): DoFe
  * @param $ - The engine.
  * @returns Milliseconds since the epoch.
  */
-export async function now($: Engine): Promise<number> {
+export async function now($: Engine) {
   try {
     return await $.clock.now();
   } catch {
@@ -149,145 +127,156 @@ export async function now($: Engine): Promise<number> {
   }
 }
 
-/**
- * Logs that the server is not available, once per outage; best effort.
- *
- * @param $ - The engine.
- * @param link - The transport state.
- * @param reason - Why the server is not available.
- */
-function logOutage($: Engine, link: Link, reason: string): void {
-  if (link.logged) return;
+function logOutage($: Engine, link: Link, reason: string) {
+  if (link.logged) {
+    return;
+  }
+
   link.logged = true;
+
   try {
-    // not awaited: a log call that never settles must not hold a request
+    // oxlint-disable-next-line landmines/no-silent-catch -- a failed log line must not fail the hook
     void Promise.resolve($.ui.log(`jev-api: HTTP server not available, using $.http.fetch: ${reason}`)).catch(() => undefined);
   } catch {
-    // best effort
   }
 }
 
-/**
- * Marks the server as down until {@link RETRY_CONNECT_MS} from now and logs it once.
- *
- * @param $ - The engine.
- * @param link - The transport state.
- * @param reason - Why the server is not available.
- */
-async function markDown($: Engine, link: Link, reason: string): Promise<void> {
+async function markDown($: Engine, link: Link, reason: string) {
   link.server = undefined;
+
   link.retryAt = (await now($)) + RETRY_CONNECT_MS;
+
   logOutage($, link, reason);
 }
 
-/**
- * The transport server's name, connecting when needed. A failed connect (not connected, thrown, no answer within
- * {@link CONNECT_WAIT_MS}) is not retried for {@link RETRY_CONNECT_MS}; concurrent calls share one connect.
- *
- * @param $ - The engine.
- * @param link - The transport state.
- * @returns The server name for `$.mcp.call`, or undefined while the server is not available.
- */
-async function ensureServer($: Engine, link: Link): Promise<string | undefined> {
-  if (link.server !== undefined) return link.server;
-  if ((await now($)) < link.retryAt) return undefined;
+async function ensureServer($: Engine, link: Link) {
+  if (link.server !== undefined) {
+    return link.server;
+  }
+
+  if ((await now($)) < link.retryAt) {
+    return undefined;
+  }
+
   link.connecting ??= (async () => {
     let reason = "not connected";
     let timer: { cancel(): void } | undefined;
-    let started = false; // the connect call was made: a TypeError after this is a failed connect, not a missing API
+    let started = false;
+
     try {
       const connect = Promise.resolve($.mcp.connect(SERVER_KEY));
+
       started = true;
-      connect.catch(() => undefined); // a late rejection after the wait must not go unhandled
+
+      // oxlint-disable-next-line landmines/no-silent-catch -- late rejection of an already answered call: only keep it from going unhandled
+      connect.catch(() => undefined);
+
       const late = new Promise<undefined>((resolve) => {
         timer = $.clock.after(CONNECT_WAIT_MS, () => resolve(undefined));
       });
+
       const c = await Promise.race([connect, late]);
-      if (c === undefined) reason = `no answer within ${CONNECT_WAIT_MS} ms`;
-      else if (c.isConnected && typeof c.server === "string" && c.server !== "") {
+
+      if (c === undefined) {
+        reason = `no answer within ${CONNECT_WAIT_MS} ms`;
+      } else if (c.isConnected && typeof c.server === "string" && c.server !== "") {
         link.server = c.server;
-        link.logged = false; // a later outage is a new one
+        link.logged = false;
+
         return c.server;
-      } else reason = c.message ?? reason;
-    } catch (err) {
-      // A TypeError is the call itself failing: an engine without the mcp API (an older one, a test double) has no
-      // server to reach, which is the fetch path with nothing to log. (`$.mcp` must not be read as a value: the
-      // engine's static check refuses that, also in code inlined into register.js.)
-      if (!started && err instanceof TypeError) {
+      } else {
+        reason = c.message ?? reason;
+      }
+    } catch (error) {
+      if (!started && error instanceof TypeError) {
         link.retryAt = Number.MAX_SAFE_INTEGER;
+
         return undefined;
       }
-      reason = message(err);
+
+      reason = message(error);
     } finally {
       timer?.cancel();
     }
+
     await markDown($, link, reason);
+
     return undefined;
   })().finally(() => {
     link.connecting = undefined;
   });
+
   return link.connecting;
 }
 
-/**
- * Reads the outcome out of an MCP tool result of the server.
- *
- * @param r - The `$.mcp.call` result (anything the engine resolves: a missing or odd one is no outcome).
- * @returns The outcome (the structured content, or an error outcome for the plain error text of an invalid input, without the server's own `request: ` prefix: `fail` adds the model-visible one), or undefined when the result is neither.
- */
-function readOutcome(r: McpResult | null | undefined): Outcome | undefined {
-  if (!isRecord(r)) return undefined;
-  const t = Array.isArray(r.content) ? (r.content as unknown[]).find((c) => isRecord(c) && c["type"] === "text" && typeof c["text"] === "string") : undefined;
-  const text = isRecord(t) ? (t["text"] as string) : undefined;
-  const sc = isRecord(r.structuredContent) ? r.structuredContent : text === undefined ? undefined : json(text);
-  if (isRecord(sc)) {
-    if (sc["kind"] === "ok" && typeof sc["status"] === "number" && typeof sc["text"] === "string") return sc as unknown as Outcome;
-    if (sc["kind"] === "http" && typeof sc["status"] === "number") return sc as unknown as Outcome;
-    if (sc["kind"] === "error" && typeof sc["code"] === "string" && typeof sc["message"] === "string") return sc as unknown as Outcome;
+function isOutcome(sc: Record<string, Json>): sc is Outcome & Record<string, Json> {
+  if (sc["kind"] === "ok") {
+    return typeof sc["status"] === "number" && typeof sc["text"] === "string";
   }
-  // The server names its own tool in an input error (`request: <why>`): the model-visible tool has the same name now, so the prefix is not repeated.
+
+  if (sc["kind"] === "http") {
+    return typeof sc["status"] === "number";
+  }
+
+  return sc["kind"] === "error" && typeof sc["code"] === "string" && typeof sc["message"] === "string";
+}
+
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
+function readOutcome(r: McpResult | null | undefined): Outcome | undefined {
+  if (!isRecord(r)) {
+    return undefined;
+  }
+
+  const t = Array.isArray(r.content) ? r.content.find((c: unknown) => isRecord(c) && c["type"] === "text" && typeof c["text"] === "string") : undefined;
+  const text = isRecord(t) && typeof t["text"] === "string" ? t["text"] : undefined;
+  const sc = isRecord(r.structuredContent) ? r.structuredContent : text === undefined ? undefined : json(text);
+
+  if (isRecord(sc) && isOutcome(sc)) {
+    return sc;
+  }
+
   return r.isError === true && text !== undefined ? { kind: "error", code: "network", message: text.replace(/^request: /, "") } : undefined;
 }
 
-/**
- * One request through the server, guarded: the server ends it at `timeoutMs`, the mod gives up {@link SERVER_GUARD_MS}
- * later (a hung server) or when the dispatch is abandoned, and then tells the server to abort with `cancel`.
- *
- * @param $ - The engine.
- * @param server - The server name.
- * @param callId - The id the server knows the request by.
- * @param state - The text the questions are about.
- * @param questionsObject - The `questions` of the request body.
- * @param timeoutMs - How long the HTTP request may take.
- * @param signal - Aborts when the call is abandoned.
- * @returns The outcome, or `{ down }` with the reason when the server failed (the call threw, the answer is no outcome): the caller falls back.
- */
-async function callServer($: Engine, server: string, callId: string, state: string, questionsObject: Record<string, unknown>, timeoutMs: number, signal: AbortSignal): Promise<Outcome | { down: string }> {
+async function callServer($: Engine, server: string, callId: string, state: string, questionsObject: Record<string, Json>, timeoutMs: number, signal: AbortSignal) {
   let wait: Stop | undefined;
-  /** Tells the server to abort this request; called at most once, by whichever of the guard and the abandonment wins the race. The answer is not awaited and its failure does not matter. */
-  const cancel = (): void => {
+
+  const cancel = () => {
     try {
+      // oxlint-disable-next-line landmines/no-silent-catch -- fire-and-forget cancel: nothing to do when it fails
       void Promise.resolve($.mcp.call(server, "cancel", { callId })).catch(() => undefined);
     } catch {
-      // best effort
     }
   };
+
   try {
-    const call = new Promise<McpResult>((resolve) => resolve($.mcp.call(server, "request", { callId, state, questions: questionsObject, timeoutMs }))).then(
+    const call = new Promise<McpResult>((resolve) => {
+      resolve($.mcp.call(server, "request", { callId, state, questions: questionsObject, timeoutMs }));
+    }).then(
       (value) => ({ value }),
       (error: unknown) => ({ error }),
     );
-    wait = stopOn($, timeoutMs + SERVER_GUARD_MS, signal); // `timeout` here is the guard
+
+    wait = stopOn($, timeoutMs + SERVER_GUARD_MS, signal);
+
     const r = await Promise.race([call, wait.stop]);
+
     if (r === "timeout") {
       cancel();
+
       return timedOut(timeoutMs);
     }
+
     if (r === "aborted") {
       cancel();
+
       return ABANDONED;
     }
-    if ("error" in r) return { down: message(r.error) };
+
+    if ("error" in r) {
+      return { down: message(r.error) };
+    }
+
     return readOutcome(r.value) ?? { down: "the server's answer was not usable" };
   } finally {
     wait?.done();
@@ -308,33 +297,62 @@ async function callServer($: Engine, server: string, callId: string, state: stri
  * @param signal - Aborts when the call is abandoned.
  * @returns The outcome; never rejects.
  */
-export async function sendOutcome($: Engine, link: Link, env: HttpEnv, state: string, questionsObject: Record<string, unknown>, timeoutMs: number, signal: AbortSignal): Promise<Outcome> {
+export async function sendOutcome($: Engine, link: Link, env: HttpEnv, state: string, questionsObject: Record<string, Json>, timeoutMs: number, signal: AbortSignal) {
   const started = await now($);
-  // the shared connect runs on in the background when the call is abandoned or out of time
+
   const gate = stopOn($, timeoutMs, signal);
+
   const server = await Promise.race([ensureServer($, link), gate.stop]).finally(() => gate.done());
-  if (server === "timeout") return timedOut(timeoutMs);
-  if (server === "aborted") return ABANDONED;
+
+  if (server === "timeout") {
+    return timedOut(timeoutMs);
+  }
+
+  if (server === "aborted") {
+    return ABANDONED;
+  }
+
   if (server !== undefined) {
-    // a call id the server can tell apart from every other one of this session and of earlier ones; the counter moves
-    // before the await, or calls that run side by side would read the same number
     const n = ++link.counter;
+
     const callId = `${(await now($)).toString(36)}-${n}`;
-    // after the await: a dispatch abandoned while the clock was read sends nothing
-    if (signal.aborted) return ABANDONED;
-    // the request gets only the time the connect step left
+
+    if (signal.aborted) {
+      return ABANDONED;
+    }
+
     const left = timeoutMs - ((await now($)) - started);
-    if (signal.aborted) return ABANDONED;
-    if (left < 1) return timedOut(timeoutMs);
+
+    if (signal.aborted) {
+      return ABANDONED;
+    }
+
+    if (left < 1) {
+      return timedOut(timeoutMs);
+    }
+
     const outcome = await callServer($, server, callId, state, questionsObject, Math.round(left), signal);
-    if (!("down" in outcome)) return outcome;
+
+    if (!("down" in outcome)) {
+      return outcome;
+    }
+
     await markDown($, link, outcome.down);
   }
-  // after every await above: an abandoned dispatch sends nothing, the fetch cannot be cancelled
-  if (signal.aborted) return ABANDONED;
-  // the fallback gets only the time the connect and request steps left, not the whole timeout again
+
+  if (signal.aborted) {
+    return ABANDONED;
+  }
+
   const left = timeoutMs - ((await now($)) - started);
-  if (signal.aborted) return ABANDONED;
-  if (left < 1) return timedOut(timeoutMs);
+
+  if (signal.aborted) {
+    return ABANDONED;
+  }
+
+  if (left < 1) {
+    return timedOut(timeoutMs);
+  }
+
   return sendRequest(env, state, questionsObject, fetchViaEngine($, Math.round(left), signal));
 }

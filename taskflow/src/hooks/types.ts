@@ -1,8 +1,4 @@
-/**
- * The part of the mods engine interface this module uses, typed structurally (the engine typings are not in the repo).
- *
- * @packageDocumentation
- */
+export type Json = string | number | boolean | null | Array<Json> | { [k: string]: Json };
 
 /** The result of `$.tool.call`. */
 export type ToolResult = {
@@ -29,11 +25,11 @@ export type Engine = {
   /** Tools. */
   tool: {
     /** Registers a tool; resolves the full name the engine gave it. */
-    register(spec: { name: string; description: string; inputSchema: { type: "object"; properties: Record<string, unknown>; required: string[] }; isDeferred?: boolean }): Promise<{ tool?: string } | undefined>;
+    register(spec: { name: string; description: string; inputSchema: { type: "object"; properties: Record<string, Json>; required: Array<string> }; isDeferred?: boolean }): Promise<{ tool?: string } | undefined>;
     /** Calls a tool of any plugin (through every hook but this plugin's own tool.call). */
-    call(input: { tool: string } & Record<string, unknown>): Promise<ToolResult>;
+    call(input: { tool: string } & Record<string, Json>): Promise<ToolResult>;
     /** Lists the session's tools by full name. */
-    list(): Promise<{ name: string }[]>;
+    list(): Promise<Array<{ name: string }>>;
   };
   /** Model requests. */
   model: {
@@ -48,7 +44,7 @@ export type Engine = {
   /** The plugin's log. */
   ui: {
     /** Logs one line (the engine adds the plugin's name). */
-    log(text: string): unknown;
+    log(text: string): void;
   };
   /** Environment variables of the Claude Code process. */
   env: {
@@ -76,29 +72,29 @@ export type Engine = {
     /** The session id; a new one after /clear and an in-process /resume. */
     id(): Promise<string>;
     /** The transcript rows; `{}` = the main conversation. */
-    messages(opts: { agentId?: string }): Promise<SessionMessage[]>;
+    messages(opts: { agentId?: string }): Promise<Array<SessionMessage>>;
   };
   /** Child processes. */
   process: {
     /** Runs a program (no shell); `init.timeoutMs` bounds it. */
-    run(argv: string[], init?: { cwd?: string; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>;
+    run(argv: Array<string>, init?: { cwd?: string; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>;
   };
 };
 
 /** The rest of the hook chain. */
-export type Next<E, R> = ((e: E) => Promise<R>) & {
+type Next<E, R> = ((e: E) => Promise<R>) & {
   /** Aborts when the dispatch is abandoned. */
   readonly signal: AbortSignal;
 };
 
 /** A hook. */
-export type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
+type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
 
 /** A `tool.call` event: the full tool name plus the tool input. */
-type ToolCall = { tool: string } & Record<string, unknown>;
+type ToolCall = { tool: string } & Record<string, Json>;
 
 /** What a `tool.call` hook resolves. */
-type ToolAnswer = { result?: unknown; deny?: string } & Record<string, unknown>;
+type ToolAnswer = { result?: Json; deny?: string };
 
 /** The `on` registrar of the module. */
 export type On = {

@@ -1,9 +1,12 @@
-// What the fake Jev of jevfort answers, shared by kit.ts and the test files (vitest and `claude plugin test`). No imports: `claude plugin test` runs it from a temp copy without node_modules.
+export interface Dict {
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- test doubles stand in for engine payloads, which are open-ended
+  [key: string]: unknown;
+}
 
-/** The prefix of every jev-api tool name (equals `JEV_TOOL_PREFIX` of src/hooks/jev.ts; tests/pure.test.ts fails on drift of the source). */
+/** The prefix of every jev-api tool name (equals `JEV_TOOL_PREFIX` of src/hooks/jev/tools.ts; test/pure.test.ts fails on drift of the source). */
 export const TOOL_PREFIX = "mcp__jev-api__";
 
-/** jev-api's request tool, the name jevfort asks Jev through (equals `JEV_REQUEST` of src/hooks/jev.ts; tests/pure.test.ts fails on drift of the source). */
+/** jev-api's request tool, the name jevfort asks Jev through (equals `JEV_REQUEST` of src/hooks/jev/tools.ts; test/pure.test.ts fails on drift of the source). */
 export const REQUEST_TOOL = TOOL_PREFIX + "request";
 
 /**
@@ -13,7 +16,7 @@ export const REQUEST_TOOL = TOOL_PREFIX + "request";
  * @returns The id, or undefined for a question this kit does not know.
  */
 export function questionId(instructions: string): string | undefined {
-  const starts: [string, string][] = [
+  const starts: Array<[string, string]> = [
     ["An AI coding model works on the user request in `request` and ran its last step", "step_effort"],
     ["An AI coding assistant is working on the user request in `request`", "next_action"],
     ["Can the user request in `request` be fully answered", "single_action"],
@@ -21,11 +24,16 @@ export function questionId(instructions: string): string | undefined {
     ["Is the user request in `request` a purely mechanical task", "mechanical"],
     ["An AI coding assistant just ended a turn.", "end"],
   ];
+
   return starts.find(([start]) => instructions.startsWith(start))?.[1];
 }
 
+interface DictTable {
+  [type: string]: Dict;
+}
+
 /** What the fake answers a question the test leaves open, by type: not true, leave it to Claude, an unconfident score. */
-export const NEUTRAL: Record<string, Record<string, unknown>> = {
+export const NEUTRAL: DictTable = {
   noul: { type: "noul", noul: 0 },
   choice: { type: "choice", choice: "claude", probabilities: { claude: 1 }, confidence: 1 },
   score: { type: "score", score: 0, probabilities: {}, confidence: 0 },

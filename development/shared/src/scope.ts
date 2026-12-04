@@ -1,9 +1,3 @@
-/**
- * Path-scope helpers of the plugins that format or lint files from hooks: which paths are never touched, whether a
- * path leaves a directory, the real path of a file that may not exist yet, and the upward directory walk.
- *
- * @packageDocumentation
- */
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
 
@@ -16,11 +10,18 @@ import path from "node:path";
  * @param rel - The path relative to the base directory.
  * @returns True when the path is excluded.
  */
-export function isExcludedPath(rel: string): boolean {
+export function isExcludedPath(rel: string) {
   const segments = rel.split(path.sep);
-  if (segments.some((s) => s === "node_modules" || s === "vendor" || s === ".git")) return true;
-  if (hasClaudeInternal(segments)) return true;
-  return segments[segments.length - 1].includes(".local.");
+
+  if (segments.some((s) => s === "node_modules" || s === "vendor" || s === ".git")) {
+    return true;
+  }
+
+  if (hasClaudeInternal(segments)) {
+    return true;
+  }
+
+  return (segments.at(-1) ?? "").includes(".local.");
 }
 
 /**
@@ -29,7 +30,7 @@ export function isExcludedPath(rel: string): boolean {
  * @param segments - The path's segments.
  * @returns True when the path leads into such a subtree.
  */
-export function hasClaudeInternal(segments: string[]): boolean {
+export function hasClaudeInternal(segments: Array<string>) {
   return segments.some((s, i) => s === ".claude" && (segments[i + 1] === "worktrees" || segments[i + 1] === "agent-memory"));
 }
 
@@ -40,7 +41,7 @@ export function hasClaudeInternal(segments: string[]): boolean {
  * @param rel - Relative path from the root.
  * @returns True when `p` lies outside the root.
  */
-export function outside(rel: string): boolean {
+export function outside(rel: string) {
   return rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel);
 }
 
@@ -51,8 +52,9 @@ export function outside(rel: string): boolean {
  * @param resolved - The absolute path.
  * @returns The relative path (empty for `dir` itself), or null when `dir` does not contain it.
  */
-export function relativeIfContains(dir: string, resolved: string): string | null {
+export function relativeIfContains(dir: string, resolved: string) {
   const rel = path.relative(dir, resolved);
+
   return outside(rel) ? null : rel;
 }
 
@@ -70,15 +72,20 @@ export function relativeIfContains(dir: string, resolved: string): string | null
 export function realish(p: string): string {
   try {
     return realpathSync.native(p);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) {
+      throw error;
+    }
+
     try {
       lstatSync(p);
     } catch {
       const dir = path.dirname(p);
+
       return dir === p ? p : path.join(realish(dir), path.basename(p));
     }
-    throw e; // p itself exists: a dangling symlink
+
+    throw error;
   }
 }
 
@@ -89,11 +96,18 @@ export function realish(p: string): string {
  * @param checkDir - Called for each directory; true ends the walk.
  * @returns True when a directory was accepted, false when the root was passed.
  */
-export function walkToRoot(dir: string, checkDir: (dir: string) => boolean): boolean {
+export function walkToRoot(dir: string, checkDir: (dir: string) => boolean) {
   for (;;) {
-    if (checkDir(dir)) return true;
+    if (checkDir(dir)) {
+      return true;
+    }
+
     const parent = path.dirname(dir);
-    if (parent === dir) return false;
+
+    if (parent === dir) {
+      return false;
+    }
+
     dir = parent;
   }
 }

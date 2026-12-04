@@ -1,28 +1,29 @@
-// The jev-api tool jevfort needs (`mcp__jev-api__request`), through src/hooks/register.ts: a listing that
-// has it lets step 0 ask Jev for the effort, a listing that lacks it leaves the session effort without asking.
 import { expect, test } from "claude-code/testing";
-import { beneathCheck, byId, claudeBeneath, drain, ids, mech, REQUEST_TOOL, type Runner, scored, setup, SINGLE_TOOLS, step, user } from "./kit.js";
+import { byId, ids, mech, scored } from "./answers.js";
+import { beneathCheck, claudeBeneath } from "./behaviors.js";
+import { SINGLE_TOOLS } from "./constants.js";
+import { asRecord } from "./records.js";
+import { setup } from "./setup.js";
+import { drain, step, user } from "./turns.js";
+import type { Runner } from "./types.js";
+import { REQUEST_TOOL } from "./world.js";
 
 const jev = (name: string) => ({ name, description: name, mcp: true });
 
-/**
- * Runs one step 0 of "add a retry" (Jev scores it 1.6: medium) with this tool listing.
- *
- * @param $ - The test's `$`.
- * @param on - The test's `on`.
- * @param tools - The full tool names the listing holds.
- * @returns The questions Jev got, how many request calls jevfort made (the fake denies a call at an unlisted tool and records no question) and the effort the step reached Claude with.
- */
-async function stepWith($: Runner, on: Parameters<typeof setup>[0], tools: readonly string[]) {
+async function stepWith($: Runner, on: Parameters<typeof setup>[0], tools: ReadonlyArray<string>) {
   const { sent, calls } = setup(on, { messages: [user("add a retry")], jev: byId({ effort: scored(1.6), mechanical: mech(0.1) }), tools: tools.map(jev) });
-  const seen: { effort?: string }[] = [];
+  const seen: Array<{ effort?: string }> = [];
+
   claudeBeneath(on, seen);
+
   await drain($.turn.step(step));
+
   return { sent, calls, effort: seen[0]?.effort };
 }
 
 test("the needed tool is jev-api's request: a listing with it lets step 0 ask Jev", async ($, on) => {
   const { sent, effort } = await stepWith($, on, [REQUEST_TOOL]);
+
   expect(ids(sent)).toEqual(["effort", "mechanical"]);
   expect(effort).toBe("medium");
 });
@@ -41,17 +42,20 @@ for (
 ) {
   test(name, async ($, on) => {
     const { calls, effort } = await stepWith($, on, tools);
+
     expect(calls()).toBe(0);
     expect(effort).toBe("high");
   });
 }
 
-// A hook that consults jevMissing: the scratchpad allow is only given while jev-api's request is listed.
 const SCRATCH = "/tmp/claude-1000/-proj/sid-1/scratchpad/x.md";
-async function writeDecision($: Runner, on: Parameters<typeof setup>[0], tools: string[]) {
+
+async function writeDecision($: Runner, on: Parameters<typeof setup>[0], tools: Array<string>) {
   setup(on, { messages: [], jev: () => undefined, tools: tools.map(jev) });
+
   on("tool.check", beneathCheck({ decision: "ask" }));
-  return ((await $.tool.check({ tool: "Write", input: { file_path: SCRATCH }, tool_use_id: "toolu_jm" })) as { decision: string }).decision;
+
+  return asRecord(await $.tool.check({ tool: "Write", input: { file_path: SCRATCH }, tool_use_id: "toolu_jm" }))["decision"];
 }
 
 test("jevMissing: with request listed the scratchpad write is allowed", async ($, on) => {

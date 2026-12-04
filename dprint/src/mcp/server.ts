@@ -1,26 +1,14 @@
 #!/usr/bin/env node
-/**
- * `dprint-hooks` MCP stdio server: the tool table; the dual-era JSON-RPC loop is `@shared/mcp-core.js`.
- *
- * @remarks
- * stdout carries JSON-RPC only; logs go to stderr. Each tool backs one hook in `hooks/hooks.json`:
- * `format_pre` (PreToolUse `Write|Edit`) formats via `dprint lsp` and returns `updatedInput`;
- * `cwd_changed` (CwdChanged), `worktree_entered` and `worktree_exited` (PostToolUse `EnterWorktree`/`ExitWorktree`)
- * track the session's cwd; `file_written` (PostToolUse `Write|Edit`) records Edit/Write results and
- * `file_changed` (FileChanged) formats watched files changed by other tools on disk; `bash_started`/`bash_finished`
- * (PreToolUse/PostToolUse `Bash`) format what a Bash call changed before the model reads its output, and
- * `drain_notices` (PreToolUse, UserPromptSubmit) tells the model about reformats nobody announced yet.
- *
- * @packageDocumentation
- */
-import { readManifestVersion, serveMcp, type ToolDef } from "@shared/mcp-core.js";
-import { bashFinished, bashStarted, cwdChanged, disposeLsp, drainNotices, fileChanged, fileWritten, formatPre, type HookResult, worktreeEntered, worktreeExited } from "./format.js";
+import { readManifestVersion, serveMcp } from "@shared/mcp-core.js";
+import type { ToolDef } from "@shared/mcp-core.js";
+import { bashFinished, bashStarted, drainNotices } from "./bash.js";
+import { cwdChanged, worktreeEntered, worktreeExited } from "./cwd-state.js";
 import type { HookInput, HookInputs } from "./hook-input-types.js";
+import { disposeLsp } from "./lsp-clients.js";
+import { formatPre } from "./pre.js";
+import type { HookResult } from "./result.js";
+import { fileChanged, fileWritten } from "./write.js";
 
-/**
- * Every tool `hooks.json` calls, keyed by name and typed by its generated input: a tool missing here, an
- * extra one, or a handler with the wrong input type is a compile error.
- */
 type Tools = { [K in keyof HookInputs]: ToolDef<HookInput<K>, HookResult> };
 
 const TOOLS: Tools = {
@@ -62,5 +50,4 @@ const TOOLS: Tools = {
   },
 };
 
-// the name stays aligned with the `.mcp.json` key; stdin closing kills every `dprint lsp` child
 serveMcp({ name: "dprint-hooks", version: readManifestVersion(import.meta.url), tools: TOOLS, onClose: disposeLsp });

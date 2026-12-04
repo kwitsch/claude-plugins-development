@@ -1,21 +1,16 @@
 #!/usr/bin/env node
-/**
- * `lint` MCP stdio server of universal-lint: the tool table; the dual-era JSON-RPC loop is `@shared/mcp-core.js`.
- *
- * @remarks
- * stdout carries JSON-RPC only; logs go to stderr. `file_edited` and `next_report` are called by the plugin's mod
- * through `$.mcp.call`, so they are model-visible and act only for the per-session key; `stop`, `file_changed` and
- * `prompt_submitted` back the `mcp_tool` hooks of `hooks/hooks.json` and are hook-only.
- *
- * @packageDocumentation
- */
-import { readManifestVersion, serveMcp, type ToolDef } from "@shared/mcp-core.js";
-import { type Answer, createHandlers, type ToolArgs } from "./handlers.js";
+import { readManifestVersion, serveMcp } from "@shared/mcp-core.js";
+import type { ToolDef } from "@shared/mcp-core.js";
+import { createHandlers } from "./handlers.js";
+import type { Answer, ToolArgs } from "./handlers.js";
 
-/** The handlers and their shared state, one set per server process. */
 const h = createHandlers();
-/** The five tools, by name. */
-const TOOLS: Record<string, ToolDef<ToolArgs, Answer>> = {
+
+interface ToolTable {
+  [name: string]: ToolDef<ToolArgs, Answer>;
+}
+
+const TOOLS: ToolTable = {
   file_edited: {
     description: "Internal: called by the universal-lint plugin after a Write or Edit to lint the written file read-only. A call without the plugin's session key is ignored.",
     modelVisible: true,
@@ -33,5 +28,4 @@ const TOOLS: Record<string, ToolDef<ToolArgs, Answer>> = {
   prompt_submitted: { description: "UserPromptSubmit: hand the main conversation its ready lint reports as context.", handler: h.prompt_submitted },
 };
 
-// the name stays aligned with the `.mcp.json` key; stdin closing aborts every running lint
 serveMcp({ name: "lint", version: readManifestVersion(import.meta.url), tools: TOOLS, onClose: h.closeAll });

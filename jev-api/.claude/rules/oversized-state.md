@@ -1,16 +1,14 @@
 ---
 paths:
-  - "src/hooks/size.ts"
+  - "src/hooks/size/**"
   - "src/hooks/jev.ts"
   - "src/hooks/input.ts"
   - "src/hooks/register.ts"
   - "claude-tests/overflow.test.ts"
-  - "tests/size-knowledge.test.ts"
+  - "src/hooks/size/size-knowledge.test.ts"
 ---
 
 # jev-api oversized state
-
-Measurements (token densities, latency table, live validation): `development/wiki/plugins/jev-api/tasks/F21-oversized-state-sent-blindly.md`.
 
 ## Limits (constants block in `size.ts`)
 
@@ -23,7 +21,7 @@ Measurements (token densities, latency table, live validation): `development/wik
 
 - Runs from the `tool.call` hook for a configured Jev only. Haiku-only calls skip all of it, store included, except that `register.ts` caps their state at 150000 characters with `cutState`.
 - `budget = min(n_ctx - 1, timeBudgetTokens(timeoutMs))`, at least 1000 tokens: a prompt that small is always sent, even with a very short timeout. At that floor the timeout deny names no size (neither "about N fit" nor a state size to shorten to), only "raise the timeout": a floor-sized prompt still times out.
-- Refuse before sending only when the OPTIMISTIC estimate `ceil(chars / min(8, 2 * max(3, learned density))) + 26` exceeds the budget. The learned density never tightens the preflight (dense calls skew it; incident in F21); it only sizes cuts.
+- Refuse before sending only when the OPTIMISTIC estimate `ceil(chars / min(8, 2 * max(3, learned density))) + 26` exceeds the budget. The learned density never tightens the preflight (dense calls skew it); it only sizes cuts.
 - Everything else is sent; the server's 400 is the exact oracle (`ask` returns `{ tooBig }` instead of an error).
 
 ## Overflow mode

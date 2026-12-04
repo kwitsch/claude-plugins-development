@@ -1,20 +1,12 @@
-/**
- * The tool registration: name, description and input schema of `request`.
- *
- * @packageDocumentation
- */
+import type { ToolSpec } from "./engine-types.js";
+import { DEFAULT_OVERFLOW, OVERFLOWS } from "./options.js";
+import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S } from "./timeout.js";
+import { TOOL, TYPES } from "./types.js";
 
-import { DEFAULT_OVERFLOW, OVERFLOWS, TOOL, TYPES } from "./types.js";
-import type { ToolSpec } from "./types.js";
-import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S } from "./util.js";
-
-/** The `state` input property of the tool. */
 const STATE = { type: "string", description: "The text the question is about." };
 
-/** The optional `timeout` input property of the tool. */
 const TIMEOUT = { type: "number", exclusiveMinimum: 0, description: `Optional: the HTTP timeout of the request in seconds, at most ${MAX_TIMEOUT_S}. Default: the plugin's timeout option, else ${DEFAULT_TIMEOUT_S}.` };
 
-/** The optional `overflow` input property of the tool. */
 const OVERFLOW = { type: "string", enum: [...OVERFLOWS], description: `Optional: what happens when the state and questions are too large for System One (or for the timeout): error refuses with the numbers, truncate cuts the middle of the state, haiku answers with Claude Haiku. Default: the plugin's overflow option, else ${DEFAULT_OVERFLOW}.` };
 
 /** The most options a `choice` question may have. */

@@ -1,50 +1,6 @@
-/**
- * Small shared helpers: type guards, JSON parsing, tool errors, timeouts and the request's question keys.
- *
- * @packageDocumentation
- */
-
-import { OVERFLOWS, TOOL, TYPES } from "./types.js";
-import type { Overflow, Question, QuestionType, ToolResult } from "./types.js";
-
-/** How long one request may take, in seconds, when neither the call's `timeout` nor the `timeout` option is valid. */
-export const DEFAULT_TIMEOUT_S = 20;
-
-/**
- * The longest timeout in seconds; a longer one counts as this. The engine ends one `$.http.fetch` after 30 s itself,
- * and a delay past 2^31-1 ms would make the engine's setTimeout-based timer fire at once.
- */
-export const MAX_TIMEOUT_S = 30;
-
-/**
- * Whether a value is one of the overflow modes.
- *
- * @param v - The value to test.
- * @returns True for `error`, `truncate` or `haiku`.
- */
-export function isOverflow(v: unknown): v is Overflow {
-  return (OVERFLOWS as readonly unknown[]).includes(v);
-}
-
-/**
- * Whether a value is a plain object (not an array, not null).
- *
- * @param v - The value to test.
- * @returns True for a plain object.
- */
-export function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-
-/**
- * Whether a value is a string or undefined.
- *
- * @param v - The value to test.
- * @returns True for a string or undefined.
- */
-export function isOptionalString(v: unknown): v is string | undefined {
-  return v === undefined || typeof v === "string";
-}
+import type { Json } from "../shared/basics.js";
+import { TOOL } from "./types.js";
+import type { ToolResult } from "./types.js";
 
 /**
  * Parses JSON without throwing.
@@ -53,7 +9,7 @@ export function isOptionalString(v: unknown): v is string | undefined {
  * @param reviver - Optional `JSON.parse` reviver; its third argument carries a primitive's source text where the engine supports it.
  * @returns The parsed value, or undefined when the text is not JSON (valid JSON never parses to undefined).
  */
-export function json(text: string, reviver?: (key: string, value: unknown, context?: { source?: string }) => unknown): unknown {
+export function json(text: string, reviver?: (key: string, value: Json, context?: { source?: string }) => Json) {
   try {
     return JSON.parse(text, reviver) as unknown;
   } catch {
@@ -67,28 +23,9 @@ export function json(text: string, reviver?: (key: string, value: unknown, conte
  * @param reason - What went wrong.
  * @returns The error answer for the model.
  */
+// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 export function fail(reason: string): ToolResult {
   return { deny: `${TOOL}: ${reason}` };
-}
-
-/**
- * A timeout in seconds, if the value is one: a finite number above 0, capped at {@link MAX_TIMEOUT_S}.
- *
- * @param v - The value to test (a tool input field or an option).
- * @returns The seconds, or undefined for anything else.
- */
-export function seconds(v: unknown): number | undefined {
-  return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.min(v, MAX_TIMEOUT_S) : undefined;
-}
-
-/**
- * Whether a value is one of the question types.
- *
- * @param v - The value to test.
- * @returns True for `noul`, `choice` or `score`.
- */
-export function isType(v: unknown): v is QuestionType {
-  return (TYPES as readonly unknown[]).includes(v);
 }
 
 /**
@@ -97,43 +34,16 @@ export function isType(v: unknown): v is QuestionType {
  * @param err - What was thrown or rejected.
  * @returns Its message, or the value as text.
  */
-export function message(err: unknown): string {
-  if (err instanceof Error) return err.message;
+export function message(err: unknown) {
+  if (err instanceof Error) {
+    return err.message;
+  }
+
   try {
     return String(err);
   } catch {
-    return "unknown error"; // a null-prototype object, or one whose toString throws
+    return "unknown error";
   }
-}
-
-/**
- * Whether a value is a string with content after trimming.
- *
- * @param v - The value to test.
- * @returns True for a non-blank string.
- */
-export function isText(v: unknown): v is string {
-  return typeof v === "string" && v.trim() !== "";
-}
-
-/**
- * The questions as the request body carries them: keyed `q0`, `q1`, ... by index.
- *
- * @param questions - The questions, in input order.
- * @returns The `questions` object of the request body (the answers come back under the same keys).
- */
-export function questionsBody(questions: Question[]): Record<string, Question> {
-  return Object.fromEntries(questions.map((q, i) => [questionId(i), q]));
-}
-
-/**
- * The key of question `i` in the request and of its answer in the response.
- *
- * @param i - The question's index.
- * @returns `q<i>`.
- */
-export function questionId(i: number): string {
-  return `q${i}`;
 }
 
 /**
@@ -143,20 +53,25 @@ export function questionId(i: number): string {
  * @param signal - Aborts when the call is abandoned.
  * @returns Settles like `p`, or at the abort, whichever comes first; the abort listener is removed either way.
  */
-export async function untilAbort(p: Promise<unknown>, signal: AbortSignal): Promise<void> {
+export async function untilAbort(p: Promise<unknown>, signal: AbortSignal) {
   let onAbort: (() => void) | undefined;
+
   try {
     await Promise.race([
       p,
       new Promise<void>((resolve) => {
-        if (signal.aborted) resolve();
-        else {
+        if (signal.aborted) {
+          resolve();
+        } else {
           onAbort = resolve;
+
           signal.addEventListener("abort", onAbort, { once: true });
         }
       }),
     ]);
   } finally {
-    if (onAbort) signal.removeEventListener("abort", onAbort);
+    if (onAbort) {
+      signal.removeEventListener("abort", onAbort);
+    }
   }
 }

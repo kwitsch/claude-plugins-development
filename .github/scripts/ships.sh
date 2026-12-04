@@ -19,7 +19,8 @@ inputs=("$p/src/" "$p/assets/" "$p/hooks.template.json" "$p/mcp.template.json" "
 if grep -qs '@shared' "$p/tsdown.config.ts"; then inputs+=(development/shared/src/); fi
 # only the build script can change the output; shortcut: a build script that runs another script of the package.json is not followed
 manifest='del(.version) | .scripts |= {build}'
-inputs_changed() { ! git diff --quiet "$1" "$2" -- "${inputs[@]}" || [ "$(pkg "$1" "$manifest")" != "$(pkg "$2" "$manifest")" ]; }
+specs=("${inputs[@]}" ":(exclude,glob)$p/src/**/*.test.ts" ":(exclude,glob)development/shared/src/**/*.test.ts")
+inputs_changed() { ! git diff --quiet "$1" "$2" -- "${specs[@]}" || [ "$(pkg "$1" "$manifest")" != "$(pkg "$2" "$manifest")" ]; }
 content=0 version=0
 if inputs_changed "$from" "$to"; then content=1; fi
 old=$(pkg "$from" .version)

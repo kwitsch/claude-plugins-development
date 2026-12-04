@@ -1,6 +1,6 @@
 {
   "name": "jevfort",
-  "version": "0.14.4",
+  "version": "0.14.5",
   "private": true,
   "description": "Lets Jev take routine steps and pick each turn's effort for you (needs the jev-api plugin).",
   "keywords": [
@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",
-    "@kwitsch/vitest-plugin-claude-code-mod": "0.26.1",
+    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
     "tsdown": "catalog:"
   },
   "claudePlugin": {

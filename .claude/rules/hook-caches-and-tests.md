@@ -1,13 +1,13 @@
 ---
 paths:
   - "*/src/**"
-  - "*/tests/**"
+  - "*/test/**"
   - "*/claude-tests/**"
 ---
 
 # Rule: caches, buffers and regression tests in hook code
 
-Most defects were regressions of performance fixes or tests that could not fail. Every point below was a reproduced defect.
+Each point below was a reproduced defect: mostly regressions of performance fixes or tests that could not fail.
 
 ## A cache added for speed
 
@@ -34,13 +34,13 @@ Most defects were regressions of performance fixes or tests that could not fail.
 - Revert the fix and run the test; a test that passes on the old code is not a regression test. Typical ways a test cannot fail: it reads the last recorded call (`at(-1)`) when the step under test recorded nothing, so an earlier step's call answers (take `slice(before)`); the fixture never reaches the branch (the guard returns earlier for another reason); the asserted value is the default.
 - Every decision constant (threshold, cap, cut point, option that turns a feature off with 0 or `false`) gets a test on both sides of the edge.
 - No wall-clock thresholds in tests; inject the clock.
-- Docs, task files and rules that state numbers, defaults or "scanned once" claims are updated in the commit that changes the behaviour.
+- Docs and rules that state numbers, defaults or "scanned once" claims are updated in the commit that changes the behaviour.
 
 ## Learned values, deadlines and error text
 
 - A value learned from one answer (context window, density) is keyed to what produced it (endpoint, model) and reset when that changes; a persisted value is replaced only after a successful read, never after a failed or timed-out one. A budget (timeout) is one deadline per call: later steps (fallback, retry, truncate re-send, second model) get the time left, not the full timeout. Redact secrets from error text in the order longest/most specific first, per segment, tolerating bad escapes, including numeric values; a once-per-outage log needs its own test that fails when the guard is removed.
 
-## Learned in a bug hunt
+## Misc
 
 - Order the size cap check before every `await` that can queue (slot wait, `git check-ignore`), then read right after; checking after the wait lets queued calls hold large reads.
 - Retry timers (negative-result caches) use a monotonic clock, or reset on a backwards step; a wall clock stepping back pins the failure past its retry time.

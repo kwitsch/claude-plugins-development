@@ -1,6 +1,6 @@
 {
   "name": "universal-lint",
-  "version": "0.19.2",
+  "version": "0.19.3",
   "private": true,
   "description": "Runs each language's standard linter, read-only, on the files Claude writes or that change in the project, and hands the findings to Claude to fix.",
   "keywords": [
@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",
-    "@kwitsch/vitest-plugin-claude-code-mod": "0.23.0",
+    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
     "tsdown": "catalog:"
   },
   "claudePlugin": {}

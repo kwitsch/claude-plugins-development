@@ -6,7 +6,7 @@ paths:
 
 # repository-audit
 
-Mechanics are in `SKILL.md` and `assets/skills/repository-audit/detect-tools.reference.md` (script contract, output schemas, atomic write), not restated here.
+Mechanics are in `SKILL.md` and `assets/skills/repository-audit/detect-tools.reference.md`, not restated here.
 
 ## Boundaries
 
@@ -21,4 +21,4 @@ Mechanics are in `SKILL.md` and `assets/skills/repository-audit/detect-tools.ref
 - Every non-`npx` server in `lsp-audit`'s `lsp-map.json` needs a `tool-map.json` entry.
 - A `tool-map.json` entry may carry `rootFiles`: root-relative paths (e.g. `.config/dprint.json`) checked at the project root only; `files` stays basename-anywhere.
 - The template renders into a project-level skill outside the plugin: no `CLAUDE_PLUGIN_ROOT` and no dynamic-injection syntax in it (tested).
-- `SKILL.md.tmpl` and `install.sh` are not build output and not run by this repository: they ship as listed `pluginBuild.assets` in `package.json` (exact paths). `install.sh` keeps git mode 100644 as in the original; the generated copy takes its mode from the script's own rules (`--write` 0755 directory, `--add` keeps the replaced file's mode).
+- `SKILL.md.tmpl` and `install.sh` are not build output and not run by this repository: they ship as listed `pluginBuild.assets` in `package.json` (exact paths). `install.sh` keeps git mode 100644.

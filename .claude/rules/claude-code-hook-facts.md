@@ -1,12 +1,11 @@
 ---
 paths:
   - "*/src/hooks/**"
-  - "development/vitest/claude-engine/**"
 ---
 
 # Rule: writing a function-hooks module against the mods engine (`$`)
 
-What a hooks edit must respect. Each line is a constraint; how it is known, the exact error texts and everything else about the engine are in the wiki pages named at the end of each section (`development/wiki/facts/`). Read the page before you use an API for the first time in a module or change how it is used. Tool hooks, FileChanged and watchPaths: `claude-code-tool-hook-facts.md`; tools a skill uses: `claude-code-skill-facts.md`. Re-verify with the `live-verify` skill when the Claude Code version changes.
+What a hooks edit must respect; each line is a constraint. Tool hooks, FileChanged and watchPaths: `claude-code-tool-hook-facts.md`; tools a skill uses: `claude-code-skill-facts.md`. Re-verify with the `live-verify` skill when the Claude Code version changes.
 
 ## Module load and static check (fail validate, test or the load)
 
@@ -14,9 +13,7 @@ What a hooks edit must respect. Each line is a constraint; how it is known, the 
 - Only the module listed in `hooks.json` may use `$`: the engine rejects passing the mods API into functions imported from another file. It also rejects `$.<noun>` as a bare value (bound, passed or read; `typeof $.mcp?.connect` fails with `$.mcp is used as a value`), and the check covers every module bundled into the hooks entry (`register.js`). Same-file helpers take the whole `$`.
 - One hook per event without a matcher (`registered twice without a matcher` fails validate and test).
 - `claude plugin validate <plugin>/plugin` runs this check, the vitest kit does not: run it after every hooks change.
-- Mod-side permission-checked calls (`$.tool.call`, `$.process.run`, storage through `$.mcp.call`) must be awaited inside a running hook of the module (in-frame). A call from an unawaited chain or a `$.clock.every` callback skips the plugin's own hooks: a permission dialog per call in `default` mode, denied headless (live 2.1.296). Superseded for `$.mcp.call` (live 2.1.332, managed): an out-of-frame `$.mcp.call` from a `$.clock.after` callback ran without a dialog in `default` mode, in auto mode and headless.
-
-Loading, hook order, budget, options, `$.env`, `$.store`: [mods-engine-lifecycle.md](../../development/wiki/facts/mods-engine-lifecycle.md).
+- Mod-side permission-checked calls (`$.tool.call`, `$.process.run`, storage through `$.mcp.call`) must be awaited inside a running hook of the module (in-frame). A call from an unawaited chain or a `$.clock.every` callback skips the plugin's own hooks: a permission dialog per call in `default` mode, denied headless. Exception: an out-of-frame `$.mcp.call` from a `$.clock.after` callback ran without a dialog in every mode (2.1.332, managed).
 
 ## Module state
 
@@ -33,8 +30,6 @@ Loading, hook order, budget, options, `$.env`, `$.store`: [mods-engine-lifecycle
 - Reading a result: a hook-served tool answers `{ result: "<text>" }`, a real MCP tool `{ result: [{ type: "text", text }], text }`; read `text`, then a string `result`, then the text parts; an empty text is no answer. A refused call (text starting `The user doesn't want to proceed with this tool use`, `Permission for this tool use was denied`, `Permission to use … has been denied`, `Hook '<name>' blocked`) is not tool output.
 - `tool.check`: return an existing `allow` unchanged (a reworded reason raises a warning to the user), never answer `ask` to loosen something, and never loosen an `ask` on a `Read` (it means the path lies outside the working directories).
 
-Naming, lifetime, permissions, `$.tool.call` between plugins: [mods-engine-tools.md](../../development/wiki/facts/mods-engine-tools.md).
-
 ## Calls that leave the hook
 
 - `$.http.fetch` has no `signal` and runs up to 30 s; headless runs wait for it. Redact every error text in this order: URL, secret, host (whole names only, ignoring case, IPv6 without brackets).
@@ -43,15 +38,11 @@ Naming, lifetime, permissions, `$.tool.call` between plugins: [mods-engine-tools
 - `$.fs.write` follows symlinks: never overwrite a fixed path inside the project; write a new file name after a `$.fs.exists` check. `$.fs` has no `lstat` or `realpath` (`$.fs.stat` answers `isLink`).
 - `$.ui.log`: do not prefix the plugin's name, the engine adds it.
 
-Limits, error texts, `$.mcp`, the band above the prompt: [mods-engine-io.md](../../development/wiki/facts/mods-engine-io.md).
-
 ## Transcript, prompts, commands
 
 - `$.session.messages` omits meta rows and holds every tool result twice (assistant row and following user row): read one side. A plugin's own `$.prompt.submit` text carries no origin marker in the rows.
 - `prompt.submit` carries `turnId` only for a prompt typed while a turn runs.
 - `$.command.run({ command: "compact" })` resolves once the compaction ran, also when nothing was compacted: clear a "queued" flag on resolve and on reject.
-
-Row shapes, queueing, what a `session.compact` hook replaces, usage: [mods-engine-session.md](../../development/wiki/facts/mods-engine-session.md). What the test kit cannot show: [test-kit-vs-engine.md](../../development/wiki/facts/test-kit-vs-engine.md).
 
 ## Live checks
 

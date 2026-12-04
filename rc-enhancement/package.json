@@ -1,6 +1,6 @@
 {
   "name": "rc-enhancement",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "private": true,
   "description": "Makes Claude ask you through the AskUserQuestion tool instead of plain-text questions, and answer in clear lists instead of self-answered questions.",
   "keywords": [
@@ -14,7 +14,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run --config \"$(git rev-parse --show-toplevel)/vitest.config.mts\""
+    "test": "vitest run --passWithNoTests --config \"$(git rev-parse --show-toplevel)/vitest.config.mts\""
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",

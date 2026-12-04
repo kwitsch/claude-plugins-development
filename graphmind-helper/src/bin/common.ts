@@ -1,9 +1,10 @@
-// Helpers of the MCP wrapper `mcp.ts` (zero-dependency Node), inlined into `plugin/mcp/mcp.mjs` by the build (no entry of its own). The hooks are a function-hooks module (`src/hooks/register.ts`).
 import { binaryDirs } from "@shared/graphmind-paths.js";
 import { spawnSync } from "node:child_process";
 import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, join } from "node:path";
+
+type McpServers = { graphmind?: unknown };
 
 /**
  * The graphmind binary: the first executable file on PATH, else in the places the setup scripts add to PATH (`binaryDirs`, the same
@@ -12,19 +13,14 @@ import { basename, delimiter, dirname, join } from "node:path";
  * @param env - Process environment.
  * @returns Absolute path, `undefined` when there is none.
  */
-export function findGraphmind(env: NodeJS.ProcessEnv = process.env): string | undefined {
+export function findGraphmind(env: NodeJS.ProcessEnv = process.env) {
   return binaryDirs(env.PATH, homedir(), delimiter).map((d) => join(d, "graphmind")).find(isExecutableFile);
 }
 
-/**
- * Whether a path is an executable regular file (symlinks followed).
- *
- * @param p - The path.
- * @returns `true` for an executable file.
- */
-function isExecutableFile(p: string): boolean {
+function isExecutableFile(p: string) {
   try {
     accessSync(p, constants.X_OK);
+
     return statSync(p).isFile();
   } catch {
     return false;
@@ -37,7 +33,7 @@ function isExecutableFile(p: string): boolean {
  * @param bin - The binary.
  * @returns True when registered.
  */
-export function registered(bin: string): boolean {
+export function registered(bin: string) {
   return spawnSync(bin, ["which"], { timeout: 10_000, stdio: "ignore" }).status === 0;
 }
 
@@ -48,18 +44,18 @@ export function registered(bin: string): boolean {
  * @param cwd - Working directory; omitted, git inherits the process's own (`process.cwd()` mangles a non-UTF-8 folder name, and spawning there fails).
  * @returns Absolute real path.
  */
-export function claudeProjectKey(cwd?: string): string {
-  // One call per value: a path may hold newlines or trailing spaces, so only git's own final newline is cut.
+export function claudeProjectKey(cwd?: string) {
   const rp = (opt: string) => {
     const r = spawnSync("git", ["rev-parse", "--path-format=absolute", opt], { cwd, encoding: "utf8", timeout: 10_000 });
+
     return r.status === 0 ? r.stdout.slice(0, -1) : undefined;
   };
+
   const top = rp("--show-toplevel");
   const gitDir = top && rp("--git-dir");
   const common = top && rp("--git-common-dir");
-  // A linked worktree's git dir differs from the common one; a submodule's does not (its root is its own top level).
-  // Claude Code keys a worktree by the common dir's parent only when it is named `.git`; a bare or --separate-git-dir repo by the common dir itself.
   const key = top ? (common && gitDir !== common ? (basename(common) === ".git" ? dirname(common) : common) : top) : (cwd ?? process.cwd());
+
   try {
     return realpathSync(key);
   } catch {
@@ -74,15 +70,22 @@ export function claudeProjectKey(cwd?: string): string {
  * @param cwd - Working directory, default the process's own: only the project entry Claude Code loads for it counts (`claudeProjectKey`).
  * @returns True when a server named `graphmind` exists at the top level or in that project entry and that entry's `disabledMcpServers` does not list it.
  */
-export function setupMcpPresent(configDir: string = process.env.CLAUDE_CONFIG_DIR || homedir(), cwd?: string): boolean {
+export function setupMcpPresent(configDir: string = process.env.CLAUDE_CONFIG_DIR || homedir(), cwd?: string) {
   try {
     const text = readFileSync(join(configDir, ".claude.json"), "utf8");
-    // The file can be several MB: parse it only when the name occurs at all.
-    if (!text.includes("\"graphmind\"")) return false;
-    const json = JSON.parse(text) as { mcpServers?: Record<string, unknown>; projects?: Record<string, { mcpServers?: Record<string, unknown>; disabledMcpServers?: unknown }> };
+
+    if (!text.includes("\"graphmind\"")) {
+      return false;
+    }
+
+    const parsed: unknown = JSON.parse(text);
+    const json: { mcpServers?: McpServers; projects?: Record<string, { mcpServers?: McpServers; disabledMcpServers?: unknown }> } = typeof parsed === "object" && parsed !== null ? parsed : {};
     const p = json.projects?.[claudeProjectKey(cwd)];
-    // Disabled via /mcp for this project: Claude Code does not start it, so it cannot stand in for ours.
-    if (Array.isArray(p?.disabledMcpServers) && p.disabledMcpServers.includes("graphmind")) return false;
+
+    if (Array.isArray(p?.disabledMcpServers) && p.disabledMcpServers.includes("graphmind")) {
+      return false;
+    }
+
     return Boolean(json.mcpServers?.graphmind ?? p?.mcpServers?.graphmind);
   } catch {
     return false;

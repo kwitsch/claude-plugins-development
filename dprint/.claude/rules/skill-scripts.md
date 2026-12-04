@@ -2,33 +2,23 @@
 paths:
   - "src/skills/dprint/**"
   - "assets/skills/dprint/**"
-  - "tests/{check-dprint,scan-plugins,run-dprint,skill}.test.ts"
+  - "test/{check-dprint,scan-plugins,run-dprint,skill}.test.ts"
   - "assets/README.md"
 ---
 
 # dprint skill scripts
 
-Built to `plugin/skills/dprint/`, next to the hand-written `SKILL.md`, the `*.reference.md` contracts and
-`dprint-plugins.json`:
-
-- `check-dprint.ts`: dprint detection and minimum-version check (contract: `check-dprint.reference.md`).
-- `scan-plugins.ts`: read-only scan of the project's file types against its dprint config, reads
-  `dprint-plugins.json` (contract: `scan-plugins.reference.md`).
-- `run-dprint.ts`: check/fmt dispatcher with the not-set-up gate (contract: `run-dprint.reference.md`).
-- Shared modules (also imported by `src/mcp/`), inlined into every entry that imports them (no file of their own in
-  `plugin/`): `config-names.ts` (the six dprint config file names in `CONFIG_NAMES`), `find-config.ts`, `find-dprint.ts`.
-
-## Resolution (single source; the MCP and notice rules refer here)
+## Resolution
 
 - `findDprint` (`find-dprint.ts`, async): `PATH`, then `$DPRINT_INSTALL/bin` (default `~/.dprint/bin`, the installer's target), then `npx --yes dprint` (async probe, a
   failure re-probed after 30 s). `dprintArgv` builds the spawn arguments from the returned argv prefix.
 - `findConfig` (`find-config.ts`): first of `CONFIG_NAMES` in a directory or its ancestors, never above the
-  git/worktree root (nearest dir holding `.git`). Used by `run-dprint`, `scan-plugins` and `mcp/format`.
+  git/worktree root (nearest dir holding `.git`). Used by `run-dprint`, `scan-plugins` and the `mcp/` modules.
 
 ## Changing `MIN_VERSION`
 
 Defined only in `check-dprint.ts`. Edit it there, update the "Minimum dprint version" line in `assets/README.md`, rebuild,
-and change the inlined copy in `src/hooks/probe.ts` too (`tests/notice.test.ts` fails while the two differ). Tests
+and change the inlined copy in `src/hooks/probe.ts` too (`src/notice.test.ts` fails while the two differ). Tests
 read the value from the `.ts` source (the built script is minified).
 
 ## Refreshing `dprint-plugins.json`

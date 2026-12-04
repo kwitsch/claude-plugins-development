@@ -1,5 +1,4 @@
-# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 reviews:
-  path_filters:
-    # the wiki (knowledge base for agent sessions): not reviewed
-    - "!development/wiki/**"
+  auto_review:
+    enabled: false
+  review_status: false

@@ -1,6 +1,3 @@
-// What the fake world of graphmind-helper answers, shared by tests/support/kit.ts (vitest plugin) and
-// register.test.ts (`claude plugin test`). No imports: `claude plugin test` runs it from a temp copy without node_modules.
-
 /** The graphmind binary of the default world (`~/.local/bin` of `/home/u`). */
 export const BIN = "/home/u/.local/bin/graphmind";
 
@@ -25,9 +22,15 @@ export function envValue(name: string, w: { home?: string; path?: string; config
  * @param w - Overrides: `priority` (memory list), `search` (memory search).
  * @returns The output text.
  */
-export function processOut(argv: readonly string[], w: { priority?: string; search?: string } = {}): string {
-  if (argv[1] === "memory" && argv[2] === "list") return w.priority ?? ">> p\n★ aaaaaaaa [decision] always use X\n";
-  if (argv[2] === "search") return w.search ?? "bbbbbbbb [pattern] about foo_bar\n";
+export function processOut(argv: ReadonlyArray<string>, w: { priority?: string; search?: string } = {}): string {
+  if (argv[1] === "memory" && argv[2] === "list") {
+    return w.priority ?? ">> p\n★ aaaaaaaa [decision] always use X\n";
+  }
+
+  if (argv[2] === "search") {
+    return w.search ?? "bbbbbbbb [pattern] about foo_bar\n";
+  }
+
   return "";
 }
 
@@ -39,8 +42,17 @@ export function processOut(argv: readonly string[], w: { priority?: string; sear
  * @returns The tool's text.
  */
 export function mcpText(tool: string, w: { map?: string; recent?: string } = {}): string {
-  if (tool.endsWith("__gm_status")) return "Project: p\nGraph: 1 symbols";
-  if (tool.endsWith("__gm_map")) return w.map ?? ">> map\n  top file";
-  if (tool.endsWith("__gm_memory_list")) return w.recent ?? ">> 1\n  [decision] recent one (id: x)";
+  if (tool.endsWith("__gm_status")) {
+    return "Project: p\nGraph: 1 symbols";
+  }
+
+  if (tool.endsWith("__gm_map")) {
+    return w.map ?? ">> map\n  top file";
+  }
+
+  if (tool.endsWith("__gm_memory_list")) {
+    return w.recent ?? ">> 1\n  [decision] recent one (id: x)";
+  }
+
   return "  foo [Function] a.ts:1";
 }

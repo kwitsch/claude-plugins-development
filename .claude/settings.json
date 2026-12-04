@@ -22,7 +22,7 @@
       "Edit(./*/plugin/**/*.ts)",
       "Edit(./*/plugin/**/*.mts)",
       "Edit(./*/plugin/**/*.test.*)",
-      "Edit(./*/plugin/**/tests/**)",
+      "Edit(./*/plugin/**/test/**)",
       "Edit(./*/plugin/**/CLAUDE.md)"
     ]
   },
