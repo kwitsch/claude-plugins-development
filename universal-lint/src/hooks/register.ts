@@ -38,12 +38,12 @@ type Engine = {
   /** Starts a turn in the idle session. */
   prompt: {
     /** Queues a prompt of this plugin that runs when the session is idle; it does not pass through this mod's own `prompt.submit` hook. */
-    submit(input: { text: string }): Promise<unknown>;
+    submit(input: { text: string }): Promise<void>;
   };
   /** Out-of-frame timers. */
   clock: {
     /** Runs `fn` once after `ms` outside any hook frame; the returned handle is not used. */
-    after(ms: number, fn: () => unknown): unknown;
+    after(ms: number, fn: () => void | Promise<void>): void;
   };
 };
 

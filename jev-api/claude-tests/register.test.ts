@@ -22,7 +22,7 @@ type Setup = {
   env: Record<string, string>;
   reply?: (type: string) => Reply;
   toolName?: (name: string) => string;
-  envGet?: () => unknown;
+  envGet?: () => Promise<{ deny: string }>;
   noClock?: boolean;
 };
 

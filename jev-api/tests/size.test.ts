@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aimHundreds, CUT_MARGIN_TOKENS, cutState, estimateTokens, isTooBig, LATENCY_LINEAR_MS, LATENCY_MARGIN, LATENCY_QUADRATIC_MS, learn, MAX_DENSITY, MIN_BUDGET_TOKENS, MIN_DENSITY, MIN_SAMPLE_TOKENS, preflightError, PROMPT_OVERHEAD_TOKENS, refusedDensity, stateForBudget, timeBudgetTokens, tooBigError } from "../src/hooks/size.ts";
+import type { Json } from "../src/shared/http.ts";
 
 type Engine = Parameters<typeof learn>[0];
 
@@ -13,7 +14,7 @@ function fakeStore(broken = false) {
   // oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- test double: only the engine members this test reaches are faked
   const $ = {
     store: {
-      set(key: string, value: unknown): Promise<unknown> {
+      set(key: string, value: Json): Promise<void> {
         if (broken) {
           throw new Error("store exploded");
         }

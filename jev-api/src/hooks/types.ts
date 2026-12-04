@@ -70,7 +70,7 @@ export type McpResult = {
   /** The result's content blocks; the text of the first text block carries the JSON. */
   content?: Array<{ type: string; text?: string }>;
   /** The same result as an object, where the server gives one. */
-  structuredContent?: unknown;
+  structuredContent?: Json;
 };
 
 /** The part of the engine interface `$` this module uses. */
@@ -78,7 +78,7 @@ export type Engine = {
   /** Timers. */
   clock: {
     /** Runs `fn` once after `ms` milliseconds; the handle cancels the pending run. */
-    after(ms: number, fn: () => unknown): { cancel(): void };
+    after(ms: number, fn: () => void): { cancel(): void };
     /** The current time in milliseconds since the epoch (the engine's clock: tests set it). */
     now(): Promise<number>;
   };
@@ -92,14 +92,14 @@ export type Engine = {
   /** User-visible output. */
   ui: {
     /** Writes a line to the plugin log. */
-    log(text: string): unknown;
+    log(text: string): void;
   };
   /** The plugin's own JSON key-value store, kept between sessions (a mod cannot read `CLAUDE_PLUGIN_DATA`: live, 2.1.325). */
   store: {
     /** Reads a value; undefined when the key is unset. */
-    get(key: string): Promise<unknown>;
+    get(key: string): Promise<Json | undefined>;
     /** Writes a value (any JSON). */
-    set(key: string, value: unknown): Promise<unknown>;
+    set(key: string, value: Json): Promise<void>;
   };
   /** Environment variables. */
   env: {

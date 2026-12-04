@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { loadKnowledge } from "../src/hooks/size.ts";
 
+import type { Json } from "../src/shared/http.ts";
+
 type Knowledge = Parameters<typeof loadKnowledge>[1];
 
 const fresh = (): Knowledge => ({ density: 3, persisted: Number.NaN, samples: 0, nctx: 32_768, loaded: undefined });
 
-function fakeEngine(mode: "throw" | "reject", stored: unknown) {
+function fakeEngine(mode: "throw" | "reject", stored: Json) {
   const gets: Array<string> = [];
   let first = true;
 
   const $ = {
     store: {
-      get(key: string): Promise<unknown> {
+      get(key: string): Promise<Json | undefined> {
         gets.push(key);
 
         if (first) {

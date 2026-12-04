@@ -98,7 +98,7 @@ const LIMIT = /limit|cap|max|quota|total|allowance/i;
 
 const inReview = (k: string, scope: boolean): boolean => (scope || /review/i.test(k)) && !/credit/i.test(k);
 
-function exhaust(v: unknown, scope = false): unknown {
+function exhaust(v: Json, scope = false): Json {
   if (Array.isArray(v)) {
     return v.map((x) => exhaust(x, scope));
   }

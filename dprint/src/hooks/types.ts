@@ -64,9 +64,11 @@ export type Engine = {
 };
 
 /** Continue the hook chain. */
+// oxlint-disable-next-line quality/no-unknown-returns -- open boundary: the chain resolves whatever the engine's event result is, a hook passes it through
 export type Next = (e: unknown) => Promise<unknown>;
 
 /** A function hook. */
+// oxlint-disable-next-line quality/no-unknown-returns -- open boundary: a hook resolves whatever the engine's event result is
 export type Hook = ($: Engine, e: unknown, next: Next) => Promise<unknown>;
 
 /** The `on` the engine passes to `register`. */

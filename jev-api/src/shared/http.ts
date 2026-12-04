@@ -63,7 +63,7 @@ export function isRecord(v: unknown): v is Record<string, Json> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-function json(text: string, reviver?: (key: string, value: unknown, context?: { source?: string }) => unknown) {
+function json(text: string, reviver?: (key: string, value: Json, context?: { source?: string }) => Json) {
   try {
     return JSON.parse(text, reviver) as unknown;
   } catch {

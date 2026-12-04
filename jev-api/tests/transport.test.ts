@@ -14,6 +14,10 @@ type Args = Record<string, TestJson>;
 
 type McpResult = { isError: boolean; content: Array<{ type: string; text: string }>; structuredContent?: unknown };
 
+type Connected = { isConnected: boolean; server?: string; message?: string };
+
+type Stub = McpResult | TestJson | undefined;
+
 type Call = { server: string; tool: string; args: Args };
 
 const stateOf = (c: Call) => {
@@ -27,7 +31,7 @@ const okOutcome = outcome({ kind: "ok", status: 200, text: OK_TEXT });
 
 type Rig = Awaited<ReturnType<typeof rig>>;
 
-async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) => unknown; noMcp?: boolean; complete?: (r: Args) => unknown; store?: () => Promise<unknown>; register?: () => Promise<unknown>; options?: Options; env?: Record<string, string> } = {}) {
+async function rig(opts: { connect?: () => Promise<Connected>; onCall?: (c: Call) => Stub | Promise<Stub>; noMcp?: boolean; complete?: (r: Args) => Stub; store?: () => Promise<Stub>; register?: () => Promise<{ tool?: string } | undefined>; options?: Options; env?: Record<string, string> } = {}) {
   const { hooks, on } = hookRegistry();
 
   register(on, opts.options);

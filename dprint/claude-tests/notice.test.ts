@@ -5,6 +5,10 @@ import { CONFIG_NAMES } from "./config-names.js";
 // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- the engine's open event data
 type EventData = Record<string, unknown>;
 
+type Reply = { deny?: string; value?: string | boolean | { exitCode: number; stdout: string; stderr: string } };
+
+type ToolReply = { worktreePath?: string; restoredCwd?: string };
+
 type On = Parameters<typeof mock.clock>[0];
 
 const HOME = "/home/u";
@@ -46,12 +50,12 @@ const toastText = (dir, problem = NOT_INSTALLED_TEXT) => `dprint: ${dir} (or a p
 
 interface SetupOptions {
   cwd?: unknown;
-  exists?: (p: string) => unknown;
-  run?: (argv: Array<string>) => unknown;
+  exists?: (p: string) => Reply;
+  run?: (argv: Array<string>) => Reply;
   home?: unknown;
   path?: string | null;
   bins?: Array<string>;
-  toolResult?: (e: EventData) => unknown;
+  toolResult?: (e: EventData) => ToolReply | string;
   install?: string;
 }
 
@@ -195,7 +199,7 @@ test("no PATH or ~/.dprint/bin dprint, a cached npx dprint runs (--no: never dow
   expect(toasts.length).toBe(0);
 });
 
-const REASONS: Array<[string, unknown, string]> = [
+const REASONS: Array<[string, Reply, string]> = [
   ["cannot start or times out", DENY, COULD_NOT_START],
   ["exits non-zero", EXIT_1, `${PATH_DPRINT} --version exited 1`],
   ["prints no dprint version", NOT_DPRINT, `${PATH_DPRINT} --version printed no dprint version`],
@@ -227,7 +231,7 @@ for (const out of ["dprint 0.50.0", "dprint 1.0.0", "\n dprint 0.50.0\n"]) {
   });
 }
 
-const NPX_CASES: Array<[string, unknown, string]> = [
+const NPX_CASES: Array<[string, Reply, string]> = [
   ["a failing npx", EXIT_1, NOT_INSTALLED_TEXT],
   ["a non-starting or timed-out npx", DENY, "npx could not start or took over 10 s to answer --version"],
   ["a cached dprint printing no version", NOT_DPRINT, "npx --version printed no dprint version"],
@@ -516,7 +520,7 @@ test("a failed probe is cached for 30 s (the new dir still gets its toast), then
   const a = withConfig(repo());
   const b = withConfig(repo());
   const c = withConfig(repo());
-  let result: unknown = DENY;
+  let result: Reply = DENY;
   const { bashIn, clock, runs, toasts } = setup($, on, { run: () => result });
 
   await bashIn(a);

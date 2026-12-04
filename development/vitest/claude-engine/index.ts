@@ -22,6 +22,7 @@ type Timer = {
 /** The `next` a hook gets: calls the rest of the chain and carries the dispatch's context. */
 interface Next {
   /** Runs the rest of the chain with `e`; returns its result (a Promise, or an async generator for a streaming event). */
+  // oxlint-disable-next-line quality/no-unknown-returns -- engine double: hands back whatever the mod under test returned
   (e: Data): unknown;
   /** Who fired the event. */
   origin: Origin;
@@ -36,7 +37,7 @@ interface Next {
 }
 
 /** A hook function as a mod registers it (or a test stub): its `$`, the event's input and `next`. */
-// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event input: the test double carries whatever the mod under test fires
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type, quality/no-unknown-returns -- engine double: event input and result are whatever the mod under test fires and returns
 type HookFn = ($: HookApi, e: Data, next: Next) => unknown;
 
 /** What `on(...)` returns. */
@@ -54,6 +55,7 @@ export interface On {
 }
 
 /** A mods API call or a fired event: resolves to its result. */
+// oxlint-disable-next-line quality/no-unknown-returns -- engine double: hands back whatever the mod under test returned
 type Call = (...args: Array<unknown>) => Promise<unknown>;
 
 /** The `$` a hook gets; each namespace with own members also takes every other name as a `Call`. */
@@ -69,19 +71,20 @@ type HookApi = {
   /** Timers. */
   clock: {
     /** Runs `fn` every `ms`. */
-    every: (ms: number, fn: () => unknown) => Timer;
+    every: (ms: number, fn: () => void | Promise<void>) => Timer;
     /** Runs `fn` once after `ms`. */
-    after: (ms: number, fn: () => unknown) => Timer;
+    after: (ms: number, fn: () => void | Promise<void>) => Timer;
   } & Record<string, Call>;
 } & Record<string, Record<string, Call>>;
 
-// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event input: the test double carries whatever the mod under test fires
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type, quality/no-unknown-returns -- engine double: event input and result are whatever the mod under test fires and returns
 type Fire = (input?: Data) => Promise<unknown>;
 
 type TestApi = {
   ui: {
     // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event input: the test double carries whatever the mod under test fires
     mount: (e: Data) => Promise<Mounted>;
+    // oxlint-disable-next-line quality/no-unknown-returns -- engine double: hands back whatever the mod under test returned
     press: (target: { plugin: string; requestId?: string; key: string }) => Promise<unknown>;
   } & Record<string, Fire>;
   turn: {
@@ -103,8 +106,11 @@ interface Query {
 interface Mounted {
   find(q: Query): Promise<UiElement | undefined>;
   findAll(q?: Query): Promise<Array<UiElement>>;
+  // oxlint-disable-next-line quality/no-unknown-returns -- engine double: hands back whatever the mod under test returned
   press(t: { key: string }): Promise<unknown>;
+  // oxlint-disable-next-line quality/no-unknown-returns -- engine double: hands back whatever the mod under test returned
   input(t: { key: string; text: string; kind?: string }): Promise<unknown>;
+  // oxlint-disable-next-line quality/no-unknown-returns -- engine double: hands back whatever the mod under test returned
   select(t: { key: string; value: unknown }): Promise<unknown>;
   unmount(): Promise<void>;
 }
@@ -115,7 +121,7 @@ interface TestOptions {
   timeoutMs?: number;
 }
 
-type Body = ($: TestApi, on: On) => unknown;
+type Body = ($: TestApi, on: On) => void | Promise<void>;
 
 interface Caller {
   plugin: string;
@@ -128,6 +134,7 @@ interface Ctx {
   origin: Origin;
   caller?: Caller;
   signal?: AbortSignal;
+  // oxlint-disable-next-line quality/no-unknown-returns -- engine double: hands back whatever the mod under test returned
   bottom?: (e: Data) => unknown;
 }
 
@@ -166,7 +173,7 @@ interface Site {
   tree: unknown;
   drawing: Promise<unknown>;
   mounted: boolean;
-  redraw: () => unknown;
+  redraw: () => void;
 }
 
 /** What `createKit` and a test hand an engine. */
@@ -218,6 +225,7 @@ const OPS = new Set([...Object.keys(POSITIONAL), "ui.open", "ui.close", "ui.reso
 
 const isData = (v: unknown): v is Data => typeof v === "object" && v !== null;
 
+// oxlint-disable-next-line quality/no-unknown-returns -- engine double: hands back whatever the mod under test returned
 const isCallable = (v: unknown): v is (...args: Array<unknown>) => unknown => typeof v === "function";
 
 const freeze = (o: unknown): void => {
@@ -483,7 +491,7 @@ class Engine {
 
     const step = STREAMING.has(event)
       ? stream.bind(this)
-      // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
+      // oxlint-disable-next-line landmines/no-explicit-return-types, quality/no-unknown-returns -- inferring this type breaks callers; the result is whatever the mod under test returned
       : async (i: number, e: Data, sig = signal): Promise<unknown> => {
         this.activity++;
 
@@ -625,7 +633,7 @@ class Engine {
       return out;
     };
 
-    const timer = (event: string, ms: number, fn: () => unknown, repeat: boolean) => {
+    const timer = (event: string, ms: number, fn: () => void | Promise<void>, repeat: boolean) => {
       const ctl = new AbortController();
 
       (async () => {
@@ -636,7 +644,7 @@ class Engine {
             return;
           }
 
-          fn();
+          void fn();
         } while (repeat);
       })().catch((error: unknown) => ctl.signal.aborted || this.report(hook, error));
 
@@ -655,11 +663,11 @@ class Engine {
             }
 
             if (event === "clock.every") {
-              return (ms: number, fn: () => unknown) => timer(event, ms, fn, true);
+              return (ms: number, fn: () => void | Promise<void>) => timer(event, ms, fn, true);
             }
 
             if (event === "clock.after") {
-              return (ms: number, fn: () => unknown) => timer(event, ms, fn, false);
+              return (ms: number, fn: () => void | Promise<void>) => timer(event, ms, fn, false);
             }
 
             if (event === "ui.invalidate" || event === "ui.log") {
@@ -696,7 +704,9 @@ class Engine {
       this.activity++;
     };
 
-    site.redraw = () => (site.drawing = site.drawing.then(render).catch((error: unknown) => this.reported.push(`ui.render: ${message(error)}`)));
+    site.redraw = () => {
+      site.drawing = site.drawing.then(render).catch((error: unknown) => this.reported.push(`ui.render: ${message(error)}`));
+    };
 
     this.mounts.add(site);
 
@@ -708,6 +718,7 @@ class Engine {
       return nodes(site.tree);
     };
 
+    // oxlint-disable-next-line quality/no-unknown-returns -- engine dispatch hands back the arbitrary hook payload
     const controlOn = (event: string, type: string, key: string, act: (n: UiElement) => unknown) => this.control(event, { plugin: e.plugin, requestId: e.requestId, key }, type, act, site);
 
     return {
@@ -726,6 +737,7 @@ class Engine {
     };
   }
 
+  // oxlint-disable-next-line quality/no-unknown-returns -- engine dispatch hands back the arbitrary hook payload
   async control(event: string, target: { plugin: unknown; requestId?: unknown; key: string }, type: string, act: (n: UiElement) => unknown, site?: Site) {
     const sites = site ? [site] : [...this.mounts].filter((s) => s.e.plugin === target.plugin && (target.requestId === undefined || s.e.requestId === target.requestId));
 

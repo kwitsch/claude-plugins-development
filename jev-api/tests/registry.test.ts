@@ -17,9 +17,9 @@ afterEach(() => vi.useRealTimers());
 
 const fresh = (): RegState => ({ names: new Set<string>(), registered: false, pending: undefined, gen: 0, retryAt: 0, failures: 0, stuck: false });
 
-function fake(register: () => Promise<unknown>) {
+function fake(register: () => Promise<{ tool?: string } | undefined>) {
   const logs: Array<string> = [];
-  const timers: Array<{ ms: number; fn: () => unknown; cancelled: boolean }> = [];
+  const timers: Array<{ ms: number; fn: () => void; cancelled: boolean }> = [];
   let registrations = 0;
 
   // oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- test double: only the engine members this test reaches are faked
@@ -27,7 +27,7 @@ function fake(register: () => Promise<unknown>) {
     tool: { register: () => (registrations++, register()) },
     ui: { log: (text: string) => void logs.push(text) },
     clock: {
-      after(ms: number, fn: () => unknown) {
+      after(ms: number, fn: () => void) {
         const timer = { ms, fn, cancelled: false };
 
         timers.push(timer);

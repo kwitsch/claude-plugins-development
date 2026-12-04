@@ -1,5 +1,6 @@
 import type { register } from "../../src/hooks/register.ts";
 
+// oxlint-disable-next-line quality/no-unknown-returns -- open boundary: a recorded hook resolves whatever its event answers
 type Hook = (...args: Array<unknown>) => Promise<unknown>;
 
 /**

@@ -48,7 +48,7 @@ export function isOptionalString(v: unknown): v is string | undefined {
  * @param reviver - Optional `JSON.parse` reviver; its third argument carries a primitive's source text where the engine supports it.
  * @returns The parsed value, or undefined when the text is not JSON (valid JSON never parses to undefined).
  */
-export function json(text: string, reviver?: (key: string, value: unknown, context?: { source?: string }) => unknown) {
+export function json(text: string, reviver?: (key: string, value: Json, context?: { source?: string }) => Json) {
   try {
     return JSON.parse(text, reviver) as unknown;
   } catch {

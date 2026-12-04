@@ -67,7 +67,7 @@ type On = {
   /** Redraws whenever the engine measures the session. */
   (event: "session.measure", hook: Hook<unknown, unknown>): void;
   /** Substitutes the StatusLine site's text. */
-  (event: "ui.render", matcher: { component: "StatusLine" }, hook: ($: Engine, e: RenderEvent, next: (e: RenderEvent) => unknown) => unknown): void;
+  (event: "ui.render", matcher: { component: "StatusLine" }, hook: ($: Engine, e: RenderEvent, next: (e: RenderEvent) => RenderEvent) => RenderEvent): void;
 };
 
 let shown: string | undefined;

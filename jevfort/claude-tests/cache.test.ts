@@ -418,7 +418,7 @@ async function respond($: Parameters<Parameters<typeof test>[2]>[0]) {
   await $.turn.complete({ turnId: "t1", reason: "answer", answer: "ok", durationMs: 1, isAborted: false });
 }
 
-function chatSetup(testOn: Parameters<typeof mock.clock>[0], percent: number, run: () => unknown = () => ({ value: undefined }), wrapMocks = false) {
+function chatSetup(testOn: Parameters<typeof mock.clock>[0], percent: number, run: () => Dict | Promise<Dict> = () => ({ value: undefined }), wrapMocks = false) {
   const { on, mockOn, over } = overridable(testOn, wrapMocks);
 
   mock.store(mockOn, {});

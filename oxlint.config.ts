@@ -5,7 +5,6 @@ import type { OxlintConfig } from "oxlint";
 
 const debt = {
   "landmines/no-cold-start-in-test": "off",
-  "quality/no-unknown-returns": "off",
   "quality/no-known-value-widening": "off",
   "unicorn/consistent-function-scoping": "off",
   "landmines/test-file-names": "off",

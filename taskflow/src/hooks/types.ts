@@ -44,7 +44,7 @@ export type Engine = {
   /** The plugin's log. */
   ui: {
     /** Logs one line (the engine adds the plugin's name). */
-    log(text: string): unknown;
+    log(text: string): void;
   };
   /** Environment variables of the Claude Code process. */
   env: {

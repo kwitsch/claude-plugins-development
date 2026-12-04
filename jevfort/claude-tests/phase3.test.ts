@@ -10,7 +10,7 @@ type Asked = { type: string; instructions: string; state: string; criteria?: unk
 
 function base(on: On, jev: (q: Asked) => Dict, messages: Array<Msg> = []) {
   const sent: Array<Asked> = [];
-  let beneath: (e: Dict) => unknown = () => ({ result: undefined });
+  let beneath: (e: Dict) => Dict = () => ({ result: undefined });
 
   mock.store(on, {});
 

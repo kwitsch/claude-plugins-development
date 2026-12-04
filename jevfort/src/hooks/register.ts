@@ -36,7 +36,7 @@ type Engine = {
   /** Environment of the Claude Code process. */
   env: { get(name: string): Promise<string | undefined> };
   /** This plugin's key-value store. */
-  store: { get(key: string): Promise<unknown>; set(key: string, value: unknown): Promise<unknown> };
+  store: { get(key: string): Promise<Json | undefined>; set(key: string, value: Json): Promise<void> };
   /** The session's transcript, directory and id. */
   session: {
     messages(opts: { agentId?: string }): Promise<Array<SessionMessage>>;
@@ -55,7 +55,7 @@ type Engine = {
   command: {
     list(): Promise<Array<CommandInfo>>;
     /** Runs a slash command as if typed: queued until the session is idle, resolves once it ran, rejects when refused. */
-    run(spec: { command: string; args: string }): Promise<unknown>;
+    run(spec: { command: string; args: string }): Promise<void>;
   };
   /** Tools: the listed ones, and calling one (the jev-api tools). */
   tool: {
@@ -73,11 +73,11 @@ type Engine = {
     invalidate(event: "ui.render"): void;
     resolve(e: unknown): {
       /** Layout container. */
-      Box: (props: Payload) => unknown;
+      Box: (props: Payload) => Payload;
       /** Styled text run. */
-      Text: (props: Payload) => unknown;
+      Text: (props: Payload) => Payload;
       /** Pressable button. */
-      Button: (props: Payload) => unknown;
+      Button: (props: Payload) => Payload;
     };
   };
 };
@@ -134,6 +134,8 @@ type OfferEvent = { agent: string; description: string } & Payload;
 type CompactEvent = { agentId?: string; trigger: string; messages: ReadonlyArray<SessionMessage>; instructions?: string } & Payload;
 
 /** A `ui.render` event of the band above the prompt. */
+type Rendered = Payload | undefined;
+
 type BandEvent = { props: { hasSurvey: boolean } } & Payload;
 
 /** A `turn.complete` event. */
@@ -174,7 +176,7 @@ type On = {
   (event: "agent.offer", hook: Hook<OfferEvent, unknown>): void;
   (event: "session.compact", hook: Hook<CompactEvent, unknown>): void;
   /** Registers the effort band render hook for the `AbovePrompt` site. */
-  (event: "ui.render", matcher: { component: "AbovePrompt" }, hook: ($: Engine, e: BandEvent, next: (e: BandEvent) => unknown) => unknown): void;
+  (event: "ui.render", matcher: { component: "AbovePrompt" }, hook: ($: Engine, e: BandEvent, next: (e: BandEvent) => Rendered | Promise<Rendered>) => Rendered | Promise<Rendered>): void;
 };
 
 /** The plugin options the engine passes to `register` (the manifest's `userConfig` values). */
@@ -826,7 +828,7 @@ export const register = (on: On, options: Options) => {
   let band: { configured?: Effort; chosen?: Effort } = {};
   let autoOff = false;
 
-  on("ui.render", { component: "AbovePrompt" }, async function onRenderBand($: Engine, e: BandEvent, next: (e: BandEvent) => unknown) {
+  on("ui.render", { component: "AbovePrompt" }, async function onRenderBand($: Engine, e: BandEvent, next: (e: BandEvent) => Rendered | Promise<Rendered>) {
     const effortRow = routing && jevState === "";
 
     if (e.props.hasSurvey || (!effortRow && shownMinutes === null)) {

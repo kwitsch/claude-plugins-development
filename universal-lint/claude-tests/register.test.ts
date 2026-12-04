@@ -6,11 +6,17 @@ type On = Parameters<typeof mock.clock>[0];
 
 type McpArgs = { key?: unknown; session_id?: unknown; wait_ms?: unknown; cwd?: unknown; agent_id?: unknown; tool_input?: unknown };
 
+type Json = string | number | boolean | null | undefined | Array<Json> | { [key: string]: Json };
+
+type Answer = Json | Error;
+
+type Reply = Answer | Promise<Answer>;
+
 type McpCall = { server: string; tool: string; args: McpArgs };
 
 type Options = {
   entrypoint?: string | Error;
-  answer?: (c: McpCall, n: number) => unknown;
+  answer?: (c: McpCall, n: number) => Reply;
   toolResult?: unknown;
 };
 
@@ -20,7 +26,7 @@ const DONE = { turnId: "t1", reason: "answer", answer: "Done.", durationMs: 1, i
 const SERVER = "plugin:universal-lint:lint";
 const RESULT = { ref: "r", result: { structuredPatch: [{ newStart: 1, lines: ["+x"] }], originalFile: "old\n" }, text: "ok" };
 
-function serverAnswer(c: McpCall): unknown {
+function serverAnswer(c: McpCall): Answer {
   if (c.args.key === undefined) {
     return { key: "K1", headless: false };
   }
@@ -28,7 +34,7 @@ function serverAnswer(c: McpCall): unknown {
   return c.tool === "next_report" ? { state: "busy" } : {};
 }
 
-function gateServer(epoch = ""): (c: McpCall) => unknown {
+function gateServer(epoch = ""): (c: McpCall) => Answer {
   const keys = new Map<string, string>();
 
   return (c) => {
@@ -189,7 +195,7 @@ test("file_edited payload follows the session cwd per edit", async ($, on) => {
 
 const contextOf = (v: unknown) => ({ context: typeof v === "object" && v !== null && "context" in v ? v.context : undefined });
 
-const write = async (call: (input?: { tool: string; file_path: string; content: string }) => Promise<unknown>, file = "/proj/a.sh", content = "x") => contextOf(await call({ tool: "Write", file_path: file, content }));
+const write = async <R>(call: (input?: { tool: string; file_path: string; content: string }) => Promise<R>, file = "/proj/a.sh", content = "x") => contextOf(await call({ tool: "Write", file_path: file, content }));
 
 test("overlapping edits of a session the mod has no key for both reach the server with the issued key", async ($, on) => {
   const w = world(on, { answer: gateServer() });
@@ -336,7 +342,7 @@ for (const row of arming) {
   });
 }
 
-const pollingServer = (states: Array<string>) => (c: McpCall): unknown => {
+const pollingServer = (states: Array<string>) => (c: McpCall): Answer => {
   if (c.args.key === undefined) {
     return { key: "K1", headless: false };
   }
@@ -364,9 +370,9 @@ test("a typed prompt before the first poll stops the wake loop", async ($, on) =
 });
 
 test("a typed prompt while a poll is pending stops the loop after that poll, with no wake and no second poll", async ($, on) => {
-  let release: (v: unknown) => void = () => undefined;
+  let release: (v: Answer) => void = () => undefined;
 
-  const held = new Promise((resolve) => {
+  const held = new Promise<Answer>((resolve) => {
     release = resolve;
   });
 
@@ -465,9 +471,9 @@ test("busy stops after one poll", async ($, on) => {
 });
 
 test("a session.start during a pending poll stops the old loop", async ($, on) => {
-  let release: (v: unknown) => void = () => undefined;
+  let release: (v: Answer) => void = () => undefined;
 
-  const held = new Promise((resolve) => {
+  const held = new Promise<Answer>((resolve) => {
     release = resolve;
   });
 
@@ -503,9 +509,9 @@ test("a session.start during a pending poll stops the old loop", async ($, on) =
 });
 
 test("session.end during a pending poll stops the loop: its late ready submits nothing and starts no new poll", async ($, on) => {
-  let release: (v: unknown) => void = () => undefined;
+  let release: (v: Answer) => void = () => undefined;
 
-  const held = new Promise((resolve) => {
+  const held = new Promise<Answer>((resolve) => {
     release = resolve;
   });
 

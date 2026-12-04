@@ -19,11 +19,13 @@ function fakeEngine(fs: Engine["fs"]): Engine {
   };
 }
 
+type ToolHook = (...args: Array<unknown>) => Promise<{ result?: string; deny?: string }>;
+
 function toolCallHook() {
-  const hooks = new Map<string, (...args: Array<unknown>) => Promise<unknown>>();
+  const hooks = new Map<string, ToolHook>();
 
   // oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- test double: only the engine members this test reaches are faked
-  register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
+  register(((event: string, hook: ToolHook) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
 
   return (...args: [Engine, Record<string, Json>, AbortSignal]) => hooks.get("tool.call")?.(args[0], args[1], Object.assign(async () => ({}), { signal: args[2] }));
 }
