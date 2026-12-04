@@ -1872,7 +1872,9 @@ describe("jev-api 0.8 tool name and permissions (taskflow 3.7.4)", () => {
 
   test("the agents and the hint texts name the new tool", () => {
     expectHas(`${AGENTS}/planner.md`, ["\"mcp__plugin_jev-api_jev__request\"]"]);
+
     expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["select:mcp__plugin_jev-api_jev__request"]);
+
     expectHas(`${WORKFLOWS}/build-task-ship.workflow.js`, ["select:mcp__plugin_jev-api_jev__request"]);
   });
 });

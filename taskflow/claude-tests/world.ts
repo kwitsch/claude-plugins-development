@@ -1,8 +1,8 @@
 import { mock } from "claude-code/testing";
 import type { On } from "claude-code/testing";
-import { failed } from "./world.fixture.ts";
 import { JEV_REQUEST } from "./tools.ts";
 import type { Jev, Model, World } from "./types.ts";
+import { failed } from "./world.fixture.ts";
 
 /**
  * Stubs every `$` op the module uses; `jev` answers jev-api's tool, `model` the plain model call, `world` the probes and

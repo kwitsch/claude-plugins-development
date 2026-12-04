@@ -37,7 +37,9 @@ it("a rule's ask, a deny and an allow beneath stay as they are for taskflow's ow
   const allow = { decision: "allow", reason: "settings" };
 
   expect(await check(JEV_REQUEST, rule, { plugin: "taskflow" })).toEqual(rule);
+
   expect(await check(JEV_REQUEST, { decision: "deny" }, { plugin: "taskflow" })).toEqual({ decision: "deny" });
+
   expect(await check(JEV_REQUEST, allow, { plugin: "taskflow" })).toBe(allow);
 });
 
