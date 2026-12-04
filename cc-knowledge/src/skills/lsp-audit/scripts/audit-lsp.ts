@@ -337,7 +337,7 @@ function applyProposals(
   targetSet: Set<string>,
   catalog: Map<string, CatalogHit>,
 ): { result: LspConfig; applied: Array<string>; createdServers: Array<string>; mergedIntoServers: Array<string>; conflictsSkipped: Array<string> } {
-  const result = JSON.parse(JSON.stringify(config)) as LspConfig;
+  const result = structuredClone(config);
   const applied: Array<string> = [];
   const createdServers: Array<string> = [];
   const mergedIntoServers: Array<string> = [];

@@ -193,7 +193,7 @@ test("file_edited payload follows the session cwd per edit", async ($, on) => {
 
   await $.tool.call({ tool: "Edit", file_path: "/proj/a.sh", old_string: "a", new_string: "b" });
 
-  expect(JSON.parse(JSON.stringify(w.calls.at(-1)?.args))).toEqual({
+  expect(structuredClone(w.calls.at(-1)?.args)).toEqual({
     cwd: "/proj",
     session_id: "S1",
     tool_name: "Edit",

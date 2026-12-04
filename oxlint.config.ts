@@ -42,7 +42,6 @@ const debt = {
   "landmines/max-file-lines": "off", // 6
   "eqeqeq": "off", // 4
   "typescript/use-unknown-in-catch-callback-variable": "off", // 4
-  "unicorn/prefer-structured-clone": "off", // 3
   "react-hooks/rules-of-hooks": "off", // 3
   "no-useless-assignment": "off", // 3
   "import/no-namespace": "off", // 3

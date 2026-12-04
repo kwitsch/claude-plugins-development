@@ -30,7 +30,7 @@ describe("parseQuestion", () => {
 
   it("noul: true and false wordings pass through, each optional", () => {
     expect(parseQuestion("noul", "Is it?", { true: "yes", false: "no" })).toEqual({ type: "noul", instructions: "Is it?", criteria: { true: "yes", false: "no" } });
-    expect(JSON.parse(JSON.stringify(parseQuestion("noul", "Is it?", { true: "yes" })))).toEqual({ type: "noul", instructions: "Is it?", criteria: { true: "yes" } });
+    expect(structuredClone(parseQuestion("noul", "Is it?", { true: "yes" }))).toEqual({ type: "noul", instructions: "Is it?", criteria: { true: "yes" } });
   });
 
   it("noul: an unknown field, a non-string wording and a non-object are refused", () => {
