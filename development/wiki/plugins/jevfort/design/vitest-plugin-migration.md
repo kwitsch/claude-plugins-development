@@ -21,9 +21,9 @@ Counts: 381 tests under vitest before (373 mod tests, 8 manifest); 376 after (36
 
 ## Blocked under vitest (draft PR)
 
-- The plugin's sandbox check refuses `src/hooks/register.ts` (73874 characters, above the 65536 `checkMod` limit; the built `register.js` is 42477): every test of `claude-tests/` fails under `vitest` while all 361 pass under `claude plugin test`. Not switched off with `strictSandbox: false` (it would drop the whole check). Run against the built `plugin/hooks/register.js` instead (a throwaway config with `mod: "./plugin/hooks/register.js"`, not committed): 355 of 361 pass, the six below fail.
-- Six tests need a hook ahead of a mock's stub with closures (`over("clock.now" | "clock.after" | "store.get")` through `setup(..., { wrapMocks: true })`, `chatSetup(..., true)`): the engine takes a wrapper around `on` for `mock.clock`/`mock.store`, the vitest mocks throw `mock: pass the test's own on`. They stay in the engine-valid form.
-- Both are tooling issues (see the log entry); the vitest plugin is also laxer than the engine in four ways that were checked and avoided here (a second stub, an option of the wrong type, `clock.set` backwards, `mock.env` read live).
+- Fixed in plugin 0.23.0 (tooling#208, #209): the sandbox size rule (`register.ts` is 73874 characters, the limit 65536, the built `register.js` 42477) is a warning through `strictSandbox: { size: false }` in `vitest.config.ts`, and `mock.clock`/`mock.store` accept a wrapper around `on`.
+- One test still fails under vitest, all 361 pass under `claude plugin test`: "An answered Jev call leaves no budget timer pending" (`over("clock.after")` via `setup(..., { wrapMocks: true })`). The vitest `mock.clock` registers `clock.sleep`/`clock.after`/`clock.every` with `engine.addStub` directly, not through the `on` it was given, so a wrapper never sees them (only `clock.now` goes through it); the engine's mock does. Filed as a tooling issue (see the log entry). The other five `over(...)` tests (`clock.now`, `store.get`) pass.
+- The vitest plugin is also laxer than the engine in four ways that were checked and avoided here (a second stub, an option of the wrong type, `clock.set` backwards, `mock.env` read live).
 
 ## Time
 
