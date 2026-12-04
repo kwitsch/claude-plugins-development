@@ -39,6 +39,7 @@ function fakeEngine(fs: Engine["fs"]): Engine {
 function toolCallHook() {
   const hooks = new Map<string, (...args: Array<unknown>) => Promise<unknown>>();
 
+  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
   register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
 
   return (...args: [Engine, Record<string, unknown>, AbortSignal]) => hooks.get("tool.call")?.(args[0], args[1], Object.assign(async () => ({}), { signal: args[2] }));
@@ -83,6 +84,7 @@ it("an abandoned check-file call answers a refusal", async () => {
 it("without a numeric stat size nothing is read and the call is refused", async () => {
   const live = new AbortController().signal;
   // The engine may omit size (or answer a non-number) at runtime; the typed fake reaches that only through unknown.
+  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
   const stats = [async () => ({ kind: "file" }), async () => ({ kind: "file", size: "9" })] as unknown as Array<Engine["fs"]["stat"]>;
 
   for (const stat of stats) {

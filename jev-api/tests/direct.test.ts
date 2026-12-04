@@ -24,6 +24,7 @@ const result = (...answers: Array<unknown>) => ({ result: JSON.stringify(answers
 it("an abandoned call answers at once instead of waiting for the request", async () => {
   const hooks = new Map<string, (...args: Array<unknown>) => Promise<unknown>>();
 
+  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
   register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
 
   let sent = false;
@@ -50,6 +51,7 @@ it("an abandoned call answers at once instead of waiting for the request", async
 async function direct(overrides: Record<string, unknown>, options?: Record<string, unknown>) {
   const hooks = new Map<string, (...args: Array<unknown>) => Promise<unknown>>();
 
+  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
   register(((event: string, hook: (...args: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0], options);
 
   const fetched: Array<unknown> = [];

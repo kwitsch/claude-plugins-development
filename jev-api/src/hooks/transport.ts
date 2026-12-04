@@ -279,6 +279,24 @@ async function ensureServer($: Engine, link: Link): Promise<string | undefined> 
 }
 
 /**
+ * Whether a structured answer of the server has the shape of one of the three `Outcome` kinds.
+ *
+ * @param sc - The parsed `structuredContent` or JSON text.
+ * @returns True for an `ok`, `http` or `error` outcome with the fields the mod reads.
+ */
+function isOutcome(sc: Record<string, unknown>): sc is Outcome & Record<string, unknown> {
+  if (sc["kind"] === "ok") {
+    return typeof sc["status"] === "number" && typeof sc["text"] === "string";
+  }
+
+  if (sc["kind"] === "http") {
+    return typeof sc["status"] === "number";
+  }
+
+  return sc["kind"] === "error" && typeof sc["code"] === "string" && typeof sc["message"] === "string";
+}
+
+/**
  * Reads the outcome out of an MCP tool result of the server.
  *
  * @param r - The `$.mcp.call` result (anything the engine resolves: a missing or odd one is no outcome).
@@ -293,18 +311,8 @@ function readOutcome(r: McpResult | null | undefined): Outcome | undefined {
   const text = isRecord(t) ? (t["text"] as string) : undefined;
   const sc = isRecord(r.structuredContent) ? r.structuredContent : text === undefined ? undefined : json(text);
 
-  if (isRecord(sc)) {
-    if (sc["kind"] === "ok" && typeof sc["status"] === "number" && typeof sc["text"] === "string") {
-      return sc as unknown as Outcome;
-    }
-
-    if (sc["kind"] === "http" && typeof sc["status"] === "number") {
-      return sc as unknown as Outcome;
-    }
-
-    if (sc["kind"] === "error" && typeof sc["code"] === "string" && typeof sc["message"] === "string") {
-      return sc as unknown as Outcome;
-    }
+  if (isRecord(sc) && isOutcome(sc)) {
+    return sc;
   }
 
   // The server names its own tool in an input error (`request: <why>`): the model-visible tool has the same name now, so the prefix is not repeated.

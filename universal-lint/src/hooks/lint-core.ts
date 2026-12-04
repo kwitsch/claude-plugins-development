@@ -610,7 +610,7 @@ export function spawnGroup(cmd: string, argv: ReadonlyArray<string>, opts: Spawn
     const sig = callCtx.getStore()?.signal;
 
     if (sig?.aborted) {
-      resolve({ pid: 0, output: [null, "", ""] as unknown as Array<string>, stdout: "", stderr: "", status: null, signal: null, error: Object.assign(new Error(`spawnGroup ${cmd}: ECANCELED`), { code: "ECANCELED" }) });
+      resolve({ pid: 0, output: [null, "", ""], stdout: "", stderr: "", status: null, signal: null, error: Object.assign(new Error(`spawnGroup ${cmd}: ECANCELED`), { code: "ECANCELED" }) });
 
       return;
     }
@@ -625,7 +625,7 @@ export function spawnGroup(cmd: string, argv: ReadonlyArray<string>, opts: Spawn
     } catch (error_) {
       error = error_ instanceof Error ? error_ : new Error(String(error_));
 
-      resolve({ pid: 0, output: [null, "", ""] as unknown as Array<string>, stdout: "", stderr: "", status: null, signal: null, error });
+      resolve({ pid: 0, output: [null, "", ""], stdout: "", stderr: "", status: null, signal: null, error });
 
       return;
     }
@@ -713,7 +713,7 @@ export function spawnGroup(cmd: string, argv: ReadonlyArray<string>, opts: Spawn
         liveGroups.delete(pid);
       }
 
-      resolve({ pid: pid ?? 0, output: [null, stdout, stderr] as unknown as Array<string>, stdout, stderr, status, signal, error });
+      resolve({ pid: pid ?? 0, output: [null, stdout, stderr], stdout, stderr, status, signal, error });
     };
 
     child.on("error", (e) => {

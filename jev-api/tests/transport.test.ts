@@ -28,6 +28,7 @@ type Rig = Awaited<ReturnType<typeof rig>>;
 async function rig(opts: { connect?: () => Promise<unknown>; onCall?: (c: Call) => unknown; noMcp?: boolean; complete?: (r: Args) => unknown; store?: () => Promise<unknown>; register?: () => Promise<unknown>; options?: Record<string, unknown>; env?: Record<string, string> } = {}) {
   const hooks = new Map<string, (...a: Array<unknown>) => Promise<unknown>>();
 
+  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
   register(((event: string, hook: (...a: Array<unknown>) => Promise<unknown>) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0], opts.options);
 
   const mcpCalls: Array<Call> = [];

@@ -1791,6 +1791,7 @@ test("recordWritten: a matching digest makes fileChangedHandler skip the file (i
   Object.assign(process.env, { PATH: `${e.bin}${path.delimiter}${keep.PATH ?? ""}`, OUT: "a.sh:1:6: note: m [SC2086]", RECORD: e.record, UNIVERSAL_LINT_SETTLE_MS: "0", CLAUDE_PLUGIN_DATA: e.data });
 
   try {
+    // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
     const args = { cwd: e.cwd, file_path: fp, event: "change", session_id: "rw1", hook_event_name: "FileChanged" } as unknown as Parameters<typeof fileChangedHandler>[0];
 
     recordWritten(real, "echo hi\n");
@@ -1834,6 +1835,7 @@ test("fileChangedHandler: a call that was aborted while it waited for a git perm
       held.push(await admitGit());
     }
 
+    // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
     const args = { cwd: e.cwd, file_path: fp, event: "change", session_id: "gg1", hook_event_name: "FileChanged" } as unknown as Parameters<typeof fileChangedHandler>[0];
     const ac = new AbortController();
     const run = runInCall(ac.signal, () => fileChangedHandler(args));

@@ -14,6 +14,7 @@ const fresh = (): Knowledge => ({ density: 3, persisted: 3, samples: 0, nctx: 32
 function fakeStore(broken = false) {
   const sets: Array<[string, unknown]> = [];
 
+  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
   const $ = {
     store: {
       set(key: string, value: unknown): Promise<unknown> {

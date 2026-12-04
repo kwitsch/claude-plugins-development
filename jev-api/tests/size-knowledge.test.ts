@@ -33,6 +33,7 @@ function fakeEngine(mode: "throw" | "reject", stored: unknown) {
     clock: { after: () => ({ cancel: () => undefined }) },
   };
 
+  // oxlint-disable-next-line quality/no-chained-type-assertions -- test double: only the engine members this test reaches are faked
   return { $: $ as unknown as Parameters<typeof loadKnowledge>[0], gets };
 }
 

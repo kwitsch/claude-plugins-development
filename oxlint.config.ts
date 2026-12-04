@@ -25,7 +25,6 @@ const debt = {
   "vitest/valid-expect": "off", // 25
   "quality/no-conditional-empty-object-spread": "off", // 23
   "landmines/no-flake-masking": "off", // 22
-  "quality/no-chained-type-assertions": "off", // 21
   "landmines/no-scripts-directory": "off", // 17
   "landmines/package-scripts": "off", // 9
   "landmines/declared-test-inputs": "off", // 9
