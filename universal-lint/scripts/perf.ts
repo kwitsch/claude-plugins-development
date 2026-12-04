@@ -145,11 +145,11 @@ function makeFixtures(dir: string): Array<Case> {
 
   const repo = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd: ROOT, encoding: "utf8" }).trim();
   /** PostToolUse payload for fixture file `f`. */
-  const post = (tool: string, f: string, extra: Record<string, unknown> = {}): object => ({ hook_event_name: "PostToolUse", tool_name: tool, tool_input: { file_path: join(dir, f), content: tool === "Write" ? files[f] : undefined }, tool_response: { success: true, ...extra }, cwd: dir });
+  const post = (tool: string, f: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({ hook_event_name: "PostToolUse", tool_name: tool, tool_input: { file_path: join(dir, f), content: tool === "Write" ? files[f] : undefined }, tool_response: { success: true, ...extra }, cwd: dir });
   /** FileChanged payload for fixture file `f`. */
-  const changed = (event: string, f: string): object => ({ hook_event_name: "FileChanged", event, file_path: join(dir, f), cwd: dir });
+  const changed = (event: string, f: string): Record<string, unknown> => ({ hook_event_name: "FileChanged", event, file_path: join(dir, f), cwd: dir });
   /** SessionStart payload for `cwd`. */
-  const start = (cwd: string): object => ({ hook_event_name: "SessionStart", source: "startup", cwd });
+  const start = (cwd: string): Record<string, unknown> => ({ hook_event_name: "SessionStart", source: "startup", cwd });
   /** Edit hunk replacing line 1 of a.ts (EDIT_L1 shape from tests/tsc.test.ts). */
   const edit = { structuredPatch: [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, lines: ["-export const x = 1;", "+export const x: number = 1;", " export const y: string = \"2\";"] }] };
 
