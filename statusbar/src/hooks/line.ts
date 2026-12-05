@@ -6,6 +6,10 @@ export type LineInput = {
   isGit: boolean;
   /** The branch, the short hash of a detached HEAD, or `""`. */
   branch: string;
+  /** The main checkout's directory; the folder segment shows its last part. Absent or `""`: the cwd's. */
+  root?: string;
+  /** Whether `cwd` lies in a linked worktree (prefixes the branch with 🌳). */
+  worktree?: boolean;
   /** Context fill, 0-100. */
   context?: number;
   /** Used share of the 5-hour quota, 0-100. */
@@ -28,6 +32,7 @@ const YELLOW = "\u001b[0;33m";
 const RESET = "\u001b[0m";
 const FOLDER = "\u{1F4C2}";
 const BRANCH = "\u{2387}";
+const TREE = "\u{1F333}";
 const CONTEXT = "\u{1F5C3}\u{FE0F}";
 const FIVE_HOUR = "\u{1F554}";
 const SEVEN_DAY = "\u{1F5D3}\u{FE0F}";
@@ -60,18 +65,21 @@ function lastSep(path: string) {
 
 /**
  * The line `statusline-command.sh` prints, without its trailing newline: folder (red outside git), branch, context %,
- * 5-hour % and, from 80 %, 7-day %, joined with `" | "`.
+ * 5-hour % and, from 80 %, 7-day %, joined with `" | "`. Two deliberate divergences from the script: inside git the
+ * folder is the last part of the main checkout's directory (`root`), and a linked worktree prefixes the branch
+ * with 🌳.
  *
  * @param input - What the line is built from.
  * @returns The ANSI line.
  */
 export function statusLine(input: LineInput) {
-  const trimmed = stripSep(input.cwd);
-  const folder = trimmed.slice(lastSep(trimmed) + 1) || input.cwd;
+  const base = input.isGit && input.root ? input.root : input.cwd;
+  const trimmed = stripSep(base);
+  const folder = trimmed.slice(lastSep(trimmed) + 1) || base;
   const parts = [paint(input.isGit ? undefined : RED, `${FOLDER} ${folder}`)];
 
   if (input.isGit && input.branch !== "") {
-    parts.push(`${BRANCH} ${input.branch}`);
+    parts.push(`${input.worktree ? `${TREE} ` : ""}${BRANCH} ${input.branch}`);
   }
 
   const context = finite(input.context);
@@ -128,46 +136,112 @@ async function headBranch(fs: GitFs, path: string) {
   return HASH.test(head) ? head.slice(0, 7) : "";
 }
 
+function isAbsolute(path: string) {
+  return path.startsWith("/") || path.startsWith("\\") || /^[A-Za-z]:[/\\]/.test(path);
+}
+
+function normalizePath(path: string) {
+  const parts = path.split(WINDOWS.test(path) ? /[/\\]/ : "/");
+  const first = parts[0] ?? "";
+  const rooted = first === "" || /^[A-Za-z]:$/.test(first);
+  const out: Array<string> = [];
+
+  for (const segment of rooted ? parts.slice(1) : parts) {
+    if (segment === "" || segment === ".") {
+      continue;
+    }
+
+    if (segment !== "..") {
+      out.push(segment);
+
+      continue;
+    }
+
+    if (out.length > 0 && out.at(-1) !== "..") {
+      out.pop();
+    } else if (!rooted) {
+      out.push("..");
+    }
+  }
+
+  return rooted ? `${first}/${out.join("/")}` : out.join("/") || ".";
+}
+
+async function commonDir(fs: GitFs, gitdir: string) {
+  let text: string;
+
+  try {
+    text = await fs.read(`${gitdir}/commondir`);
+  } catch {
+    return undefined;
+  }
+
+  const target = text.trim();
+
+  if (target === "") {
+    return undefined;
+  }
+
+  return normalizePath(isAbsolute(target) ? target : `${gitdir}/${target}`);
+}
+
+function mainRoot(common: string) {
+  const i = lastSep(common);
+  const last = common.slice(i + 1);
+
+  if (last === ".git") {
+    return common.slice(0, i) || "/";
+  }
+
+  if (last.length > ".git".length && last.endsWith(".git")) {
+    return common.slice(0, -".git".length);
+  }
+
+  return common;
+}
+
 /**
  * Repo detection and branch as `git -C <cwd>` would report them: walks up from `cwd` to the first `.git`; a `.git`
  * file (linked worktree, submodule) is followed through its `gitdir:` line, a relative one resolved against the
- * `.git` file's directory.
+ * `.git` file's directory. A gitdir holding a readable, non-empty `commondir` is a linked worktree; its common dir
+ * names the main checkout.
  *
  * @param cwd - The session's working directory.
  * @param fs - Filesystem reads (`$.fs.exists` / `$.fs.read`).
- * @returns `isGit` (a `.git` was found and, for a file, holds `gitdir:`) and the branch (`""` when none).
- * @throws When `fs` rejects anything but the HEAD read.
+ * @returns `isGit` (a `.git` was found and, for a file, holds `gitdir:`), the branch (`""` when none), `worktree`
+ *   (cwd lies in a linked worktree) and `root` (the main checkout's directory: the common dir's parent for a
+ *   worktree, `<name>` for a bare `<name>.git`, else the directory holding `.git`; `""` outside git).
+ * @throws When `fs` rejects anything but the HEAD and `commondir` reads.
  */
 export async function gitBranch(cwd: string, fs: GitFs) {
   let dir = stripSep(cwd);
 
   for (;;) {
     const dotGit = `${dir}/.git`;
-    let head: string | undefined;
 
     if (await fs.exists(`${dotGit}/HEAD`)) {
-      head = `${dotGit}/HEAD`;
-    } else if (await fs.exists(dotGit)) {
+      return { isGit: true, branch: await headBranch(fs, `${dotGit}/HEAD`), worktree: false, root: dir || "/" };
+    }
+
+    if (await fs.exists(dotGit)) {
       const line = (await fs.read(dotGit)).split("\n").find((l) => l.startsWith("gitdir:"));
 
       if (line === undefined) {
-        return { isGit: false, branch: "" };
+        return { isGit: false, branch: "", worktree: false, root: "" };
       }
 
       const target = stripSep(line.slice("gitdir:".length).trim());
-      const absolute = target.startsWith("/") || target.startsWith("\\") || /^[A-Za-z]:[/\\]/.test(target);
+      const gitdir = isAbsolute(target) ? target : `${dir}/${target}`;
 
-      head = `${absolute ? target : `${dir}/${target}`}/HEAD`;
-    }
+      const common = await commonDir(fs, gitdir);
 
-    if (head !== undefined) {
-      return { isGit: true, branch: await headBranch(fs, head) };
+      return { isGit: true, branch: await headBranch(fs, `${gitdir}/HEAD`), worktree: common !== undefined, root: common === undefined ? dir || "/" : mainRoot(common) };
     }
 
     const i = lastSep(dir);
 
     if (i < 0) {
-      return { isGit: false, branch: "" };
+      return { isGit: false, branch: "", worktree: false, root: "" };
     }
 
     dir = dir.slice(0, i);
