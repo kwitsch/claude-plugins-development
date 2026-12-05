@@ -763,31 +763,33 @@ test("session.end and the next session.start drop the CodeRabbit value and ask a
   await ui.unmount();
 });
 
-test("session.end alone drops the CodeRabbit value", async ($, on) => {
-  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
+for (const reason of ["clear", ...OTHER_REASONS]) {
+  test(`session.end (${reason}) alone drops the CodeRabbit value`, async ($, on) => {
+    const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
 
-  await $.session.start(START);
+    await $.session.start(START);
 
-  const ui = await $.ui.mount(SITE);
+    const ui = await $.ui.mount(SITE);
 
-  await $.turn.complete(DONE);
+    await $.turn.complete(DONE);
 
-  await w.clock.settle();
+    await w.clock.settle();
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+    expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
-  await $.session.end(END);
+    await $.session.end(endOf(reason));
 
-  await w.clock.settle();
+    await w.clock.settle();
 
-  await ui.unmount();
+    await ui.unmount();
 
-  const next = await $.ui.mount(SITE);
+    const next = await $.ui.mount(SITE);
 
-  expect(await rabbit(next, w.seen)).toBeUndefined();
+    expect(await rabbit(next, w.seen)).toBeUndefined();
 
-  await next.unmount();
-});
+    await next.unmount();
+  });
+}
 
 test("a non-zero exit keeps the previous CodeRabbit value", async ($, on) => {
   const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
@@ -816,52 +818,54 @@ test("a non-zero exit keeps the previous CodeRabbit value", async ($, on) => {
   await ui.unmount();
 });
 
-test("a coderabbit run that began before session.end commits nothing", async ($, on) => {
-  let release!: () => void;
+for (const reason of ["clear", ...OTHER_REASONS]) {
+  test(`a coderabbit run that began before session.end (${reason}) commits nothing`, async ($, on) => {
+    let release!: () => void;
 
-  const runHold = new Promise<void>((resolve) => {
-    release = resolve;
+    const runHold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
+    const w = world(on, state);
+
+    await $.session.start(START);
+
+    const ui = await $.ui.mount(SITE);
+
+    await $.session.end(endOf(reason));
+
+    await $.session.start(START);
+
+    await w.clock.advance(60_000);
+
+    state.runHold = runHold;
+
+    const turn = $.turn.complete(DONE);
+
+    await w.clock.settle();
+
+    expect(w.runs.length).toBe(3);
+
+    await $.session.end(endOf(reason));
+
+    state.runHold = undefined;
+
+    state.rabbit = undefined;
+
+    await $.session.start(START);
+
+    release();
+
+    await turn;
+
+    await w.clock.settle();
+
+    expect(await rabbit(ui, w.seen)).toBeUndefined();
+
+    await ui.unmount();
   });
-
-  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
-  const w = world(on, state);
-
-  await $.session.start(START);
-
-  const ui = await $.ui.mount(SITE);
-
-  await $.session.end(END);
-
-  await $.session.start(START);
-
-  await w.clock.advance(60_000);
-
-  state.runHold = runHold;
-
-  const turn = $.turn.complete(DONE);
-
-  await w.clock.settle();
-
-  expect(w.runs.length).toBe(3);
-
-  await $.session.end(END);
-
-  state.runHold = undefined;
-
-  state.rabbit = undefined;
-
-  await $.session.start(START);
-
-  release();
-
-  await turn;
-
-  await w.clock.settle();
-
-  expect(await rabbit(ui, w.seen)).toBeUndefined();
-
-  await ui.unmount();
-});
+}
 
 test("a non-interactive session never runs coderabbit", async ($, on) => {
   const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });

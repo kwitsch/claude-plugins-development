@@ -1,5 +1,5 @@
 import { binaryCandidates, reviewsRemaining } from "./coderabbit.js";
-import { gitBranch, statusLine } from "./line.js";
+import { finite, gitBranch, statusLine } from "./line.js";
 import type { GitFs } from "./line.js";
 
 /** One entry of `$.session.usage().rateLimits`. */
@@ -131,8 +131,6 @@ let lastFive: number | undefined;
 let lastSeven: number | undefined;
 let clearEnded = false;
 
-const finiteOrUndefined = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
-
 function reset(keepLimits = false) {
   generation++;
 
@@ -218,7 +216,7 @@ async function refresh($: Engine) {
 
     const c = u.context;
     const context = c.percent ?? (c.window ? ((c.tokens ?? 0) / c.window) * 100 : undefined);
-    const used = (kind: string) => finiteOrUndefined(u.rateLimits?.find((r) => r.kind === kind)?.percentUsed);
+    const used = (kind: string) => finite(u.rateLimits?.find((r) => r.kind === kind)?.percentUsed);
     const five = used("five_hour");
     const seven = used("seven_day");
 

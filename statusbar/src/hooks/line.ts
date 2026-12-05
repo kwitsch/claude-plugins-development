@@ -49,7 +49,7 @@ function paint(color: string | undefined, text: string) {
   return color === undefined ? text : `${color}${text}${RESET}`;
 }
 
-function finite(v: number | undefined) {
+export function finite(v: number | undefined) {
   return v !== undefined && Number.isFinite(v) ? v : undefined;
 }
 
@@ -65,9 +65,9 @@ function lastSep(path: string) {
 
 /**
  * The line `statusline-command.sh` prints, without its trailing newline: folder (red outside git), branch, context %,
- * 5-hour % and 7-day %, joined with `" | "`; the 7-day segment is always drawn (`0%` without a figure). Two deliberate
- * divergences from the script: inside git the folder is the last part of the main checkout's directory (`root`),
- * and a linked worktree prefixes the branch with 🌳.
+ * 5-hour % and 7-day %, joined with `" | "`. Three deliberate divergences from
+ * the script: inside git the folder is the last part of the main checkout's directory (`root`), a linked worktree
+ * prefixes the branch with 🌳, and the 7-day segment is always drawn (`0%` without a figure).
  *
  * @param input - What the line is built from.
  * @returns The ANSI line.

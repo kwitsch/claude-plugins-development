@@ -1,6 +1,6 @@
 # statusbar
 
-Mod-only plugin: every hook and every `$` use is in `src/hooks/register.ts`. `src/hooks/line.ts` is pure: `statusLine`, a port of the user's `statusline-command.sh` with deliberate divergences (the folder is the main checkout's name in every git repo, a linked worktree prefixes the branch with 🌳), and `gitBranch`, the `git -C <cwd>` lookup through `$.fs` that also reports the main checkout root and whether cwd lies in a linked worktree. `src/hooks/coderabbit.ts` is pure: `binaryCandidates` and `reviewsRemaining` for the CodeRabbit segment `🐇 N` (included reviews left, from `coderabbit usage --agent`). No bin, MCP server, cache file, settings access or `userConfig`.
+Mod-only plugin: every hook and every `$` use is in `src/hooks/register.ts`. `src/hooks/line.ts` is pure: `statusLine`, a port of the user's `statusline-command.sh` with deliberate divergences (the folder is the main checkout's name in every git repo, a linked worktree prefixes the branch with 🌳, the 7-day segment is always drawn), and `gitBranch`, the `git -C <cwd>` lookup through `$.fs` that also reports the main checkout root and whether cwd lies in a linked worktree. `src/hooks/coderabbit.ts` is pure: `binaryCandidates` and `reviewsRemaining` for the CodeRabbit segment `🐇 N` (included reviews left, from `coderabbit usage --agent`). No bin, MCP server, cache file, settings access or `userConfig`.
 
 ## Constraints
 
