@@ -516,6 +516,59 @@ test("session.end and the next session.start drop the CodeRabbit value", async (
   await ui.unmount();
 });
 
+test("session.end alone drops the CodeRabbit value", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(SITE);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+  await $.session.end(END);
+
+  await w.clock.settle();
+
+  await ui.unmount();
+
+  const next = await $.ui.mount(SITE);
+
+  expect(await rabbit(next, w.seen)).toBeUndefined();
+
+  await next.unmount();
+});
+
+test("a non-zero exit keeps the previous CodeRabbit value", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(SITE);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  state.rabbit = { exitCode: 1, stdout: "" };
+
+  await w.clock.advance(60_000);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(w.runs.length).toBe(2);
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+  await ui.unmount();
+});
+
 test("a coderabbit run that began before session.end commits nothing", async ($, on) => {
   let release!: () => void;
 

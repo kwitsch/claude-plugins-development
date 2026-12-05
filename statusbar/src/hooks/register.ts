@@ -124,6 +124,7 @@ let polling = false;
 let bin: string | null | undefined;
 let rabbit: { cwd: string; remaining: number } | undefined;
 let tail: number | undefined;
+let seenCwd: string | undefined;
 
 function reset() {
   generation++;
@@ -145,6 +146,8 @@ function reset() {
   rabbit = undefined;
 
   tail = undefined;
+
+  seenCwd = undefined;
 }
 
 async function refresh($: Engine) {
@@ -157,7 +160,19 @@ async function refresh($: Engine) {
   const gen = generation;
 
   try {
-    const [cwd, u] = await Promise.all([$.session.cwd(), $.session.usage()]);
+    const cwd = await $.session.cwd();
+
+    if (gen === generation) {
+      seenCwd = cwd;
+
+      if (rabbit !== undefined && rabbit.cwd !== cwd) {
+        rabbit = undefined;
+
+        waitTicks = 0;
+      }
+    }
+
+    const u = await $.session.usage();
 
     const git = await gitBranch(cwd, { exists: (path) => $.fs.exists(path), read: (path) => $.fs.read(path) });
 
@@ -165,12 +180,6 @@ async function refresh($: Engine) {
     const context = c.percent ?? (c.window ? ((c.tokens ?? 0) / c.window) * 100 : undefined);
     const used = (kind: string) => u.rateLimits?.find((r) => r.kind === kind)?.percentUsed;
     const line = statusLine({ cwd, isGit: git.isGit, branch: git.branch, root: git.root, worktree: git.worktree, context, fiveHour: used("five_hour"), sevenDay: used("seven_day") });
-
-    if (rabbit !== undefined && rabbit.cwd !== cwd && gen === generation) {
-      rabbit = undefined;
-
-      waitTicks = 0;
-    }
 
     const t = rabbit?.remaining;
 
@@ -221,23 +230,35 @@ async function pollRabbit($: Engine) {
 
   try {
     if (bin === undefined) {
-      bin = (await findBinary($)) ?? null;
+      const found = (await findBinary($)) ?? null;
+
+      if (gen !== generation) {
+        return false;
+      }
+
+      bin = found;
     }
 
     const exe = bin;
 
-    if (exe === null || gen !== generation) {
+    if (exe === null) {
       return false;
     }
 
     const cwd = await $.session.cwd();
+
+    if (gen !== generation) {
+      return false;
+    }
+
+    const stale = () => seenCwd !== undefined && seenCwd !== cwd;
 
     let r: RunResult;
 
     try {
       r = await $.process.run([exe, "usage", "--agent"], { cwd, timeoutMs: PROBE_MS });
     } catch {
-      if (gen === generation) {
+      if (gen === generation && !stale()) {
         waitTicks = REFUSED_TICKS;
       }
 
@@ -247,6 +268,12 @@ async function pollRabbit($: Engine) {
     const remaining = r.exitCode === 0 ? reviewsRemaining(r.stdout) : undefined;
 
     if (remaining === undefined || gen !== generation) {
+      return false;
+    }
+
+    if (stale()) {
+      waitTicks = 0;
+
       return false;
     }
 
@@ -338,6 +365,10 @@ export const register = (on: On) => {
     }
 
     const left = await next(plain);
+
+    if (left === null || left === undefined) {
+      return left;
+    }
 
     try {
       const { Box, Text } = factories;

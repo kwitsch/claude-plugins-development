@@ -220,7 +220,7 @@ export async function gitBranch(cwd: string, fs: GitFs) {
     const dotGit = `${dir}/.git`;
 
     if (await fs.exists(`${dotGit}/HEAD`)) {
-      return { isGit: true, branch: await headBranch(fs, `${dotGit}/HEAD`), worktree: false, root: dir };
+      return { isGit: true, branch: await headBranch(fs, `${dotGit}/HEAD`), worktree: false, root: dir || "/" };
     }
 
     if (await fs.exists(dotGit)) {
@@ -235,7 +235,7 @@ export async function gitBranch(cwd: string, fs: GitFs) {
 
       const common = await commonDir(fs, gitdir);
 
-      return { isGit: true, branch: await headBranch(fs, `${gitdir}/HEAD`), worktree: common !== undefined, root: common === undefined ? dir : mainRoot(common) };
+      return { isGit: true, branch: await headBranch(fs, `${gitdir}/HEAD`), worktree: common !== undefined, root: common === undefined ? dir || "/" : mainRoot(common) };
     }
 
     const i = lastSep(dir);
