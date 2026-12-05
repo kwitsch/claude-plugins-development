@@ -2041,7 +2041,7 @@ describe("spec-conformant simplify (taskflow 3.8.0)", () => {
   test("with a spec the job reads it, undoes every spec-contradicting edit before the commit, and renumbers the later steps", () => {
     const p = render("/tmp/spec.md");
 
-    expect(p).toContain("\n2. Read the spec at /tmp/spec.md, then run `git diff` (the simplify edits, not yet committed). For each edit decide: does it change behaviour, an interface or a structure that the spec decided? Undo every such edit in the working tree with Edit or Write, restoring exactly the `HEAD` content (`git show HEAD:<path>`); delete a file the skill created only for such an edit. Keep every other edit. Never reset, stash or check out anything. Then run `git diff` again and confirm none of the undone edits remain.");
+    expect(p).toContain("\n2. Read the spec at /tmp/spec.md, then run `git status --porcelain` and `git diff HEAD` (the simplify edits, not yet committed: untracked and staged ones included). For each edit decide: does it change behaviour, an interface or a structure that the spec decided? Undo every such edit in the working tree with Edit or Write, restoring exactly the `HEAD` content (`git show HEAD:<path>`); delete a file the skill created only for such an edit. Keep every other edit. Never reset, stash or check out anything. Then run `git status --porcelain` and `git diff HEAD` again and confirm none of the undone edits remain.");
     expect(p).toContain("When the spec cannot be read, commit nothing and answer \"failed\" with the reason.");
     expect(p).toContain("\n3. Run `git status --porcelain`. Non-empty → `git add -A`, then `git commit -m \"Simplify branch changes\"`");
     expect(p).toContain("\n4. Answer status \"committed\"");
