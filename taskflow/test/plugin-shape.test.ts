@@ -1886,3 +1886,11 @@ describe("jev-api 0.8 tool name and permissions (taskflow 3.7.4)", () => {
     expectHas(`${WORKFLOWS}/build-task-ship.workflow.js`, ["select:mcp__plugin_jev-api_jev__request"]);
   });
 });
+
+describe("jev-api as a declared dependency (taskflow 3.8.0)", () => {
+  test("package.json declares jev-api as the only claudePlugin entry, without userConfig", () => {
+    const pkg: { claudePlugin: object } = JSON.parse(read("taskflow/package.json"));
+
+    expect(pkg.claudePlugin).toEqual({ dependencies: ["jev-api"] });
+  });
+});

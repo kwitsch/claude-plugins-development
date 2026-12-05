@@ -4,7 +4,7 @@ import type { Engine, Json } from "./types.ts";
 
 const GET_ENVIRONMENT = "mcp__taskflow__get-environment";
 const CHECK_FILE = "mcp__taskflow__check-file";
-const ALL_FALSE = { jevApi: false, graphmind: false, ponytail: false, coderabbit: false, chisle: false, advisor: false };
+const ALL_FALSE = { graphmind: false, ponytail: false, coderabbit: false, chisle: false, advisor: false };
 
 function fakeEngine(fs: Engine["fs"]): Engine {
   return {

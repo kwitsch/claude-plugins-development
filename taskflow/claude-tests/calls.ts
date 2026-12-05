@@ -29,7 +29,7 @@ export const environment = async ($: Runner) => answerOf(await $.tool.call({ too
  * Parses a get-environment answer.
  *
  * @param r - The tool's answer.
- * @returns The six flags.
+ * @returns The five flags.
  */
 export const flags = (r: { result?: string }): Record<string, Json> => JSON.parse(r.result ?? "null");
 

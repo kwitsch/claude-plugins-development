@@ -2,7 +2,7 @@ import { SIZES } from "./copies.ts";
 import type { Model, Run } from "./types.ts";
 
 /** What get-environment answers in an empty world. */
-export const ALL_FALSE = { jevApi: false, graphmind: false, ponytail: false, coderabbit: false, chisle: false, advisor: false };
+export const ALL_FALSE = { graphmind: false, ponytail: false, coderabbit: false, chisle: false, advisor: false };
 
 /** `graphmind which` in a registered checkout: exit 0, the slug on stdout. */
 export const WHICH_OK: Run = { exitCode: 0, stdout: "proj\n" };
