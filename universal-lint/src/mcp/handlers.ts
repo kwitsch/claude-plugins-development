@@ -8,10 +8,10 @@ import { capSet, MAX_CONTEXT_CHARS } from "../hooks/core/limits.js";
 import { truncate } from "../hooks/core/report-text.js";
 import { HOOK_TIMEOUT_MS } from "../hooks/core/timeouts.js";
 import { POOL_AGENT } from "../hooks/edits/pool.js";
-import { ownerOf } from "../hooks/edits/records.js";
+import { journal, ownerOf } from "../hooks/edits/records.js";
 import { isHeadless, settleWaitMs } from "../hooks/edits/settle-wait.js";
-import { markBlocked, stopAlreadyBlocked } from "../hooks/edits/stop-gate.js";
-import { activeAgents, endSubagent, markActive, refreshActive } from "../hooks/edits/subagents.js";
+import { blocked, markBlocked, stopAlreadyBlocked } from "../hooks/edits/stop-gate.js";
+import { activeAgents, endSubagent, markActive, refreshActive, SUBAGENT_IDLE_MS } from "../hooks/edits/subagents.js";
 import { editedHandler } from "../hooks/handlers/edit-handlers.js";
 import { fileChangedHandler } from "../hooks/handlers/file-changed.js";
 import { sweepHandler } from "../hooks/handlers/sweep.js";
@@ -80,9 +80,9 @@ function normalise(raw: ToolArgs) {
  * A FileChanged event names no agent: while a subagent of the session is active (`subagent_started`), `file_changed`
  * substitutes `POOL_AGENT`, so the record is journaled under the session's pool and not linted. `stop` gives the pool
  * (`sweepHandler(a, true)`) to the SubagentStop of the only known active agent, or to the main Stop when no subagent is
- * active, and never to an unknown agent (internal agents fire SubagentStop without a start). A blocking SubagentStop
+ * live (an active agent idle for `SUBAGENT_IDLE_MS` is not live), and never to an unknown agent (internal agents fire SubagentStop without a start). A blocking SubagentStop
  * keeps the agent active (it keeps working on the findings); every other exit (pass-through, abort, no findings, error)
- * ends it. The active set and the pool decision are read before the first `await`, so a SubagentStart arriving during
+ * ends it; a SubagentStop after a block sweeps again when the agent has new records and may block again. The active set and the pool decision are read before the first `await`, so a SubagentStart arriving during
  * the sweep keeps its own entry and the pool is never claimed for an agent that started after the decision.
  *
  * @returns `file_edited`, `next_report` (called by the mod, keyed), `stop`, `file_changed`, `prompt_submitted`, `subagent_started` (called by `mcp_tool` hooks) and `closeAll` (stdin closed: abort every detached run, release every waiter; the linter groups of awaited runs die with the process, see `installSignalHandler`).
@@ -328,12 +328,17 @@ export function createHandlers() {
       const owner = ownerOf(a);
       const agent = typeof a.agent_id === "string" ? a.agent_id : undefined;
       const ids = activeAgents(a.session_id);
-      const withPool = agent === undefined ? ids.length === 0 : ids.includes(agent) && ids.every((id) => id === agent);
+      const live = activeAgents(a.session_id, SUBAGENT_IDLE_MS);
+      const withPool = agent === undefined ? live.length === 0 : ids.includes(agent) && live.every((id) => id === agent);
 
       if (stopAlreadyBlocked(a)) {
-        endAgent(a);
+        if (agent === undefined || ![...journal.keys()].some((n) => n.endsWith(`-${owner}.json`))) {
+          endAgent(a);
 
-        return {};
+          return {};
+        }
+
+        blocked.delete(owner);
       }
 
       const swept = await run(() => sweepHandler(a, withPool), signal);

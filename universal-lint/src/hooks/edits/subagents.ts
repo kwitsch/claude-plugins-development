@@ -3,6 +3,9 @@ import { capSet } from "../core/limits.js";
 /** An active subagent that has neither started nor edited for this long counts as gone (a missed SubagentStop must not hold the pool for ever). */
 export const SUBAGENT_STALE_MS = 3_600_000;
 
+/** The main Stop treats an active subagent without a sign of life (SubagentStart, its own Write/Edit) for this long as idle and claims the pool anyway. */
+export const SUBAGENT_IDLE_MS = 300_000;
+
 const active = new Map<string, number>();
 
 const keyOf = (session_id: string, agent_id: string) => `${session_id}\0${agent_id}`;
@@ -46,9 +49,10 @@ export function endSubagent(session_id: string, agent_id: string) {
  * The active subagents of a session; entries older than `SUBAGENT_STALE_MS` are dropped first (every session's).
  *
  * @param session_id - The session id (anything that is not a string has no agents).
+ * @param maxIdleMs - Only agents with a sign of life within this many ms count (default: `SUBAGENT_STALE_MS`, every entry still known).
  * @returns The agent ids.
  */
-export function activeAgents(session_id: unknown) {
+export function activeAgents(session_id: unknown, maxIdleMs = SUBAGENT_STALE_MS) {
   if (typeof session_id !== "string") {
     return [];
   }
@@ -64,7 +68,7 @@ export function activeAgents(session_id: unknown) {
       continue;
     }
 
-    if (key.startsWith(prefix)) {
+    if (key.startsWith(prefix) && now - at <= maxIdleMs) {
       ids.push(key.slice(prefix.length));
     }
   }

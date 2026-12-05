@@ -37,7 +37,7 @@ import { slotDeadlineMs } from "./slots.js";
  * sweep, so the hook never loops. Fails open to {}.
  *
  * @param args - The Stop or SubagentStop hook payload.
- * @param withPool - Also claim the session's pool records (the last known active subagent's stop, or the main Stop with no subagent active).
+ * @param withPool - Also claim the session's pool records (the last known active subagent's stop, or the main Stop with no live subagent).
  * @returns The hook result: findings as additionalContext, or an empty object.
  */
 export async function sweepHandler(args: PostToolUseHookInput, withPool = false) {

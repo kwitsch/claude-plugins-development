@@ -6,7 +6,7 @@ import type { LintEnv } from "../../test/support/lint-hook.ts";
 import { CANCELLED } from "../hooks/core/call-context.ts";
 import { poolOwnerOf } from "../hooks/edits/pool.ts";
 import { journal, ownerOf } from "../hooks/edits/records.ts";
-import { activeAgents, SUBAGENT_STALE_MS } from "../hooks/edits/subagents.ts";
+import { activeAgents, SUBAGENT_IDLE_MS, SUBAGENT_STALE_MS } from "../hooks/edits/subagents.ts";
 import { createHandlers } from "./handlers.ts";
 import type { Answer } from "./handlers.ts";
 
@@ -360,5 +360,102 @@ test("a stop without findings ends the agent", async () => {
     assert.deepEqual(await h.stop(stopOf(e, s, "A1"), sig()), {});
 
     assert.deepEqual(activeAgents(s), []);
+  });
+});
+
+test("edits after a blocked-then-continued stop are linted at the next stop and block again; a stop without new edits passes", async () => {
+  await scenario(async (e, h) => {
+    const s = sid();
+    const a = e.file("a.sh", "echo a\n");
+    const b = e.file("b.sh", "echo b\n");
+
+    h.subagent_started(started(e, s, "A1"));
+
+    await h.file_changed(changed(e, s, a), sig());
+
+    assert.equal(field(await h.stop(stopOf(e, s, "A1"), sig()), "decision"), "block");
+
+    const key = await keyOf(h, e, s);
+
+    assert.deepEqual(await h.file_edited(edited(e, s, key, b, "A1"), sig()), {});
+
+    assert.equal(owned(ownerOf({ cwd: "", session_id: s, agent_id: "A1" })).length, 1, "the continuation edit is journaled under the agent");
+
+    const again = await h.stop(stopOf(e, s, "A1", true), sig());
+
+    assert.equal(field(again, "decision"), "block", "the new edit is linted and reported, not dropped");
+
+    assert.match(reasonOf(again), /SC2086/);
+
+    assert.deepEqual(owned(ownerOf({ cwd: "", session_id: s, agent_id: "A1" })), [], "claimed");
+
+    assert.deepEqual(activeAgents(s), ["A1"], "a blocked agent stays active");
+
+    assert.deepEqual(await h.stop(stopOf(e, s, "A1", true), sig()), {}, "no new edit: the stop passes");
+
+    assert.deepEqual(activeAgents(s), [], "and ends the agent");
+  });
+});
+
+test("the main Stop claims the pool once every active agent has been idle for SUBAGENT_IDLE_MS, not before", async () => {
+  await scenario(async (e, h) => {
+    const s = sid();
+    const fp = e.file("a.sh", "echo a\n");
+    const t0 = Date.now();
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    vi.setSystemTime(t0);
+
+    h.subagent_started(started(e, s, "A1"));
+
+    await h.file_changed(changed(e, s, fp), sig());
+
+    vi.setSystemTime(t0 + SUBAGENT_IDLE_MS);
+
+    assert.deepEqual(await h.stop(stopOf(e, s), sig()), {}, "at the edge the agent still counts as live");
+
+    assert.equal(owned(poolOwnerOf(s)).length, 1);
+
+    vi.setSystemTime(t0 + SUBAGENT_IDLE_MS + 1);
+
+    const r = await h.stop(stopOf(e, s), sig());
+
+    assert.equal(field(r, "decision"), "block", "an idle agent no longer holds the pool");
+
+    assert.match(reasonOf(r), /SC2086/);
+
+    assert.deepEqual(owned(poolOwnerOf(s)), []);
+
+    assert.deepEqual(activeAgents(s), ["A1"], "the idle agent stays known until the stale bound");
+  });
+});
+
+test("an agent's own Write/Edit renews its idle window", async () => {
+  await scenario(async (e, h) => {
+    const s = sid();
+    const fp = e.file("a.sh", "echo a\n");
+    const b = e.file("b.sh", "echo b\n");
+    const t0 = Date.now();
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    vi.setSystemTime(t0);
+
+    h.subagent_started(started(e, s, "A1"));
+
+    const key = await keyOf(h, e, s);
+
+    await h.file_changed(changed(e, s, fp), sig());
+
+    vi.setSystemTime(t0 + SUBAGENT_IDLE_MS);
+
+    await h.file_edited(edited(e, s, key, b, "A1"), sig());
+
+    vi.setSystemTime(t0 + SUBAGENT_IDLE_MS + 1);
+
+    assert.deepEqual(await h.stop(stopOf(e, s), sig()), {}, "the edit renewed the agent: it is live");
+
+    assert.equal(owned(poolOwnerOf(s)).length, 1);
   });
 });
