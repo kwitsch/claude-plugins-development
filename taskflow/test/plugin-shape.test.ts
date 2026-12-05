@@ -612,15 +612,17 @@ describe("review-task skill", () => {
   });
 
   test("review-task parses --size and --spec, sizes itself, maps size to level, reads the environment and runs the stage workflow by name", () => {
-    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>", "object of six booleans, `jevApi`, `graphmind`, `ponytail`, `coderabbit`,", "all six `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
+    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>", "object of five booleans, `graphmind`, `ponytail`, `coderabbit`,", "all five `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
 
     expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes", "advisor"]);
+
+    expectLacks(F, ["jev-api <yes", "jevApi", "six booleans", "all six"]);
 
     expectLacks(`${REVIEW_TASK}/workflows/review.md`, ["advisor"]);
 
     expectLacks(`${WORKFLOWS}/review-task-stages.workflow.js`, ["advisor"]);
 
-    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of six booleans: `jevApi` (jev-api's `request` tool is listed), `graphmind`"]);
+    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of five booleans: `graphmind` (graphmind's `gm_search` is listed"]);
 
     const size = read(F).indexOf("then the `--size=<v>` token");
 
@@ -724,7 +726,7 @@ describe("a decide return is never the end of the turn", () => {
 describe("spec-task and plan-task skills", () => {
   const SKILLS = [
     { name: "spec-task", input: "draft", dir: SPEC_TASK, ref: SPEC_REF, script: "taskflow:build-task-spec", extra: ["`reviewed` = `REVIEWED`", "\"id\": \"intent\"", "Does this spec match the approved design?", "draft-"] },
-    { name: "plan-task", input: "spec", dir: PLAN_TASK, ref: PLAN_REF, script: "taskflow:build-task-plan", extra: ["Hand-over values: `path` = `OUTPUT_PATH`", "select:mcp__taskflow__get-environment", "ENV.graphmind === true", "ENV.jevApi === true", "git rev-parse --show-toplevel", "Does this plan implement the approved spec?", "spec-"] },
+    { name: "plan-task", input: "spec", dir: PLAN_TASK, ref: PLAN_REF, script: "taskflow:build-task-plan", extra: ["Hand-over values: `path` = `OUTPUT_PATH`", "select:mcp__taskflow__get-environment", "ENV.graphmind === true", "git rev-parse --show-toplevel", "Does this plan implement the approved spec?", "spec-"] },
   ];
 
   for (const s of SKILLS) {
@@ -1122,7 +1124,7 @@ describe("build-task delivery scripts", () => {
   test("build-task SKILL.md step 5 runs plan, implement and ship with the documented args, review-task as Review, and one error rule", () => {
     const F = `${SKILL}/SKILL.md`;
 
-    expectHas(F, ["Skill(skill: \"taskflow:plan-task\", args: \"--size=<SIZE> <SPEC_PATH>\")", "A last line starting `plan-task:`", "the plan findings", "`findings` of plan-task's hand-over values", "{PLAN_PATH, IMPLEMENT_PATH, BRANCH_NAME, SCRATCH_DIR, GRAPHMIND_AVAILABLE, REPO_PATH}", "Skill(skill: \"taskflow:review-task\", args: \"--size=<SIZE> --spec=<SPEC_PATH> <BASE_BRANCH>\")", "routes every fix that would contradict the spec through `decide` itself", "unresolved findings and the spec decisions", "{\"size\": \"<SIZE>\", \"level\": \"<level>\", \"commits\": [", "{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}", "PR/MR skipped at the user", "`SIZE` picks the designer model, the planner model and the review level.", "plannerModel", "never retry the merge", "half-implemented plan", "The one error rule for the script sub-steps"]);
+    expectHas(F, ["Skill(skill: \"taskflow:plan-task\", args: \"--size=<SIZE> <SPEC_PATH>\")", "A last line starting `plan-task:`", "the plan findings", "`findings` of plan-task's hand-over values", "{PLAN_PATH, IMPLEMENT_PATH, BRANCH_NAME, SCRATCH_DIR, GRAPHMIND_AVAILABLE, REPO_PATH}", "Skill(skill: \"taskflow:review-task\", args: \"--size=<SIZE> --spec=<SPEC_PATH> <BASE_BRANCH>\")", "routes every fix that would contradict the spec through `decide` itself", "unresolved findings and the spec decisions", "{\"size\": \"<SIZE>\", \"level\": \"<level>\", \"commits\": [", "{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH}", "PR/MR skipped at the user", "`SIZE` picks the designer model, the planner model and the review level.", "plannerModel", "never retry the merge", "half-implemented plan", "The one error rule for the script sub-steps"]);
 
     expectLacks(F, ["CLAUDE_PLUGIN_ROOT}/workflows", "Review error", "`S` or `M` → `high`", "taskflow:review-finder", "taskflow:review-verifier", "taskflow:fix-applier", "LEVEL, GRAPHMIND_AVAILABLE", "{SPEC_PATH, PLAN_PATH, SIZE, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}", "Then check every commit"]);
 
@@ -1225,16 +1227,22 @@ describe("build-task delivery scripts", () => {
     expectHas(SPEC_REF, ["input of the plan script"]);
   });
 
-  test("tool hints: scripts append graphmind/jev-api hints only when the skill detected the tool", () => {
+  test("tool hints: scripts append graphmind hints only when the skill detected the tool; the jev-api hints are always on", () => {
     for (const n of ["design", "implement", "ship"]) {
       expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["const gmHint = (purpose, project) =>", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH"]);
     }
 
     for (const n of ["plan", "ship"]) {
-      expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["A.JEV_AVAILABLE === true", "mcp__plugin_jev-api_jev__request"]);
+      expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["mcp__plugin_jev-api_jev__request"]);
+
+      expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["JEV_AVAILABLE", "USE_JEV"]);
     }
 
-    expectHas(`${SKILL}/SKILL.md`, ["JEV_AVAILABLE = ENV.jevApi === true"]);
+    expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["const JEV_HINT = `\\nHint: jev-api is available.", "${JEV_HINT}Return structured output"]);
+
+    expectHas(`${WORKFLOWS}/build-task-ship.workflow.js`, ["const jevHint = ` Hint: jev-api is available."]);
+
+    expectLacks(`${SKILL}/SKILL.md`, ["JEV_AVAILABLE", "ENV.jevApi"]);
   });
 });
 
@@ -1522,7 +1530,7 @@ describe("review-task stage script", () => {
       "Collect every finding it reports (its report lists one finding per line; map each to the fields below)",
       "...(flag(\"chisle\") ? [{ source: \"chisle-review\", model: MODELS.chisle, prompt: chislePrompt() }] : []),",
       "if (!flag(\"chisle\")) reviews.push({ source: \"chisle-review\", status: \"skipped\", reason: \"not available (get-environment)\", count: 0 });",
-      "ENV       — the get-environment object { jevApi, graphmind, ponytail, coderabbit, chisle }",
+      "ENV       — the get-environment object { graphmind, ponytail, coderabbit, chisle }",
       "Read-only jobs in parallel: code-review always, ponytail-review, chisle-review and CodeRabbit when available",
     ]);
 
@@ -1822,17 +1830,13 @@ describe("verification gate: README (taskflow 3.6.0)", () => {
 });
 
 describe("get-environment as the one availability probe (taskflow 3.7.0)", () => {
-  test("build-task, design-task and plan-task read graphmind and jev-api from get-environment, never with their own probes", () => {
+  test("build-task, design-task and plan-task read graphmind from get-environment, never with their own probes, and read no jevApi flag", () => {
     for (const f of [`${SKILL}/SKILL.md`, `${DESIGN_TASK}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) {
       expect(read(f)).toMatch(/^allowed-tools:.*"mcp__taskflow__get-environment"/m);
 
       expectHas(f, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "not a JSON object"]);
 
-      expectLacks(f, ["graphmind which", "select:mcp__plugin_jev-api_jev__request", "select:mcp__graphmind__gm_search\")"]);
-    }
-
-    for (const f of [`${SKILL}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) {
-      expectHas(f, ["ENV.jevApi === true"]);
+      expectLacks(f, ["graphmind which", "select:mcp__plugin_jev-api_jev__request", "select:mcp__graphmind__gm_search\")", "ENV.jevApi", "JEV_AVAILABLE"]);
     }
   });
 });
@@ -1892,5 +1896,66 @@ describe("jev-api as a declared dependency (taskflow 3.8.0)", () => {
     const pkg: { claudePlugin: object } = JSON.parse(read("taskflow/package.json"));
 
     expect(pkg.claudePlugin).toEqual({ dependencies: ["jev-api"] });
+  });
+});
+
+describe("jev-api hints always on (taskflow 3.8.0)", () => {
+  test("README and developer notes describe jev-api as a declared dependency and get-environment without jevApi", () => {
+    expectHas(`${PLUGIN}/README.md`, ["taskflow declares jev-api as a plugin dependency", "jev-api 0.8.0 or later", "a graphmind tool that appears or disappears", "lose their graphmind hints"]);
+
+    expectLacks(`${PLUGIN}/README.md`, ["six booleans", "`jevApi`", "a jev-api or graphmind tool", "graphmind and jev-api hints"]);
+
+    expectHas(DEV_NOTES, ["`claudePlugin` in `package.json` holds only `dependencies: [\"jev-api\"]`", "the jev-api hints (planner complexity, ci-monitor failure cause) are always appended", "compaction and graphmind listing"]);
+
+    expectLacks(DEV_NOTES, ["JEV_AVAILABLE", "jev-api/graphmind listing", "is `{}`, deliberately"]);
+  });
+
+  test("the usage references carry no JEV_AVAILABLE arg or jevApi flag and describe the always-on hints", () => {
+    for (const f of [PLAN_REF, `${BT_WF}/ship.md`, `${REVIEW_TASK}/workflows/review.md`, `${WORKFLOWS}/review-task-stages.workflow.js`, `${WORKFLOWS}/build-task-plan.workflow.js`]) {
+      expectLacks(f, ["JEV_AVAILABLE", "jevApi"]);
+    }
+
+    expectHas(PLAN_REF, ["The planner prompt always carries the jev-api complexity hint"]);
+
+    expectHas(`${BT_WF}/ship.md`, ["The ci-monitor prompt always carries the jev-api hint"]);
+
+    expectHas(`${REVIEW_TASK}/workflows/review.md`, ["`{graphmind, ponytail, coderabbit, chisle}`"]);
+  });
+
+  test("the rendered planner prompt carries the jev-api hint without any JEV_AVAILABLE arg, right before Return structured output", () => {
+    const src = read(`${WORKFLOWS}/build-task-plan.workflow.js`);
+    const start = src.indexOf("const JEV_HINT = ");
+    const end = src.indexOf("const planCheckerPrompt = ");
+
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+
+    const fns: { plannerPrompt: (revision: string) => string } = runInNewContext(`${src.slice(start, end)}; ({ plannerPrompt })`, { SPEC_PATH: "/s/spec.md", PLAN_PATH: "/s/plan.md", USE_GRAPHMIND: false, REPO: "" });
+
+    for (const revision of ["", "the findings"]) {
+      const prompt = fns.plannerPrompt(revision);
+
+      expect(prompt).toContain("\nHint: jev-api is available. To rate a task's complexity, load it with ToolSearch(query: \"select:mcp__plugin_jev-api_jev__request\")");
+      expect(prompt).toContain("otherwise judge it yourself.\nReturn structured output: status, the '## Global Constraints' section verbatim");
+      expect(prompt.indexOf("Hint: jev-api is available.")).toBeLessThan(prompt.indexOf("Return structured output"));
+      expect(prompt.startsWith("Spec to plan: /s/spec.md\nPlan file to write (create/overwrite): /s/plan.md\n")).toBe(true);
+    }
+  });
+
+  test("the ci-monitor hint evaluates to the jev-api hint without any JEV_AVAILABLE arg and is appended to the ci-monitor prompt", () => {
+    const F = `${WORKFLOWS}/build-task-ship.workflow.js`;
+    const src = read(F);
+    const start = src.indexOf("const jevHint = ");
+    const end = src.indexOf("const gmHint = ");
+
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+
+    const fns: { jevHint: string } = runInNewContext(`${src.slice(start, end)}; ({ jevHint })`, {});
+
+    expect(fns.jevHint.startsWith(" Hint: jev-api is available. To sort a failing job into flaky-infra or code-caused, load it with ToolSearch(query: \"select:mcp__plugin_jev-api_jev__request\")")).toBe(true);
+    expect(fns.jevHint.endsWith("when jev-api is unavailable, fails or answers something else, omit both fields.")).toBe(true);
+
+    expectHas(F, ["+ jevHint\n          + \" Structured output only.\""]);
   });
 });

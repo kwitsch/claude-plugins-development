@@ -30,16 +30,16 @@ completion message (such as "Skill execution completed") as failed.
 
 ## Parameters (`args` object)
 
-| Key         | Type   | Required   | Meaning                                                                                                                                                                 |
-| :---------- | :----- | :--------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MODE`      | string | yes        | `full`: all four stages. `fix`: only the Fix stage over `FINDINGS`                                                                                                      |
-| `BASE`      | string | yes        | Base ref; the branch diff is `git diff <BASE>...HEAD`                                                                                                                   |
-| `BRANCH`    | string | yes        | The current branch                                                                                                                                                      |
-| `LEVEL`     | string | yes        | code-review level: `medium`, `high`, `xhigh` or `max`                                                                                                                   |
-| `ENV`       | object | yes        | get-environment's result `{jevApi, graphmind, ponytail, coderabbit, chisle}` (booleans); `ponytail`, `chisle` and `coderabbit` add review jobs, `graphmind` adds a hint |
-| `REPO_PATH` | string | yes        | Absolute repository root                                                                                                                                                |
-| `SPEC_PATH` | string | no         | Absolute spec path; `""` (default) skips the spec check                                                                                                                 |
-| `FINDINGS`  | array  | `fix` only | Non-empty array of finding objects as a `full` run returned them in `specFindings`                                                                                      |
+| Key         | Type   | Required   | Meaning                                                                                                                                                         |
+| :---------- | :----- | :--------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MODE`      | string | yes        | `full`: all four stages. `fix`: only the Fix stage over `FINDINGS`                                                                                              |
+| `BASE`      | string | yes        | Base ref; the branch diff is `git diff <BASE>...HEAD`                                                                                                           |
+| `BRANCH`    | string | yes        | The current branch                                                                                                                                              |
+| `LEVEL`     | string | yes        | code-review level: `medium`, `high`, `xhigh` or `max`                                                                                                           |
+| `ENV`       | object | yes        | get-environment's result `{graphmind, ponytail, coderabbit, chisle}` (booleans); `ponytail`, `chisle` and `coderabbit` add review jobs, `graphmind` adds a hint |
+| `REPO_PATH` | string | yes        | Absolute repository root                                                                                                                                        |
+| `SPEC_PATH` | string | no         | Absolute spec path; `""` (default) skips the spec check                                                                                                         |
+| `FINDINGS`  | array  | `fix` only | Non-empty array of finding objects as a `full` run returned them in `specFindings`                                                                              |
 
 Guards (`status: 'error', stage: 'args'`, before any agent): a missing
 required key, `MODE` other than `full`/`fix`, `LEVEL` outside
