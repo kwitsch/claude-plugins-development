@@ -122,10 +122,10 @@ let ticks = 0;
 let waitTicks = 0;
 let polling = false;
 let bin: string | null | undefined;
-let rabbit: { cwd: string; remaining: number } | undefined;
+let rabbit: { key: string; remaining: number } | undefined;
 let tail: number | undefined;
-let seenCwd: string | undefined;
-let polledCwd: string | undefined;
+let seenKey: string | undefined;
+let polledKey: string | undefined;
 
 function reset() {
   generation++;
@@ -148,9 +148,9 @@ function reset() {
 
   tail = undefined;
 
-  seenCwd = undefined;
+  seenKey = undefined;
 
-  polledCwd = undefined;
+  polledKey = undefined;
 }
 
 function armTimer($: Engine) {
@@ -168,6 +168,10 @@ function armTimer($: Engine) {
   }
 }
 
+const gitAt = ($: Engine, cwd: string) => gitBranch(cwd, { exists: (path) => $.fs.exists(path), read: (path) => $.fs.read(path) });
+
+const repoKey = (cwd: string, git: { isGit: boolean; root: string }) => (git.isGit ? git.root : cwd);
+
 async function refresh($: Engine) {
   if (busy) {
     return;
@@ -180,23 +184,25 @@ async function refresh($: Engine) {
   try {
     const cwd = await $.session.cwd();
 
-    if (gen === generation) {
-      seenCwd = cwd;
+    const git = await gitAt($, cwd);
 
-      if (rabbit !== undefined && rabbit.cwd !== cwd) {
+    if (gen === generation) {
+      const key = repoKey(cwd, git);
+
+      seenKey = key;
+
+      if (rabbit !== undefined && rabbit.key !== key) {
         rabbit = undefined;
       }
 
-      if (polledCwd !== undefined && polledCwd !== cwd) {
-        polledCwd = undefined;
+      if (polledKey !== undefined && polledKey !== key) {
+        polledKey = undefined;
 
         waitTicks = 0;
       }
     }
 
     const u = await $.session.usage();
-
-    const git = await gitBranch(cwd, { exists: (path) => $.fs.exists(path), read: (path) => $.fs.read(path) });
 
     const c = u.context;
     const context = c.percent ?? (c.window ? ((c.tokens ?? 0) / c.window) * 100 : undefined);
@@ -275,13 +281,15 @@ async function pollRabbit($: Engine) {
 
     const cwd = await $.session.cwd();
 
+    const key = repoKey(cwd, await gitAt($, cwd));
+
     if (gen !== generation) {
       return false;
     }
 
-    polledCwd = cwd;
+    polledKey = key;
 
-    const stale = () => seenCwd !== undefined && seenCwd !== cwd;
+    const stale = () => seenKey !== undefined && seenKey !== key;
 
     let r: RunResult;
 
@@ -307,9 +315,9 @@ async function pollRabbit($: Engine) {
       return false;
     }
 
-    const changed = rabbit?.cwd !== cwd || rabbit.remaining !== remaining;
+    const changed = rabbit?.key !== key || rabbit.remaining !== remaining;
 
-    rabbit = { cwd, remaining };
+    rabbit = { key, remaining };
 
     return changed;
   } catch {
