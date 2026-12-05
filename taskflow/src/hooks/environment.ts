@@ -1,7 +1,5 @@
 /** Which optional helpers the session can use; the result of `get-environment`, in this key order. */
 export type Environment = {
-  /** jev-api's `request` tool is in the tool list. */
-  jevApi: boolean;
   /** graphmind's search tool is listed and `graphmind which` exits 0 in the session cwd. */
   graphmind: boolean;
   /** The ponytail plugin (its `ponytail-review` skill) is enabled in the settings. */
@@ -14,19 +12,19 @@ export type Environment = {
   advisor: boolean;
 };
 
-/** The tool names whose presence in the tool list sets a flag (the names the existing probes use). */
+/** Tool names: `graphmind` is probed in the tool list and sets a flag; `jevApi` is only the own-call tool name for size-task (register.ts), no flag. */
 export const TOOL_NAMES = { jevApi: "mcp__plugin_jev-api_jev__request", graphmind: "mcp__graphmind__gm_search" } as const;
 
 /**
  * The flags the tool list decides.
  *
  * @param names - The full names of every listed tool.
- * @returns `jevApi` and `graphmind`, each true when its exact tool name is listed.
+ * @returns `graphmind`, true when its exact tool name is listed.
  */
 export function listedTools(names: Array<string>) {
   const listed = new Set(names);
 
-  return { jevApi: listed.has(TOOL_NAMES.jevApi), graphmind: listed.has(TOOL_NAMES.graphmind) };
+  return { graphmind: listed.has(TOOL_NAMES.graphmind) };
 }
 
 /**

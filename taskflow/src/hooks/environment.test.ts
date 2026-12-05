@@ -8,13 +8,13 @@ import type { Json, SessionMessage } from "./types.ts";
 const FIXTURE = readFileSync(new URL("../../test/fixtures/coderabbit-usage.json", import.meta.url), "utf8");
 
 describe("listedTools", () => {
-  const none = { jevApi: false, graphmind: false };
+  const none = { graphmind: false };
 
-  const rows: Array<[string, Array<string>, { jevApi: boolean; graphmind: boolean }]> = [
+  const rows: Array<[string, Array<string>, { graphmind: boolean }]> = [
     ["nothing listed", [], none],
-    ["jev-api only", ["mcp__plugin_jev-api_jev__request"], { ...none, jevApi: true }],
-    ["graphmind only", ["mcp__graphmind__gm_search"], { ...none, graphmind: true }],
-    ["both among others", ["Read", "mcp__plugin_jev-api_jev__request", "advisor", "mcp__graphmind__gm_search", "mcp__other__x"], { jevApi: true, graphmind: true }],
+    ["jev-api only adds no flag", ["mcp__plugin_jev-api_jev__request"], none],
+    ["graphmind only", ["mcp__graphmind__gm_search"], { graphmind: true }],
+    ["both among others", ["Read", "mcp__plugin_jev-api_jev__request", "advisor", "mcp__graphmind__gm_search", "mcp__other__x"], { graphmind: true }],
     ["similar names do not count", ["mcp__plugin_jev-api_jev__request_x", "advisor2", "mcp__graphmind__gm_fn"], none],
   ];
 

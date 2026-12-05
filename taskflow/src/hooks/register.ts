@@ -51,7 +51,7 @@ const SPEC: ToolSpec = {
 
 const ENV_SPEC: ToolSpec = {
   name: ENV_TOOL,
-  description: "Reports which optional helpers this session can use: jev-api request, graphmind (tool listed and this checkout registered), the ponytail and chisle plugins (their review skills), the CodeRabbit CLI with review allowance left, and the advisor (an `advisorModel` in the settings). No input. Answers one JSON object of booleans, cached per session, working directory, compaction and tool listing.",
+  description: "Reports which optional helpers this session can use: graphmind (tool listed and this checkout registered), the ponytail and chisle plugins (their review skills), the CodeRabbit CLI with review allowance left, and the advisor (an `advisorModel` in the settings). No input. Answers one JSON object of booleans, cached per session, working directory, compaction and graphmind tool listing.",
   isDeferred: true,
   inputSchema: { type: "object", properties: {}, required: [] },
 };
@@ -255,7 +255,7 @@ async function cacheKey($: Engine) {
 
     const listed = listedTools(tools.map((t) => t.name));
 
-    return { key: [id, cwd, compactionMark(rows), listed.jevApi, listed.graphmind].join("\n"), listed, cwd };
+    return { key: [id, cwd, compactionMark(rows), listed.graphmind].join("\n"), listed, cwd };
   })();
 
   return within($, CACHE_KEY_MS, read, undefined).catch(() => undefined);
@@ -282,7 +282,7 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
     return { result: cache.json };
   }
 
-  const none: Listed = { jevApi: false, graphmind: false };
+  const none: Listed = { graphmind: false };
   const off = { ponytail: false, chisle: false, advisor: false };
   let open = true;
   const live = () => open && !next.signal.aborted;
@@ -305,7 +305,6 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
   }
 
   const env: Environment = {
-    jevApi: tools.value.jevApi,
     graphmind: tools.value.graphmind && registered.value,
     ponytail: plugins.value.ponytail,
     coderabbit: coderabbit.value,

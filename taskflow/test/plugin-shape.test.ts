@@ -204,8 +204,10 @@ describe("build-task skill", () => {
     expect(read(F).split("$ARGUMENTS")).toHaveLength(2);
   });
 
-  test("build-task SKILL.md and scripts drop the stale citations; step 5 suggests /steward only for GitHub", () => {
-    expectHas(`${SKILL}/SKILL.md`, ["/steward", "when the ship return's `platform` is `github`", "Without `--headless` and without `--skip-branch-check`"]);
+  test("build-task SKILL.md and scripts drop the stale citations; step 5 has no /steward line", () => {
+    expectLacks(`${SKILL}/SKILL.md`, ["/steward", "when the ship return's `platform` is `github`", "Without `--headless` and without `--skip-branch-check`"]);
+
+    expectHas(`${SKILL}/SKILL.md`, ["or \"PR/MR skipped at the user's request\".\n   With `--headless`, the report also lists every `Decided ...` line"]);
 
     expectLacks(`${SKILL}/SKILL.md`, ["script-authoring", "Fixed 2026-08-22"]);
 
@@ -247,13 +249,12 @@ describe("build-task scripts", () => {
 
     expect(nonEmpty(F)).toBe(true);
 
-    expectHas(F, ["export const meta = {", "name: \"build-task-design\"", "function decodeArgs", "decodeArgs([\"TASK\", \"EXPLORE_PATH\", \"DRAFT_PATH\"], { GRAPHMIND_AVAILABLE: false, REPO_PATH: \"\" })", NO_NARRATION_CONST, "scoutPrompt = `${NO_NARRATION}", "`${NO_NARRATION}\\n\\nYou are a read-only codebase explorer", "seenProposedNames", "explorer: \"haiku\"", "scribe: \"haiku\"", "size: \"haiku\"", "required: [\"subsystems\"]", "mcp__graphmind__gm_search", "mcp__graphmind__gm_memory_search", "project: \"${REPO}\"", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH", "must be an absolute path", "{ title: \"Scout\"", "{ title: \"Explore\"", "{ title: \"Scribe\"", "{ title: \"Size\"", "{ title: \"Design\"", "phase(\"Scout\")", "phase(\"Explore\")", "phase(\"Scribe\")", "phase(\"Size\")", "phase(\"Design\")", "label: s.name", "label: \"graphmind memory\"", "## Lens: ", "_End of lens: ", "lensHeaders", "lensFooters", "agentType: \"taskflow:explore-scribe\"", "stage: \"Scout\"", "stage: \"Explore\"", "stage: \"Scribe\"", "<<<BEGIN>>>", "label: \"scribe:retry\"", "scribe could not write EXPLORE_PATH", "explorePath: EXPLORE_PATH", "select:mcp__taskflow__size-task", "label: \"size\"", "label: \"size:retry\"", "size: { enum: [\"S\", \"M\", \"L\", \"XL\"] }", "M (size agent returned no result; default)", "own reasoning", "status: \"blocked\"", "\"Re-run explore\"", "\"Retry the design\"", "\"Run another design round\"", "id: \"explore\"", "id: \"design-blocked\"", "id: \"review-failed\"", "id: \"findings\"", "open design questions", "const DESIGN_MODEL = { S: { model: \"sonnet\", effort: \"medium\" }, M: { model: \"sonnet\", effort: \"high\" }, L: { model: \"opus\", effort: \"medium\" }, XL: { model: \"opus\", effort: \"high\" } };", "const designerModel = (s) => DESIGN_MODEL[String(s).toUpperCase()] || DESIGN_MODEL.M;", "const DESIGNER = designerModel(SIZE);", "model: DESIGNER.model, effort: DESIGNER.effort", "model: DESIGNER.model, effort: \"medium\"", "function hasContaminatedKeypoints", "if (d === null || hasContaminatedKeypoints(d))", "never embedded as text/tags", "agentType: \"taskflow:designer\"", "agentType: \"taskflow:design-reviewer\"", "Read the exploration file at ${EXPLORE_PATH} before designing", "per your role", "Apply your full checklist (role definition)", "minorFindings: (review.findings || []).filter((f) => f.severity === \"minor\")"]);
+    expectHas(F, ["export const meta = {", "name: \"build-task-design\"", "function decodeArgs", "decodeArgs([\"TASK\", \"EXPLORE_PATH\", \"DRAFT_PATH\"], { GRAPHMIND_AVAILABLE: false, REPO_PATH: \"\" })", NO_NARRATION_CONST, "scoutPrompt = `${NO_NARRATION}", "`${NO_NARRATION}\\n\\nYou are a read-only codebase explorer", "seenProposedNames", "explorer: \"haiku\"", "scribe: \"haiku\"", "size: \"haiku\"", "required: [\"subsystems\"]", "mcp__graphmind__gm_search", "mcp__graphmind__gm_memory_search", "project: \"${REPO}\"", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH", "must be an absolute path", "{ title: \"Scout\"", "{ title: \"Explore\"", "{ title: \"Scribe\"", "{ title: \"Size\"", "{ title: \"Design\"", "phase(\"Scout\")", "phase(\"Explore\")", "phase(\"Scribe\")", "phase(\"Size\")", "phase(\"Design\")", "label: s.name", "## Lens: ", "_End of lens: ", "lensHeaders", "lensFooters", "agentType: \"taskflow:explore-scribe\"", "stage: \"Scout\"", "stage: \"Explore\"", "stage: \"Scribe\"", "<<<BEGIN>>>", "label: \"scribe:retry\"", "scribe could not write EXPLORE_PATH", "explorePath: EXPLORE_PATH", "select:mcp__taskflow__size-task", "label: \"size\"", "label: \"size:retry\"", "size: { enum: [\"S\", \"M\", \"L\", \"XL\"] }", "M (size agent returned no result; default)", "own reasoning", "status: \"blocked\"", "\"Re-run explore\"", "\"Retry the design\"", "\"Run another design round\"", "id: \"explore\"", "id: \"design-blocked\"", "id: \"review-failed\"", "id: \"findings\"", "open design questions", "const DESIGN_MODEL = { S: { model: \"sonnet\", effort: \"medium\" }, M: { model: \"sonnet\", effort: \"high\" }, L: { model: \"opus\", effort: \"medium\" }, XL: { model: \"opus\", effort: \"high\" } };", "const designerModel = (s) => DESIGN_MODEL[String(s).toUpperCase()] || DESIGN_MODEL.M;", "const DESIGNER = designerModel(SIZE);", "model: DESIGNER.model, effort: DESIGNER.effort", "model: DESIGNER.model, effort: \"medium\"", "function hasContaminatedKeypoints", "if (d === null || hasContaminatedKeypoints(d))", "never embedded as text/tags", "agentType: \"taskflow:designer\"", "agentType: \"taskflow:design-reviewer\"", "Read the exploration file at ${EXPLORE_PATH} before designing", "per your role", "Apply your full checklist (role definition)", "minorFindings: (review.findings || []).filter((f) => f.severity === \"minor\")"]);
 
     expectHas(F, ["mcp__taskflow__check-file", "report its lens headers and footers as the tool answers them", "Do not write anything. Check ${EXPLORE_PATH} with mcp__taskflow__check-file (lenses: true)"]);
 
     expect(countLines(F, "phase(\"")).toBe(5);
     expect(followedBy("graphmindExplorePrompt = (s) =>", "`${NO_NARRATION}\\n\\nYou are a read-only codebase explorer", F)).toBe(true);
-    expect(followedBy("graphmindRecallPrompt = () =>", "`${NO_NARRATION}", F)).toBe(true);
     expect(followedBy("explorerPrompt = (s) =>", "`${NO_NARRATION}", F)).toBe(true);
     expect(followedBy("sizePrompt =", "`${NO_NARRATION}", F)).toBe(true);
 
@@ -612,15 +613,17 @@ describe("review-task skill", () => {
   });
 
   test("review-task parses --size and --spec, sizes itself, maps size to level, reads the environment and runs the stage workflow by name", () => {
-    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: jev-api <yes|no>, graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>", "object of six booleans, `jevApi`, `graphmind`, `ponytail`, `coderabbit`,", "all six `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
+    expectHas(F, ["--size=", "mcp__taskflow__size-task", "own reasoning", "Review level: <level> (size <X>)", "`S` → `medium`, `M` → `high`, `L` → `xhigh`, `XL` → `max`", "git status --porcelain", "git add -A", "--spec=", "Invalid --spec \"<v>\": no such file.", "realpath", "taskflow:review-task-stages", "select:mcp__taskflow__get-environment", "mcp__taskflow__get-environment", "Never use `scriptPath`", "Environment: graphmind <yes|no>, ponytail-review <yes|no>, coderabbit <yes|no>, chisle-review <yes|no>", "object of five booleans, `graphmind`, `ponytail`, `coderabbit`,", "all five `false`", "workflows/review.md", "MODE: \"full\"", "MODE: \"fix\"", "[object Object]", "Commit pending changes before review", "Apply leftover review changes", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "args global is undefined"]);
 
     expectLacks(F, ["--fix", "--use-credits", "ponytailReview", "scriptPath:", "Apply code-review fixes", "advisor"]);
+
+    expectLacks(F, ["jev-api <yes", "jevApi", "six booleans", "all six"]);
 
     expectLacks(`${REVIEW_TASK}/workflows/review.md`, ["advisor"]);
 
     expectLacks(`${WORKFLOWS}/review-task-stages.workflow.js`, ["advisor"]);
 
-    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of six booleans: `jevApi` (jev-api's `request` tool is listed), `graphmind`"]);
+    expectHas(`${PLUGIN}/README.md`, ["as one JSON object of five booleans: `graphmind` (graphmind's `gm_search` is listed"]);
 
     const size = read(F).indexOf("then the `--size=<v>` token");
 
@@ -724,7 +727,7 @@ describe("a decide return is never the end of the turn", () => {
 describe("spec-task and plan-task skills", () => {
   const SKILLS = [
     { name: "spec-task", input: "draft", dir: SPEC_TASK, ref: SPEC_REF, script: "taskflow:build-task-spec", extra: ["`reviewed` = `REVIEWED`", "\"id\": \"intent\"", "Does this spec match the approved design?", "draft-"] },
-    { name: "plan-task", input: "spec", dir: PLAN_TASK, ref: PLAN_REF, script: "taskflow:build-task-plan", extra: ["Hand-over values: `path` = `OUTPUT_PATH`", "select:mcp__taskflow__get-environment", "ENV.graphmind === true", "ENV.jevApi === true", "git rev-parse --show-toplevel", "Does this plan implement the approved spec?", "spec-"] },
+    { name: "plan-task", input: "spec", dir: PLAN_TASK, ref: PLAN_REF, script: "taskflow:build-task-plan", extra: ["Hand-over values: `path` = `OUTPUT_PATH`", "select:mcp__taskflow__get-environment", "ENV.graphmind === true", "git rev-parse --show-toplevel", "Does this plan implement the approved spec?", "spec-"] },
   ];
 
   for (const s of SKILLS) {
@@ -782,7 +785,7 @@ describe("design-task skill", () => {
   test("design-task ships the design script's usage reference with the merged contract", () => {
     expect(nonEmpty(DESIGN_REF)).toBe(true);
 
-    expectHas(DESIGN_REF, ["taskflow:build-task-design", "args global is undefined", "const args = { … }", "stage: 'args'", "`TASK`", "`EXPLORE_PATH`", "`DRAFT_PATH`", "`GRAPHMIND_AVAILABLE`", "`REPO_PATH`", "`explorePath`", "`subsystems`", "`blocked`", "`minorFindings`", "haiku", "with the Write tool", "`GRAPHMIND_AVAILABLE` only adds a hint to the designer and design-reviewer prompts", "`taskflow:explore-scribe`", "`## Lens: <name>`", "`_End of lens: <name>_`", "| `Scout`", "| `Explore`", "| `Scribe`", "`graphmind memory`", "mcp__taskflow__size-task", "never by re-running this script's Design stage"]);
+    expectHas(DESIGN_REF, ["taskflow:build-task-design", "args global is undefined", "const args = { … }", "stage: 'args'", "`TASK`", "`EXPLORE_PATH`", "`DRAFT_PATH`", "`GRAPHMIND_AVAILABLE`", "`REPO_PATH`", "`explorePath`", "`subsystems`", "`blocked`", "`minorFindings`", "haiku", "with the Write tool", "`GRAPHMIND_AVAILABLE` only adds a hint to the designer and design-reviewer prompts", "`taskflow:explore-scribe`", "`## Lens: <name>`", "`_End of lens: <name>_`", "| `Scout`", "| `Explore`", "| `Scribe`", "mcp__taskflow__size-task", "never by re-running this script's Design stage"]);
 
     expectLacks(DESIGN_REF, ["claude-opus-4-8", "design-to-spec", "`RESUME`", "`USER_INPUT`", "`user_input_required`", "heredoc", "90%", "wc -c", "that count plus one", "byte count is verified", "Recorded project knowledge"]);
   });
@@ -1122,7 +1125,7 @@ describe("build-task delivery scripts", () => {
   test("build-task SKILL.md step 5 runs plan, implement and ship with the documented args, review-task as Review, and one error rule", () => {
     const F = `${SKILL}/SKILL.md`;
 
-    expectHas(F, ["Skill(skill: \"taskflow:plan-task\", args: \"--size=<SIZE> <SPEC_PATH>\")", "A last line starting `plan-task:`", "the plan findings", "`findings` of plan-task's hand-over values", "{PLAN_PATH, IMPLEMENT_PATH, BRANCH_NAME, SCRATCH_DIR, GRAPHMIND_AVAILABLE, REPO_PATH}", "Skill(skill: \"taskflow:review-task\", args: \"--size=<SIZE> --spec=<SPEC_PATH> <BASE_BRANCH>\")", "routes every fix that would contradict the spec through `decide` itself", "unresolved findings and the spec decisions", "{\"size\": \"<SIZE>\", \"level\": \"<level>\", \"commits\": [", "{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}", "PR/MR skipped at the user", "`SIZE` picks the designer model, the planner model and the review level.", "plannerModel", "never retry the merge", "half-implemented plan", "The one error rule for the script sub-steps"]);
+    expectHas(F, ["Skill(skill: \"taskflow:plan-task\", args: \"--size=<SIZE> <SPEC_PATH>\")", "A last line starting `plan-task:`", "the plan findings", "`findings` of plan-task's hand-over values", "{PLAN_PATH, IMPLEMENT_PATH, BRANCH_NAME, SCRATCH_DIR, GRAPHMIND_AVAILABLE, REPO_PATH}", "Skill(skill: \"taskflow:review-task\", args: \"--size=<SIZE> --spec=<SPEC_PATH> <BASE_BRANCH>\")", "routes every fix that would contradict the spec through `decide` itself", "unresolved findings and the spec decisions", "{\"size\": \"<SIZE>\", \"level\": \"<level>\", \"commits\": [", "{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH}", "PR/MR skipped at the user", "`SIZE` picks the designer model, the planner model and the review level.", "plannerModel", "never retry the merge", "half-implemented plan", "The one error rule for the script sub-steps"]);
 
     expectLacks(F, ["CLAUDE_PLUGIN_ROOT}/workflows", "Review error", "`S` or `M` → `high`", "taskflow:review-finder", "taskflow:review-verifier", "taskflow:fix-applier", "LEVEL, GRAPHMIND_AVAILABLE", "{SPEC_PATH, PLAN_PATH, SIZE, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}", "Then check every commit"]);
 
@@ -1136,7 +1139,7 @@ describe("build-task delivery scripts", () => {
   test("explore scribe is the explore-scribe agent with the check-file lens report, a lens header/footer check and one retry; implement persist keeps the exact-size check", () => {
     const ex = `${WORKFLOWS}/build-task-design.workflow.js`;
 
-    expectHas(ex, ["Retry: the file may already exist from an earlier attempt; Read it first, then overwrite it.", "{ ...scribeOpts, label: \"scribe:retry\" })", "const lensProblems = (w) =>", "missing lens header(s): ", "lens header(s) without footer: ", "differ from the expected lenses in count or order", "Do not write anything. Check ", "mcp__taskflow__check-file", "reserved for the memory recall"]);
+    expectHas(ex, ["Retry: the file may already exist from an earlier attempt; Read it first, then overwrite it.", "{ ...scribeOpts, label: \"scribe:retry\" })", "const lensProblems = (w) =>", "missing lens header(s): ", "lens header(s) without footer: ", "differ from the expected lenses in count or order", "Do not write anything. Check ", "mcp__taskflow__check-file"]);
 
     expectLacks(ex, ["TASKFLOW_MD_EOF", "NEVER the Write or Edit tool", "scribeRetryPrompt", "isIntactRetry", "printf", "w.bytes", "0.9"]);
 
@@ -1225,16 +1228,22 @@ describe("build-task delivery scripts", () => {
     expectHas(SPEC_REF, ["input of the plan script"]);
   });
 
-  test("tool hints: scripts append graphmind/jev-api hints only when the skill detected the tool", () => {
+  test("tool hints: scripts append graphmind hints only when the skill detected the tool; the jev-api hints are always on", () => {
     for (const n of ["design", "implement", "ship"]) {
       expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["const gmHint = (purpose, project) =>", "GRAPHMIND_AVAILABLE=true requires a non-empty absolute REPO_PATH"]);
     }
 
     for (const n of ["plan", "ship"]) {
-      expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["A.JEV_AVAILABLE === true", "mcp__plugin_jev-api_jev__request"]);
+      expectHas(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["mcp__plugin_jev-api_jev__request"]);
+
+      expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["JEV_AVAILABLE", "USE_JEV"]);
     }
 
-    expectHas(`${SKILL}/SKILL.md`, ["JEV_AVAILABLE = ENV.jevApi === true"]);
+    expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["const JEV_HINT = `\\nHint: jev-api may be available.", "${JEV_HINT}Return structured output"]);
+
+    expectHas(`${WORKFLOWS}/build-task-ship.workflow.js`, ["const jevHint = ` Hint: jev-api may be available."]);
+
+    expectLacks(`${SKILL}/SKILL.md`, ["JEV_AVAILABLE", "ENV.jevApi"]);
   });
 });
 
@@ -1250,9 +1259,9 @@ describe("explore lens check documentation", () => {
   test("design.md documents the explore phases, the explore-scribe agent and the lens pairs, no size floor", () => {
     const F = DESIGN_REF;
 
-    expectHas(F, ["`taskflow:explore-scribe`", "`## Lens: <name>`", "`_End of lens: <name>_`", "| `Scout`", "| `Explore`", "| `Scribe`", "never by re-running this script's Design stage", "`graphmind memory`", "with the Write tool", "(Read, Write, `ToolSearch` and `mcp__taskflow__check-file`)", "a tool answer is final"]);
+    expectHas(F, ["`taskflow:explore-scribe`", "`## Lens: <name>`", "`_End of lens: <name>_`", "| `Scout`", "| `Explore`", "| `Scribe`", "never by re-running this script's Design stage", "with the Write tool", "(Read, Write, `ToolSearch` and `mcp__taskflow__check-file`)", "a tool answer is final"]);
 
-    expectLacks(F, ["90%", "wc -c", "Recorded project knowledge", "No plugin agent dependency", "(and spec)"]);
+    expectLacks(F, ["90%", "wc -c", "Recorded project knowledge", "No plugin agent dependency", "(and spec)", "`graphmind memory`"]);
   });
 });
 
@@ -1522,7 +1531,7 @@ describe("review-task stage script", () => {
       "Collect every finding it reports (its report lists one finding per line; map each to the fields below)",
       "...(flag(\"chisle\") ? [{ source: \"chisle-review\", model: MODELS.chisle, prompt: chislePrompt() }] : []),",
       "if (!flag(\"chisle\")) reviews.push({ source: \"chisle-review\", status: \"skipped\", reason: \"not available (get-environment)\", count: 0 });",
-      "ENV       — the get-environment object { jevApi, graphmind, ponytail, coderabbit, chisle }",
+      "ENV       — the get-environment object { graphmind, ponytail, coderabbit, chisle }",
       "Read-only jobs in parallel: code-review always, ponytail-review, chisle-review and CodeRabbit when available",
     ]);
 
@@ -1822,17 +1831,13 @@ describe("verification gate: README (taskflow 3.6.0)", () => {
 });
 
 describe("get-environment as the one availability probe (taskflow 3.7.0)", () => {
-  test("build-task, design-task and plan-task read graphmind and jev-api from get-environment, never with their own probes", () => {
+  test("build-task, design-task and plan-task read graphmind from get-environment, never with their own probes, and read no jevApi flag", () => {
     for (const f of [`${SKILL}/SKILL.md`, `${DESIGN_TASK}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) {
       expect(read(f)).toMatch(/^allowed-tools:.*"mcp__taskflow__get-environment"/m);
 
       expectHas(f, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "not a JSON object"]);
 
-      expectLacks(f, ["graphmind which", "select:mcp__plugin_jev-api_jev__request", "select:mcp__graphmind__gm_search\")"]);
-    }
-
-    for (const f of [`${SKILL}/SKILL.md`, `${PLAN_TASK}/SKILL.md`]) {
-      expectHas(f, ["ENV.jevApi === true"]);
+      expectLacks(f, ["graphmind which", "select:mcp__plugin_jev-api_jev__request", "select:mcp__graphmind__gm_search\")", "ENV.jevApi", "JEV_AVAILABLE"]);
     }
   });
 });
@@ -1884,5 +1889,180 @@ describe("jev-api 0.8 tool name and permissions (taskflow 3.7.4)", () => {
     expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["select:mcp__plugin_jev-api_jev__request"]);
 
     expectHas(`${WORKFLOWS}/build-task-ship.workflow.js`, ["select:mcp__plugin_jev-api_jev__request"]);
+  });
+});
+
+describe("jev-api as a declared dependency (taskflow 3.8.0)", () => {
+  test("package.json declares jev-api as the only claudePlugin entry, without userConfig", () => {
+    const pkg: { claudePlugin: object } = JSON.parse(read("taskflow/package.json"));
+
+    expect(pkg.claudePlugin).toEqual({ dependencies: ["jev-api"] });
+  });
+});
+
+describe("jev-api hints always on (taskflow 3.8.0)", () => {
+  test("README and developer notes describe jev-api as a declared dependency and get-environment without jevApi", () => {
+    expectHas(`${PLUGIN}/README.md`, ["taskflow declares jev-api as a plugin dependency", "jev-api 0.8.0 or later", "a graphmind tool that appears or disappears", "lose their graphmind hints"]);
+
+    expectLacks(`${PLUGIN}/README.md`, ["six booleans", "`jevApi`", "a jev-api or graphmind tool", "graphmind and jev-api hints"]);
+
+    expectHas(DEV_NOTES, ["`claudePlugin` in `package.json` holds only `dependencies: [\"jev-api\"]`", "the jev-api hints (planner complexity, ci-monitor failure cause) are always appended", "compaction and graphmind listing"]);
+
+    expectLacks(DEV_NOTES, ["JEV_AVAILABLE", "jev-api/graphmind listing", "is `{}`, deliberately"]);
+  });
+
+  test("the usage references carry no JEV_AVAILABLE arg or jevApi flag and describe the always-on hints", () => {
+    for (const f of [PLAN_REF, `${BT_WF}/ship.md`, `${REVIEW_TASK}/workflows/review.md`, `${WORKFLOWS}/review-task-stages.workflow.js`, `${WORKFLOWS}/build-task-plan.workflow.js`]) {
+      expectLacks(f, ["JEV_AVAILABLE", "jevApi"]);
+    }
+
+    expectHas(PLAN_REF, ["The planner prompt always carries the jev-api complexity hint"]);
+
+    expectHas(`${BT_WF}/ship.md`, ["The ci-monitor prompt always carries the jev-api hint"]);
+
+    expectHas(`${REVIEW_TASK}/workflows/review.md`, ["`{graphmind, ponytail, coderabbit, chisle}`"]);
+  });
+
+  test("the rendered planner prompt carries the jev-api hint without any JEV_AVAILABLE arg, right before Return structured output", () => {
+    const src = read(`${WORKFLOWS}/build-task-plan.workflow.js`);
+    const start = src.indexOf("const JEV_HINT = ");
+    const end = src.indexOf("const planCheckerPrompt = ");
+
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+
+    const fns: { plannerPrompt: (revision: string) => string } = runInNewContext(`${src.slice(start, end)}; ({ plannerPrompt })`, { SPEC_PATH: "/s/spec.md", PLAN_PATH: "/s/plan.md", USE_GRAPHMIND: false, REPO: "" });
+
+    for (const revision of ["", "the findings"]) {
+      const prompt = fns.plannerPrompt(revision);
+
+      expect(prompt).toContain("\nHint: jev-api may be available. To rate a task's complexity, load it with ToolSearch(query: \"select:mcp__plugin_jev-api_jev__request\")");
+      expect(prompt).toContain("judge it yourself.\nReturn structured output: status, the '## Global Constraints' section verbatim");
+      expect(prompt.indexOf("Hint: jev-api may be available.")).toBeLessThan(prompt.indexOf("Return structured output"));
+      expect(prompt.startsWith("Spec to plan: /s/spec.md\nPlan file to write (create/overwrite): /s/plan.md\n")).toBe(true);
+    }
+  });
+
+  test("the ci-monitor hint evaluates to the jev-api hint without any JEV_AVAILABLE arg and is appended to the ci-monitor prompt", () => {
+    const F = `${WORKFLOWS}/build-task-ship.workflow.js`;
+    const src = read(F);
+    const start = src.indexOf("const jevHint = ");
+    const end = src.indexOf("const gmHint = ");
+
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+
+    const fns: { jevHint: string } = runInNewContext(`${src.slice(start, end)}; ({ jevHint })`, {});
+
+    expect(fns.jevHint.startsWith(" Hint: jev-api may be available. To sort a failing job into flaky-infra or code-caused, load it with ToolSearch(query: \"select:mcp__plugin_jev-api_jev__request\")")).toBe(true);
+    expect(fns.jevHint.endsWith("when ToolSearch finds no schema for the tool, or jev-api is refused, fails or answers something else, omit both fields.")).toBe(true);
+
+    expectHas(F, ["+ jevHint\n          + \" Structured output only.\""]);
+  });
+});
+
+describe("explorers recall project memory themselves (taskflow 3.8.0)", () => {
+  const F = `${WORKFLOWS}/build-task-design.workflow.js`;
+
+  test("the design script runs no separate memory job and builds lenses from the explorer reports only", () => {
+    expectLacks(F, ["graphmindRecallPrompt", "MEMORY_LENS", "graphmind memory", "recallTask", "recalled", "memory recall", "project-memory recall"]);
+
+    expectHas(F, ["const exploreOuts = await parallel(subsystems.map((s) => () => agent(pickPrompt(s), exploreOpts(s))));", "{ title: \"Explore\", detail: \"One read-only explorer per lens\" }"]);
+  });
+
+  test("each graphmind explorer loads gm_memory_search and reports the memory of its own lens", () => {
+    const src = read(F);
+    const start = src.indexOf("const graphmindExplorePrompt = (s) =>");
+    const end = src.indexOf("// Returns null when the exploration file was written intact");
+
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+
+    const fns: { graphmindExplorePrompt: (s: { name: string; focus: string }) => string } = runInNewContext(`${src.slice(start, end)}; ({ graphmindExplorePrompt })`, { NO_NARRATION: "NN", TASK: "the task", REPO: "/repo" });
+    const prompt = fns.graphmindExplorePrompt({ name: "hooks", focus: "the hook module" });
+
+    expect(prompt.startsWith("NN\n\nYou are a read-only codebase explorer")).toBe(true);
+    expect(prompt).toContain("ToolSearch(query: \"select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps,mcp__graphmind__gm_memory_search\")");
+    expect(prompt).toContain("5. Project memory: call mcp__graphmind__gm_memory_search with project: \"/repo\" and ENGLISH keywords for your lens, at most 2 calls.");
+    expect(prompt).toContain("under a `Project memory` heading at the end of your report; leave the heading out when none is relevant or the tool errors.");
+    expect(prompt).toContain("6. graphmind does not cover git history");
+    expect(prompt).not.toContain("recalled once for all explorers");
+    expect(prompt).not.toContain("do not search it yourself");
+    expect(prompt.indexOf("4. The graph does not cover")).toBeLessThan(prompt.indexOf("5. Project memory: call"));
+    expect(prompt.trimEnd().endsWith("Structured output only.")).toBe(true);
+  });
+
+  test("design.md, the workflow rule and the developer notes describe per-lens memory", () => {
+    expectHas(DESIGN_REF, ["each explorer also searches project memory for its lens"]);
+
+    expectLacks(DESIGN_REF, ["`graphmind memory`", "memory recall", "memory-recall"]);
+
+    expectHas(WF_RULE, ["there is no separate memory job"]);
+
+    expectLacks(WF_RULE, ["graphmindRecallPrompt", "graphmind memory"]);
+
+    expectHas(DEV_NOTES, ["The explore file holds only explorer reports"]);
+
+    expectLacks(DEV_NOTES, ["memory-recall"]);
+  });
+});
+
+describe("spec-conformant simplify (taskflow 3.8.0)", () => {
+  const F = `${WORKFLOWS}/review-task-stages.workflow.js`;
+
+  const render = (specPath: string): string => {
+    const src = read(F);
+    const start = src.indexOf("const simplifyPrompt = () =>");
+    const end = src.indexOf("// no schema: a schema'd fork");
+
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+
+    const fns: { simplifyPrompt: () => string } = runInNewContext(`${src.slice(start, end)}; ({ simplifyPrompt })`, { NO_NARRATION: "NN", BRANCH: "feat", REPO_PATH: "/repo", BASE: "main", SPEC_PATH: specPath, BASH_SHAPE_HINT: "HINT" });
+
+    return fns.simplifyPrompt();
+  };
+
+  test("without a spec the simplify prompt is the old text, byte for byte", () => {
+    const legacy = [
+      "NN",
+      "",
+      "You run the Simplify stage of a branch review on branch feat in /repo.",
+      "1. Run Skill(skill: \"simplify\", args: \"the changes of git diff main...HEAD on branch feat\") and follow it to its end. Never ask the user: where it would ask, take the conservative choice (change less) and say so in summary.",
+      "2. Run `git status --porcelain`. Non-empty → `git add -A`, then `git commit -m \"Simplify branch changes\"` (no Co-Authored-By trailer, no \"Generated with\" footer). Never reset, stash or check out anything.",
+      "3. Answer status \"committed\" with commit = the output of `git log -1 --format=\"%h %s\"`; \"unchanged\" when there was nothing to commit (commit \"\"); \"failed\" when the skill was unavailable or errored, returned only a completion message such as \"Skill execution completed\" without a result, or the commit failed (error = the reason, or git's output verbatim). A failed answer still carries commit = the output of `git log -1 --format=\"%h %s\"` when step 2 made a commit, and \"\" when no commit was made or the commit itself failed. summary: what simplify changed, briefly. error is \"\" unless failed.",
+      "4. dirty: the paths `git status --porcelain` still lists after step 2 ([] when the tree is clean). Leave a failed run's edits in the tree.",
+      "HINT",
+    ].join("\n");
+
+    expect(render("")).toBe(legacy);
+  });
+
+  test("with a spec the job reads it, undoes every spec-contradicting edit before the commit, and renumbers the later steps", () => {
+    const p = render("/tmp/spec.md");
+
+    expect(p).toContain("\n2. Read the spec at /tmp/spec.md, then run `git status --porcelain` and `git diff HEAD` (the simplify edits, not yet committed: untracked and staged ones included). For each edit decide: does it change behaviour, an interface or a structure that the spec decided? Undo every such edit in the working tree with Edit or Write, restoring only that edit's lines to their `HEAD` content (`git show HEAD:<path>`); restore a whole file only when every simplify edit in it contradicts the spec; delete a file the skill created only for such an edit. Keep every other edit. Never reset, stash or check out anything. Then run `git status --porcelain` and `git diff HEAD` again and confirm none of the undone edits remain.");
+    expect(p).toContain("When the spec cannot be read, commit nothing, leave the simplify edits in the working tree and answer \"failed\" with the reason.");
+    expect(p).toContain("restoring only that edit's lines to their `HEAD` content");
+    expect(p).toContain("restore a whole file only when every simplify edit in it contradicts the spec");
+    expect(p).toContain("\n3. Run `git status --porcelain`. Non-empty → `git add -A`, then `git commit -m \"Simplify branch changes\"`");
+    expect(p).toContain("\n4. Answer status \"committed\"");
+    expect(p).toContain("\"unchanged\" when there was nothing to commit, also when step 2 undid every edit (commit \"\")");
+    expect(p).toContain("when step 3 made a commit");
+    expect(p).toContain("summary: what simplify changed, briefly; per edit undone in step 2, its file and the quoted spec decision. error is \"\" unless failed.");
+    expect(p).toContain("\n5. dirty: the paths `git status --porcelain` still lists after step 3");
+    expect(p.indexOf("2. Read the spec at")).toBeLessThan(p.indexOf("3. Run `git status --porcelain`"));
+    expect(p.startsWith("NN\n\n")).toBe(true);
+    expect(p.endsWith("\nHINT")).toBe(true);
+  });
+
+  test("the script keeps the commit subject, no retry and the post-hoc spec check; the docs describe the spec step", () => {
+    expectHas(F, ["Undo every such edit", "Simplify branch changes", "MODELS.simplifier }, false)", "const sc = await specCheck(toFix, simplifyCommit);"]);
+
+    expectLacks(F, ["git reset", "git stash", "git checkout"]);
+
+    expectHas(`${REVIEW_TASK}/workflows/review.md`, ["it first undoes every simplify edit that contradicts a spec decision"]);
+
+    expectHas(`${REVIEW_TASK}/SKILL.md`, ["the simplify job already undid every simplify edit that contradicts a spec decision"]);
   });
 });

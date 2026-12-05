@@ -1,6 +1,6 @@
 {
   "name": "taskflow",
-  "version": "3.7.5",
+  "version": "3.8.0",
   "private": true,
   "description": "Runs a spec-driven design and delivery pipeline for a task and reviews and fixes a branch's changes.",
   "author": {
@@ -17,7 +17,11 @@
     "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
     "tsdown": "catalog:"
   },
-  "claudePlugin": {},
+  "claudePlugin": {
+    "dependencies": [
+      "jev-api"
+    ]
+  },
   "pluginBuild": {
     "assets": [
       "skills/build-task/workflows/implement.md",

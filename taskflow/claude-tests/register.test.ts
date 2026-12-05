@@ -138,7 +138,7 @@ test("a refused registration is retried once at once, then backs off instead of 
   expect(attempts).toBe(2);
 });
 
-test("get-environment in an empty world answers exactly the six keys, all false", async ($, on) => {
+test("get-environment in an empty world answers exactly the five keys, all false", async ($, on) => {
   setup(on);
 
   await $.session.start(START);
@@ -147,7 +147,7 @@ test("get-environment in an empty world answers exactly the six keys, all false"
 
   expect(r.deny).toBeUndefined();
   expect(flags(r)).toEqual(ALL_FALSE);
-  expect(Object.keys(flags(r))).toEqual(["jevApi", "graphmind", "ponytail", "coderabbit", "chisle", "advisor"]);
+  expect(Object.keys(flags(r))).toEqual(["graphmind", "ponytail", "coderabbit", "chisle", "advisor"]);
 });
 
 test("a get-environment call before session.start registers only that tool and answers", async ($, on) => {
@@ -158,12 +158,12 @@ test("a get-environment call before session.start registers only that tool and a
   expect(specs.map((s) => s.name)).toEqual(["get-environment"]);
 });
 
-test("get-environment reports jevApi when mcp__plugin_jev-api_jev__request is listed", async ($, on) => {
+test("listing jev-api's request adds no key to get-environment's answer", async ($, on) => {
   setup(on, { world: { tools: [JEV_REQUEST, "mcp__other__x"] } });
 
   await $.session.start(START);
 
-  expect(flags(await environment($))).toEqual({ ...ALL_FALSE, jevApi: true });
+  expect(flags(await environment($))).toEqual(ALL_FALSE);
 });
 
 test("a call of jev-api's request without taskflow's origin (a model's) keeps a bare ask", async ($, on) => {
