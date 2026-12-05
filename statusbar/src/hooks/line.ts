@@ -65,9 +65,9 @@ function lastSep(path: string) {
 
 /**
  * The line `statusline-command.sh` prints, without its trailing newline: folder (red outside git), branch, context %,
- * 5-hour % and, from 80 %, 7-day %, joined with `" | "`. Two deliberate divergences from the script: inside git the
- * folder is the last part of the main checkout's directory (`root`), and a linked worktree prefixes the branch
- * with 🌳.
+ * 5-hour % and 7-day %, joined with `" | "`; the 7-day segment is always drawn (`0%` without a figure). Two deliberate
+ * divergences from the script: inside git the folder is the last part of the main checkout's directory (`root`),
+ * and a linked worktree prefixes the branch with 🌳.
  *
  * @param input - What the line is built from.
  * @returns The ANSI line.
@@ -104,12 +104,12 @@ export function statusLine(input: LineInput) {
 
   const seven = finite(input.sevenDay);
 
-  if (seven !== undefined) {
+  if (seven === undefined) {
+    parts.push(`${SEVEN_DAY} 0%`);
+  } else {
     const p = roundHalfEven(seven);
 
-    if (p >= 80) {
-      parts.push(paint(p >= 90 ? RED : YELLOW, `${SEVEN_DAY} ${p}%`));
-    }
+    parts.push(paint(p >= 90 ? RED : p >= 80 ? YELLOW : GREEN, `${SEVEN_DAY} ${p}%`));
   }
 
   return parts.join(" | ");

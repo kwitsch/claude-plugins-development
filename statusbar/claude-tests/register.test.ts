@@ -8,7 +8,9 @@ const Y = "\u001b[0;33m";
 const X = "\u001b[0m";
 const SITE = { plugin: "statusbar", component: "StatusLine", props: { text: "cmd" }, surface: "terminal" };
 const START = { source: "startup", cwd: "/proj", surface: "terminal", isInteractive: true };
-const line = (five: number, color: string) => `\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${color}\u{1F554} ${five}%${X}`;
+const D7 = "\u{1F5D3}\u{FE0F}";
+const NO7 = ` | ${D7} 0%`;
+const line = (five: number, color: string) => `\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${color}\u{1F554} ${five}%${X}${NO7}`;
 
 const DONE = { turnId: "t1", reason: "answer", answer: "Done.", durationMs: 1, isAborted: false };
 const END = { reason: "clear", sessionId: "s", resume: { id: "s" } };
@@ -268,7 +270,7 @@ test("context falls back to tokens / window when percent is missing", async ($, 
 
   await w.clock.settle();
 
-  expect(w.seen.at(-1)).toBe(`\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 25%${X} | ${Y}\u{1F554} 85%${X}`);
+  expect(w.seen.at(-1)).toBe(`\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 25%${X} | ${Y}\u{1F554} 85%${X}${NO7}`);
 });
 
 test("an explicit context percent of 0 is kept, not replaced by tokens / window", async ($, on) => {
@@ -280,7 +282,7 @@ test("an explicit context percent of 0 is kept, not replaced by tokens / window"
 
   await w.clock.settle();
 
-  expect(w.seen.at(-1)).toBe(`\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 0%${X} | ${Y}\u{1F554} 85%${X}`);
+  expect(w.seen.at(-1)).toBe(`\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 0%${X} | ${Y}\u{1F554} 85%${X}${NO7}`);
 });
 
 test("session.end stops the timer and drops the line", async ($, on) => {
@@ -449,7 +451,7 @@ test("a cwd change drops the CodeRabbit value and runs again at the next hook", 
 
   expect(await rabbit(ui, w.seen)).toBeUndefined();
 
-  expect(w.seen.at(-1)).toBe(`${R}\u{1F4C2} other${X} | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${Y}\u{1F554} 85%${X}`);
+  expect(w.seen.at(-1)).toBe(`${R}\u{1F4C2} other${X} | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${Y}\u{1F554} 85%${X}${NO7}`);
 
   await $.turn.complete(DONE);
 
@@ -807,7 +809,7 @@ test("in a linked worktree the folder is the main checkout and the branch carrie
 
   await w.clock.settle();
 
-  expect(w.seen.at(-1)).toBe(`\u{1F4C2} repo | \u{1F333} \u{2387} feat | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${Y}\u{1F554} 85%${X}`);
+  expect(w.seen.at(-1)).toBe(`\u{1F4C2} repo | \u{1F333} \u{2387} feat | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${Y}\u{1F554} 85%${X}${NO7}`);
 });
 
 test("without a session.start after session.end the next hooks re-arm the timer and polling continues", async ($, on) => {
