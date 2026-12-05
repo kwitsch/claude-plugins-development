@@ -10,6 +10,7 @@ import type { Finding, PostToolUseHookInput } from "../core/hook-types.js";
 import { formatFindings } from "../core/report-text.js";
 import { GIT_TIMEOUT_MS } from "../core/timeouts.js";
 import { journalTail } from "../edits/journal.js";
+import { POOL_AGENT } from "../edits/pool.js";
 import { recordEdit } from "../edits/record-edit.js";
 import { journal, ownerOf } from "../edits/records.js";
 import { settleClean, settleFindings } from "../edits/settle.js";
@@ -36,9 +37,13 @@ const execFileAsync = promisify(execFile);
  * slots (`acquireSlot`, FIFO) until `FILE_CHANGED_BUDGET_MS` minus the file's lint budget of call time; no slot in
  * time skips with a stderr note. Inside `lintResolved` the whole-project check (tsc, go vet/golangci-lint, cargo) runs
  * through `coalesceProjectCheck`: once per burst and project (F13). Settle window (F34, F40): once the digest check
- * says the content changed, a whole-file edit is journaled under the main conversation (`recordEdit`, before the first
- * `await`; the payload names no agent), a clean lint clears the file's records, and findings are held by
- * `settleFindings` after the slot is released. Returns {} for every skip and on any error (fail open).
+ * says the content changed, a whole-file edit is journaled (`recordEdit`, before the first `await`) under the owner
+ * the server picked, because a FileChanged event names no agent: with no active subagent the main conversation, linted
+ * and held as follows (a clean lint clears the file's records, and findings are held by `settleFindings` after the
+ * slot is released); while a subagent of the session is active the server (`file_changed`) passes
+ * `agent_id: POOL_AGENT`, the record is journaled under the session's pool owner (`poolOwnerOf`) and the call ends
+ * after the git gate with `{}` (no slot, no lint, nothing held or delivered): the sweep of the last SubagentStop (or of
+ * the main Stop once no subagent is active) lints the final state. Returns {} for every skip and on any error (fail open).
  *
  * @param args - The FileChanged hook payload.
  * @returns The hook result: findings as additionalContext, or an empty object.
@@ -121,6 +126,10 @@ export async function fileChangedHandler(args: PostToolUseHookInput) {
     } catch {
     } finally {
       releaseGit();
+    }
+
+    if (args.agent_id === POOL_AGENT) {
+      return {};
     }
 
     const release = await acquireSlot(slotDeadlineMs(path.extname(s.fp).toLowerCase()));
