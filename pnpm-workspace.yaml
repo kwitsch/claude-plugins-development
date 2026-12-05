@@ -13,7 +13,7 @@ catalog:
   "@prettier/plugin-php": 0.25.0
   "@types/node": 26.6.11
   oxlint: 1.96.0
-  oxlint-tsgolint: 7.0.2008
+  oxlint-tsgolint: 7.0.2009
   prettier: 3.9.10
   prettier-plugin-java: 2.11.0
   prettier-plugin-sh: 0.16.1
