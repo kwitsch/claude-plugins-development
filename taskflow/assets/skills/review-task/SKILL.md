@@ -171,6 +171,10 @@ run). In every other state change nothing here: step 11 refuses the commit.
 Only when the return has a `simplifySpecConflict` or a non-empty
 `specFindings`. `--headless` is forwarded to every decide call.
 
+With `--spec`, the simplify job already undid every simplify edit that contradicts a spec decision
+before its commit; the spec check of the simplify commit stays the independent verification, and the
+Keep/Revert below still applies when it reports a conflict.
+
 - **Simplify commit.** An empty `simplifySpecConflict.commit` is resolved
   BEFORE the decide call: run `git log --reverse --format="%h %s" <START>..HEAD`
   and pick the commit whose subject is the simplify job's commit subject

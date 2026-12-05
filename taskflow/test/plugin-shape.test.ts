@@ -2006,3 +2006,61 @@ describe("explorers recall project memory themselves (taskflow 3.8.0)", () => {
     expectLacks(DEV_NOTES, ["memory-recall"]);
   });
 });
+
+describe("spec-conformant simplify (taskflow 3.8.0)", () => {
+  const F = `${WORKFLOWS}/review-task-stages.workflow.js`;
+
+  const render = (specPath: string): string => {
+    const src = read(F);
+    const start = src.indexOf("const simplifyPrompt = () =>");
+    const end = src.indexOf("// no schema: a schema'd fork");
+
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+
+    const fns: { simplifyPrompt: () => string } = runInNewContext(`${src.slice(start, end)}; ({ simplifyPrompt })`, { NO_NARRATION: "NN", BRANCH: "feat", REPO_PATH: "/repo", BASE: "main", SPEC_PATH: specPath, BASH_SHAPE_HINT: "HINT" });
+
+    return fns.simplifyPrompt();
+  };
+
+  test("without a spec the simplify prompt is the old text, byte for byte", () => {
+    const legacy = [
+      "NN",
+      "",
+      "You run the Simplify stage of a branch review on branch feat in /repo.",
+      "1. Run Skill(skill: \"simplify\", args: \"the changes of git diff main...HEAD on branch feat\") and follow it to its end. Never ask the user: where it would ask, take the conservative choice (change less) and say so in summary.",
+      "2. Run `git status --porcelain`. Non-empty → `git add -A`, then `git commit -m \"Simplify branch changes\"` (no Co-Authored-By trailer, no \"Generated with\" footer). Never reset, stash or check out anything.",
+      "3. Answer status \"committed\" with commit = the output of `git log -1 --format=\"%h %s\"`; \"unchanged\" when there was nothing to commit (commit \"\"); \"failed\" when the skill was unavailable or errored, returned only a completion message such as \"Skill execution completed\" without a result, or the commit failed (error = the reason, or git's output verbatim). A failed answer still carries commit = the output of `git log -1 --format=\"%h %s\"` when step 2 made a commit, and \"\" when no commit was made or the commit itself failed. summary: what simplify changed, briefly. error is \"\" unless failed.",
+      "4. dirty: the paths `git status --porcelain` still lists after step 2 ([] when the tree is clean). Leave a failed run's edits in the tree.",
+      "HINT",
+    ].join("\n");
+
+    expect(render("")).toBe(legacy);
+  });
+
+  test("with a spec the job reads it, undoes every spec-contradicting edit before the commit, and renumbers the later steps", () => {
+    const p = render("/tmp/spec.md");
+
+    expect(p).toContain("\n2. Read the spec at /tmp/spec.md, then run `git diff` (the simplify edits, not yet committed). For each edit decide: does it change behaviour, an interface or a structure that the spec decided? Undo every such edit in the working tree with Edit or Write, restoring exactly the `HEAD` content (`git show HEAD:<path>`); delete a file the skill created only for such an edit. Keep every other edit. Never reset, stash or check out anything. Then run `git diff` again and confirm none of the undone edits remain.");
+    expect(p).toContain("When the spec cannot be read, commit nothing and answer \"failed\" with the reason.");
+    expect(p).toContain("\n3. Run `git status --porcelain`. Non-empty → `git add -A`, then `git commit -m \"Simplify branch changes\"`");
+    expect(p).toContain("\n4. Answer status \"committed\"");
+    expect(p).toContain("\"unchanged\" when there was nothing to commit, also when step 2 undid every edit (commit \"\")");
+    expect(p).toContain("when step 3 made a commit");
+    expect(p).toContain("summary: what simplify changed, briefly; per edit undone in step 2, its file and the quoted spec decision. error is \"\" unless failed.");
+    expect(p).toContain("\n5. dirty: the paths `git status --porcelain` still lists after step 3");
+    expect(p.indexOf("2. Read the spec at")).toBeLessThan(p.indexOf("3. Run `git status --porcelain`"));
+    expect(p.startsWith("NN\n\n")).toBe(true);
+    expect(p.endsWith("\nHINT")).toBe(true);
+  });
+
+  test("the script keeps the commit subject, no retry and the post-hoc spec check; the docs describe the spec step", () => {
+    expectHas(F, ["Undo every such edit", "Simplify branch changes", "MODELS.simplifier }, false)", "const sc = await specCheck(toFix, simplifyCommit);"]);
+
+    expectLacks(F, ["git reset", "git stash", "git checkout"]);
+
+    expectHas(`${REVIEW_TASK}/workflows/review.md`, ["it first undoes every simplify edit that contradicts a spec decision"]);
+
+    expectHas(`${REVIEW_TASK}/SKILL.md`, ["the simplify job already undid every simplify edit that contradicts a spec decision"]);
+  });
+});
