@@ -14,6 +14,9 @@ const line = (five: number, color: string) => `\u{1F4C2} proj | ⎇ main | ${G}\
 
 const DONE = { turnId: "t1", reason: "answer", answer: "Done.", durationMs: 1, isAborted: false };
 const END = { reason: "clear", sessionId: "s", resume: { id: "s" } };
+const endOf = (reason: string) => ({ reason, sessionId: "s", resume: { id: "s" } });
+const OTHER_REASONS = ["resume", "logout", "prompt_input_exit", "other"];
+const line7 = (five: number, fiveColor: string, seven: number, sevenColor: string) => `\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${fiveColor}\u{1F554} ${five}%${X} | ${sevenColor}${D7} ${seven}%${X}`;
 const FILES = { "/proj/.git/HEAD": "ref: refs/heads/main\n" } satisfies Record<string, string>;
 
 type Answer = { exitCode: number; stdout: string };
@@ -21,6 +24,7 @@ type Answer = { exitCode: number; stdout: string };
 type State = {
   context: { tokens?: number; window?: number; percent?: number };
   five?: number;
+  seven?: number;
   fail?: boolean;
   hold?: Promise<void>;
   cwd?: string;
@@ -44,11 +48,10 @@ const rabbit = async (ui: Site, _seen: Array<unknown>) => {
   return node === undefined ? undefined : { text: node.children.join(""), color: node.props.color };
 };
 
-function world(on: On, state: State) {
+function stubs(on: On, state: State) {
   const seen: Array<unknown> = [];
   const counts = { invalidate: 0, usage: 0 };
   const runs: Array<Run> = [];
-  const clock = mock.clock(on);
   const files = () => new Map(Object.entries(state.files ?? FILES));
 
   on("session.cwd", () => ({ value: state.cwd ?? "/proj" }));
@@ -82,13 +85,21 @@ function world(on: On, state: State) {
   on("session.usage", async () => {
     counts.usage++;
 
+    const answer = {
+      context: { ...state.context },
+      rateLimits: [
+        ...(state.five === undefined ? [] : [{ kind: "five_hour", percentUsed: state.five }]),
+        ...(state.seven === undefined ? [] : [{ kind: "seven_day", percentUsed: state.seven }]),
+      ],
+    };
+
     await state.hold;
 
     if (state.fail) {
       return { deny: "refused" };
     }
 
-    return { value: { context: state.context, rateLimits: state.five === undefined ? [] : [{ kind: "five_hour", percentUsed: state.five }] } };
+    return { value: answer };
   });
 
   on("ui.invalidate", (_$, e, next) => {
@@ -113,7 +124,11 @@ function world(on: On, state: State) {
 
   on("session.end", (_$, e) => ({ sessionId: e.sessionId }));
 
-  return { clock, seen, counts, runs };
+  return { seen, counts, runs };
+}
+
+function world(on: On, state: State) {
+  return { clock: mock.clock(on), ...stubs(on, state) };
 }
 
 test("after session.start the StatusLine site shows the mod's line in place of the command's output", async ($, on) => {
@@ -285,51 +300,140 @@ test("an explicit context percent of 0 is kept, not replaced by tokens / window"
   expect(w.seen.at(-1)).toBe(`\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 0%${X} | ${Y}\u{1F554} 85%${X}${NO7}`);
 });
 
-test("session.end stops the timer and drops the line", async ($, on) => {
-  const w = world(on, { context: { percent: 42 }, five: 85 });
+for (const reason of OTHER_REASONS) {
+  test(`session.end (${reason}) stops the timer, reads no usage and drops the line`, async ($, on) => {
+    const w = world(on, { context: { percent: 42 }, five: 85 });
+
+    await $.session.start(START);
+
+    await w.clock.settle();
+
+    const before = w.counts.usage;
+
+    await $.session.end(endOf(reason));
+
+    await w.clock.settle();
+
+    expect(w.counts.usage).toBe(before);
+
+    await w.clock.advance(10_000);
+
+    expect(w.counts.usage).toBe(before);
+
+    await $.ui.mount(SITE);
+
+    await w.clock.settle();
+
+    expect(w.seen.at(-1)).toBe("cmd");
+  });
+}
+
+test("session.end (clear) redraws at once with the 7-day figure, reads usage once and keeps the timer ticking", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, seven: 95 });
 
   await $.session.start(START);
 
-  await $.session.end({ reason: "clear", sessionId: "s", resume: { id: "s" } });
+  await $.ui.mount(SITE);
 
   await w.clock.settle();
 
-  const before = w.counts.usage;
+  const seenBefore = w.seen.length;
+  const usageBefore = w.counts.usage;
+
+  await $.session.end(endOf("clear"));
+
+  await w.clock.settle();
+
+  expect(w.counts.usage - usageBefore).toBe(1);
+  expect(w.seen.slice(seenBefore).at(-1)).toBe(line7(85, Y, 95, R));
 
   await w.clock.advance(10_000);
 
-  expect(w.counts.usage).toBe(before);
+  expect(w.counts.usage - usageBefore).toBe(2);
+});
+
+test("session.end (clear) whose usage read is refused leaves the command's text until the next tick", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, seven: 95 };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await w.clock.settle();
+
+  state.fail = true;
+
+  await $.session.end(endOf("clear"));
 
   await $.ui.mount(SITE);
 
   await w.clock.settle();
 
   expect(w.seen.at(-1)).toBe("cmd");
+
+  state.fail = false;
+
+  await w.clock.advance(10_000);
+
+  expect(w.seen.at(-1)).toBe(line7(85, Y, 95, R));
 });
 
-test("a refresh that began before session.end commits nothing", async ($, on) => {
+for (const reason of OTHER_REASONS) {
+  test(`a refresh that began before session.end (${reason}) commits nothing`, async ($, on) => {
+    let release!: () => void;
+
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const w = world(on, { context: { percent: 42 }, five: 85, hold });
+    const started = $.session.start(START);
+
+    await w.clock.settle();
+
+    await $.session.end(endOf(reason));
+
+    release();
+
+    await started;
+
+    await $.ui.mount(SITE);
+
+    await w.clock.settle();
+
+    expect(w.seen.at(-1)).toBe("cmd");
+  });
+}
+
+test("a refresh that began before session.end (clear) commits nothing: the fresh line stays", async ($, on) => {
   let release!: () => void;
 
   const hold = new Promise<void>((resolve) => {
     release = resolve;
   });
 
-  const w = world(on, { context: { percent: 42 }, five: 85, hold });
+  const state: State = { context: { percent: 42 }, five: 85, seven: 95, hold };
+  const w = world(on, state);
   const started = $.session.start(START);
 
   await w.clock.settle();
 
-  await $.session.end({ reason: "clear", sessionId: "s", resume: { id: "s" } });
+  state.hold = undefined;
+  state.five = 10;
+  state.seven = 20;
+
+  await $.session.end(endOf("clear"));
+
+  await $.ui.mount(SITE);
+
+  expect(w.seen.at(-1)).toBe(line7(10, G, 20, G));
 
   release();
 
   await started;
 
-  await $.ui.mount(SITE);
-
   await w.clock.settle();
 
-  expect(w.seen.at(-1)).toBe("cmd");
+  expect(w.seen.at(-1)).toBe(line7(10, G, 20, G));
 });
 
 const rabbitRows: Array<[number, string | undefined]> = [
@@ -812,32 +916,80 @@ test("in a linked worktree the folder is the main checkout and the branch carrie
   expect(w.seen.at(-1)).toBe(`\u{1F4C2} repo | \u{1F333} \u{2387} feat | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${Y}\u{1F554} 85%${X}${NO7}`);
 });
 
-test("without a session.start after session.end the next hooks re-arm the timer and polling continues", async ($, on) => {
+for (const reason of OTHER_REASONS) {
+  test(`without a session.start after session.end (${reason}) the next hooks re-arm the timer and polling continues`, async ($, on) => {
+    const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
+
+    await $.session.start(START);
+
+    expect(w.runs.length).toBe(1);
+
+    await $.session.end(endOf(reason));
+
+    await $.turn.complete(DONE);
+
+    expect(w.runs.length).toBe(2);
+
+    await w.clock.settle();
+
+    const before = w.counts.usage;
+
+    await w.clock.advance(10_000);
+
+    expect(w.counts.usage - before).toBe(1);
+
+    await w.clock.advance(50_000);
+
+    await $.turn.complete(DONE);
+
+    expect(w.runs.length).toBe(3);
+  });
+}
+
+test("a clear end resolves and draws the line with the normal clock", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, seven: 95 });
+
+  await $.session.start(START);
+
+  await $.session.end(endOf("clear"));
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(line7(85, Y, 95, R));
+});
+
+test("session.end (clear) polls no CodeRabbit and drops its value; the next turn.complete asks once", async ($, on) => {
   const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
 
   await $.session.start(START);
 
-  expect(w.runs.length).toBe(1);
-
-  await $.session.end(END);
-
-  await $.turn.complete(DONE);
-
-  expect(w.runs.length).toBe(2);
+  const ui = await $.ui.mount(SITE);
 
   await w.clock.settle();
 
-  const before = w.counts.usage;
+  expect(w.runs.length).toBe(1);
 
-  await w.clock.advance(10_000);
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
-  expect(w.counts.usage - before).toBe(1);
+  await $.session.end(endOf("clear"));
 
-  await w.clock.advance(50_000);
+  await w.clock.settle();
+
+  expect(w.runs.length).toBe(1);
+
+  expect(await rabbit(ui, w.seen)).toBeUndefined();
 
   await $.turn.complete(DONE);
 
-  expect(w.runs.length).toBe(3);
+  await w.clock.settle();
+
+  expect(w.runs.length).toBe(2);
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+  await ui.unmount();
 });
 
 test("a cwd change makes the poll due although the previous directory gave no value", async ($, on) => {
