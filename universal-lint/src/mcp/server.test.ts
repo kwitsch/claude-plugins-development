@@ -19,6 +19,7 @@ test("the server entry answers tools/list on stdin with the six lint tools", asy
         return [];
       }
     });
+
     const reply = replies.find((r) => r.id === 1);
 
     assert.ok(reply);
