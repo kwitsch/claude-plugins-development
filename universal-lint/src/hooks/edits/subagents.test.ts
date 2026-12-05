@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { afterEach, test, vi } from "vitest";
 import { STATE_CAP } from "../core/limits.ts";
 import { ownerOf } from "./records.ts";
-import { activeAgents, endSubagent, markActive, POOL_AGENT, poolOwnerOf, refreshActive, SUBAGENT_STALE_MS } from "./subagents.ts";
+import { POOL_AGENT, poolOwnerOf } from "./pool.ts";
+import { activeAgents, endSubagent, markActive, refreshActive, SUBAGENT_STALE_MS } from "./subagents.ts";
 
 afterEach(() => {
   vi.useRealTimers();
