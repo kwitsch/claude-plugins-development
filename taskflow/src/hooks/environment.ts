@@ -12,7 +12,7 @@ export type Environment = {
   advisor: boolean;
 };
 
-/** The tool names whose presence in the tool list sets a flag (the names the existing probes use). */
+/** Tool names: `graphmind` is probed in the tool list and sets a flag; `jevApi` is only the own-call tool name for size-task (register.ts), no flag. */
 export const TOOL_NAMES = { jevApi: "mcp__plugin_jev-api_jev__request", graphmind: "mcp__graphmind__gm_search" } as const;
 
 /**

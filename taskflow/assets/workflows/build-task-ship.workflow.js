@@ -87,7 +87,7 @@ for (const [k, v] of [["SPEC_PATH", SPEC_PATH], ["PLAN_PATH", PLAN_PATH], ["IMPL
 const PLUGIN_ROOT = A.PLUGIN_ROOT && !A.PLUGIN_ROOT.includes("${") ? A.PLUGIN_ROOT : "";
 
 // Tool availability is detected once in build-task/SKILL.md and threaded in
-// (taskflow/.claude/rules/workflows.md, "Conditional graphmind path"); a hint is appended only when it was found.
+// (taskflow/.claude/rules/workflows.md, "Conditional graphmind path"); the graphmind hint is appended only when it was found (the jev-api hint is always on).
 const REPO = typeof A.REPO_PATH === "string" ? A.REPO_PATH.trim() : "";
 const wantGraphmind = A.GRAPHMIND_AVAILABLE === true || A.GRAPHMIND_AVAILABLE === "true";
 const USE_GRAPHMIND = wantGraphmind && REPO.startsWith("/");
@@ -101,7 +101,7 @@ const gmHint = (purpose, project) =>
     ? `\n\nHint: graphmind indexes this repository. Optionally load its tools with ToolSearch(query: "select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps") and use them ${purpose} rather than broad Grep/Read; pass project: ${project} on every call. Fall back to Read/Grep when a call errors or returns nothing.`
     : "";
 
-// The one bar for jev-api's cause answer, NOT calibrated: no measurement of this question exists (design/jev-hints.md).
+// The one bar for jev-api's cause answer, NOT calibrated: no measurement of this question exists.
 const RERUN_MIN_PROBABILITY = 0.7;
 // True when no rerun was tried and every failed job was rated flaky-infra with a numeric probability in [RERUN_MIN_PROBABILITY, 1]; anything else is no signal.
 function rerunSignal(failedJobs, rerunTried) {
