@@ -336,7 +336,7 @@ const rabbitRows: Array<[number, string | undefined]> = [
 ];
 
 for (const [remaining, color] of rabbitRows) {
-  test(`after the first turn.complete the line shows the CodeRabbit allowance ${remaining} (color ${String(color)})`, async ($, on) => {
+  test(`after session.start the line shows the CodeRabbit allowance ${remaining} (color ${String(color)}) and a turn.complete does not ask again`, async ($, on) => {
     const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(remaining) });
 
     await $.session.start(START);
@@ -345,7 +345,7 @@ for (const [remaining, color] of rabbitRows) {
 
     await w.clock.settle();
 
-    expect(await rabbit(ui, w.seen)).toBeUndefined();
+    expect(await rabbit(ui, w.seen)).toEqual({ text: `\u{1F407} ${remaining}`, color });
 
     await $.turn.complete(DONE);
 
@@ -361,18 +361,20 @@ for (const [remaining, color] of rabbitRows) {
   });
 }
 
-test("the 10 s timer alone never runs coderabbit", async ($, on) => {
+test("the 10 s timer alone never runs coderabbit again: only session.start and later hooks do", async ($, on) => {
   const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
 
   await $.session.start(START);
 
+  expect(w.runs.length).toBe(1);
+
   await w.clock.advance(120_000);
 
-  expect(w.runs.length).toBe(0);
+  expect(w.runs.length).toBe(1);
 
   await $.turn.complete(DONE);
 
-  expect(w.runs.length).toBe(1);
+  expect(w.runs.length).toBe(2);
 });
 
 test("coderabbit runs again only after 6 timer ticks", async ($, on) => {
@@ -491,8 +493,9 @@ test("a refused run after a cwd change is not retried before 30 ticks", async ($
   expect(w.runs.length).toBe(3);
 });
 
-test("session.end and the next session.start drop the CodeRabbit value", async ($, on) => {
-  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
+test("session.end and the next session.start drop the CodeRabbit value and ask again", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
+  const w = world(on, state);
 
   await $.session.start(START);
 
@@ -506,14 +509,15 @@ test("session.end and the next session.start drop the CodeRabbit value", async (
 
   await $.session.end(END);
 
+  state.rabbit = usage(3);
+
   await $.session.start(START);
 
   await w.clock.settle();
 
-  expect(await rabbit(ui, w.seen)).toBeUndefined();
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 3", color: undefined });
 
-  expect(w.seen.at(-1)).toBe(line(85, Y));
-  expect(w.runs.length).toBe(1);
+  expect(w.runs.length).toBe(2);
 
   await ui.unmount();
 });
@@ -578,19 +582,32 @@ test("a coderabbit run that began before session.end commits nothing", async ($,
     release = resolve;
   });
 
-  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2), runHold });
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
+  const w = world(on, state);
 
   await $.session.start(START);
 
   const ui = await $.ui.mount(SITE);
 
+  await $.session.end(END);
+
+  await $.session.start(START);
+
+  await w.clock.advance(60_000);
+
+  state.runHold = runHold;
+
   const turn = $.turn.complete(DONE);
 
   await w.clock.settle();
 
-  expect(w.runs.length).toBe(1);
+  expect(w.runs.length).toBe(3);
 
   await $.session.end(END);
+
+  state.runHold = undefined;
+
+  state.rabbit = undefined;
 
   await $.session.start(START);
 
@@ -663,11 +680,13 @@ test("without a session.start after session.end the next hooks re-arm the timer 
 
   await $.session.start(START);
 
+  expect(w.runs.length).toBe(1);
+
   await $.session.end(END);
 
   await $.turn.complete(DONE);
 
-  expect(w.runs.length).toBe(1);
+  expect(w.runs.length).toBe(2);
 
   await w.clock.settle();
 
@@ -681,7 +700,7 @@ test("without a session.start after session.end the next hooks re-arm the timer 
 
   await $.turn.complete(DONE);
 
-  expect(w.runs.length).toBe(2);
+  expect(w.runs.length).toBe(3);
 });
 
 test("a cwd change makes the poll due although the previous directory gave no value", async ($, on) => {

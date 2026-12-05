@@ -96,7 +96,7 @@ type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
 
 /** The `on` the engine passes to `register`, one overload per hooked event. */
 type On = {
-  /** Arms the timer and draws the first line; `isInteractive` decides whether CodeRabbit is polled. */
+  /** Arms the timer, draws the first line and, in an interactive session, polls CodeRabbit once. */
   (event: "session.start", hook: Hook<{ isInteractive?: boolean }, unknown>): void;
   /** Stops the timer and drops the line (`/clear`, `/resume`, exit). */
   (event: "session.end", hook: Hook<unknown, unknown>): void;
@@ -353,6 +353,10 @@ export const register = (on: On) => {
     armTimer($);
 
     await refresh($);
+
+    if (await pollRabbit($)) {
+      await refresh($);
+    }
 
     return r;
   });
