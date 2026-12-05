@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { callCancelled, elapsedMs } from "../core/call-context.js";
 import { digestOrNull } from "../core/digest.js";
@@ -6,6 +7,7 @@ import { FILE_CHANGED_SLOTS } from "../core/limits.js";
 import { formatFindings } from "../core/report-text.js";
 import { clearRecords, readRecords } from "../edits/journal.js";
 import { pendingRanges } from "../edits/pending-ranges.js";
+import { poolOwnerOf } from "../edits/pool.js";
 import { activity, journal, ownerOf } from "../edits/records.js";
 import type { PendingRecord } from "../edits/records.js";
 import { PENDING_TTL_MS } from "../edits/settle-wait.js";
@@ -22,21 +24,27 @@ import { slotDeadlineMs } from "./slots.js";
  *
  * @remarks
  * Pending are the journal records of the owner: every edit of a subagent (its PostToolUse lint is skipped), and for
- * the main conversation the edits whose lint was superseded, is still held, saw the file change, or died. Each file
- * is claimed by removing its newest record (a held lint claims the same way, so one of the two reports), scoped
- * again, gated against the lines of its pending edits (`pendingRanges`) and linted, at most `FILE_CHANGED_SLOTS`
- * files at a time; a file whose lint could not end before the hook timeout (`slotDeadlineMs`) is left pending.
- * Each file is claimed by deleting its newest record from the journal map. A report sets the owner's stop marker
- * (`markBlocked`); the stop that follows it (`stop_hook_active`) is let through without a sweep, so the hook never
- * loops. Fails open to {}.
+ * the main conversation the edits whose lint was superseded, is still held, saw the file change, or died. With
+ * `withPool` the records of the session's subagent pool (`poolOwnerOf`: FileChanged events journaled while a subagent
+ * was active) are pending too, claimed together with the owner's: records of both owners of one file form one group,
+ * sorted by sequence, so the file is linted once (a whole-file pool record makes the pending ranges the whole file via
+ * `pendingRanges`). Each file is claimed by removing its newest record (a held lint claims the same way, so one of the
+ * two reports), scoped again, gated against the lines of its pending edits (`pendingRanges`) and linted, at most
+ * `FILE_CHANGED_SLOTS` files at a time (project checks coalesce within this one sweep only: its coverage stamp key is
+ * unique per call, so no other owner's sweep or a cancelled one skips a check whose findings it never received); a file whose lint could not end before the hook timeout (`slotDeadlineMs`) is
+ * left pending. A cancelled sweep restores the claimed records of both owners. A report sets the stopping owner's stop
+ * marker (`markBlocked`; never the pool's); the stop that follows it (`stop_hook_active`) is let through without a
+ * sweep, so the hook never loops. Fails open to {}.
  *
  * @param args - The Stop or SubagentStop hook payload.
+ * @param withPool - Also claim the session's pool records (the last known active subagent's stop, or the main Stop with no live subagent).
  * @returns The hook result: findings as additionalContext, or an empty object.
  */
-export async function sweepHandler(args: PostToolUseHookInput) {
+export async function sweepHandler(args: PostToolUseHookInput, withPool = false) {
   try {
     const ev = args.hook_event_name === "SubagentStop" ? "SubagentStop" : "Stop";
     const owner = ownerOf(args);
+    const owners = withPool ? [owner, poolOwnerOf(args.session_id)] : [owner];
 
     if (stopAlreadyBlocked(args)) {
       return {};
@@ -47,7 +55,7 @@ export async function sweepHandler(args: PostToolUseHookInput) {
     const groups = new Map<string, Array<string>>();
 
     for (const n of [...journal.keys()].sort()) {
-      if (!n.endsWith(`-${owner}.json`)) {
+      if (!owners.some((o) => n.endsWith(`-${o}.json`))) {
         continue;
       }
 
@@ -57,6 +65,7 @@ export async function sweepHandler(args: PostToolUseHookInput) {
     }
 
     const files = [...groups.values()];
+    const coverage = `${typeof args.session_id === "string" ? args.session_id : ""}\0sweep:${randomUUID()}`;
     const found: Array<Array<Finding>> = files.map(() => []);
     const claims: Array<{ names: ReadonlyArray<string>; recs: ReadonlyArray<PendingRecord> }> = [];
     let next = 0;
@@ -66,7 +75,7 @@ export async function sweepHandler(args: PostToolUseHookInput) {
         const i = next++;
 
         try {
-          found[i] = await sweepFile(files[i], args, claims);
+          found[i] = await sweepFile(files[i], args, claims, coverage);
         } catch {
         }
       }
@@ -102,7 +111,7 @@ function pruneActivity() {
   }
 }
 
-async function sweepFile(names: ReadonlyArray<string>, args: PostToolUseHookInput, claims: Array<{ names: ReadonlyArray<string>; recs: ReadonlyArray<PendingRecord> }>) {
+async function sweepFile(names: ReadonlyArray<string>, args: PostToolUseHookInput, claims: Array<{ names: ReadonlyArray<string>; recs: ReadonlyArray<PendingRecord> }>, coverage: string) {
   let recs: Array<PendingRecord> | null = null;
 
   try {
@@ -146,7 +155,7 @@ async function sweepFile(names: ReadonlyArray<string>, args: PostToolUseHookInpu
   } catch {
   }
 
-  return lintResolved(s.fp, last.cwd, ranges, "PostToolUse");
+  return lintResolved(s.fp, last.cwd, ranges, "FileChanged", coverage);
 }
 
 function restoreClaims(claims: ReadonlyArray<{ names: ReadonlyArray<string>; recs: ReadonlyArray<PendingRecord> }>) {

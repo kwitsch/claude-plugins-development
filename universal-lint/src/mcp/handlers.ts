@@ -7,9 +7,11 @@ import type { HookResult, Json, PostToolUseHookInput } from "../hooks/core/hook-
 import { capSet, MAX_CONTEXT_CHARS } from "../hooks/core/limits.js";
 import { truncate } from "../hooks/core/report-text.js";
 import { HOOK_TIMEOUT_MS } from "../hooks/core/timeouts.js";
-import { ownerOf } from "../hooks/edits/records.js";
+import { POOL_AGENT } from "../hooks/edits/pool.js";
+import { journal, ownerOf } from "../hooks/edits/records.js";
 import { isHeadless, settleWaitMs } from "../hooks/edits/settle-wait.js";
-import { markBlocked, stopAlreadyBlocked } from "../hooks/edits/stop-gate.js";
+import { blocked, markBlocked, stopAlreadyBlocked } from "../hooks/edits/stop-gate.js";
+import { activeAgents, endSubagent, markActive, refreshActive, SUBAGENT_IDLE_MS } from "../hooks/edits/subagents.js";
 import { editedHandler } from "../hooks/handlers/edit-handlers.js";
 import { fileChangedHandler } from "../hooks/handlers/file-changed.js";
 import { sweepHandler } from "../hooks/handlers/sweep.js";
@@ -28,6 +30,35 @@ const EMPTY_AS_ABSENT = ["agent_id", "scratchpad_dir", "file_path", "event", "ke
 const mainOwner = (session: unknown) => ownerOf({ cwd: "", session_id: session });
 const inline = () => settleWaitMs(0, 0) === 0;
 
+function agentIds(a: ToolArgs) {
+  return typeof a.session_id === "string" && a.session_id !== "" && typeof a.agent_id === "string" && a.agent_id !== "" ? { session: a.session_id, agent: a.agent_id } : undefined;
+}
+
+function endAgent(a: ToolArgs) {
+  const ids = agentIds(a);
+
+  if (ids) {
+    endSubagent(ids.session, ids.agent);
+  }
+}
+
+function subagent_started(raw: ToolArgs) {
+  let a: ToolArgs | undefined;
+
+  try {
+    a = normalise(raw);
+  } catch {
+  }
+
+  const ids = a && agentIds(a);
+
+  if (ids) {
+    markActive(ids.session, ids.agent);
+  }
+
+  return {};
+}
+
 function normalise(raw: ToolArgs) {
   const a: ToolArgs = { ...raw };
 
@@ -43,9 +74,18 @@ function normalise(raw: ToolArgs) {
 }
 
 /**
- * Creates the five tool handlers with their shared state.
+ * Creates the six tool handlers with their shared state.
  *
- * @returns `file_edited`, `next_report` (called by the mod, keyed), `stop`, `file_changed`, `prompt_submitted` (called by `mcp_tool` hooks) and `closeAll` (stdin closed: abort every detached run, release every waiter; the linter groups of awaited runs die with the process, see `installSignalHandler`).
+ * @remarks
+ * A FileChanged event names no agent: while a subagent of the session is active (`subagent_started`), `file_changed`
+ * substitutes `POOL_AGENT`, so the record is journaled under the session's pool and not linted. `stop` gives the pool
+ * (`sweepHandler(a, true)`) to the SubagentStop of the only known active agent, or to the main Stop when no subagent is
+ * live (an active agent idle for `SUBAGENT_IDLE_MS` is not live), and never to an unknown agent (internal agents fire SubagentStop without a start). A blocking SubagentStop
+ * keeps the agent active (it keeps working on the findings); every other exit (pass-through, abort, no findings, error)
+ * ends it; a SubagentStop after a block sweeps again when the agent has new records and may block again. The active set and the pool decision are read before the first `await`, so a SubagentStart arriving during
+ * the sweep keeps its own entry and the pool is never claimed for an agent that started after the decision.
+ *
+ * @returns `file_edited`, `next_report` (called by the mod, keyed), `stop`, `file_changed`, `prompt_submitted`, `subagent_started` (called by `mcp_tool` hooks) and `closeAll` (stdin closed: abort every detached run, release every waiter; the linter groups of awaited runs die with the process, see `installSignalHandler`).
  */
 export function createHandlers() {
   const roots = new Map<string, true>();
@@ -207,6 +247,10 @@ export function createHandlers() {
         a.scratchpad_dir = sp;
       }
 
+      if (typeof a.agent_id === "string") {
+        refreshActive(String(a.session_id), a.agent_id);
+      }
+
       const owner = ownerOf(a);
 
       await lintInto(owner, () => editedHandler(a), signal);
@@ -282,20 +326,34 @@ export function createHandlers() {
       learn(a);
 
       const owner = ownerOf(a);
+      const agent = typeof a.agent_id === "string" ? a.agent_id : undefined;
+      const ids = activeAgents(a.session_id);
+      const live = activeAgents(a.session_id, SUBAGENT_IDLE_MS);
+      const withPool = agent === undefined ? live.length === 0 : ids.includes(agent) && live.every((id) => id === agent);
 
       if (stopAlreadyBlocked(a)) {
-        return {};
+        if (agent === undefined || ![...journal.keys()].some((n) => n.endsWith(`-${owner}.json`))) {
+          endAgent(a);
+
+          return {};
+        }
+
+        blocked.delete(owner);
       }
 
-      const swept = await run(() => sweepHandler(a), signal);
+      const swept = await run(() => sweepHandler(a, withPool), signal);
 
       if (signal.aborted) {
+        endAgent(a);
+
         return {};
       }
 
       const reason = [drain(owner), swept].filter(Boolean).join("\n\n");
 
       if (!reason) {
+        endAgent(a);
+
         return {};
       }
 
@@ -303,6 +361,8 @@ export function createHandlers() {
 
       return { decision: "block", reason };
     } catch {
+      endAgent(raw);
+
       return {};
     }
   }
@@ -313,9 +373,11 @@ export function createHandlers() {
 
       learn(a);
 
-      const owner = mainOwner(a.session_id);
+      if (a.agent_id === undefined && activeAgents(a.session_id).length > 0) {
+        a.agent_id = POOL_AGENT;
+      }
 
-      await lintInto(owner, () => fileChangedHandler(a), signal);
+      await lintInto(ownerOf(a), () => fileChangedHandler(a), signal);
     } catch {
     }
 
@@ -349,5 +411,5 @@ export function createHandlers() {
     }
   }
 
-  return { file_edited, next_report, stop, file_changed, prompt_submitted, closeAll };
+  return { file_edited, next_report, stop, file_changed, prompt_submitted, subagent_started, closeAll };
 }
