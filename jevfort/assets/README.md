@@ -1,6 +1,6 @@
 # jevfort
 
-Lets TypeSafe **Jev** take routine steps, answer simple prompts without the main model, estimate each turn's effort,
+Lets TypeSafe **Jev** answer simple prompts without the main model, estimate each turn's effort,
 allow writes into the session scratchpad,
 pick subagent types and guide compaction.
 

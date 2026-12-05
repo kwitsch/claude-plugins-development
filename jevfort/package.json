@@ -2,7 +2,7 @@
   "name": "jevfort",
   "version": "0.15.0",
   "private": true,
-  "description": "Lets Jev take routine steps and pick each turn's effort for you (needs the jev-api plugin).",
+  "description": "Lets Jev answer simple prompts itself, pick each turn's effort and compact an idle chat before its cache expires.",
   "keywords": [
     "mods",
     "hooks",
