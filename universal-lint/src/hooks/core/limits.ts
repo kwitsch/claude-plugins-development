@@ -8,7 +8,7 @@ export const MAX_BUFFER_BYTES = 10 * 1024 * 1024;
 /** Above this many lintable files the watch list is empty (nothing watched), as dprint's watch-list.mts. */
 export const WATCH_LIMIT = 5000;
 
-/** Entry cap of every capped state map (`written`, `roots`, `scratchpads`, `keys`, `outbox`); `capSet` drops the oldest. */
+/** Entry cap of every capped state map (`written`, `roots`, `scratchpads`, `keys`, `outbox`, `active`); `capSet` drops the oldest. */
 export const STATE_CAP = 5000;
 
 /**

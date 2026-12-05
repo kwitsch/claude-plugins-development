@@ -30,20 +30,30 @@ const EMPTY_AS_ABSENT = ["agent_id", "scratchpad_dir", "file_path", "event", "ke
 const mainOwner = (session: unknown) => ownerOf({ cwd: "", session_id: session });
 const inline = () => settleWaitMs(0, 0) === 0;
 
+function agentIds(a: ToolArgs) {
+  return typeof a.session_id === "string" && a.session_id !== "" && typeof a.agent_id === "string" && a.agent_id !== "" ? { session: a.session_id, agent: a.agent_id } : undefined;
+}
+
 function endAgent(a: ToolArgs) {
-  if (typeof a.agent_id === "string" && a.agent_id !== "" && typeof a.session_id === "string") {
-    endSubagent(a.session_id, a.agent_id);
+  const ids = agentIds(a);
+
+  if (ids) {
+    endSubagent(ids.session, ids.agent);
   }
 }
 
 function subagent_started(raw: ToolArgs) {
-  try {
-    const a = normalise(raw);
+  let a: ToolArgs | undefined;
 
-    if (typeof a.session_id === "string" && a.session_id !== "" && typeof a.agent_id === "string" && a.agent_id !== "") {
-      markActive(a.session_id, a.agent_id);
-    }
+  try {
+    a = normalise(raw);
   } catch {
+  }
+
+  const ids = a && agentIds(a);
+
+  if (ids) {
+    markActive(ids.session, ids.agent);
   }
 
   return {};
