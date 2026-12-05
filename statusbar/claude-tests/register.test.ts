@@ -8,27 +8,74 @@ const Y = "\u001b[0;33m";
 const X = "\u001b[0m";
 const SITE = { plugin: "statusbar", component: "StatusLine", props: { text: "cmd" }, surface: "terminal" };
 const START = { source: "startup", cwd: "/proj", surface: "terminal", isInteractive: true };
-const line = (five: number, color: string) => `\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}️ 42%${X} | ${color}\u{1F554} ${five}%${X}`;
+const line = (five: number, color: string) => `\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${color}\u{1F554} ${five}%${X}`;
 
 const DONE = { turnId: "t1", reason: "answer", answer: "Done.", durationMs: 1, isAborted: false };
+const END = { reason: "clear", sessionId: "s", resume: { id: "s" } };
+const FILES = { "/proj/.git/HEAD": "ref: refs/heads/main\n" } satisfies Record<string, string>;
+
+type Answer = { exitCode: number; stdout: string };
 
 type State = {
   context: { tokens?: number; window?: number; percent?: number };
   five?: number;
   fail?: boolean;
   hold?: Promise<void>;
+  cwd?: string;
+  files?: Record<string, string>;
+  rabbit?: Answer;
+  refuse?: boolean;
+  runHold?: Promise<void>;
+  envFail?: boolean;
+  statFail?: boolean;
+};
+
+type Run = { argv: Array<string>; init: unknown };
+
+type Site = { find(q: { type: string; text: RegExp }): Promise<{ props: { color?: unknown }; children: Array<unknown> } | undefined> };
+
+const usage = (remaining: number): Answer => ({ exitCode: 0, stdout: JSON.stringify({ type: "status", phase: "usage", includedReviews: { state: "available", limit: 3, remaining } }) });
+
+const rabbit = async (ui: Site, _seen: Array<unknown>) => {
+  const node = await ui.find({ type: "Text", text: /\u{1F407}/u });
+
+  return node === undefined ? undefined : { text: node.children.join(""), color: node.props.color };
 };
 
 function world(on: On, state: State) {
   const seen: Array<unknown> = [];
   const counts = { invalidate: 0, usage: 0 };
+  const runs: Array<Run> = [];
   const clock = mock.clock(on);
+  const files = () => new Map(Object.entries(state.files ?? FILES));
 
-  on("session.cwd", () => ({ value: "/proj" }));
+  on("session.cwd", () => ({ value: state.cwd ?? "/proj" }));
 
-  on("fs.exists", (_$, e) => ({ value: e.path === "/proj/.git/HEAD" || e.path === "/proj/.git" }));
+  on("fs.exists", (_$, e) => {
+    const p = String(e.path);
+    const f = files();
 
-  on("fs.read", (_$, e) => (e.path === "/proj/.git/HEAD" ? { value: "ref: refs/heads/main\n" } : { deny: "ENOENT" }));
+    return { value: f.has(p) || [...f.keys()].some((k) => k.startsWith(`${p}/`)) };
+  });
+
+  on("fs.read", (_$, e) => {
+    const p = String(e.path);
+    const text = files().get(p);
+
+    return text === undefined ? { deny: "ENOENT" } : { value: text };
+  });
+
+  on("fs.stat", (_$, e) => state.statFail ? { deny: "refused" } : (state.rabbit !== undefined && e.path === "/bin/coderabbit" ? { value: { kind: "file", size: 1, mtimeMs: 0 } } : { deny: "ENOENT" }));
+
+  on("env.get", (_$, e) => (state.envFail ? { deny: "refused" } : { value: e.name === "PATH" ? "/bin" : e.name === "HOME" ? "/home/u" : undefined }));
+
+  on("process.run", async (_$, e) => {
+    runs.push({ argv: Array.isArray(e.argv) ? e.argv.map(String) : [], init: e.init });
+
+    await state.runHold;
+
+    return state.refuse || state.rabbit === undefined ? { deny: "refused" } : { value: { ...state.rabbit, stderr: "" } };
+  });
 
   on("session.usage", async () => {
     counts.usage++;
@@ -64,7 +111,7 @@ function world(on: On, state: State) {
 
   on("session.end", (_$, e) => ({ sessionId: e.sessionId }));
 
-  return { clock, seen, counts };
+  return { clock, seen, counts, runs };
 }
 
 test("after session.start the StatusLine site shows the mod's line in place of the command's output", async ($, on) => {
@@ -221,7 +268,7 @@ test("context falls back to tokens / window when percent is missing", async ($, 
 
   await w.clock.settle();
 
-  expect(w.seen.at(-1)).toBe(`\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}️ 25%${X} | ${Y}\u{1F554} 85%${X}`);
+  expect(w.seen.at(-1)).toBe(`\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 25%${X} | ${Y}\u{1F554} 85%${X}`);
 });
 
 test("an explicit context percent of 0 is kept, not replaced by tokens / window", async ($, on) => {
@@ -233,7 +280,7 @@ test("an explicit context percent of 0 is kept, not replaced by tokens / window"
 
   await w.clock.settle();
 
-  expect(w.seen.at(-1)).toBe(`\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}️ 0%${X} | ${Y}\u{1F554} 85%${X}`);
+  expect(w.seen.at(-1)).toBe(`\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 0%${X} | ${Y}\u{1F554} 85%${X}`);
 });
 
 test("session.end stops the timer and drops the line", async ($, on) => {
@@ -281,4 +328,417 @@ test("a refresh that began before session.end commits nothing", async ($, on) =>
   await w.clock.settle();
 
   expect(w.seen.at(-1)).toBe("cmd");
+});
+
+const rabbitRows: Array<[number, string | undefined]> = [
+  [1, undefined],
+  [0, "red"],
+];
+
+for (const [remaining, color] of rabbitRows) {
+  test(`after the first turn.complete the line shows the CodeRabbit allowance ${remaining} (color ${String(color)})`, async ($, on) => {
+    const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(remaining) });
+
+    await $.session.start(START);
+
+    const ui = await $.ui.mount(SITE);
+
+    await w.clock.settle();
+
+    expect(await rabbit(ui, w.seen)).toBeUndefined();
+
+    await $.turn.complete(DONE);
+
+    await w.clock.settle();
+
+    expect(await rabbit(ui, w.seen)).toEqual({ text: `\u{1F407} ${remaining}`, color });
+
+    expect(w.runs.length).toBe(1);
+    expect(w.runs[0]?.argv).toEqual(["/bin/coderabbit", "usage", "--agent"]);
+    expect(w.runs[0]?.init).toMatchObject({ cwd: "/proj", timeoutMs: 4000 });
+
+    await ui.unmount();
+  });
+}
+
+test("the 10 s timer alone never runs coderabbit", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
+
+  await $.session.start(START);
+
+  await w.clock.advance(120_000);
+
+  expect(w.runs.length).toBe(0);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
+});
+
+test("coderabbit runs again only after 6 timer ticks", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
+
+  await $.session.start(START);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
+
+  await w.clock.advance(50_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
+
+  await w.clock.advance(10_000);
+
+  await $.session.measure({ changed: ["rateLimits"] });
+
+  expect(w.runs.length).toBe(2);
+});
+
+test("a refused coderabbit run shows nothing and is not retried before 30 ticks", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2), refuse: true });
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(SITE);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(w.runs.length).toBe(1);
+
+  expect(await rabbit(ui, w.seen)).toBeUndefined();
+
+  await w.clock.advance(290_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
+
+  await w.clock.advance(10_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(2);
+
+  await ui.unmount();
+});
+
+test("a cwd change drops the CodeRabbit value and runs again at the next hook", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(SITE);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+  state.cwd = "/other";
+
+  await w.clock.advance(10_000);
+
+  expect(await rabbit(ui, w.seen)).toBeUndefined();
+
+  expect(w.seen.at(-1)).toBe(`${R}\u{1F4C2} other${X} | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${Y}\u{1F554} 85%${X}`);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(w.runs.length).toBe(2);
+  expect(w.runs[1]?.init).toMatchObject({ cwd: "/other" });
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+  await ui.unmount();
+});
+
+test("a refused run after a cwd change is not retried before 30 ticks", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.turn.complete(DONE);
+
+  state.cwd = "/other";
+  state.refuse = true;
+
+  await w.clock.advance(10_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(2);
+
+  await w.clock.advance(290_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(2);
+
+  await w.clock.advance(10_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(3);
+});
+
+test("session.end and the next session.start drop the CodeRabbit value", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(SITE);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+  await $.session.end(END);
+
+  await $.session.start(START);
+
+  await w.clock.settle();
+
+  expect(await rabbit(ui, w.seen)).toBeUndefined();
+
+  expect(w.seen.at(-1)).toBe(line(85, Y));
+  expect(w.runs.length).toBe(1);
+
+  await ui.unmount();
+});
+
+test("session.end alone drops the CodeRabbit value", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(SITE);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+  await $.session.end(END);
+
+  await w.clock.settle();
+
+  await ui.unmount();
+
+  const next = await $.ui.mount(SITE);
+
+  expect(await rabbit(next, w.seen)).toBeUndefined();
+
+  await next.unmount();
+});
+
+test("a non-zero exit keeps the previous CodeRabbit value", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(SITE);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  state.rabbit = { exitCode: 1, stdout: "" };
+
+  await w.clock.advance(60_000);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(w.runs.length).toBe(2);
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+  await ui.unmount();
+});
+
+test("a coderabbit run that began before session.end commits nothing", async ($, on) => {
+  let release!: () => void;
+
+  const runHold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2), runHold });
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(SITE);
+
+  const turn = $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(w.runs.length).toBe(1);
+
+  await $.session.end(END);
+
+  await $.session.start(START);
+
+  release();
+
+  await turn;
+
+  await w.clock.settle();
+
+  expect(await rabbit(ui, w.seen)).toBeUndefined();
+
+  await ui.unmount();
+});
+
+test("a non-interactive session never runs coderabbit", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
+
+  await $.session.start({ ...START, isInteractive: false });
+
+  await $.turn.complete(DONE);
+
+  await $.session.measure({ changed: ["rateLimits"] });
+
+  expect(w.runs.length).toBe(0);
+});
+
+test("without the coderabbit binary nothing runs and the line stays plain", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85 });
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(SITE);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(w.runs.length).toBe(0);
+
+  expect(await rabbit(ui, w.seen)).toBeUndefined();
+
+  expect(w.seen.at(-1)).toBe(line(85, Y));
+
+  await ui.unmount();
+});
+
+test("in a linked worktree the folder is the main checkout and the branch carries the tree", async ($, on) => {
+  const w = world(on, {
+    context: { percent: 42 },
+    five: 85,
+    cwd: "/wt",
+    files: {
+      "/wt/.git": "gitdir: /main/repo/.git/worktrees/wt\n",
+      "/main/repo/.git/worktrees/wt/HEAD": "ref: refs/heads/feat\n",
+      "/main/repo/.git/worktrees/wt/commondir": "../..\n",
+    },
+  });
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(`\u{1F4C2} repo | \u{1F333} \u{2387} feat | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${Y}\u{1F554} 85%${X}`);
+});
+
+test("without a session.start after session.end the next hooks re-arm the timer and polling continues", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
+
+  await $.session.start(START);
+
+  await $.session.end(END);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
+
+  await w.clock.settle();
+
+  const before = w.counts.usage;
+
+  await w.clock.advance(10_000);
+
+  expect(w.counts.usage - before).toBe(1);
+
+  await w.clock.advance(50_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(2);
+});
+
+test("a cwd change makes the poll due although the previous directory gave no value", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: { exitCode: 1, stdout: "" } };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
+
+  state.cwd = "/other";
+  state.rabbit = usage(2);
+
+  await w.clock.advance(10_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(2);
+  expect(w.runs[1]?.init).toMatchObject({ cwd: "/other" });
+});
+
+test("a refused env read does not cache 'not installed': a later poll looks again", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2), envFail: true };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(0);
+
+  state.envFail = false;
+
+  await w.clock.advance(60_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
+});
+
+test("a refused stat does not cache 'not installed': a later poll looks again", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2), statFail: true };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(0);
+
+  state.statFail = false;
+
+  await w.clock.advance(60_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
 });
