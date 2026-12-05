@@ -5,7 +5,6 @@ import type { CacheTtl } from "./cache.js";
 import { bash, clipScript, MAX_READS, MAX_STATS, sameCall } from "./candidates.js";
 import type { Candidate } from "./candidates.js";
 import { compactDue } from "./compact-due.js";
-import { compactInstructions, compactItems, RELEVANCE } from "./compact.js";
 import { clip, splitTurn, summarize, toolCalls } from "./context.js";
 import { text } from "./context.js";
 import { effortQuestion, mechanicalQuestion, stepEffortQuestion } from "./effort-questions.js";
@@ -13,9 +12,8 @@ import { EFFORT_ORDER, isEffort, STEP_EFFORT_CUTS } from "./effort.js";
 import type { Effort } from "./effort.js";
 import { bounds, estimateEffort, inBandRange, modelFamily } from "./estimate.js";
 import type { EstimateBounds, EstimateModel } from "./estimate.js";
-import { COMPACT_MAX_TOKENS, COMPACT_MODEL, COMPACT_SYSTEM, haikuTranscript } from "./haiku.js";
 import { choice, isAnswer, isRecord, noul, score } from "./jev/answers.js";
-import { COMPACT_API_TIMEOUT_S, COMPACT_TIMEOUT_MS, HAIKU_API_TIMEOUT_S, HAIKU_TIMEOUT_MS } from "./jev/model-timeouts.js";
+import { HAIKU_API_TIMEOUT_S, HAIKU_TIMEOUT_MS } from "./jev/model-timeouts.js";
 import { JEV_API_TIMEOUT_S, MAX_PAUSE_MS, PAUSE_MS, TIMEOUT_MS } from "./jev/timeouts.js";
 import { JEV_REQUEST, JEV_TOOL_PREFIX, JEV_TOOLS, MAX_CHOICE_OPTIONS, MAX_ERROR, missingJevTools } from "./jev/tools.js";
 import type { Answer, JevResult, Question } from "./jev/types.js";
@@ -143,9 +141,6 @@ type Verdict = { decision: string; reason?: string; rule?: string } & Payload;
 /** An `agent.offer` event. */
 type OfferEvent = { agent: string; description: string } & Payload;
 
-/** A `session.compact` event. */
-type CompactEvent = { agentId?: string; trigger: string; messages: ReadonlyArray<SessionMessage>; instructions?: string } & Payload;
-
 interface EffortBand {
   configured?: Effort;
   chosen?: Effort;
@@ -198,7 +193,6 @@ type On = {
   (event: "turn.step", hook: ($: Engine, e: Step, next: (e: Step) => StepRun) => StepRun): void;
   (event: "tool.check", hook: Hook<Check, Verdict>): void;
   (event: "agent.offer", hook: Hook<OfferEvent, unknown>): void;
-  (event: "session.compact", hook: Hook<CompactEvent, unknown>): void;
   /** Registers the effort band render hook for the `AbovePrompt` site. */
   (event: "ui.render", matcher: { component: "AbovePrompt" }, hook: ($: Engine, e: BandEvent, next: (e: BandEvent) => Rendered | Promise<Rendered>) => Rendered | Promise<Rendered>): void;
 };
@@ -269,7 +263,7 @@ function resultText(r: ToolResult): ReadResult {
 }
 
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-async function askJev($: Engine, state: unknown, questions: Record<string, Question>, slow = false): Promise<JevResult> {
+async function askJev($: Engine, state: unknown, questions: Record<string, Question>): Promise<JevResult> {
   const startedAt = await $.clock.now().catch(() => Date.now());
 
   if (startedAt < jevPause.at) {
@@ -286,8 +280,8 @@ async function askJev($: Engine, state: unknown, questions: Record<string, Quest
 
   const haiku = await (haikuPath ??= Promise.all([$.env.get("TYPESAFE_API_KEY"), $.env.get("TYPESAFE_BASE_URL"), $.env.get("JEV_URL")]).then((vals) => !vals.some((v) => v?.trim()), () => true));
 
-  const budgetMs = haiku ? HAIKU_TIMEOUT_MS : slow ? COMPACT_TIMEOUT_MS : TIMEOUT_MS;
-  const apiTimeoutS = haiku ? HAIKU_API_TIMEOUT_S : slow ? COMPACT_API_TIMEOUT_S : JEV_API_TIMEOUT_S;
+  const budgetMs = haiku ? HAIKU_TIMEOUT_MS : TIMEOUT_MS;
+  const apiTimeoutS = haiku ? HAIKU_API_TIMEOUT_S : JEV_API_TIMEOUT_S;
   const entries = Object.entries(questions);
 
   // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
@@ -458,7 +452,11 @@ async function cacheTick($: Engine, autoCompactPercent: number) {
 
   cacheCompacted = true;
 
-  await $.command.run({ command: "compact", args: "" }).catch(() => undefined);
+  const ran = await $.command.run({ command: "compact", args: "" }).then(() => true, () => false);
+
+  if (ran && !turnRunning && cacheExpires === expires) {
+    cacheExpires = 0;
+  }
 }
 
 async function* cacheWatch($: Engine, original: Step, run: StepRun) {
@@ -481,44 +479,6 @@ async function* cacheWatch($: Engine, original: Step, run: StepRun) {
   }
 
   return result;
-}
-
-async function withJevRanking($: Engine, e: CompactEvent) {
-  if ((await jevMissing($)).length) {
-    return e;
-  }
-
-  if (e.trigger !== "manual" && e.trigger !== "auto") {
-    return e;
-  }
-
-  const items = compactItems(e.messages);
-
-  if (items.length < 3) {
-    return e;
-  }
-
-  const request = turnOf([...e.messages])?.request ?? "";
-  const questions: Record<string, Question> = {};
-
-  items.forEach((it, i) => {
-    questions[`item_${i}`] = {
-      type: "score",
-      instructions: `How relevant is this earlier tool call and its result to continuing the work on \`request\`? Call: ${it.label}. Result: ${it.result || "(no output)"}`,
-      criteria: RELEVANCE,
-    };
-  });
-
-  const r = await askJev($, { request: clip(request, 2000), item_count: items.length }, questions, true);
-
-  if (!r.ok) {
-    return e;
-  }
-
-  const scores = items.map((_, i) => score(r.answers, `item_${i}`)?.score);
-  const added = compactInstructions(items, scores);
-
-  return added ? { ...e, instructions: e.instructions ? `${e.instructions}\n\n${added}` : added } : e;
 }
 
 async function jevMissing($: Engine) {
@@ -901,8 +861,6 @@ export const register = (on: On, options: Options) => {
   const configuredRange = bounds(options.minEffort, options.maxEffort);
   const effortRange: { minEffort: Effort; maxEffort: Effort } = configuredRange ?? { minEffort: "low", maxEffort: "xhigh" };
 
-  const jevRanking = options.compaction !== false;
-  const haikuCompact = options.haikuCompact !== false;
   const autoCompactPercent = threshold("autoCompactPercent", 20);
   const taskCompactPercent = threshold("taskCompactPercent", 80);
   const forceCompactPercent = threshold("forceCompactPercent", 95);
@@ -1030,74 +988,6 @@ export const register = (on: On, options: Options) => {
       return canSwitch ? next({ ...e, subagent_type: answer.choice }) : next(e);
     });
   }
-
-  on("session.compact", async function onCompact($: Engine, e: CompactEvent, next: Next<CompactEvent, unknown>) {
-    if (e.agentId) {
-      return next(e);
-    }
-
-    const ranked = jevRanking ? await withJevRanking($, e) : e;
-
-    if (!turnRunning) {
-      dropTurnReads();
-    }
-
-    const passOn = async () => {
-      const r = await next(ranked);
-
-      if (e.trigger !== "precompute" && (!isRecord(r) || r["skip"] === undefined)) {
-        cacheExpires = 0;
-
-        compactQueued = false;
-      }
-
-      return r;
-    };
-
-    if (!haikuCompact) {
-      return passOn();
-    }
-
-    if (e.trigger === "precompute") {
-      return { skip: "jevfort compacts with Haiku when it is time" };
-    }
-
-    const transcript = haikuTranscript(ranked.messages);
-
-    if (transcript === undefined) {
-      return passOn();
-    }
-
-    const focus = ranked.instructions?.trim();
-
-    const r = await $.model.complete({
-      model: COMPACT_MODEL,
-      system: COMPACT_SYSTEM,
-      prompt: `${transcript}\n\n---\nWrite the summary now.${focus ? `\nThe summary should keep or stress: ${focus}` : ""}`,
-      maxTokens: COMPACT_MAX_TOKENS,
-      timeoutMs: 240_000,
-      // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-    }).catch((error: unknown): Completion => ({ isAnswered: false, reason: String(error).slice(0, 80) }));
-
-    const text = r.isAnswered ? r.text.trim() : "";
-    const written = text.length > 200 && r.isAnswered && r.usage.output_tokens < COMPACT_MAX_TOKENS;
-
-    if (!written) {
-      return passOn();
-    }
-
-    cacheExpires = 0;
-
-    compactQueued = false;
-
-    return {
-      messages: [{
-        role: "user" as const,
-        text: `This session is being continued from a previous conversation that ran out of context. The summary below covers the earlier portion of the conversation, written by Haiku 5.5 for jevfort.\n\n${text}\n\nContinue the conversation from where it left off without asking the user any further questions.`,
-        toolUses: [],
-      }],
-    };
-  });
 
   const turns = new Map<string, {
     effort?: Effort;

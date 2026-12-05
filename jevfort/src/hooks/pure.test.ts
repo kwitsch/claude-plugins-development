@@ -5,8 +5,6 @@ import { SWITCH_AT } from "./agents.ts";
 import { cacheLabel } from "./cache.ts";
 import type { Candidate } from "./candidates.ts";
 import { CACHE_COMPACT_WINDOW_MS, compactDue } from "./compact-due.ts";
-import { compactInstructions } from "./compact.ts";
-import type { Item } from "./compact.ts";
 import { JEV_REQUEST, JEV_TOOL_PREFIX } from "./jev/tools.ts";
 import type { ChoiceAnswer } from "./jev/types.ts";
 import { mentionedPaths } from "./mentions.ts";
@@ -39,15 +37,6 @@ test("pickCandidate takes at exactly the threshold, not below it, and not withou
   expect(pickCandidate(ans({ "read a": 0.84 }), cands, 0.85)).toBeUndefined();
   expect(pickCandidate(ans({}), cands, 0.85)).toBeUndefined();
   expect(pickCandidate(ans({}), cands, 0)).toBeDefined();
-});
-
-test("compactInstructions keeps at 2.2 and drops below 0.8, with an unanswered item neither", async () => {
-  const items: Array<Item> = ["a", "b", "c", "d", "e", "f"].map((label) => ({ id: label, label, result: "" }));
-  const text = compactInstructions(items, [2.2, 2.19, 0.8, 0.79, undefined, 0]) ?? "";
-
-  expect(text).toContain("from: a.");
-  expect(text).toContain("dropped: d; f.");
-  expect(compactInstructions(items, [2.19, 0.8, undefined, 1, 1.5, 2])).toBeUndefined();
 });
 
 test("SWITCH_AT is 0.85", async () => {
