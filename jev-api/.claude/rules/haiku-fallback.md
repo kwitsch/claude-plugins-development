@@ -43,7 +43,7 @@ In this order:
 ## The schema (`haikuSchema`)
 
 - `{ answers: { q0, q1, ... } }`, all required, no extra properties. noul: `type` const and `noul` 0..1. choice: `type` const, `choice` enum of the option names, `confidence` 0..1, `probabilities` with every option required (0..1). score: `type` const, `score` 0..levels-1, `confidence` 0..1, `probabilities` `"0"`..`"<levels-1>"` required (0..1).
-- Over 100000 schema characters (255 long option names) the generic `{ answers: object }` schema is used; `checkAnswer` still enforces the exact shape.
+- Over 100000 UTF-8 bytes of schema (255 long option names; bytes, not UTF-16 units, because one argv string is limited to 128 KiB) the generic `{ answers: object }` schema is used; `checkAnswer` still enforces the exact shape.
 
 ## Calibration toward Jev (keep all three)
 

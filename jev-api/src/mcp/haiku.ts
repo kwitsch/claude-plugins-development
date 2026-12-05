@@ -25,7 +25,8 @@ const NOUL_STRETCH = 2.5;
 /** The most characters of a state handed to Haiku: its window (200k tokens) at the worst one token per UTF-16 unit. */
 export const HAIKU_MAX_CHARS = 150_000;
 
-const SCHEMA_MAX_CHARS = 100_000;
+/** The most UTF-8 bytes of the `--json-schema` argument: one argv string is limited to 128 KiB on Linux, and CJK text takes 3 bytes per UTF-16 unit. */
+const SCHEMA_MAX_BYTES = 100_000;
 
 const STDERR_MAX_CHARS = 2000;
 
@@ -175,7 +176,7 @@ function answerSchema(q: Question) {
 
 /**
  * The `--json-schema` of one call: `{ answers: { q0: ..., q1: ... } }` with one exact schema per question; above
- * {@link SCHEMA_MAX_CHARS} characters a generic `{ answers: object }` schema (`checkAnswer` still enforces the shape).
+ * {@link SCHEMA_MAX_BYTES} UTF-8 bytes a generic `{ answers: object }` schema (`checkAnswer` still enforces the shape).
  *
  * @param questions - The questions, in input order.
  * @returns The JSON schema.
@@ -190,7 +191,7 @@ export function haikuSchema(questions: Array<Question>) {
     additionalProperties: false,
   } satisfies Record<string, Json>;
 
-  return JSON.stringify(schema).length > SCHEMA_MAX_CHARS ? GENERIC_SCHEMA : schema;
+  return Buffer.byteLength(JSON.stringify(schema), "utf8") > SCHEMA_MAX_BYTES ? GENERIC_SCHEMA : schema;
 }
 
 let haikuDir: string | undefined;

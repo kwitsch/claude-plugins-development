@@ -91,7 +91,7 @@ describe("haikuSchema", () => {
     expect(haikuSchema([NOUL, CHOICE, SCORE])).toMatchObject({ properties: { answers: { required: ["q0", "q1", "q2"] } } });
   });
 
-  it("falls back to the generic schema only above 100000 characters", () => {
+  it("falls back to the generic schema only above 100000 bytes", () => {
     let pad = 0;
 
     while (JSON.stringify(haikuSchema([choice(pad + 1)])).includes("\"enum\"")) {
@@ -104,6 +104,15 @@ describe("haikuSchema", () => {
     expect(below.length).toBeLessThanOrEqual(100_000);
     expect(below.length + 3 * 255).toBeGreaterThan(100_000);
     expect(haikuSchema([choice(pad + 1)])).toEqual(GENERIC);
+  });
+
+  it("measures the schema in UTF-8 bytes: multibyte option names under 100000 characters still fall back", () => {
+    const wide: Question = { type: "choice", instructions: "Pick", criteria: Object.fromEntries(Array.from({ length: 255 }, (_, i) => [`${"\u6F22".repeat(50)}${i}`, "d"])) };
+    const chars = JSON.stringify(Object.keys(wide.type === "choice" ? wide.criteria : {})).length;
+
+    expect(chars * 3).toBeLessThan(100_000);
+    expect(Buffer.byteLength(JSON.stringify(Object.keys(wide.type === "choice" ? wide.criteria : {})), "utf8") * 3).toBeGreaterThan(100_000);
+    expect(haikuSchema([wide])).toEqual(GENERIC);
   });
 });
 
