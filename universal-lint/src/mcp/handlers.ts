@@ -11,7 +11,7 @@ import { POOL_AGENT } from "../hooks/edits/pool.js";
 import { ownerOf } from "../hooks/edits/records.js";
 import { isHeadless, settleWaitMs } from "../hooks/edits/settle-wait.js";
 import { markBlocked, stopAlreadyBlocked } from "../hooks/edits/stop-gate.js";
-import { activeAgents, markActive, refreshActive } from "../hooks/edits/subagents.js";
+import { activeAgents, endSubagent, markActive, refreshActive } from "../hooks/edits/subagents.js";
 import { editedHandler } from "../hooks/handlers/edit-handlers.js";
 import { fileChangedHandler } from "../hooks/handlers/file-changed.js";
 import { sweepHandler } from "../hooks/handlers/sweep.js";
@@ -29,6 +29,12 @@ const EMPTY_AS_ABSENT = ["agent_id", "scratchpad_dir", "file_path", "event", "ke
 
 const mainOwner = (session: unknown) => ownerOf({ cwd: "", session_id: session });
 const inline = () => settleWaitMs(0, 0) === 0;
+
+function endAgent(a: ToolArgs) {
+  if (typeof a.agent_id === "string" && a.agent_id !== "" && typeof a.session_id === "string") {
+    endSubagent(a.session_id, a.agent_id);
+  }
+}
 
 function subagent_started(raw: ToolArgs) {
   try {
@@ -59,6 +65,15 @@ function normalise(raw: ToolArgs) {
 
 /**
  * Creates the six tool handlers with their shared state.
+ *
+ * @remarks
+ * A FileChanged event names no agent: while a subagent of the session is active (`subagent_started`), `file_changed`
+ * substitutes `POOL_AGENT`, so the record is journaled under the session's pool and not linted. `stop` gives the pool
+ * (`sweepHandler(a, true)`) to the SubagentStop of the only known active agent, or to the main Stop when no subagent is
+ * active, and never to an unknown agent (internal agents fire SubagentStop without a start). A blocking SubagentStop
+ * keeps the agent active (it keeps working on the findings); every other exit (pass-through, abort, no findings, error)
+ * ends it. The active set and the pool decision are read before the first `await`, so a SubagentStart arriving during
+ * the sweep keeps its own entry and the pool is never claimed for an agent that started after the decision.
  *
  * @returns `file_edited`, `next_report` (called by the mod, keyed), `stop`, `file_changed`, `prompt_submitted`, `subagent_started` (called by `mcp_tool` hooks) and `closeAll` (stdin closed: abort every detached run, release every waiter; the linter groups of awaited runs die with the process, see `installSignalHandler`).
  */
@@ -301,20 +316,29 @@ export function createHandlers() {
       learn(a);
 
       const owner = ownerOf(a);
+      const agent = typeof a.agent_id === "string" ? a.agent_id : undefined;
+      const ids = activeAgents(a.session_id);
+      const withPool = agent === undefined ? ids.length === 0 : ids.includes(agent) && ids.every((id) => id === agent);
 
       if (stopAlreadyBlocked(a)) {
+        endAgent(a);
+
         return {};
       }
 
-      const swept = await run(() => sweepHandler(a), signal);
+      const swept = await run(() => sweepHandler(a, withPool), signal);
 
       if (signal.aborted) {
+        endAgent(a);
+
         return {};
       }
 
       const reason = [drain(owner), swept].filter(Boolean).join("\n\n");
 
       if (!reason) {
+        endAgent(a);
+
         return {};
       }
 
@@ -322,6 +346,8 @@ export function createHandlers() {
 
       return { decision: "block", reason };
     } catch {
+      endAgent(raw);
+
       return {};
     }
   }
