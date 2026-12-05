@@ -6,6 +6,8 @@ import { BAND, BENEATH } from "./ui.js";
 import type { Dict } from "./world.js";
 
 const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;
+const WINDOW_MS = 10 * 60_000;
+const EDGE = CACHE_TTL["1h"] - WINDOW_MS;
 const COMPACT_MAX_TOKENS = 16_000;
 
 const usage1h = { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 900, cache_creation: { ephemeral_1h_input_tokens: 900 } };
@@ -471,27 +473,115 @@ function chatSetup(testOn: Parameters<typeof mock.clock>[0], percent: number, ru
   return { clock, state, over };
 }
 
-for (const [percent, option, runs] of [[70, 60, 1], [50, 60, 0], [90, 0, 0], [Number.NaN, 60, 0], [Number.POSITIVE_INFINITY, 60, 0]] as const) {
-  test(`auto-compact at ${percent}% with autoCompactPercent ${option} runs /compact ${runs}x once the cache is cold`, { options: { autoCompactPercent: option } }, async ($, on) => {
+for (const [percent, option, runs] of [[20, 20, 1], [19, 20, 0], [25, 30, 0], [25, undefined, 1], [20, undefined, 1], [19, undefined, 0], [90, 0, 0], [Number.NaN, 20, 0], [Number.POSITIVE_INFINITY, 20, 0]] as const) {
+  test(`auto-compact at ${percent}% with autoCompactPercent ${option ?? "unset (default)"} runs /compact ${runs}x from 10 minutes before the cache expires`, { options: option === undefined ? {} : { autoCompactPercent: option } }, async ($, on) => {
     const { clock, state } = chatSetup(on, percent);
 
     await $.session.start(START);
 
     await respond($);
 
-    await clock.advance(CACHE_TTL["1h"] - 60_000);
+    await clock.advance(EDGE - 1);
 
     expect(state.compacts).toBe(0);
 
-    await clock.advance(120_000);
+    await clock.advance(15_000);
 
-    await clock.advance(60_000);
+    expect(state.compacts).toBe(runs);
+
+    await clock.advance(CACHE_TTL["1h"] + 60_000);
 
     expect(state.compacts).toBe(runs);
   });
 }
 
-test("a response after an auto-compact opens a new cold period that compacts again", async ($, on) => {
+test("the tick at exactly 10 minutes left compacts, the tick one step before it does not", async ($, on) => {
+  const { clock, state } = chatSetup(on, 70);
+
+  await $.session.start(START);
+
+  await respond($);
+
+  await clock.advance(EDGE - 15_000);
+
+  expect(state.compacts).toBe(0);
+
+  await clock.advance(15_000);
+
+  expect(state.compacts).toBe(1);
+});
+
+test("a turn that ends inside the window compacts on the next idle tick", async ($, on) => {
+  const { clock, state } = chatSetup(on, 70);
+
+  await $.session.start(START);
+
+  await respond($);
+
+  await clock.advance(EDGE - 60_000);
+
+  await $.turn.step({ turnId: "t2", index: 0, model: "claude-opus-5-5", effort: "high", messageCount: 1 }).next();
+
+  await clock.advance(5 * 60_000);
+
+  expect(state.compacts).toBe(0);
+
+  await $.turn.complete({ turnId: "t2", reason: "answer", answer: "ok", durationMs: 1, isAborted: false });
+
+  await clock.advance(15_000);
+
+  expect(state.compacts).toBe(1);
+});
+
+test("a turn that runs through the whole window ends on a cold cache and compacts once (cold fallback)", async ($, on) => {
+  const { clock, state } = chatSetup(on, 70);
+
+  await $.session.start(START);
+
+  await respond($);
+
+  await clock.advance(EDGE - 60_000);
+
+  await $.turn.step({ turnId: "t2", index: 0, model: "claude-opus-5-5", effort: "high", messageCount: 1 }).next();
+
+  await clock.advance(12 * 60_000);
+
+  expect(state.compacts).toBe(0);
+
+  await $.turn.complete({ turnId: "t2", reason: "answer", answer: "ok", durationMs: 1, isAborted: false });
+
+  await clock.advance(15_000);
+
+  expect(state.compacts).toBe(1);
+
+  await clock.advance(10 * 60_000);
+
+  expect(state.compacts).toBe(1);
+});
+
+test("a 5-minute lifetime has no window: no compaction after the reply, one once cold", async ($, on) => {
+  const { clock, state } = chatSetup(on, 70);
+
+  state.usage = usage5m;
+
+  await $.session.start(START);
+
+  await respond($);
+
+  await clock.advance(CACHE_TTL["5m"] - 1);
+
+  expect(state.compacts).toBe(0);
+
+  await clock.advance(15_000);
+
+  expect(state.compacts).toBe(1);
+
+  await clock.advance(10 * 60_000);
+
+  expect(state.compacts).toBe(1);
+});
+
+test("a response after an auto-compact opens a new cache period that compacts again", async ($, on) => {
   const { clock, state } = chatSetup(on, 70);
 
   await $.session.start(START);
@@ -515,7 +605,7 @@ test("a response after an auto-compact opens a new cold period that compacts aga
 
 test("a repeated session.start (reload) replaces the cache tick instead of adding a second one", async ($, on) => {
   let reads = 0;
-  const { clock, over } = chatSetup(on, 50);
+  const { clock, over } = chatSetup(on, 10);
 
   over("session.usage", (_$, e, next) => {
     reads++;
@@ -538,7 +628,7 @@ test("a repeated session.start (reload) replaces the cache tick instead of addin
   expect(reads - before).toBe(1);
 });
 
-test("a response that lands while the cold tick reads the clock keeps the warm chat from being compacted", async ($, on) => {
+test("a response that lands while the window tick reads the clock keeps the warm chat from being compacted", async ($, on) => {
   let armed = false;
   const { clock, state, over } = chatSetup(on, 70, undefined, true);
 
@@ -556,7 +646,7 @@ test("a response that lands while the cold tick reads the clock keeps the warm c
 
   await respond($);
 
-  await clock.advance(CACHE_TTL["1h"] - 5000);
+  await clock.advance(EDGE - 5000);
 
   armed = true;
 
@@ -614,7 +704,7 @@ for (
 
 for (
   const [what, reads, runs, during] of [
-    ["two more cold ticks overlap it", 3, 1, async (_$, clock) => {
+    ["two more ticks overlap it", 3, 1, async (_$, clock) => {
       await clock.advance(15_000);
 
       await clock.advance(15_000);
@@ -627,16 +717,18 @@ for (
     }],
   ] as const
 ) {
-  test(`auto-compact runs /compact ${runs}x when ${what} during the cold tick's fill read`, async ($, on) => {
+  test(`auto-compact runs /compact ${runs}x when ${what} during the window tick's fill read`, async ($, on) => {
     const { clock, state } = chatSetup(on, 70);
 
     await $.session.start(START);
 
     await respond($);
 
+    await clock.advance(EDGE - 1000);
+
     state.hold = true;
 
-    await clock.advance(CACHE_TTL["1h"] + 1000);
+    await clock.advance(2000);
 
     await during($, clock);
 
@@ -705,7 +797,7 @@ test("a subagent's turn end leaves a running main-loop turn running: no auto-com
 
   await respond($);
 
-  await clock.advance(CACHE_TTL["1h"] - 60_000);
+  await clock.advance(EDGE - 60_000);
 
   await $.turn.step({ turnId: "t2", index: 0, model: "claude-opus-5-5", effort: "high", messageCount: 1 }).next();
 
@@ -730,7 +822,7 @@ test("a /compact still queued behind the session is not issued again by the next
   expect(state.compacts).toBe(1);
 });
 
-test("a refused /compact is not tried again in the same cold period", async ($, on) => {
+test("a refused /compact is not tried again in the same cache period", async ($, on) => {
   const { clock, state } = chatSetup(on, 70, () => ({ deny: "no command named /compact" }));
 
   await $.session.start(START);
@@ -787,7 +879,7 @@ test("a precompute or a vetoed compaction leaves the countdown, a compaction tha
   await ui.unmount();
 });
 
-test("a Haiku-written compaction clears the countdown, and the old cold period does not compact the new chat", async ($, on) => {
+test("a Haiku-written compaction clears the countdown, and the old window does not compact the new chat", async ($, on) => {
   const { clock, state } = chatSetup(on, 70);
 
   on("model.complete", () => ({ value: { isAnswered: true, text: "S".repeat(300), usage: { input_tokens: 1, output_tokens: 1 } } }));

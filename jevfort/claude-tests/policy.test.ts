@@ -152,7 +152,7 @@ test("Jev's estimate stays within a raised minEffort", { options: { minEffort: "
   expect(await effortOf(on)($, { model: "claude-fable-5" })).toEqual({ effort: "medium", source: "jev" });
 });
 
-test("a turn's next-action question has string instructions and one string criterion per option", { options: { takeOnlyForBypass: false } }, async ($, on) => {
+test("a turn's next-action question has string instructions and one string criterion per option", async ($, on) => {
   const { sent } = setup(on, { messages: [user("what does src/app.ts export?")], files: [`${CWD}/src/app.ts`], jev: () => undefined });
 
   claudeBeneath(on, []);
