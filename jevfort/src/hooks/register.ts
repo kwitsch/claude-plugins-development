@@ -4,6 +4,7 @@ import { CACHE_TTL, cacheColor, cacheLabel, minutesLeft, nextTtl } from "./cache
 import type { CacheTtl } from "./cache.js";
 import { bash, clipScript, MAX_READS, MAX_STATS, sameCall } from "./candidates.js";
 import type { Candidate } from "./candidates.js";
+import { compactDue } from "./compact-due.js";
 import { compactInstructions, compactItems, RELEVANCE } from "./compact.js";
 import { clip, splitTurn, summarize, toolCalls } from "./context.js";
 import { text } from "./context.js";
@@ -392,7 +393,7 @@ let cacheTtl: CacheTtl = "1h";
 let lastResponseAt: number | undefined;
 let shownMinutes: number | null = null;
 let turnRunning = false;
-let coldCompacted = false;
+let cacheCompacted = false;
 let compactQueued = false;
 let cacheTimer: { cancel(): void } | undefined;
 
@@ -419,7 +420,7 @@ function resetCache($: Engine) {
 
   lastResponseAt = undefined;
 
-  coldCompacted = false;
+  cacheCompacted = false;
 
   compactQueued = false;
 
@@ -445,17 +446,17 @@ async function cacheTick($: Engine, autoCompactPercent: number) {
 
   showMinutes($, minutes);
 
-  if (turnRunning || autoCompactPercent <= 0 || minutes !== 0 || coldCompacted) {
+  if (turnRunning || autoCompactPercent <= 0 || !compactDue(expires, now, cacheTtl) || cacheCompacted) {
     return;
   }
 
   const percent = (await $.session.usage()).context.percent ?? 0;
 
-  if (!Number.isFinite(percent) || percent < autoCompactPercent || coldCompacted || turnRunning || cacheExpires !== expires) {
+  if (!Number.isFinite(percent) || percent < autoCompactPercent || cacheCompacted || turnRunning || cacheExpires !== expires) {
     return;
   }
 
-  coldCompacted = true;
+  cacheCompacted = true;
 
   await $.command.run({ command: "compact", args: "" }).catch(() => undefined);
 }
@@ -473,7 +474,7 @@ async function* cacheWatch($: Engine, original: Step, run: StepRun) {
 
       cacheExpires = now + CACHE_TTL[cacheTtl];
 
-      coldCompacted = false;
+      cacheCompacted = false;
 
       showMinutes($, minutesLeft(cacheExpires, now));
     } catch {}
@@ -905,7 +906,7 @@ export const register = (on: On, options: Options) => {
 
   const jevRanking = options.compaction !== false;
   const haikuCompact = options.haikuCompact !== false;
-  const autoCompactPercent = threshold("autoCompactPercent", 60);
+  const autoCompactPercent = threshold("autoCompactPercent", 20);
   const taskCompactPercent = threshold("taskCompactPercent", 80);
   const forceCompactPercent = threshold("forceCompactPercent", 95);
 

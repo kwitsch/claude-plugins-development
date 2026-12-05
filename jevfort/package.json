@@ -1,6 +1,6 @@
 {
   "name": "jevfort",
-  "version": "0.14.6",
+  "version": "0.15.0",
   "private": true,
   "description": "Lets Jev take routine steps and pick each turn's effort for you (needs the jev-api plugin).",
   "keywords": [
@@ -86,10 +86,10 @@
       "autoCompactPercent": {
         "type": "number",
         "title": "Auto-compact from context fill (%)",
-        "description": "When the prompt cache has gone cold and the context is at least this full, the idle chat is compacted by itself. 0 turns it off.",
+        "description": "When the prompt cache is about to expire (10 minutes left, or already cold) and the context is at least this full, the idle chat is compacted by itself. 0 turns it off.",
         "min": 0,
         "max": 100,
-        "default": 60
+        "default": 20
       },
       "taskCompactPercent": {
         "type": "number",
