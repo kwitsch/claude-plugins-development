@@ -5,15 +5,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, afterEach, beforeAll, test, vi } from "vitest";
-import { runInCall } from "./core/call-context.ts";
+import { CANCELLED, runInCall } from "./core/call-context.ts";
 import { hashPath } from "./core/digest.ts";
 import { carryLine, editHunks, editRanges } from "./edits/hunks.ts";
 import { pendingRanges } from "./edits/pending-ranges.ts";
+import { poolOwnerOf } from "./edits/pool.ts";
 import { recordEdit } from "./edits/record-edit.ts";
-import { ownerOf } from "./edits/records.ts";
+import { journal, ownerOf } from "./edits/records.ts";
 import type { PendingRecord } from "./edits/records.ts";
 import { settleWaitMs } from "./edits/settle-wait.ts";
 import { settleFindings } from "./edits/settle.ts";
+import { blocked } from "./edits/stop-gate.ts";
 import { sweepHandler } from "./handlers/sweep.ts";
 
 const edit = (structuredPatch: unknown) => ({ cwd: "/", tool_name: "Edit", tool_response: { structuredPatch } });
@@ -220,7 +222,7 @@ function world() {
   const file = path.join(proj, "a.sh");
   const recs: Array<PendingRecord> = [];
 
-  return { proj, file, session, recs, real: realpathSync(proj) + "/a.sh", main: ownerOf({ cwd: "", session_id: session }), agent: ownerOf({ cwd: "", session_id: session, agent_id: "a1" }) };
+  return { proj, file, session, recs, real: realpathSync(proj) + "/a.sh", main: ownerOf({ cwd: "", session_id: session }), agent: ownerOf({ cwd: "", session_id: session, agent_id: "a1" }), pool: poolOwnerOf(session) };
 }
 
 const found = (proj: string, lines: Array<number>) => ({ tool: "shellcheck", target: "a.sh", base: proj, text: lines.map((n) => `a.sh:${n}:6: note: m${n}-marker [SC2086]`).join("\n\n") });
@@ -596,4 +598,97 @@ test("settleFindings: the quiet time starts again with every Write/Edit of the o
   assert.equal(await after(held2, 450), "held", "another owner's edit does not restart the hold");
 
   assert.equal(await held2, f);
+});
+
+const sweepWith = (w: ReturnType<typeof world>, o: { agent?: string; pool?: boolean }, signal = new AbortController().signal) => runInCall(signal, () => sweepHandler({ cwd: w.proj, session_id: w.session, ...(o.agent ? { agent_id: o.agent, hook_event_name: "SubagentStop" } : { hook_event_name: "Stop" }) }, o.pool));
+
+const reported = (r: Awaited<ReturnType<typeof sweepWith>>) => String(r.hookSpecificOutput?.additionalContext);
+
+test("sweepHandler with the pool: the agent's records and the pool's records are one group per file, linted once, and the whole-file pool record widens the ranges", async () => {
+  const w = world();
+  const a = SIX.replace("l3", "L3");
+
+  journalEdit(w, SIX, a, REPLACE_3, w.agent);
+
+  journalEdit(w, a, a, null, w.pool);
+
+  const out = reported(await sweepWith(w, { agent: "a1", pool: true }));
+
+  assert.match(out, /sweep-marker3/, "the line the agent edited");
+
+  assert.match(out, /sweep-marker1/, "outside the Edit's lines: only the pool's whole-file record reports it");
+
+  assert.equal(out.match(/sweep-marker3/g)?.length, 1, "one lint of the file, not one per owner");
+
+  assert.deepEqual(await sweepWith(w, { agent: "a1", pool: true }), {}, "both owners' records were claimed");
+});
+
+test("sweepHandler without the pool leaves the pool's records alone; the main sweep with the pool claims them", async () => {
+  const w = world();
+  const a = SIX.replace("l3", "L3");
+
+  journalEdit(w, SIX, a, REPLACE_3, w.agent);
+
+  journalEdit(w, a, a, null, w.pool);
+
+  const own = reported(await sweepWith(w, { agent: "a1" }));
+
+  assert.match(own, /sweep-marker3/);
+
+  assert.doesNotMatch(own, /sweep-marker1/, "only the agent's own record: its Edit's line alone");
+
+  const main = reported(await sweepWith(w, { pool: true }));
+
+  assert.match(main, /sweep-marker1/, "the pool record was still there for the main sweep");
+});
+
+test("sweepHandler with the pool: another session's pool and another agent's records stay", async () => {
+  const w = world();
+  const v = world();
+
+  journalEdit(v, "", SIX, null, v.pool);
+
+  journalEdit(w, "", SIX, null, ownerOf({ cwd: "", session_id: w.session, agent_id: "a2" }));
+
+  assert.deepEqual(await sweepWith(w, { agent: "a1", pool: true }), {}, "neither belongs to session w's agent a1 or its pool");
+
+  assert.match(reported(await sweepWith(v, { pool: true })), /sweep-marker/, "v's pool record is still there");
+
+  assert.match(reported(await sweepWith(w, { agent: "a2" })), /sweep-marker/, "a2's record is still there");
+});
+
+test("a cancelled sweep with the pool restores the records of both owners", async () => {
+  const w = world();
+  const mine = journalEdit(w, "", SIX, null, w.agent);
+  const pooled = journalEdit(w, SIX, SIX, null, w.pool);
+  const ac = new AbortController();
+  const p = sweepWith(w, { agent: "a1", pool: true }, ac.signal);
+
+  assert.equal(journal.has(mine.name) || journal.has(pooled.name), false, "both records are claimed before the first await");
+
+  ac.abort(CANCELLED);
+
+  assert.deepEqual(await p, {});
+
+  assert.equal(journal.has(mine.name), true);
+
+  assert.equal(journal.has(pooled.name), true);
+});
+
+test("a report blocks the stopping owner only: the marker is not set on the pool or on the main owner", async () => {
+  const w = world();
+
+  journalEdit(w, "", SIX, null, w.agent);
+
+  const pooled = journalEdit(w, SIX, SIX, null, w.pool);
+
+  assert.match(reported(await sweepWith(w, { agent: "a1", pool: true })), /sweep-marker/);
+
+  assert.equal(journal.has(pooled.name), false, "the pool's record was claimed by the agent's sweep");
+
+  assert.equal(blocked.has(w.agent), true);
+
+  assert.equal(blocked.has(w.pool), false);
+
+  assert.equal(blocked.has(w.main), false);
 });

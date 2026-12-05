@@ -6,6 +6,7 @@ import { FILE_CHANGED_SLOTS } from "../core/limits.js";
 import { formatFindings } from "../core/report-text.js";
 import { clearRecords, readRecords } from "../edits/journal.js";
 import { pendingRanges } from "../edits/pending-ranges.js";
+import { poolOwnerOf } from "../edits/pool.js";
 import { activity, journal, ownerOf } from "../edits/records.js";
 import type { PendingRecord } from "../edits/records.js";
 import { PENDING_TTL_MS } from "../edits/settle-wait.js";
@@ -22,21 +23,26 @@ import { slotDeadlineMs } from "./slots.js";
  *
  * @remarks
  * Pending are the journal records of the owner: every edit of a subagent (its PostToolUse lint is skipped), and for
- * the main conversation the edits whose lint was superseded, is still held, saw the file change, or died. Each file
- * is claimed by removing its newest record (a held lint claims the same way, so one of the two reports), scoped
- * again, gated against the lines of its pending edits (`pendingRanges`) and linted, at most `FILE_CHANGED_SLOTS`
- * files at a time; a file whose lint could not end before the hook timeout (`slotDeadlineMs`) is left pending.
- * Each file is claimed by deleting its newest record from the journal map. A report sets the owner's stop marker
- * (`markBlocked`); the stop that follows it (`stop_hook_active`) is let through without a sweep, so the hook never
- * loops. Fails open to {}.
+ * the main conversation the edits whose lint was superseded, is still held, saw the file change, or died. With
+ * `withPool` the records of the session's subagent pool (`poolOwnerOf`: FileChanged events journaled while a subagent
+ * was active) are pending too, claimed together with the owner's: records of both owners of one file form one group,
+ * sorted by sequence, so the file is linted once (a whole-file pool record makes the pending ranges the whole file via
+ * `pendingRanges`). Each file is claimed by removing its newest record (a held lint claims the same way, so one of the
+ * two reports), scoped again, gated against the lines of its pending edits (`pendingRanges`) and linted, at most
+ * `FILE_CHANGED_SLOTS` files at a time; a file whose lint could not end before the hook timeout (`slotDeadlineMs`) is
+ * left pending. A cancelled sweep restores the claimed records of both owners. A report sets the stopping owner's stop
+ * marker (`markBlocked`; never the pool's); the stop that follows it (`stop_hook_active`) is let through without a
+ * sweep, so the hook never loops. Fails open to {}.
  *
  * @param args - The Stop or SubagentStop hook payload.
+ * @param withPool - Also claim the session's pool records (the last known active subagent's stop, or the main Stop with no subagent active).
  * @returns The hook result: findings as additionalContext, or an empty object.
  */
-export async function sweepHandler(args: PostToolUseHookInput) {
+export async function sweepHandler(args: PostToolUseHookInput, withPool = false) {
   try {
     const ev = args.hook_event_name === "SubagentStop" ? "SubagentStop" : "Stop";
     const owner = ownerOf(args);
+    const owners = withPool ? [owner, poolOwnerOf(args.session_id)] : [owner];
 
     if (stopAlreadyBlocked(args)) {
       return {};
@@ -47,7 +53,7 @@ export async function sweepHandler(args: PostToolUseHookInput) {
     const groups = new Map<string, Array<string>>();
 
     for (const n of [...journal.keys()].sort()) {
-      if (!n.endsWith(`-${owner}.json`)) {
+      if (!owners.some((o) => n.endsWith(`-${o}.json`))) {
         continue;
       }
 
