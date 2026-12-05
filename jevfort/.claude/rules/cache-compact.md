@@ -2,8 +2,10 @@
 paths:
   - "src/hooks/cache.ts"
   - "src/hooks/compact.ts"
+  - "src/hooks/compact-due.ts"
   - "src/hooks/haiku.ts"
   - "src/hooks/register.ts"
+  - "src/hooks/pure.test.ts"
   - "claude-tests/cache.test.ts"
   - "claude-tests/phase3.test.ts"
 ---
