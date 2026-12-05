@@ -207,7 +207,6 @@ type On = {
 type Options = Partial<Payload>;
 
 const CACHE_TICK_MS = 15_000;
-const MAX_TAKES_PER_TURN = 3;
 const WRITE_TOOLS = new Set(["Edit", "Write", "NotebookEdit"]);
 
 function settled(base: Verdict) {
@@ -215,6 +214,7 @@ function settled(base: Verdict) {
 }
 
 const SINGLE_ACTION = 0.8;
+const TAKE_THRESHOLD = 0.85;
 const REFUSED = /^(The user doesn't want to proceed with this tool use|Permission for this tool use was denied|Permission to use .*has been denied|Hook '[^']*' blocked)/s;
 // oxlint-disable-next-line unicorn/prefer-native-coercion-functions -- String(unknown) trips typescript/no-base-to-string; this wrapper is the one place
 const asText = (v: unknown) => String(v);
@@ -889,11 +889,8 @@ async function fillPercent($: Engine) {
 export const register = (on: On, options: Options) => {
   const routing = options.routing !== false;
   const stepEffort = options.stepEffort === true;
-  const takeSteps = options.takeSteps !== false;
-  const takeThreshold = typeof options.takeThreshold === "number" ? options.takeThreshold : 0.85;
   const subagents = options.subagents !== false;
   const bypass = options.bypass !== false;
-  const takeOnlyForBypass = options.takeOnlyForBypass !== false;
 
   const threshold = (key: string, fallback: number) => {
     const v = options[key];
@@ -1104,7 +1101,6 @@ export const register = (on: On, options: Options) => {
 
   const turns = new Map<string, {
     effort?: Effort;
-    taken: number;
     bypassId?: string;
     bypassAction?: string;
     cache: TurnCache;
@@ -1234,7 +1230,7 @@ export const register = (on: On, options: Options) => {
       return yield* next(e);
     }
 
-    const turn = turns.get(e.turnId) ?? { taken: 0, cache: newCache() };
+    const turn = turns.get(e.turnId) ?? { cache: newCache() };
 
     turns.set(e.turnId, turn);
 
@@ -1353,7 +1349,7 @@ export const register = (on: On, options: Options) => {
     const questions: Record<string, Question> = {};
     let candidates: Array<Candidate> = [];
 
-    if (takeSteps && !autoOff && !ctx.command && turn.taken < MAX_TAKES_PER_TURN && (!takeOnlyForBypass || (bypass && e.index === 0 && !e.agentId))) {
+    if (bypass && !autoOff && !ctx.command && e.index === 0 && !e.agentId) {
       const build = buildCandidates($, ctx.request, ctx.steps, calls, e.index, turn.cache);
 
       // oxlint-disable-next-line landmines/no-silent-catch -- late rejection of an already answered call: only keep it from going unhandled
@@ -1404,7 +1400,7 @@ export const register = (on: On, options: Options) => {
       }
     }
 
-    if (bypass && e.index === 0 && questions.next_action && !e.agentId) {
+    if (questions.next_action) {
       questions.single_action = singleActionQuestion;
     }
 
@@ -1480,20 +1476,16 @@ export const register = (on: On, options: Options) => {
 
     const answer = choice(r.answers, "next_action");
     const singleAction = noul(r.answers, "single_action") ?? 0;
-    const picked = pickCandidate(answer, candidates, takeThreshold);
-    const pick = autoOff ? undefined : takeOnlyForBypass && (singleAction < SINGLE_ACTION || (picked?.tool !== "Read" && picked?.tool !== "Bash")) ? undefined : picked;
+    const picked = pickCandidate(answer, candidates, TAKE_THRESHOLD);
+    const pick = autoOff || singleAction < SINGLE_ACTION || (picked?.tool !== "Read" && picked?.tool !== "Bash") ? undefined : picked;
 
     if (pick) {
-      turn.taken += 1;
-
       const id = `toolu_jev_${crypto.randomUUID().replaceAll("-", "")}`;
 
       ownCalls.add(id);
 
-      if (singleAction >= SINGLE_ACTION && (pick.tool === "Read" || pick.tool === "Bash")) {
-        turn.bypassId = id;
-        turn.bypassAction = pick.key;
-      }
+      turn.bypassId = id;
+      turn.bypassAction = pick.key;
 
       yield { kind: "tool", index: 0, id, name: pick.tool };
 

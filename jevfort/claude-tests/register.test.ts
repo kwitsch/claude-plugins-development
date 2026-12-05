@@ -9,16 +9,8 @@ import { answered, decision, drain, step, toolId, user } from "./turns.js";
 import type { Asked, Msg, On, Runner } from "./types.js";
 import { autoLabel, BAND, BENEATH, levelProps } from "./ui.js";
 import { REQUEST_TOOL } from "./world.js";
-import type { Dict } from "./world.js";
 
-interface ToolUseFixture extends Dict {
-  tool_use_id: string;
-  tool: string;
-  input: Dict;
-  text?: string;
-}
-
-test("Jev takes a confident Read step without asking Claude", { options: { takeOnlyForBypass: false } }, async ($, on) => {
+test("Jev takes a confident Read step without asking Claude", async ($, on) => {
   const seen: Array<unknown> = [];
 
   setup(on, {
@@ -26,6 +18,7 @@ test("Jev takes a confident Read step without asking Claude", { options: { takeO
     files: [`${CWD}/src/app.ts`],
     jev: byId({
       next_action: { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": 0.95, claude: 0.05 }, confidence: 0.9 },
+      single_action: mech(0.95),
     }),
   });
 
@@ -38,7 +31,7 @@ test("Jev takes a confident Read step without asking Claude", { options: { takeO
   expect(chunks.find((c) => c.kind === "input" && c.index === 0)).toEqual({ kind: "input", index: 0, json: JSON.stringify({ file_path: `${CWD}/src/app.ts` }) });
 });
 
-test("An unsure Jev hands the step to Claude, with effort lowered for an easy turn", { options: { takeOnlyForBypass: false } }, async ($, on) => {
+test("An unsure Jev hands the step to Claude, with effort lowered for an easy turn", async ($, on) => {
   const seen: Array<unknown> = [];
 
   setup(on, {
@@ -46,6 +39,7 @@ test("An unsure Jev hands the step to Claude, with effort lowered for an easy tu
     files: [`${CWD}/src/app.ts`],
     jev: byId({
       next_action: { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": 0.6, claude: 0.4 }, confidence: 0.3 },
+      single_action: mech(0.95),
       effort: easy,
     }),
   });
@@ -56,24 +50,6 @@ test("An unsure Jev hands the step to Claude, with effort lowered for an easy tu
 
   expect(seen.length).toBe(1);
   expect(seen[0]).toMatchObject({ effort: "low", model: "claude-opus-5-5" });
-});
-
-test("takeSteps: false never offers Jev a next action, so a confident Read goes to Claude", { options: { takeOnlyForBypass: false, takeSteps: false } }, async ($, on) => {
-  const seen: Array<unknown> = [];
-
-  const { sent } = setup(on, {
-    messages: [user("what does src/app.ts export?")],
-    files: [`${CWD}/src/app.ts`],
-    jev: byId({ next_action: { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": 0.95, claude: 0.05 }, confidence: 0.9 } }),
-  });
-
-  claudeBeneath(on, seen);
-
-  const { chunks } = await drain($.turn.step(step));
-
-  expect(ids(sent).includes("next_action")).toBe(false);
-  expect(seen.length).toBe(1);
-  expect(toolId(chunks)).toBe("");
 });
 
 test("subagents: false leaves a subagent step to Claude without asking Jev", { options: { subagents: false } }, async ($, on) => {
@@ -540,12 +516,13 @@ test("A submitted prompt is not classified: no Jev request, the prompt goes on u
 });
 
 for (const [beneath, expected] of [["ask", "allow"], ["deny", "deny"]] as const) {
-  test(`A call Jev made itself is approved over "${beneath}" → ${expected}`, { options: { takeOnlyForBypass: false } }, async ($, on) => {
+  test(`A call Jev made itself is approved over "${beneath}" → ${expected}`, async ($, on) => {
     setup(on, {
       messages: [user("run the tests please")],
       packageJson: { scripts: { test: "node --test" } },
       jev: byId({
         next_action: { type: "choice", choice: "run npm test", probabilities: { "run npm test": 0.97, claude: 0.03 }, confidence: 0.95 },
+        single_action: mech(0.95),
       }),
     });
 
@@ -565,10 +542,13 @@ for (const [beneath, expected] of [["ask", "allow"], ["deny", "deny"]] as const)
   });
 }
 
-test("A Read Jev made itself keeps Claude Code's ask", { options: { takeOnlyForBypass: false } }, async ($, on) => {
+test("A Read Jev made itself keeps Claude Code's ask", async ($, on) => {
   setup(on, {
     messages: [user("what does src/app.ts export?")],
-    jev: byId({ next_action: { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": 0.97, claude: 0.03 }, confidence: 0.95 } }),
+    jev: byId({
+      next_action: { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": 0.97, claude: 0.03 }, confidence: 0.95 },
+      single_action: mech(0.95),
+    }),
     files: [`${CWD}/src/app.ts`],
   });
 
@@ -583,10 +563,13 @@ test("A Read Jev made itself keeps Claude Code's ask", { options: { takeOnlyForB
   expect(await decision($, { tool: "Read", input: { file_path: `${CWD}/src/app.ts` }, tool_use_id: id })).toBe("ask");
 });
 
-test("A symlinked file is never offered as a Read candidate", { options: { takeOnlyForBypass: false } }, async ($, on) => {
+test("A symlinked file is never offered as a Read candidate", async ($, on) => {
   setup(on, {
     messages: [user("what is in notes.txt?")],
-    jev: byId({ next_action: { type: "choice", choice: "read notes.txt", probabilities: { "read notes.txt": 0.97, claude: 0.03 }, confidence: 0.95 } }),
+    jev: byId({
+      next_action: { type: "choice", choice: "read notes.txt", probabilities: { "read notes.txt": 0.97, claude: 0.03 }, confidence: 0.95 },
+      single_action: mech(0.95),
+    }),
     links: [`${CWD}/notes.txt`],
   });
 
@@ -596,10 +579,13 @@ test("A symlinked file is never offered as a Read candidate", { options: { takeO
 });
 
 for (const [size, offered] of [[2_000_000, true], [2_000_001, false], [5_000_000, false]] as const) {
-  test(`A ${size}-byte file is ${offered ? "" : "never "}offered as a Read candidate`, { options: { takeOnlyForBypass: false } }, async ($, on) => {
+  test(`A ${size}-byte file is ${offered ? "" : "never "}offered as a Read candidate`, async ($, on) => {
     setup(on, {
       messages: [user("what is in big.log?")],
-      jev: byId({ next_action: { type: "choice", choice: "read big.log", probabilities: { "read big.log": 0.97, claude: 0.03 }, confidence: 0.95 } }),
+      jev: byId({
+        next_action: { type: "choice", choice: "read big.log", probabilities: { "read big.log": 0.97, claude: 0.03 }, confidence: 0.95 },
+        single_action: mech(0.95),
+      }),
       files: [`${CWD}/big.log`],
       sizes: { [`${CWD}/big.log`]: size },
     });
@@ -610,10 +596,13 @@ for (const [size, offered] of [[2_000_000, true], [2_000_001, false], [5_000_000
   });
 }
 
-test("A call Jev made itself keeps a settings allow verdict untouched", { options: { takeOnlyForBypass: false } }, async ($, on) => {
+test("A call Jev made itself keeps a settings allow verdict untouched", async ($, on) => {
   setup(on, {
     messages: [user("what does src/app.ts export?")],
-    jev: byId({ next_action: { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": 0.97, claude: 0.03 }, confidence: 0.95 } }),
+    jev: byId({
+      next_action: { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": 0.97, claude: 0.03 }, confidence: 0.95 },
+      single_action: mech(0.95),
+    }),
     files: [`${CWD}/src/app.ts`],
   });
 
@@ -628,10 +617,13 @@ test("A call Jev made itself keeps a settings allow verdict untouched", { option
   expect(await $.tool.check({ tool: "Read", input: { file_path: `${CWD}/src/app.ts` }, tool_use_id: id })).toEqual(base);
 });
 
-test("A settings ask rule beats the allow for a call Jev made itself", { options: { takeOnlyForBypass: false } }, async ($, on) => {
+test("A settings ask rule beats the allow for a call Jev made itself", async ($, on) => {
   setup(on, {
     messages: [user("what does src/app.ts export?")],
-    jev: byId({ next_action: { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": 0.97, claude: 0.03 }, confidence: 0.95 } }),
+    jev: byId({
+      next_action: { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": 0.97, claude: 0.03 }, confidence: 0.95 },
+      single_action: mech(0.95),
+    }),
     files: [`${CWD}/src/app.ts`],
   });
 
@@ -660,86 +652,6 @@ test("A turn started by a slash command is left to Claude (no take, no bypass)",
 
   expect(toolId(chunks)).toBe("");
   expect(seen.length).toBe(1);
-});
-
-test("Jev can pick a skill on the first step of a turn", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  setup(on, {
-    messages: [user("write the release notes for this version")],
-    jev: byId({
-      next_action: { type: "choice", choice: "skill write-release-notes", probabilities: { "skill write-release-notes": 0.93, claude: 0.07 }, confidence: 0.9 },
-    }),
-  });
-
-  on("command.list", () => ({
-    value: [
-      { name: "write-release-notes", description: "Write release notes from the git log", source: "user" },
-      { name: "help", description: "Show help", source: "builtin" },
-    ],
-  }));
-
-  claudeBeneath(on, []);
-
-  const { chunks } = await drain($.turn.step(step));
-
-  expect(chunks.find((c) => c.kind === "tool")).toMatchObject({ kind: "tool", name: "Skill" });
-  expect(chunks.find((c) => c.kind === "input" && c.index === 0)).toEqual({ kind: "input", index: 0, json: JSON.stringify({ skill: "write-release-notes" }) });
-});
-
-test("An MCP server that connects after session.start is offered at the first step 0", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const offered: Array<string> = [];
-
-  const opts = {
-    messages: [user("what is the weather like today")],
-    tools: [...JEV_TOOLS],
-    jev: (q: Asked) => {
-      if (q.id === "next_action") {
-        offered.push(...keysOf(q.criteria));
-      }
-
-      return undefined;
-    },
-  };
-
-  setup(on, opts);
-
-  sessionStubs(on);
-
-  on("command.list", () => ({ value: [] }));
-
-  claudeBeneath(on, []);
-
-  await $.session.start(START);
-
-  opts.tools = [...JEV_TOOLS, { name: "mcp__weather__ask", description: "Ask a question about the weather", mcp: true }];
-
-  await drain($.turn.step(step));
-
-  expect(offered).toContain("load mcp__weather__ask");
-});
-
-test("The jev-api tools are never offered to Jev as tools to load", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const offered: Array<string> = [];
-
-  setup(on, {
-    messages: [user("ask jev a noul question about the score of this choice")],
-    tools: [...JEV_TOOLS, { name: "mcp__weather__ask", description: "Ask a question about the weather", mcp: true }],
-    jev: (q) => {
-      if (q.id === "next_action") {
-        offered.push(...keysOf(q.criteria));
-      }
-
-      return undefined;
-    },
-  });
-
-  on("command.list", () => ({ value: [] }));
-
-  claudeBeneath(on, []);
-
-  await drain($.turn.step(step));
-
-  expect(offered).toContain("load mcp__weather__ask");
-  expect(offered.filter((k) => k.includes("jev-api"))).toEqual([]);
 });
 
 test("Bash commands and edits are not gated", async ($, on) => {
@@ -835,7 +747,7 @@ test("After /clear (session.end and a new session id) the new scratchpad is allo
   expect(await decision($, { tool: "Write", input: { file_path: `${SP}/x` }, tool_use_id: "toolu_sp7" })).toBe("ask");
 });
 
-for (const [single, expectBypass] of [[0.95, true], [0.3, false]] as const) {
+for (const [single, expectBypass] of [[0.95, true], [0.8, true], [0.79, false], [0.3, false]] as const) {
   test(`Whole-turn bypass ${expectBypass ? "answers" : "does not answer"} when single_action=${single}`, async ($, on) => {
     const messages: Array<Msg> = [user("run the tests")];
     const seen: Array<unknown> = [];
@@ -923,7 +835,7 @@ test("Jevfort off (the band button) takes no step and asks no take question", as
   await ui.unmount();
 });
 
-test("bypass: false asks no single_action question and leaves a one-action request to Claude", { options: { bypass: false } }, async ($, on) => {
+test("bypass: false asks no next_action and no single_action question and leaves a one-action request to Claude", { options: { bypass: false } }, async ($, on) => {
   const seen: Array<unknown> = [];
 
   const { sent } = setup(on, {
@@ -939,10 +851,70 @@ test("bypass: false asks no single_action question and leaves a one-action reque
 
   const { chunks } = await drain($.turn.step(step));
 
+  expect(ids(sent).includes("next_action")).toBe(false);
   expect(ids(sent).includes("single_action")).toBe(false);
   expect(toolId(chunks)).toBe("");
   expect(seen.length).toBe(1);
 });
+
+const removedOption = (...parts: Array<string>) => parts.join("");
+
+const takeAnswers = (probability: number) =>
+  byId({
+    next_action: { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": probability, claude: 1 - probability }, confidence: 0.9 },
+    single_action: mech(0.95),
+  });
+
+test("a stored value of the removed take-steps option does not turn the step-0 take off", { options: { [removedOption("take", "Steps")]: false } }, async ($, on) => {
+  setup(on, { messages: [user("what does src/app.ts export?")], files: [`${CWD}/src/app.ts`], jev: takeAnswers(0.95) });
+
+  claudeBeneath(on, []);
+
+  expect(toolId((await drain($.turn.step(step))).chunks) === "").toBe(false);
+});
+
+test("a stored value of the removed threshold option does not lower the take threshold of 0.85", { options: { [removedOption("take", "Threshold")]: 0.5 } }, async ($, on) => {
+  const seen: Array<unknown> = [];
+
+  setup(on, { messages: [user("what does src/app.ts export?")], files: [`${CWD}/src/app.ts`], jev: takeAnswers(0.6) });
+
+  claudeBeneath(on, seen);
+
+  expect(toolId((await drain($.turn.step(step))).chunks)).toBe("");
+
+  expect(seen.length).toBe(1);
+});
+
+test("a stored value of the removed only-for-bypass option does not bring takes back inside a longer turn", { options: { [removedOption("take", "OnlyForBypass")]: false } }, async ($, on) => {
+  const seen: Array<unknown> = [];
+
+  const { sent } = setup(on, {
+    messages: [user("add a priority field, then run the tests")],
+    packageJson: { scripts: { test: "node --test" } },
+    jev: byId({
+      next_action: { type: "choice", choice: "run npm test", probabilities: { "run npm test": 0.97, claude: 0.03 }, confidence: 0.95 },
+      single_action: mech(0.95),
+    }),
+  });
+
+  claudeBeneath(on, seen);
+
+  const { chunks } = await drain($.turn.step({ ...step, index: 4 }));
+
+  expect(toolId(chunks)).toBe("");
+  expect(seen.length).toBe(1);
+  expect(ids(sent)).toEqual([]);
+});
+
+for (const [probability, taken] of [[0.85, true], [0.84, false]] as const) {
+  test(`Jev ${taken ? "takes" : "leaves to Claude"} a step-0 pick at probability ${probability} (the threshold is 0.85)`, async ($, on) => {
+    setup(on, { messages: [user("what does src/app.ts export?")], files: [`${CWD}/src/app.ts`], jev: takeAnswers(probability) });
+
+    claudeBeneath(on, []);
+
+    expect(toolId((await drain($.turn.step(step))).chunks) !== "").toBe(taken);
+  });
+}
 
 for (
   const refusal of [
@@ -985,47 +957,6 @@ for (
     expect(asked.length).toBe(0);
   });
 }
-
-test("Built-in commands are never offered as skills, and a skill that fails is blocklisted", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const offered: Array<Array<string>> = [];
-
-  const { over } = setup(on, {
-    messages: [user("summarize the recent changes")],
-    jev: (q) => {
-      if (q.id !== "next_action") {
-        return undefined;
-      }
-
-      offered.push(keysOf(q.criteria));
-
-      return { type: "choice", choice: "skill changelog", probabilities: { "skill changelog": 0.95, claude: 0.05 }, confidence: 0.9 };
-    },
-  });
-
-  on("command.list", () => ({
-    value: [
-      { name: "diff", description: "Summarize recent changes", source: "user" },
-      { name: "recap", description: "Summarize recent changes", source: "mcp" },
-      { name: "changelog", description: "Summarize recent changes", source: "plugin" },
-    ],
-  }));
-
-  over("tool.call", below(() => ({ result: undefined, isError: true, text: "changelog is not a skill" })));
-
-  claudeBeneath(on, []);
-
-  const { chunks } = await drain($.turn.step(step));
-
-  expect(offered[0].includes("skill diff")).toBe(false);
-  expect(offered[0].includes("skill recap")).toBe(false);
-  expect(offered[0]).toContain("skill changelog");
-
-  await $.tool.call({ tool: "Skill", skill: "changelog", tool_use_id: toolId(chunks) });
-
-  await drain($.turn.step({ ...step, turnId: "t2" }));
-
-  expect((offered[1] ?? []).includes("skill changelog")).toBe(false);
-});
 
 test("A skill listed only after turn 1 is offered at turn 2's step 0 (the skill list is dropped at turn end)", async ($, on) => {
   const offered: Array<Array<string>> = [];
@@ -1089,46 +1020,6 @@ test("A prompt that says \"skill\" offers at most 8 related skills at step 0", a
   expect(skills.length > 0).toBe(true);
   expect(skills.length <= 8).toBe(true);
 });
-
-for (
-  const [name, answer, blocked] of [
-    ["succeeds", { result: "ok" }, false],
-    ["is denied", { deny: "Skill: changelog is not a skill" }, true],
-  ] as const
-) {
-  test(`A skill Jev ran itself that ${name} is ${blocked ? "" : "not "}blocklisted`, { options: { takeOnlyForBypass: false } }, async ($, on) => {
-    const offered: Array<Array<string>> = [];
-
-    const { over } = setup(on, {
-      messages: [user("summarize the recent changes")],
-      jev: (q) => {
-        if (q.id !== "next_action") {
-          return undefined;
-        }
-
-        offered.push(keysOf(q.criteria));
-
-        return { type: "choice", choice: "skill changelog", probabilities: { "skill changelog": 0.95, claude: 0.05 }, confidence: 0.9 };
-      },
-    });
-
-    on("command.list", () => ({ value: [{ name: "changelog", description: "Summarize recent changes", source: "plugin" }] }));
-
-    over("tool.call", below(() => answer));
-
-    claudeBeneath(on, []);
-
-    const { chunks } = await drain($.turn.step(step));
-
-    expect(offered[0]).toContain("skill changelog");
-
-    await $.tool.call({ tool: "Skill", skill: "changelog", tool_use_id: toolId(chunks) }).catch(() => undefined);
-
-    await drain($.turn.step({ ...step, turnId: "t2" }));
-
-    expect((offered[1] ?? []).includes("skill changelog")).toBe(!blocked);
-  });
-}
 
 test("By default Jev takes no steps inside a longer turn", async ($, on) => {
   const seen: Array<unknown> = [];
@@ -1408,7 +1299,7 @@ test("A failing store does not fail a turn step", {
   expect(seen.length).toBe(1);
 });
 
-test("With takeOnlyForBypass a confident skill pick is not taken by Jev (the skill would never run)", async ($, on) => {
+test("A confident skill pick is not taken by Jev (the skill would never run)", async ($, on) => {
   const seen: Array<unknown> = [];
 
   setup(on, {
@@ -1481,186 +1372,6 @@ test("turn.complete drops the turn's state: a path statted in the turn is statte
   await drain($.turn.step(step));
 
   expect(statted.filter((p) => p === `${CWD}/src/gone.ts`).length).toBe(2);
-});
-
-test("A file statted by an earlier step is still offered after 16 new paths used up the stat budget", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const missing = Array.from({ length: 20 }, (_, i) => `src/gone${i}.ts`);
-  const messages: Array<Msg> = [user("fix src/a.ts")];
-  const { sent } = setup(on, { messages, files: [`${CWD}/src/a.ts`], jev: () => undefined });
-
-  claudeBeneath(on, []);
-
-  await drain($.turn.step({ ...step, index: 1 }));
-
-  const before = sent.length;
-
-  messages.splice(0, messages.length, user(`This session is being continued from a previous conversation that ran out of context. Summary: tsc says ${missing.join(" ")}, fix src/a.ts`));
-
-  await drain($.turn.step({ ...step, index: 2 }));
-
-  const last = sent.slice(before).filter((q) => q.id === "next_action").at(-1);
-
-  expect(Object.keys(last?.criteria ?? {})).toContain("read src/a.ts");
-});
-
-const bash = (id: string, out: string): Array<Msg> => [
-  { role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "true" }, text: out }] },
-  { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: out, isError: false }] },
-];
-
-test("After a mid-turn compaction the path scan starts over and offers a newly named file", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const messages: Array<Msg> = [user("fix the build"), ...bash("c1", "nothing"), ...bash("c2", "nothing"), ...bash("c3", "nothing")];
-  const { sent } = setup(on, { messages, files: [`${CWD}/src/new.ts`], jev: () => undefined });
-
-  claudeBeneath(on, []);
-
-  await drain($.turn.step({ ...step, index: 3 }));
-
-  messages.splice(0, messages.length, user("This session is being continued from a previous conversation that ran out of context. Summary: fix the build."), ...bash("c4", "error TS2304 in src/new.ts"));
-
-  await drain($.turn.step({ ...step, index: 4 }));
-
-  const last = sent.filter((q) => q.id === "next_action").at(-1);
-
-  expect(Object.keys(last?.criteria ?? {})).toContain("read src/new.ts");
-});
-
-const said = (text: string): Msg => ({ role: "assistant", text, toolUses: [] });
-
-test("The path scan starts over when the transcript has fewer steps under the same request row", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const messages: Array<Msg> = [user("tidy up the helpers"), said("one"), said("two"), said("three")];
-  const { sent } = setup(on, { messages, files: [`${CWD}/src/new.ts`], jev: () => undefined });
-
-  claudeBeneath(on, []);
-
-  await drain($.turn.step({ ...step, index: 1 }));
-
-  messages.splice(1, messages.length, said("look at src/new.ts"));
-
-  await drain($.turn.step({ ...step, index: 2 }));
-
-  const last = sent.filter((q) => q.id === "next_action").at(-1);
-
-  expect(Object.keys(last?.criteria ?? {})).toContain("read src/new.ts");
-});
-
-test("The path scan starts over on a message delivered mid-turn without fewer steps", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const messages: Array<Msg> = [user("hello there")];
-  const { sent } = setup(on, { messages, files: [`${CWD}/src/late.ts`], jev: () => undefined });
-
-  claudeBeneath(on, []);
-
-  await drain($.turn.step(step));
-
-  messages.push(user("also check src/late.ts"));
-
-  await drain($.turn.step({ ...step, index: 1 }));
-
-  const last = sent.filter((q) => q.id === "next_action").at(-1);
-
-  expect(Object.keys(last?.criteria ?? {})).toContain("read src/late.ts");
-});
-
-test("A mid-turn cd moves a later step's Read candidate to the new cwd", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  let cwd = CWD;
-  const messages: Array<Msg> = [user("check the sub project")];
-  const k = "read src/b.ts";
-
-  setup(on, { messages, cwd: () => cwd, files: [`${CWD}/sub/src/b.ts`, `${CWD}/src/b.ts`], jev: byId({ next_action: { type: "choice", choice: k, probabilities: { [k]: 0.95, claude: 0.05 }, confidence: 0.9 } }) });
-
-  claudeBeneath(on, []);
-
-  await drain($.turn.step(step));
-
-  cwd = `${CWD}/sub`;
-
-  messages.push(
-    { role: "assistant", text: "", toolUses: [{ tool_use_id: "u1", tool: "Bash", input: { command: "cd sub && ls src" }, text: "src/b.ts" }] },
-    { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: "u1", text: "src/b.ts", isError: false }] },
-  );
-
-  const { chunks } = await drain($.turn.step({ ...step, index: 1, messageCount: 3 }));
-
-  expect(chunks.find((c) => c.kind === "input" && c.index === 0)).toEqual({ kind: "input", index: 0, json: JSON.stringify({ file_path: `${CWD}/sub/src/b.ts` }) });
-});
-
-test("A mid-turn cd away from the package.json drops its scripts", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  let cwd = CWD;
-  const { sent } = setup(on, { messages: [user("run the tests")], cwd: () => cwd, packageJson: { scripts: { test: "vitest run" } }, jev: () => undefined });
-
-  claudeBeneath(on, []);
-
-  await drain($.turn.step(step));
-
-  expect(Object.keys(sent.filter((q) => q.id === "next_action").at(-1)?.criteria ?? {})).toContain("run npm test");
-
-  cwd = `${CWD}/sub`;
-
-  const before = sent.length;
-
-  await drain($.turn.step({ ...step, index: 1 }));
-
-  const offered = sent.slice(before).filter((q) => q.id === "next_action").flatMap((q) => Object.keys(q.criteria ?? {}));
-
-  expect(offered.includes("run npm test")).toBe(false);
-});
-
-test("A call's result that arrives a step later is still scanned for file paths", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const call: ToolUseFixture = { tool_use_id: "c1", tool: "Bash", input: { command: "tsc" } };
-  const messages: Array<Msg> = [user("fix the build"), { role: "assistant", text: "", toolUses: [call] }];
-  const { sent } = setup(on, { messages, files: [`${CWD}/src/x.ts`], jev: () => undefined });
-
-  claudeBeneath(on, []);
-
-  await drain($.turn.step({ ...step, index: 1 }));
-
-  call.text = "error TS2304 in src/x.ts";
-
-  await drain($.turn.step({ ...step, index: 2 }));
-
-  const last = sent.filter((q) => q.id === "next_action").at(-1);
-
-  expect(Object.keys(last?.criteria ?? {})).toContain("read src/x.ts");
-});
-
-test("One file under several spellings is one Read candidate", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const out = "./src/app.ts:3:export const useAuth = 1\n/proj/src/app.ts:4: x";
-
-  const messages: Array<Msg> = [
-    user("where is useAuth used? start with src/app.ts"),
-    { role: "assistant", text: "", toolUses: [{ tool_use_id: "c1", tool: "Bash", input: { command: "grep -rn useAuth ." }, text: out }] },
-    { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: "c1", text: out, isError: false }] },
-  ];
-
-  const { sent } = setup(on, { messages, files: [`${CWD}/src/app.ts`], jev: () => undefined });
-
-  claudeBeneath(on, []);
-
-  await drain($.turn.step({ ...step, index: 1, messageCount: 3 }));
-
-  const last = sent.filter((q) => q.id === "next_action").at(-1);
-
-  expect(Object.keys(last?.criteria ?? {}).filter((k) => k.startsWith("read "))).toEqual(["read src/app.ts"]);
-});
-
-test("A file the turn already read is not offered again under another spelling", { options: { takeOnlyForBypass: false } }, async ($, on) => {
-  const messages: Array<Msg> = [
-    user("check src/./app.ts"),
-    { role: "assistant", text: "", toolUses: [{ tool_use_id: "r1", tool: "Read", input: { file_path: "src/app.ts" }, text: "1\texport const a = 1" }] },
-    { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: "r1", text: "1\texport const a = 1", isError: false }] },
-    { role: "assistant", text: "", toolUses: [{ tool_use_id: "b1", tool: "Bash", input: { command: "git status" }, text: "clean" }] },
-    { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: "b1", text: "clean", isError: false }] },
-  ];
-
-  const { sent } = setup(on, { messages, files: [`${CWD}/src/./app.ts`, `${CWD}/src/app.ts`], jev: () => undefined });
-
-  claudeBeneath(on, []);
-
-  await drain($.turn.step({ ...step, index: 2, messageCount: 5 }));
-
-  const last = sent.filter((q) => q.id === "next_action").at(-1);
-
-  expect(Object.keys(last?.criteria ?? {}).filter((k) => k.startsWith("read "))).toEqual([]);
 });
 
 test("A mechanical turn runs at minEffort even on a hard score", async ($, on) => {
@@ -1945,50 +1656,41 @@ test("stepEffort: a failed Jev request turns the scoring off for the rest of the
   expect(seen.map((s) => s.effort)).toEqual(["high", "low", "medium", "medium", "medium"]);
 });
 
-test("stepEffort rides the take request at a step Jev takes (answer unused), and the next model step's delta holds the taken call", { options: { stepEffort: true, takeOnlyForBypass: false } }, async ($, on) => {
+test("stepEffort asks no step_effort at a step 0 Jev takes, and the next model step's delta holds the taken call", { options: { stepEffort: true } }, async ($, on) => {
   const seen: Array<{ effort?: string }> = [];
-  const messages: Array<Msg> = [user("compare src/app.ts and src/lib.ts")];
+  const messages: Array<Msg> = [user("what does src/app.ts export?")];
   const take = { type: "choice", choice: "read src/app.ts", probabilities: { "read src/app.ts": 0.95, claude: 0.05 }, confidence: 0.9 };
 
   const { sent } = setup(on, {
     messages,
-    files: [`${CWD}/src/app.ts`, `${CWD}/src/lib.ts`],
-    jev: (q: Asked) => (q.id === "effort" ? scored(2.2) : q.id === "step_effort" ? scored(0.2) : q.id === "next_action" && q.call === 1 ? take : undefined),
+    files: [`${CWD}/src/app.ts`],
+    jev: (q: Asked) => (q.id === "effort" ? scored(2.2) : q.id === "step_effort" ? scored(0.2) : q.id === "next_action" ? take : q.id === "single_action" ? mech(0.95) : undefined),
   });
+
+  on("model.complete", () => ({ value: { isAnswered: false, reason: "down" } }));
 
   claudeBeneath(on, seen);
 
-  await drain($.turn.step(stepAt(0)));
-
-  messages.push(assistantSays("let me look"));
-
-  const before1 = sent.length;
-
-  const taken = await drain($.turn.step(stepAt(1)));
+  const taken = await drain($.turn.step(stepAt(0)));
 
   const id = toolId(taken.chunks);
 
   expect(id === "").toBe(false);
-  expect(ids(sent.slice(before1))).toEqual(["next_action", "step_effort"]);
+  expect(ids(sent)).toEqual(["next_action", "effort", "mechanical", "single_action"]);
 
   messages.push({ role: "assistant", text: "", toolUses: [{ tool_use_id: id, tool: "Read", input: { file_path: `${CWD}/src/app.ts` }, text: "export const app = 1;" }] }, { role: "user", text: "", toolUses: [], toolResults: [{ tool_use_id: id, text: "export const app = 1;", isError: false }] });
 
-  const before2 = sent.length;
+  const before = sent.length;
 
-  await drain($.turn.step(stepAt(2)));
+  await drain($.turn.step(stepAt(1)));
 
-  expect(ids(sent.slice(before2))).toEqual(["next_action", "step_effort"]);
+  expect(ids(sent.slice(before))).toEqual(["step_effort"]);
 
-  const stepAsk = sent.findIndex((q, i) => i >= before2 && q.id === "step_effort");
-
-  expect(sent[stepAsk].call).toBe(sent[before2].call);
-
-  expect(stateOf(sent, stepAsk).delta).toEqual([
-    { assistant: "let me look" },
+  expect(stateOf(sent, before).delta).toEqual([
     { tool: "Read", input: JSON.stringify({ file_path: `${CWD}/src/app.ts` }), result: "export const app = 1;" },
   ]);
 
-  expect(seen.map((s) => s.effort)).toEqual(["high", "low"]);
+  expect(seen.map((s) => s.effort)).toEqual(["low"]);
 });
 
 test("stepEffort asks nothing at a step the whole-turn bypass answers", { options: { stepEffort: true } }, async ($, on) => {
