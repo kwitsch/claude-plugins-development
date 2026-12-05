@@ -1970,8 +1970,6 @@ test("Without a jev-api tool jevfort is inactive: every hook passes through", as
 
   on("agent.offer", () => ({ isOffered: true }));
 
-  on("session.compact", () => ({ skip: "test" }));
-
   await $.session.start({ cwd: CWD, surface: "terminal", isInteractive: true });
 
   await drain($.turn.step(step));
@@ -1991,8 +1989,6 @@ test("Without a jev-api tool jevfort is inactive: every hook passes through", as
   await $.agent.offer({ agent: "Explore", description: "Read-only codebase search", source: "built-in" });
 
   expect(await $.tool.call({ tool: "Agent", description: "find usages", prompt: "Find every caller of addTodo", tool_use_id: "a1" })).toMatchObject({ result: "beneath" });
-
-  await $.session.compact({ trigger: "manual", messages: [user("fix the failing date test"), { role: "assistant", text: "", toolUses: ["a", "b", "c"].map((x, i) => ({ tool_use_id: `t${i}`, tool: "Bash", input: { command: `step ${x}` }, text: x })) }] });
 
   expect(sent.length).toBe(0);
 });
@@ -2679,41 +2675,6 @@ test("a background subagent's step between session.start and the first main step
   await drain($.turn.step({ ...step, turnId: "t1" }));
 
   expect(sent.length > before).toBe(true);
-  expect(sent.at(-1)?.timeout).toBe(4);
-});
-
-const bashRow = (id: string) => ({ role: "assistant" as const, text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: `ls ${id}` }, text: `out ${id}` }] });
-
-test("a /compact between turns drops its env read and listing: a later settings env change counts from the next turn", async ($, on) => {
-  const env: Record<string, string> = {};
-  const { sent } = setup(on, { messages: [user("what does this project do?"), { role: "assistant", text: "It does X.", toolUses: [] }], jev: () => undefined, env });
-
-  on("command.list", () => ({ value: [] }));
-
-  on("turn.complete", () => ({ text: "" }));
-
-  on("model.complete", () => ({ value: { isAnswered: false, reason: "down" } }));
-
-  on("session.compact", () => ({ skip: "test" }));
-
-  claudeBeneath(on, []);
-
-  await $.turn.complete(answered("t1", "It does X."));
-
-  const before = sent.length;
-
-  await $.session.compact({ trigger: "manual", messages: [user("fix the date bug"), bashRow("a"), bashRow("b"), bashRow("c"), { role: "assistant", text: "done", toolUses: [] }] });
-
-  expect(sent.slice(before).length > 0).toBe(true);
-  expect(sent.at(-1)?.timeout).toBe(14);
-
-  env.JEV_URL = "https://jev.example/x";
-
-  const ranked = sent.length;
-
-  await drain($.turn.step({ ...step, turnId: "t2" }));
-
-  expect(sent.length > ranked).toBe(true);
   expect(sent.at(-1)?.timeout).toBe(4);
 });
 

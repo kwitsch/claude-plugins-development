@@ -1,14 +1,12 @@
 import { expect, mock, test } from "claude-code/testing";
 import { overridable } from "./behaviors.js";
 import { START } from "./constants.js";
-import { asRecord } from "./records.js";
 import { BAND, BENEATH } from "./ui.js";
 import type { Dict } from "./world.js";
 
 const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;
 const WINDOW_MS = 10 * 60_000;
 const EDGE = CACHE_TTL["1h"] - WINDOW_MS;
-const COMPACT_MAX_TOKENS = 16_000;
 
 const usage1h = { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 900, cache_creation: { ephemeral_1h_input_tokens: 900 } };
 
@@ -220,196 +218,6 @@ test("usage that names no lifetime keeps the assumed 1-hour countdown", async ($
   expect(minutes >= 38).toBe(true);
 
   await ui.unmount();
-});
-
-const call = (id: string, text: string) => ({ role: "assistant" as const, text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: "ls" }, text }] });
-const result = (id: string, text: string) => ({ role: "user" as const, text: "", toolUses: [], toolResults: [{ tool_use_id: id, text, isError: false }] });
-const filler = (role: "user" | "assistant") => ({ role, text: "more", toolUses: [] });
-
-test("the Haiku transcript prints each result once, keeps the tail whole and cuts old tool results", async ($, on) => {
-  const asked = haikuSetup(on, "S".repeat(300));
-
-  const messages = [
-    { role: "user", text: "go", toolUses: [] },
-    call("old", `OLDMARK${"x".repeat(4993)}`),
-    result("old", `OLDMARK${"x".repeat(4993)}`),
-    filler("assistant"),
-    call("new", `NEWMARK${"§".repeat(5000)}`),
-    result("new", `NEWMARK${"§".repeat(5000)}`),
-    filler("assistant"),
-    filler("user"),
-    filler("assistant"),
-    call("pending", "PENDMARK"),
-  ];
-
-  await $.session.compact({ trigger: "manual", messages, instructions: "" });
-
-  expect(asked.length).toBe(1);
-
-  const prompt = asked[0];
-
-  expect(prompt.split("OLDMARK").length).toBe(2);
-  expect(prompt).toContain("3000 more chars");
-  expect(prompt.split("NEWMARK").length).toBe(2);
-  expect((prompt.match(/§/g) ?? []).length).toBe(5000);
-  expect(prompt.split("PENDMARK").length).toBe(2);
-});
-
-const big = (id: string, c: string) => ({ role: "assistant" as const, text: "", toolUses: [{ tool_use_id: id, tool: "Bash", input: { command: c.repeat(1000) }, text: "" }] });
-
-test("the Haiku transcript clips tool inputs at 400 characters, except in the last 6 messages", async ($, on) => {
-  const asked = haikuSetup(on, "S".repeat(300));
-
-  const messages = [
-    { role: "user", text: "go", toolUses: [] },
-    filler("assistant"),
-    filler("user"),
-    big("a", "§"),
-    big("b", "¶"),
-    filler("user"),
-    filler("assistant"),
-    filler("user"),
-    filler("assistant"),
-    filler("user"),
-  ];
-
-  await $.session.compact({ trigger: "manual", messages, instructions: "" });
-
-  expect((asked[0].match(/§/g)?.length ?? Number.NaN) < 500).toBe(true);
-  expect((asked[0].match(/¶/g) ?? []).length).toBe(1000);
-});
-
-test("a transcript too long even in the short form gets no Haiku summary", async ($, on) => {
-  on("session.compact", () => ({ skip: "test" }));
-
-  const asked = haikuSetup(on, "S".repeat(300));
-  const huge = { role: "user" as const, text: "z".repeat(1_300_000), toolUses: [] };
-
-  await $.session.compact({ trigger: "manual", messages: [huge, huge], instructions: "" });
-
-  expect(asked.length).toBe(0);
-});
-
-function haikuSetup(on: Parameters<typeof mock.clock>[0], text: string | undefined, outputTokens = 1) {
-  mock.store(on, {});
-
-  mock.clock(on);
-
-  on("session.cwd", () => ({ value: "/proj" }));
-
-  on("ui.status", () => ({ value: undefined }));
-
-  on("tool.list", () => ({ value: [] }));
-
-  const asked: Array<string> = [];
-
-  on("model.complete", (_$, e) => {
-    asked.push(`${String(e.model)}|${String(e.prompt)}`);
-
-    return { value: text === undefined ? { isAnswered: false, reason: "down" } : { isAnswered: true, text, usage: { input_tokens: 1, output_tokens: outputTokens } } };
-  });
-
-  return asked;
-}
-
-const SUMMARY = [{ role: "user", text: "summary", toolUses: [] }];
-
-const MESSAGES = [{ role: "user", text: "fix the date bug", toolUses: [] }, { role: "assistant", text: "on it", toolUses: [] }];
-
-test("session.compact is written by Haiku, with the user's note, without jev-api", async ($, on) => {
-  const asked = haikuSetup(on, "S".repeat(300));
-
-  const r = asRecord(await $.session.compact({ trigger: "manual", messages: MESSAGES, instructions: "keep the paths" }));
-
-  expect(asked.length).toBe(1);
-  expect(asked[0]).toContain("claude-haiku-5-5|");
-  expect(asked[0]).toContain("keep the paths");
-  expect(asRecord(Array.isArray(r["messages"]) ? r["messages"][0] : undefined)["text"]).toContain("S".repeat(300));
-});
-
-test("session.compact falls through to Claude Code when Haiku fails", async ($, on) => {
-  haikuSetup(on, undefined);
-
-  let beneath = 0;
-
-  on("session.compact", () => {
-    beneath++;
-
-    return { skip: "test" };
-  });
-
-  await $.session.compact({ trigger: "auto", messages: MESSAGES });
-
-  expect(beneath).toBe(1);
-});
-
-test("a summary that used all of Haiku's tokens was cut off: Claude Code compacts instead", async ($, on) => {
-  haikuSetup(on, "S".repeat(300), COMPACT_MAX_TOKENS);
-
-  let beneath = 0;
-
-  on("session.compact", () => {
-    beneath++;
-
-    return { skip: "test" };
-  });
-
-  const r = asRecord(await $.session.compact({ trigger: "manual", messages: MESSAGES }));
-
-  expect(beneath).toBe(1);
-  expect(r["messages"]).toBeUndefined();
-});
-
-test("a Haiku summary of 200 characters or fewer falls through to Claude Code", async ($, on) => {
-  haikuSetup(on, "S".repeat(150));
-
-  let beneath = 0;
-
-  on("session.compact", () => {
-    beneath++;
-
-    return { skip: "test" };
-  });
-
-  const r = asRecord(await $.session.compact({ trigger: "manual", messages: MESSAGES }));
-
-  expect(beneath).toBe(1);
-  expect(r["messages"]).toBeUndefined();
-});
-
-test("a subagent's compaction is left to Claude Code", async ($, on) => {
-  const asked = haikuSetup(on, "S".repeat(300));
-  let beneath = 0;
-
-  on("session.compact", () => {
-    beneath++;
-
-    return { skip: "test" };
-  });
-
-  await $.session.compact({ trigger: "auto", agentId: "a1", messages: MESSAGES });
-
-  expect(asked.length).toBe(0);
-  expect(beneath).toBe(1);
-});
-
-test("a precompute is skipped while Haiku compacts", async ($, on) => {
-  const asked = haikuSetup(on, "S".repeat(300));
-
-  const r = asRecord(await $.session.compact({ trigger: "precompute", messages: MESSAGES }));
-
-  expect(r["skip"]).toBeDefined();
-  expect(asked.length).toBe(0);
-});
-
-test("haikuCompact off leaves the summary to Claude Code", { options: { haikuCompact: false } }, async ($, on) => {
-  const asked = haikuSetup(on, "S".repeat(300));
-
-  on("session.compact", () => ({ skip: "test" }));
-
-  await $.session.compact({ trigger: "manual", messages: MESSAGES });
-
-  expect(asked.length).toBe(0);
 });
 
 async function respond($: Parameters<Parameters<typeof test>[2]>[0]) {
@@ -836,54 +644,9 @@ test("a refused /compact is not tried again in the same cache period", async ($,
   expect(state.compacts).toBe(1);
 });
 
-test("a precompute or a vetoed compaction leaves the countdown, a compaction that stands clears it", async ($, on) => {
-  const { clock } = chatSetup(on, 70);
-  let vetoed = true;
-
-  on("session.compact", () => (vetoed ? { skip: "veto" } : { messages: SUMMARY }));
-
-  on("model.complete", () => ({ value: { isAnswered: false, reason: "down" } }));
-
-  on("ui.render", () => BENEATH);
-
-  await $.session.start(START);
-
-  const ui = await $.ui.mount(BAND);
-
-  await respond($);
-
-  await clock.advance(30_000);
-
-  expect(await label(ui)).toMatch(/^ cache \d+m$/);
-
-  await $.session.compact({ trigger: "precompute", messages: MESSAGES });
-
-  await clock.advance(30_000);
-
-  expect(await label(ui)).toMatch(/^ cache \d+m$/);
-
-  await $.session.compact({ trigger: "manual", messages: MESSAGES });
-
-  await clock.advance(30_000);
-
-  expect(await label(ui)).toMatch(/^ cache \d+m$/);
-
-  vetoed = false;
-
-  await $.session.compact({ trigger: "manual", messages: MESSAGES });
-
-  await clock.advance(30_000);
-
-  expect(await label(ui)).toBeUndefined();
-
-  await ui.unmount();
-});
-
-test("a Haiku-written compaction clears the countdown, and the old window does not compact the new chat", async ($, on) => {
+test("an auto-compact that ran clears the countdown, and the old window does not compact the new chat", async ($, on) => {
   const { clock, state } = chatSetup(on, 70);
 
-  on("model.complete", () => ({ value: { isAnswered: true, text: "S".repeat(300), usage: { input_tokens: 1, output_tokens: 1 } } }));
-
   on("ui.render", () => BENEATH);
 
   await $.session.start(START);
@@ -896,53 +659,26 @@ test("a Haiku-written compaction clears the countdown, and the old window does n
 
   expect(await label(ui)).toMatch(/^ cache \d+m$/);
 
-  const r = asRecord(await $.session.compact({ trigger: "manual", messages: MESSAGES }));
+  await clock.advance(EDGE - 30_000);
 
-  expect(Array.isArray(r["messages"]) ? r["messages"].length : undefined).toBe(1);
-
-  await clock.advance(30_000);
+  expect(state.compacts).toBe(1);
 
   expect(await label(ui)).toBeUndefined();
 
   await clock.advance(CACHE_TTL["1h"]);
 
-  expect(state.compacts).toBe(0);
+  expect(state.compacts).toBe(1);
 
   await ui.unmount();
 });
 
-for (const [path, options, answer] of [["Haiku", {}, "S".repeat(300)], ["Claude Code", { haikuCompact: false }, undefined]] as const) {
-  test(`a compaction that stands (${path}) lets the next forced turn end queue /compact again`, { options }, async ($, on) => {
-    const { state } = chatSetup(on, 96, () => new Promise(() => {}));
+test("a response that lands while the auto-compact runs keeps its new countdown", async ($, on) => {
+  const release: Array<() => void> = [];
 
-    on("session.compact", () => ({ messages: SUMMARY }));
-
-    on("model.complete", () => ({ value: answer === undefined ? { isAnswered: false, reason: "down" } : { isAnswered: true, text: answer, usage: { input_tokens: 1, output_tokens: 1 } } }));
-
-    await $.session.start(START);
-
-    await respond($);
-
-    expect(state.compacts).toBe(1);
-
-    await respond($);
-
-    expect(state.compacts).toBe(1);
-
-    await $.session.compact({ trigger: "manual", messages: MESSAGES });
-
-    await respond($);
-
-    expect(state.compacts).toBe(2);
-  });
-}
-
-test("a precompute that Claude Code's own compaction answers leaves the countdown", { options: { haikuCompact: false } }, async ($, on) => {
-  const { clock } = chatSetup(on, 70);
-
-  on("session.compact", () => ({ messages: SUMMARY }));
-
-  on("model.complete", () => ({ value: { isAnswered: false, reason: "down" } }));
+  const { clock, state } = chatSetup(on, 70, () =>
+    new Promise((resolve) => {
+      release.push(() => resolve({ value: undefined }));
+    }));
 
   on("ui.render", () => BENEATH);
 
@@ -952,11 +688,13 @@ test("a precompute that Claude Code's own compaction answers leaves the countdow
 
   await respond($);
 
-  await clock.advance(30_000);
+  await clock.advance(EDGE + 30_000);
 
-  expect(await label(ui)).toMatch(/^ cache \d+m$/);
+  expect(state.compacts).toBe(1);
 
-  await $.session.compact({ trigger: "precompute", messages: MESSAGES });
+  await respond($);
+
+  release.forEach((fn) => fn());
 
   await clock.advance(30_000);
 

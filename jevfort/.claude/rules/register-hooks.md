@@ -20,17 +20,17 @@ paths:
 - Hooks per event:
   `tool.call` has one unmatched hook (outcome of Jev's own calls, skill
   blocklist) plus one with the matcher `{ tool: "Agent" }`; `turn.step`, `tool.check`, `turn.complete`,
-  `session.start`, `session.end`, `agent.offer` and `session.compact` have one each; `ui.render` has one matcher hook (`{ component: "AbovePrompt" }` for the effort band).
+  `session.start`, `session.end` and `agent.offer` have one each (no `session.compact`: `cache-compact.md`); `ui.render` has one matcher hook (`{ component: "AbovePrompt" }` for the effort band).
 - `askJev` raises one
   `$.tool.call({ tool: "mcp__plugin_jev-api_jev__request", state, questions, timeout: apiTimeoutS })` (`state` is `JSON.stringify` text, `questions` the
-  `Question` objects in id order, `timeout` in seconds equal to the budget, 14 s just under 15 s on the Haiku path), raced against the budget (`TIMEOUT_MS` 4 s, `COMPACT_TIMEOUT_MS` 9 s for the compaction ranking, `HAIKU_TIMEOUT_MS` 15 s without Jev access); a `{ deny }`, `isError` (the result is read by `resultText`: `text`, a string `result`, then the text parts of an array `result`; error texts keep jev-api's `request: ` prefix), a rejection, a result that is not
+  `Question` objects in id order, `timeout` in seconds equal to the budget, 14 s just under 15 s on the Haiku path), raced against the budget (`TIMEOUT_MS` 4 s, `HAIKU_TIMEOUT_MS` 15 s without Jev access); a `{ deny }`, `isError` (the result is read by `resultText`: `text`, a string `result`, then the text parts of an array `result`; error texts keep jev-api's `request: ` prefix), a rejection, a result that is not
   a JSON array with one answer per question that has the asked type and the fields jevfort reads (`isAnswer`), or the timeout fails the whole `askJev` (`{ ok: false }`,
   never a throw). The engine
   member is typed `tool.call(input): Promise<ToolResult>`.
-- Readiness guard: every hook except `session.start`, `session.end`, `session.compact` and
+- Readiness guard: every hook except `session.start`, `session.end` and
   the `ui.render` hook starts with `if ((await jevMissing($)).length) return next(e);` (`return yield* next(e)` in
   `turn.step`, whose `cacheWatch` and `turnRunning` work comes before it; `turn.complete` clears `turnRunning` before
-  it; `session.compact` guards only the Jev ranking inside `withJevRanking`). `jevMissing`, `jevApply` and their state `jevTools`/`jevState` are
+  it). `jevMissing`, `jevApply` and their state `jevTools`/`jevState` are
   module level (`$` may only be passed to top-level functions). `jevTools` is one `$.tool.list()` per turn, shared by
   concurrent hooks: a main-loop `turn.complete` (no `agentId`, or a subagent's while no main-loop turn runs) drops it after its own guard listing (no engine event reports a changed tool
   list), `session.start` drops it right after `next(e)` and lists the session's baseline (a jevfort hook raised inside
@@ -45,7 +45,7 @@ paths:
 - Turn reads: `jevTools` shares its life with `toolListing` (the whole listing; step 0 offers its deferred tools from
   it), `skillList` (step 0's offerable skills) and `haikuPath` (whether jev-api has no Jev env var set and answers
   through Haiku, read through `$.env.get`; a settings `env` change counts from the next turn). `dropTurnReads` drops
-  them at every main-loop `turn.complete`, after a main-loop `session.compact` between turns, and at the next main-loop
+  them at every main-loop `turn.complete` and at the next main-loop
   step when a background subagent read them between turns (`readBetweenTurns`, not set by the `session.start`
   baseline); a subagent completion mid-turn keeps them. So jev-api appearing or going away takes effect from the next
   turn.
@@ -61,8 +61,7 @@ paths:
   the effort row it does not call `next(e)`: the row takes the whole site and a band of a plugin beneath is not drawn.
   `onPress` only flips the flag and calls `$.ui.invalidate` (no storage call; it runs after the frame, so a throw sets `bandStale` and the next applied listing redraws). While `autoOff`,
   the step-0 effort block (first-turn record, estimate, hold) is skipped; the flag is read again after Jev's answer, so a press during the wait keeps the session effort and the band's choice.
-- Cache countdown / auto-compact / Haiku compaction (see `cache-compact.md`): `cacheWatch` passes chunks; only the Jev
-  ranking honours the `compaction` option (a closure const). The readiness guard of `turn.step` and `turn.complete`
+- Cache countdown / auto-compact (see `cache-compact.md`): `cacheWatch` passes chunks. The readiness guard of `turn.step` and `turn.complete`
   stays after their cache work: do not remove it. The engine does not wait for a `$.clock.every` callback.
   `cacheTick` calls `$.ui.invalidate` through `showMinutes` in try/catch, `$.command.run` for `/compact` (rejects are
   swallowed) and reads `$.session.usage()`; none of these runs in a hook frame.
