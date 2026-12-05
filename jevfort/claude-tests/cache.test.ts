@@ -659,11 +659,9 @@ test("an auto-compact that ran clears the countdown, and the old window does not
 
   expect(await label(ui)).toMatch(/^ cache \d+m$/);
 
-  await clock.advance(EDGE);
+  await clock.advance(EDGE - 30_000);
 
   expect(state.compacts).toBe(1);
-
-  await clock.advance(30_000);
 
   expect(await label(ui)).toBeUndefined();
 

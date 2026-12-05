@@ -456,6 +456,8 @@ async function cacheTick($: Engine, autoCompactPercent: number) {
 
   if (ran && !turnRunning && cacheExpires === expires) {
     cacheExpires = 0;
+
+    showMinutes($, null);
   }
 }
 
