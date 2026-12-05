@@ -62,3 +62,22 @@ export function cutState(state: string, keep: number) {
 export function stateForBudget(budget: number, density: number, questionsChars: number) {
   return Math.max(0, Math.floor((budget - PROMPT_OVERHEAD_TOKENS - CUT_MARGIN_TOKENS) * density) - questionsChars);
 }
+
+/**
+ * The start of a text, at most `max` UTF-16 units, never ending in half a surrogate pair (a lone surrogate breaks the
+ * JSON the text goes into).
+ *
+ * @param text - The text.
+ * @param max - The most units kept.
+ * @returns The text itself when it fits, else its cut start.
+ */
+export function cutHead(text: string, max: number) {
+  if (text.length <= max) {
+    return text;
+  }
+
+  const head = text.slice(0, max);
+  const last = head.charCodeAt(head.length - 1);
+
+  return last >= 0xd8_00 && last <= 0xdb_ff ? head.slice(0, -1) : head;
+}

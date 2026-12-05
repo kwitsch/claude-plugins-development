@@ -85,6 +85,8 @@ export type Engine = {
 type Next<E, R> = ((e: E) => Promise<R>) & {
   /** Aborts when the dispatch is abandoned. */
   readonly signal: AbortSignal;
+  /** The plugin whose call raised the event; absent for a call of the model or the user. */
+  readonly origin?: { readonly plugin: string };
 };
 
 /** A hook. */
@@ -95,6 +97,12 @@ type ToolCall = { tool: string } & Record<string, Json>;
 
 /** What a `tool.call` hook resolves. */
 type ToolAnswer = { result?: Json; deny?: string };
+
+/** A `tool.check` event: the full tool name and its input. */
+type Check = { tool: string; input?: unknown };
+
+/** A `tool.check` verdict; `rule` names the settings rule that decided, absent for a mode's bare verdict. */
+export type Verdict = { decision: string; reason?: string; rule?: string };
 
 /** The `on` registrar of the module. */
 export type On = {
@@ -112,4 +120,11 @@ export type On = {
    * @param hook - The hook.
    */
   (event: "tool.call", hook: Hook<ToolCall, ToolAnswer>): void;
+  /**
+   * Hooks `tool.check`.
+   *
+   * @param event - The event name.
+   * @param hook - The hook.
+   */
+  (event: "tool.check", hook: Hook<Check, Verdict>): void;
 };

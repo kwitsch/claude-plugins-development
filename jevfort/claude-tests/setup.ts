@@ -1,19 +1,20 @@
 import { mock } from "claude-code/testing";
-import { NEUTRAL, questionId, REQUEST_TOOL } from "./world.js";
-import type { Dict } from "./world.js";
 import { questionsOf } from "./asked.js";
 import { overridable } from "./behaviors.js";
 import { CWD, JEV_TOOLS, SID } from "./constants.js";
 import { isRecord } from "./records.js";
 import type { Asked, Jev, Msg, On } from "./types.js";
+import { NEUTRAL, questionId, REQUEST_TOOL } from "./world.js";
+import type { Dict } from "./world.js";
 
 /** The options of `setup`: the messages, Jev's answers and what the environment holds; `wrapMocks` lets `over` reach the clock and store stubs (see {@link overridable}). */
 export type SetupOpts = { messages: Array<Msg>; jev: Jev; cwd?: () => string; files?: Array<string>; links?: Array<string>; packageJson?: object | string; makefile?: string; env?: Record<string, string>; store?: Dict; existsDenied?: boolean; statHangs?: boolean; locks?: Array<string>; sizes?: Record<string, number>; tools?: Array<{ name: string; description: string; mcp: boolean }> | null; wrapMocks?: boolean };
 
 /**
- * Answers every call the mod makes on `$` (one stub per event). The request tool is listed and answered from `jev`: the
- * stub answers the tool result `{ result }`, or `{ deny }` for a denied request; any other tool answers
- * `{ result: "tool output" }`.
+ * Answers every call the mod makes on `$` (one stub per event). The request tool is listed and answered from `jev` in
+ * the real MCP result shapes of jev-api 0.8: success `{ result: [{ type: "text", text }], text }`; an `{ __error }`
+ * answer or an HTTP status number `{ isError: true, result: [{ type: "text", text }], text }`; a `{ __deny }` answer a
+ * refusal `{ deny }`. Any other tool answers `{ result: "tool output" }`.
  *
  * @param testOn - The test's `on`.
  * @param opts - The messages, the fake Jev and what the environment holds.
@@ -86,6 +87,12 @@ export function setup(testOn: On, opts: SetupOpts) {
 
     const answers = await Promise.all(asked.map(async (q) => opts.jev(q)));
 
+    const errorText = answers.flatMap((a) => (isRecord(a) && typeof a["__error"] === "string" ? [a["__error"]] : []))[0];
+
+    if (errorText !== undefined) {
+      return { isError: true, result: [{ type: "text", text: errorText }], text: errorText };
+    }
+
     const denied = answers.flatMap((a) => (isRecord(a) && typeof a["__deny"] === "string" ? [a["__deny"]] : []))[0];
 
     if (denied !== undefined) {
@@ -95,12 +102,15 @@ export function setup(testOn: On, opts: SetupOpts) {
     const status = answers.find((a) => typeof a === "number");
 
     if (status !== undefined) {
-      return { deny: `request: HTTP ${status}` };
+      const failure = `request: HTTP ${status}`;
+
+      return { isError: true, result: [{ type: "text", text: failure }], text: failure };
     }
 
     const raw = answers.find((a) => typeof a === "string");
+    const text = raw ?? JSON.stringify(answers.map((a, i) => a ?? NEUTRAL[asked[i].type]));
 
-    return { result: raw ?? JSON.stringify(answers.map((a, i) => a ?? NEUTRAL[asked[i].type])) };
+    return { result: [{ type: "text", text }], text };
   });
 
   return { sent, clock, statted, over, calls: () => requestCalls, reads: () => reads };

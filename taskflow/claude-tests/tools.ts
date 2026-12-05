@@ -2,7 +2,7 @@
 export const SIZE_TASK = "mcp__taskflow__size-task";
 
 /** The full name of jev-api's tool. */
-export const JEV_REQUEST = "mcp__jev-api__request";
+export const JEV_REQUEST = "mcp__plugin_jev-api_jev__request";
 
 /** The full name of the environment tool. */
 export const GET_ENVIRONMENT = "mcp__taskflow__get-environment";

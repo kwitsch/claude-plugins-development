@@ -470,20 +470,22 @@ test("A clock that reads earlier than the last timeout ends the pause (a new ses
 });
 
 for (const [name, deny, env] of [["a jev-api timeout answered before jevfort's own", "request: timeout after 4000ms", { JEV_URL: "https://jev.example/x" }], ["a Haiku timeout (14 s, before the 15 s budget)", "request: fallback: timeout after 14000ms", {}]] as const) {
-  test(`${name} pauses Jev like the local timeout`, async ($, on) => {
-    const seen: Array<unknown> = [];
-    const { calls } = setup(on, { messages: [user("what does this project do?")], jev: () => ({ __deny: deny }), env });
+  for (const [shape, marker] of [["an isError result", "__error"], ["a deny", "__deny"]] as const) {
+    test(`${name} pauses Jev like the local timeout (${shape})`, async ($, on) => {
+      const seen: Array<unknown> = [];
+      const { calls } = setup(on, { messages: [user("what does this project do?")], jev: () => ({ [marker]: deny }), env });
 
-    claudeBeneath(on, seen);
+      claudeBeneath(on, seen);
 
-    await drain($.turn.step(step));
+      await drain($.turn.step(step));
 
-    expect(calls()).toBe(1);
+      expect(calls()).toBe(1);
 
-    await drain($.turn.step(step));
+      await drain($.turn.step(step));
 
-    expect(calls()).toBe(1);
-  });
+      expect(calls()).toBe(1);
+    });
+  }
 }
 
 test("a fast failure that is no timeout pauses nothing", async ($, on) => {

@@ -70,8 +70,8 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: ["jev-api/test/kit-drift.test.ts", "jev-api/test/live.test.ts"],
-      rules: { "landmines/test-dir-only-cross-functional": "off" },
+      files: ["jev-api/test/live.test.ts"],
+      rules: { "landmines/test-dir-only-cross-functional": "off", "landmines/colocated-tests": "off", "landmines/no-flake-masking": "off" },
     },
     {
       files: ["development/scripts/test/ships.test.ts", "*/vitest.config.ts"],
@@ -87,6 +87,8 @@ export default defineConfig({
         "development/scripts/test/ships.test.ts",
         "development/shared/test/mcp-core.test.ts",
         "dprint/src/mcp/mcp-format.test.ts",
+        "jev-api/src/mcp/haiku.test.ts",
+        "jev-api/src/mcp/serve.test.ts",
       ],
       rules: { "landmines/no-cold-start-in-test": "off" },
     },

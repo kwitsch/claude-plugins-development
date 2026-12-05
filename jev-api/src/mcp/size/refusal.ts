@@ -1,10 +1,10 @@
+import { isRecord } from "../guards.js";
+import { MAX_TIMEOUT_S } from "../timeout.js";
+import type { ToolResult } from "../types.js";
+import { fail } from "../util.js";
 import { stateForBudget } from "./cut.js";
 import { MIN_BUDGET_TOKENS } from "./latency.js";
 import { PROMPT_OVERHEAD_TOKENS } from "./limits.js";
-import type { ToolResult } from "../types.js";
-import { isRecord } from "../guards.js";
-import { MAX_TIMEOUT_S } from "../timeout.js";
-import { fail } from "../util.js";
 
 /** The server's refusal of a prompt over its context window, with the numbers the plugin needs to react. */
 export type TooBig = {

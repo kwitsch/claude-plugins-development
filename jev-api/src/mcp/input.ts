@@ -1,9 +1,10 @@
+import type { Json } from "../shared/basics.js";
 import { isOptionalString, isOverflow, isRecord, isText, isType } from "./guards.js";
 import { OVERFLOWS } from "./options.js";
 import type { Overflow } from "./options.js";
 import { MAX_LEVELS, MAX_OPTIONS, MIN_LEVELS } from "./tools.js";
 import { TYPES } from "./types.js";
-import type { Question, QuestionType, ToolCall } from "./types.js";
+import type { Question, QuestionType } from "./types.js";
 
 /**
  * Validates one question's fields and builds the System One question. Values pass through unchanged.
@@ -65,14 +66,14 @@ export function parseQuestion(type: QuestionType, instructions: unknown, criteri
 }
 
 /**
- * Validates the model-supplied tool input and builds the System One questions, plus the call's own overflow mode.
+ * Validates the caller's tool arguments and builds the System One questions, plus the call's own overflow mode.
  *
- * @param e - The `tool.call` event carrying the input fields.
- * @returns The state, the questions and the overflow mode the call named (undefined: the option decides), or the error
- * message (no request is sent); a question's error names it, `questions[<i>]: ...`.
+ * @param e - The `tools/call` arguments.
+ * @returns The state, the questions and the overflow mode the call named (undefined: the default decides), or the
+ * error message (no request is sent); a question's error names it, `questions[<i>]: ...`.
  */
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function parseInput(e: ToolCall): { state: string; questions: Array<Question>; overflow?: Overflow } | string {
+export function parseInput(e: Record<string, Json | undefined>): { state: string; questions: Array<Question>; overflow?: Overflow } | string {
   const { state } = e;
 
   if (!isText(state)) {

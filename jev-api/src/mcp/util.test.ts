@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { isOptionalString, isOverflow, isRecord, isText, isType } from "./guards.ts";
 import { questionId, questionsBody } from "./questions.ts";
 import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S, seconds } from "./timeout.ts";
-import { fail, json, message, untilAbort } from "./util.ts";
+import { fail, json, MAX_BODY_BYTES, message } from "./util.ts";
 
 describe("guards", () => {
   it("isOverflow takes exactly the three overflow modes", () => {
@@ -50,6 +50,12 @@ describe("fail", () => {
   });
 });
 
+describe("MAX_BODY_BYTES", () => {
+  it("is 1 MiB", () => {
+    expect(MAX_BODY_BYTES).toBe(1_048_576);
+  });
+});
+
 describe("seconds", () => {
   it("refuses non-numbers, non-finite numbers, zero and negatives", () => {
     expect(["5", Number.NaN, Number.POSITIVE_INFINITY, 0, -1, null, undefined].map(seconds)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
@@ -90,34 +96,5 @@ describe("question keys", () => {
     expect(body["q0"]).toBe(a);
     expect(body["q1"]).toBe(b);
     expect(questionId(12)).toBe("q12");
-  });
-});
-
-describe("untilAbort", () => {
-  it("settles with the wait when it settles first and removes its abort listener", async () => {
-    const ctl = new AbortController();
-    const removed = vi.spyOn(ctl.signal, "removeEventListener");
-
-    await untilAbort(Promise.resolve("done"), ctl.signal);
-
-    expect(removed).toHaveBeenCalledTimes(1);
-    expect(removed.mock.calls[0]?.[0]).toBe("abort");
-  });
-
-  it("ends at the abort although the wait never settles", async () => {
-    const ctl = new AbortController();
-    const done = untilAbort(new Promise(() => {}), ctl.signal);
-
-    ctl.abort();
-
-    await expect(done).resolves.toBeUndefined();
-  });
-
-  it("ends at once for a signal that is already aborted", async () => {
-    await expect(untilAbort(new Promise(() => {}), AbortSignal.abort())).resolves.toBeUndefined();
-  });
-
-  it("rejects like the wait when the wait rejects first", async () => {
-    await expect(untilAbort(Promise.reject(new Error("wait failed")), new AbortController().signal)).rejects.toThrow("wait failed");
   });
 });

@@ -16,6 +16,7 @@ Spec-driven design and delivery pipeline. `build-task` is the inline orchestrato
 - `dispatch-task` is self-contained (no reference to another plugin), rule `.claude/rules/dispatch-task.md`.
 - `src/bin/ship-pr.ts`: Ship's push and PR/MR create-or-update (run by `shipper`); runs the merge check in-process (`ensureMergeable` from `src/bin/mergeable.ts`). One JSON line on stdout for every exit (0 created/updated, 1 blocked, 64 usage), one 540 s deadline, each spawn at most 120 s; never force-push, merge, auto-merge or retarget.
 - `src/bin/ship-ensure-mergeable.ts` is a standalone merge-state remediation tool that nothing in the plugin calls; shares `mergeable.ts` (no work at import) with `ship-pr.ts`. Auto-updates a `behind` branch, auto-resolves `-X ours`-clean conflicts; never force-pushes, never checkout --ours/--theirs. Its args, env, exit codes 0/1/64, stderr texts, the one `mergeState=` line and jq `//` quirks are those of the original bash script plus a 120 s per-spawn timeout.
+- jev-api's `request` (`mcp__plugin_jev-api_jev__request`, `TOOL_NAMES.jevApi`) is an MCP tool under Claude Code's permission check: the one `tool.check` hook allows only taskflow-origin calls of it over a bare `ask` (never a `deny` or a rule's `ask`); model calls (planner, ci-monitor) keep the normal check and read a refusal as no hint (user decision: no any-origin allow).
 
 ## Constraints
 
@@ -48,4 +49,5 @@ Spec-driven design and delivery pipeline. `build-task` is the inline orchestrato
 ## Tests
 
 - `test/*.test.ts` pin literal strings of this file, the rules and the assets (`plugin-shape.test.ts`): grep `taskflow/test/` before renaming or moving a section.
+- `src/hooks/own-call-check.test.ts` is a second, vitest-only test file on `register.ts` that drives `tool.check` by hand (the kit cannot yet raise a check with a plugin origin); it does not run on the built `register.js`.
 - `claude-tests/copies.ts` holds literal copies of a few `src/` constants (no `src/` import), kept in sync by `src/hooks/world-drift.test.ts`. Constraints: `.claude/rules/hook-tests.md`.

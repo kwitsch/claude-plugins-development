@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { parseInput, parseQuestion } from "./input.ts";
 import { MAX_LEVELS, MAX_OPTIONS, MIN_LEVELS } from "./tools.ts";
 
-const TOOL = "mcp__jev-api__request";
 const NOUL_MSG = "criteria must be an object with optional string fields true and false";
 const CHOICE_MSG = `criteria must map 1 to ${MAX_OPTIONS} non-blank option names to string descriptions`;
 const SCORE_MSG = `criteria must be an array of ${MIN_LEVELS} to ${MAX_LEVELS} strings`;
@@ -70,32 +69,32 @@ describe("parseInput", () => {
   const noul = { type: "noul", instructions: "Is it?" };
 
   it("refuses a missing or blank state before it looks at the questions", () => {
-    expect(parseInput({ tool: TOOL, questions: "not even an array" })).toBe("state must be a non-empty string");
-    expect(parseInput({ tool: TOOL, state: " ", questions: [noul] })).toBe("state must be a non-empty string");
+    expect(parseInput({ questions: "not even an array" })).toBe("state must be a non-empty string");
+    expect(parseInput({ state: " ", questions: [noul] })).toBe("state must be a non-empty string");
   });
 
   it("refuses questions that are missing, not an array or empty", () => {
     for (const questions of [undefined, { q0: noul }, []]) {
-      expect(parseInput({ tool: TOOL, state: "text", questions })).toBe("questions must be a non-empty array");
+      expect(parseInput({ state: "text", questions })).toBe("questions must be a non-empty array");
     }
   });
 
   it("names the index of the first invalid question", () => {
-    expect(parseInput({ tool: TOOL, state: "text", questions: [noul, { type: "batch", instructions: "x" }] })).toBe("questions[1]: type must be one of noul, choice, score");
-    expect(parseInput({ tool: TOOL, state: "text", questions: [{ type: "score", instructions: "Rate", criteria: ["only one"] }, noul] })).toBe(`questions[0]: ${SCORE_MSG}`);
-    expect(parseInput({ tool: TOOL, state: "text", questions: ["noul"] })).toBe("questions[0]: type must be one of noul, choice, score");
+    expect(parseInput({ state: "text", questions: [noul, { type: "batch", instructions: "x" }] })).toBe("questions[1]: type must be one of noul, choice, score");
+    expect(parseInput({ state: "text", questions: [{ type: "score", instructions: "Rate", criteria: ["only one"] }, noul] })).toBe(`questions[0]: ${SCORE_MSG}`);
+    expect(parseInput({ state: "text", questions: ["noul"] })).toBe("questions[0]: type must be one of noul, choice, score");
   });
 
   it("returns the state and the questions in input order, without an overflow field when the call names none", () => {
-    const r = parseInput({ tool: TOOL, state: "text", questions: [{ type: "choice", instructions: "Pick", criteria: { a: "first" } }, noul] });
+    const r = parseInput({ state: "text", questions: [{ type: "choice", instructions: "Pick", criteria: { a: "first" } }, noul] });
 
     expect(r).toEqual({ state: "text", questions: [{ type: "choice", instructions: "Pick", criteria: { a: "first" } }, { type: "noul", instructions: "Is it?" }] });
     expect(r).not.toHaveProperty("overflow");
   });
 
   it("takes a valid overflow mode and refuses any other value", () => {
-    expect(parseInput({ tool: TOOL, state: "text", questions: [noul], overflow: "truncate" })).toEqual({ state: "text", questions: [noul], overflow: "truncate" });
-    expect(parseInput({ tool: TOOL, state: "text", questions: [noul], overflow: "cut" })).toBe("overflow must be one of error, truncate, haiku");
-    expect(parseInput({ tool: TOOL, state: "text", questions: [noul], overflow: null })).toBe("overflow must be one of error, truncate, haiku");
+    expect(parseInput({ state: "text", questions: [noul], overflow: "truncate" })).toEqual({ state: "text", questions: [noul], overflow: "truncate" });
+    expect(parseInput({ state: "text", questions: [noul], overflow: "cut" })).toBe("overflow must be one of error, truncate, haiku");
+    expect(parseInput({ state: "text", questions: [noul], overflow: null })).toBe("overflow must be one of error, truncate, haiku");
   });
 });
