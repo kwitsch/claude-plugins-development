@@ -713,6 +713,14 @@ describe("decide skill", () => {
   });
 });
 
+describe("a decide return is never the end of the turn", () => {
+  for (const name of ["decide", "build-task", "design-task", "spec-task", "plan-task", "review-task"]) {
+    test(`${name} SKILL.md says the turn goes on after a decide return`, () => {
+      expect(read(`${PLUGIN}/skills/${name}/SKILL.md`)).toMatch(/(?:A decide return|These lines) (?:is|are) never the end of the turn/);
+    });
+  }
+});
+
 describe("spec-task and plan-task skills", () => {
   const SKILLS = [
     { name: "spec-task", input: "draft", dir: SPEC_TASK, ref: SPEC_REF, script: "taskflow:build-task-spec", extra: ["`reviewed` = `REVIEWED`", "\"id\": \"intent\"", "Does this spec match the approved design?", "draft-"] },

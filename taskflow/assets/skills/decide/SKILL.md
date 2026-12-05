@@ -90,3 +90,8 @@ The last lines, plain text:
 - always, as the final line:
   `DECISIONS: [{"id": "<id>", "answer": "<answer>"}, ...]` — a real JSON
   array in question order, never `[object Object]`.
+
+These lines are never the end of the turn: the caller's next step follows in
+the same message, as a tool call or the caller's own last line. Ending the turn
+after the `DECISIONS:` line stalls a `--headless` run, because no user message
+wakes it, and an interactive run waits for the user to type.
