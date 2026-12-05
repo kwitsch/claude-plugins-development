@@ -18,5 +18,5 @@ export const INSTRUCTIONS = "How large is the work? Pick the smallest option tha
 /** The lowest `probabilities[choice]` of System One's answer that is taken as the size. */
 export const MIN_PROBABILITY = 0.5;
 
-/** The question as `mcp__jev-api__request` takes it. */
+/** The question as `mcp__plugin_jev-api_jev__request` takes it. */
 export const QUESTION = { type: "choice", instructions: INSTRUCTIONS, criteria: OPTIONS } as const;

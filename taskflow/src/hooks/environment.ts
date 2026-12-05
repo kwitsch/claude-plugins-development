@@ -15,7 +15,7 @@ export type Environment = {
 };
 
 /** The tool names whose presence in the tool list sets a flag (the names the existing probes use). */
-export const TOOL_NAMES = { jevApi: "mcp__jev-api__request", graphmind: "mcp__graphmind__gm_search" } as const;
+export const TOOL_NAMES = { jevApi: "mcp__plugin_jev-api_jev__request", graphmind: "mcp__graphmind__gm_search" } as const;
 
 /**
  * The flags the tool list decides.

@@ -22,8 +22,8 @@ paths:
   blocklist) plus one with the matcher `{ tool: "Agent" }`; `turn.step`, `tool.check`, `turn.complete`,
   `session.start`, `session.end`, `agent.offer` and `session.compact` have one each; `ui.render` has one matcher hook (`{ component: "AbovePrompt" }` for the effort band).
 - `askJev` raises one
-  `$.tool.call({ tool: "mcp__jev-api__request", state, questions, timeout: apiTimeoutS })` (`state` is `JSON.stringify` text, `questions` the
-  `Question` objects in id order, `timeout` in seconds equal to the budget, 14 s just under 15 s on the Haiku path), raced against the budget (`TIMEOUT_MS` 4 s, `COMPACT_TIMEOUT_MS` 9 s for the compaction ranking, `HAIKU_TIMEOUT_MS` 15 s without Jev access); a `{ deny }`, `isError`, a rejection, a result that is not
+  `$.tool.call({ tool: "mcp__plugin_jev-api_jev__request", state, questions, timeout: apiTimeoutS })` (`state` is `JSON.stringify` text, `questions` the
+  `Question` objects in id order, `timeout` in seconds equal to the budget, 14 s just under 15 s on the Haiku path), raced against the budget (`TIMEOUT_MS` 4 s, `COMPACT_TIMEOUT_MS` 9 s for the compaction ranking, `HAIKU_TIMEOUT_MS` 15 s without Jev access); a `{ deny }`, `isError` (the result is read by `resultText`: `text`, a string `result`, then the text parts of an array `result`; error texts keep jev-api's `request: ` prefix), a rejection, a result that is not
   a JSON array with one answer per question that has the asked type and the fields jevfort reads (`isAnswer`), or the timeout fails the whole `askJev` (`{ ok: false }`,
   never a throw). The engine
   member is typed `tool.call(input): Promise<ToolResult>`.
@@ -40,6 +40,8 @@ paths:
   listing raised beneath `next(e)` applies nothing. A new hook needs the guard too; `session.start` must not start with
   it (beneath it, jev-api has not registered request yet). The render hooks read `jevState` instead (no `$.tool`, `$.store` or `jevMissing` call while
   drawing).
+- A listing that lacks jev-api's request tool lives at most `JEV_MISSING_TTL_MS` (5000 ms on jevfort's clock, `$.clock.now`): the next `jevMissing` after that lists again (jev-api's MCP server connects after `session.start`, so the baseline listing can miss the tool and would otherwise cost the first turn its step 0). A listing that has the tool keeps its one-turn life; `jevMissingAt` is reset by `dropTurnReads`.
+- `tool.check` allows jevfort's own `$.tool.call` of the request tool (`next.origin.plugin === "jevfort"`) over a bare `ask`: jev-api's tool is an MCP tool (jev-api >= 0.8.0) and goes through Claude Code's permission check. A `deny`, an `allow` or a rule's `ask` is never loosened, and a call of any other origin (a model call included) keeps Claude Code's verdict.
 - Turn reads: `jevTools` shares its life with `toolListing` (the whole listing; step 0 offers its deferred tools from
   it), `skillList` (step 0's offerable skills) and `haikuPath` (whether jev-api has no Jev env var set and answers
   through Haiku, read through `$.env.get`; a settings `env` change counts from the next turn). `dropTurnReads` drops
@@ -77,5 +79,5 @@ request tool) and `$.fs`; every `askJev` is awaited in-frame.
 
 ## Tests: the jev-api fake
 
-`claude-tests/setup.ts` `setup` stubs `tool.list` (jev-api's request tool) and `tool.call`: a request call answers `{ result: "<JSON array of answers>" }` or `{ deny: "request: <reason>" }`, an unlisted tool makes the call throw, any other tool answers `{ result: "tool output" }`. The engine takes one stub per event, so a test that needs its own answer for an event `setup` stubs hooks ahead of it with `over(event, fn)` (`below(fn)` for a tool call that is not the request tool's; `next(e)` runs the stub), and a `tool.check` stub beneath the mod is `beneathCheck(answer)` (the engine checks the mod's own request call too). It records each request question on its own (with its `type`), so assertions read per
+`claude-tests/setup.ts` `setup` stubs `tool.list` (jev-api's request tool) and `tool.call`: a request call answers jev-api 0.8's MCP shapes (`{ result: [{ type: "text", text }], text }`; an `{ __error }` answer or an HTTP status `{ isError: true, result: [...], text: "request: <reason>" }`; an `{ __deny }` answer `{ deny }`), an unlisted tool makes the call throw, any other tool answers `{ result: "tool output" }`. The engine takes one stub per event, so a test that needs its own answer for an event `setup` stubs hooks ahead of it with `over(event, fn)` (`below(fn)` for a tool call that is not the request tool's; `next(e)` runs the stub), and a `tool.check` stub beneath the mod is `beneathCheck(answer)` (the engine checks the mod's own request call too; `bareAsk` answers a bare `ask` for every call, so the own-call allow is exercised under `test:plugin`). The own-origin `tool.check` rows are unit tests in `src/hooks/own-call-check.test.ts`: the vitest kit dispatches no `tool.check` for a mod's `$.tool.call` and gives test-fired events origin `engine`. It records each request question on its own (with its `type`), so assertions read per
 question. Request questions carry no id: the fake finds it by the `instructions` text (`questionId` in the kit).

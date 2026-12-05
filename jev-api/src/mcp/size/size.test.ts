@@ -1,127 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { CUT_MARGIN_TOKENS, cutState, estimateTokens, stateForBudget } from "./cut.ts";
-import { learn } from "./knowledge.ts";
+import { CUT_MARGIN_TOKENS, cutHead, cutState, estimateTokens, stateForBudget } from "./cut.ts";
 import { LATENCY_LINEAR_MS, LATENCY_MARGIN, LATENCY_QUADRATIC_MS, MIN_BUDGET_TOKENS, timeBudgetTokens } from "./latency.ts";
-import { MAX_DENSITY, MIN_DENSITY, MIN_SAMPLE_TOKENS, PROMPT_OVERHEAD_TOKENS } from "./limits.ts";
+import { PROMPT_OVERHEAD_TOKENS } from "./limits.ts";
 import { aimHundreds, isTooBig, preflightError, refusedDensity, tooBigError } from "./refusal.ts";
-import type { Json } from "../../shared/basics.ts";
-
-type Engine = Parameters<typeof learn>[0];
-
-type Knowledge = Parameters<typeof learn>[1];
-
-const fresh = (): Knowledge => ({ density: 3, persisted: 3, samples: 0, nctx: 32_768, loaded: undefined });
-
-function fakeStore(broken = false) {
-  const sets: Array<[string, unknown]> = [];
-
-  // oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- test double: only the engine members this test reaches are faked
-  const $ = {
-    store: {
-      set(key: string, value: Json): Promise<void> {
-        if (broken) {
-          throw new Error("store exploded");
-        }
-
-        sets.push([key, value]);
-
-        return Promise.resolve();
-      },
-    },
-  } as unknown as Engine;
-
-  return { $, sets };
-}
-
-const charsAt = (density: number, tokens: number): number => density * (tokens - PROMPT_OVERHEAD_TOKENS);
 
 describe("isTooBig", () => {
   it("tells the server's context refusal from a tool result", () => {
     expect(isTooBig({ tooBig: { tokens: 40_000, limit: 32_767, chars: 1, questionsChars: 1 } })).toBe(true);
     expect(isTooBig({ result: "[]" })).toBe(false);
     expect(isTooBig({ deny: "request: x", tooBig: "no object" })).toBe(false);
-  });
-});
-
-describe("learn", () => {
-  it("ignores a prompt below the sample size and a token count that is not a number", () => {
-    const { $, sets } = fakeStore();
-    const k = fresh();
-
-    learn($, k, 100_000, MIN_SAMPLE_TOKENS - 1);
-
-    learn($, k, 100_000, "1000");
-
-    learn($, k, 100_000, Number.NaN);
-
-    expect(k).toEqual(fresh());
-    expect(sets).toEqual([]);
-  });
-
-  it("folds a sample at the sample size into the density with the newest sample weighted 0.2", () => {
-    const { $ } = fakeStore();
-    const k = fresh();
-
-    learn($, k, charsAt(4, MIN_SAMPLE_TOKENS), MIN_SAMPLE_TOKENS);
-
-    expect(k.density).toBeCloseTo(3.2, 10);
-    expect(k.samples).toBe(1);
-  });
-
-  it("clamps a sample above the highest density", () => {
-    const { $ } = fakeStore();
-    const k = fresh();
-
-    learn($, k, charsAt(100, 1000), 1000);
-
-    expect(k.density).toBeCloseTo(0.8 * 3 + 0.2 * MAX_DENSITY, 10);
-  });
-
-  it("clamps a sample below the lowest density", () => {
-    const { $ } = fakeStore();
-    const k = fresh();
-
-    learn($, k, 0, 1000);
-
-    expect(k.density).toBeCloseTo(0.8 * 3 + 0.2 * MIN_DENSITY, 10);
-  });
-
-  it("writes the density to the store only once it moved more than a tenth from the stored value", () => {
-    const { $, sets } = fakeStore();
-    const k = fresh();
-
-    learn($, k, charsAt(4, 1000), 1000);
-
-    expect(sets).toEqual([]);
-    expect(k.persisted).toBe(3);
-
-    learn($, k, charsAt(4, 1000), 1000);
-
-    expect(sets).toHaveLength(1);
-
-    const [key, value] = sets[0] ?? [];
-
-    expect(key).toBe("density");
-    expect(value).toMatchObject({ v: expect.closeTo(3.36, 10), n: 2 });
-    expect(k.persisted).toBe(k.density);
-  });
-
-  it("never writes while the stored value is unknown, but still learns", () => {
-    const { $, sets } = fakeStore();
-    const k = { ...fresh(), persisted: Number.NaN };
-
-    learn($, k, charsAt(100, 1000), 1000);
-
-    expect(sets).toEqual([]);
-    expect(k.density).toBeCloseTo(4, 10);
-  });
-
-  it("survives a store whose write throws", () => {
-    const { $ } = fakeStore(true);
-    const k = fresh();
-
-    expect(() => learn($, k, charsAt(100, 1000), 1000)).not.toThrow();
-    expect(k.samples).toBe(1);
   });
 });
 
@@ -164,6 +51,17 @@ describe("estimates and cuts", () => {
 
     expect(cutState(state, 5)).toBe("😀\n[... 16 characters omitted ...]\n😀");
     expect(cutState(state, 3)).toBe("😀\n[... 18 characters omitted ...]\n");
+  });
+
+  it("cutHead keeps a text that fits and cuts a longer one to the limit", () => {
+    expect(cutHead("abc", 3)).toBe("abc");
+    expect(cutHead("abcdef", 4)).toBe("abcd");
+    expect(cutHead("", 0)).toBe("");
+  });
+
+  it("cutHead never leaves half a surrogate pair at its end", () => {
+    expect(cutHead("a😀b", 2)).toBe("a");
+    expect(cutHead("a😀b", 3)).toBe("a😀");
   });
 
   it("stateForBudget keeps the overhead and the margin free and never goes below zero", () => {

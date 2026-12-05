@@ -24,6 +24,8 @@ const ENV_FULL = `mcp__taskflow__${ENV_TOOL}`;
 
 const JEV_REQUEST = TOOL_NAMES.jevApi;
 
+const PLUGIN = "taskflow";
+
 const JEV_TIMEOUT_S = 20;
 
 const JEV_BUDGET_MS = JEV_TIMEOUT_S * 1000 + 5000;
@@ -392,6 +394,16 @@ export function register(on: On) {
     await Promise.all([ensureTool($, sizeSt, SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, envSt, ENV_SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, checkSt, CHECK_SPEC, 5 * REGISTER_WAIT_MS)]);
 
     return next(e);
+  });
+
+  on("tool.check", async function onToolCheck(_$, e, next) {
+    const base = await next(e);
+
+    if (e.tool === JEV_REQUEST && next.origin?.plugin === PLUGIN && base.decision === "ask" && base.rule === undefined) {
+      return { ...base, decision: "allow", reason: "taskflow: its own jev-api request" };
+    }
+
+    return base;
   });
 
   on("tool.call", async function onToolCall($, e, next) {
