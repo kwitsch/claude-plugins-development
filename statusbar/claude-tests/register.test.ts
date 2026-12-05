@@ -493,6 +493,141 @@ test("a refused run after a cwd change is not retried before 30 ticks", async ($
   expect(w.runs.length).toBe(3);
 });
 
+const WT_GITDIR = {
+  "/proj/.git/worktrees/wt/HEAD": "ref: refs/heads/feat\n",
+  "/proj/.git/worktrees/wt/commondir": "../..\n",
+};
+
+const sameRepoRows: Array<[string, string, Record<string, string>]> = [
+  ["a nested linked worktree", "/proj/.claude/worktrees/wt", { ...FILES, ...WT_GITDIR, "/proj/.claude/worktrees/wt/.git": "gitdir: /proj/.git/worktrees/wt\n" }],
+  ["a sibling linked worktree", "/wt", { ...FILES, ...WT_GITDIR, "/wt/.git": "gitdir: /proj/.git/worktrees/wt\n" }],
+  ["a subdirectory", "/proj/src", FILES],
+];
+
+for (const [name, cwd, files] of sameRepoRows) {
+  test(`a cwd change inside the same repository keeps the CodeRabbit value and does not poll: ${name}`, async ($, on) => {
+    const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
+    const w = world(on, state);
+
+    await $.session.start(START);
+
+    const ui = await $.ui.mount(SITE);
+
+    await $.turn.complete(DONE);
+
+    await w.clock.settle();
+
+    expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+    expect(w.runs.length).toBe(1);
+
+    state.cwd = cwd;
+    state.files = files;
+
+    await w.clock.advance(10_000);
+
+    expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+    await $.turn.complete(DONE);
+
+    expect(w.runs.length).toBe(1);
+
+    state.rabbit = usage(1);
+
+    await w.clock.advance(50_000);
+
+    await $.turn.complete(DONE);
+
+    await w.clock.settle();
+
+    expect(w.runs.length).toBe(2);
+    expect(w.runs[1]?.init).toMatchObject({ cwd, timeoutMs: 4000 });
+
+    expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 1", color: undefined });
+
+    await ui.unmount();
+  });
+}
+
+test("a cwd change from one git repository to another drops the value", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2), files: { ...FILES, "/other/.git/HEAD": "ref: refs/heads/main\n" } };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(SITE);
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+  state.cwd = "/other";
+
+  await w.clock.advance(10_000);
+
+  expect(await rabbit(ui, w.seen)).toBeUndefined();
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(w.runs.length).toBe(2);
+  expect(w.runs[1]?.init).toMatchObject({ cwd: "/other" });
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+  await ui.unmount();
+});
+
+test("a poll that spans a cwd change inside the repository commits its value", async ($, on) => {
+  let release!: () => void;
+
+  const runHold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  expect(w.runs.length).toBe(1);
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+
+  await w.clock.advance(60_000);
+
+  state.rabbit = usage(1);
+  state.runHold = runHold;
+
+  const turn = $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(w.runs.length).toBe(2);
+
+  state.cwd = "/proj/.claude/worktrees/wt";
+  state.files = { ...FILES, ...WT_GITDIR, "/proj/.claude/worktrees/wt/.git": "gitdir: /proj/.git/worktrees/wt\n" };
+
+  await w.clock.advance(10_000);
+
+  release();
+
+  await turn;
+
+  await w.clock.settle();
+
+  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 1", color: undefined });
+
+  await ui.unmount();
+});
+
 test("session.end and the next session.start drop the CodeRabbit value and ask again", async ($, on) => {
   const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2) };
   const w = world(on, state);
