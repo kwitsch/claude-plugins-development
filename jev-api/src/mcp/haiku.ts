@@ -22,10 +22,7 @@ Calibration: be a calibrated estimator, not a cautious one. For noul use the who
 
 const NOUL_STRETCH = 2.5;
 
-/** The most characters of a state handed to Haiku: its window (200k tokens) at the worst one token per UTF-16 unit. */
-export const HAIKU_MAX_CHARS = 150_000;
-
-/** The most UTF-8 bytes of the `--json-schema` argument: one argv string is limited to 128 KiB on Linux, and CJK text takes 3 bytes per UTF-16 unit. */
+// WARNING: one argv string is limited to 128 KiB on Linux and CJK text takes 3 bytes per UTF-16 unit, so keep the `--json-schema` argument below this.
 const SCHEMA_MAX_BYTES = 100_000;
 
 const STDERR_MAX_CHARS = 2000;
@@ -284,6 +281,7 @@ export function spawnClaude(argv: Array<string>, stdin: string, timeoutMs: numbe
     }
 
     running.add(child);
+
     child.once("close", () => running.delete(child));
 
     child.stdout?.on("data", (chunk: Buffer) => {

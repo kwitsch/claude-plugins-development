@@ -1,9 +1,9 @@
 import type { Json } from "../shared/basics.js";
 import type { HttpEnv } from "../shared/http.js";
-import { askHaiku, HAIKU_MAX_CHARS } from "./haiku.js";
+import { askHaiku } from "./haiku.js";
 import { parseInput } from "./input.js";
 import { answerJev } from "./jev.js";
-import { DEFAULT_OVERFLOW } from "./options.js";
+import { DEFAULT_OVERFLOW, HAIKU_MAX_CHARS } from "./options.js";
 import { cutState } from "./size/cut.js";
 import { loadKnowledge } from "./size/knowledge.js";
 import type { Knowledge } from "./size/knowledge.js";
