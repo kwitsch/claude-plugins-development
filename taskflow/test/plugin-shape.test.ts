@@ -204,8 +204,10 @@ describe("build-task skill", () => {
     expect(read(F).split("$ARGUMENTS")).toHaveLength(2);
   });
 
-  test("build-task SKILL.md and scripts drop the stale citations; step 5 suggests /steward only for GitHub", () => {
-    expectHas(`${SKILL}/SKILL.md`, ["/steward", "when the ship return's `platform` is `github`", "Without `--headless` and without `--skip-branch-check`"]);
+  test("build-task SKILL.md and scripts drop the stale citations; step 5 has no /steward line", () => {
+    expectLacks(`${SKILL}/SKILL.md`, ["/steward", "when the ship return's `platform` is `github`", "Without `--headless` and without `--skip-branch-check`"]);
+
+    expectHas(`${SKILL}/SKILL.md`, ["or \"PR/MR skipped at the user's request\".\n   With `--headless`, the report also lists every `Decided ...` line"]);
 
     expectLacks(`${SKILL}/SKILL.md`, ["script-authoring", "Fixed 2026-08-22"]);
 

@@ -336,12 +336,6 @@ Every pipeline file is session-only, never a repository file:
    accepted), and the `ship` outcome from the ship
    return (PR/MR url, CI status; on `ci_failed`/`blocked` state plainly what
    the human must pick up) — or "PR/MR skipped at the user's request".
-   Without `--headless` and without `--skip-branch-check`,
-   when the ship return's `platform` is `github`, end
-   the report with one line: the user can type `/steward` to have Claude
-   watch the PR for review comments, CI and conflicts (taskflow's ship does
-   not handle review comments). No such line for `gitlab`, a `blocked` ship
-   (no `platform`), a skipped PR or a dispatched run (`--skip-branch-check`).
    With `--headless`, the report also lists every `Decided ...` line that
    decide printed, including the decide calls inside design-task, spec-task
    and plan-task.
