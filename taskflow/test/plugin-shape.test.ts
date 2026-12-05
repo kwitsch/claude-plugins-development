@@ -2042,7 +2042,7 @@ describe("spec-conformant simplify (taskflow 3.8.0)", () => {
     const p = render("/tmp/spec.md");
 
     expect(p).toContain("\n2. Read the spec at /tmp/spec.md, then run `git status --porcelain` and `git diff HEAD` (the simplify edits, not yet committed: untracked and staged ones included). For each edit decide: does it change behaviour, an interface or a structure that the spec decided? Undo every such edit in the working tree with Edit or Write, restoring only that edit's lines to their `HEAD` content (`git show HEAD:<path>`); restore a whole file only when every simplify edit in it contradicts the spec; delete a file the skill created only for such an edit. Keep every other edit. Never reset, stash or check out anything. Then run `git status --porcelain` and `git diff HEAD` again and confirm none of the undone edits remain.");
-    expect(p).toContain("When the spec cannot be read, undo every simplify edit the same way (nothing can be checked against it), commit nothing and answer \"failed\" with the reason.");
+    expect(p).toContain("When the spec cannot be read, commit nothing, leave the simplify edits in the working tree and answer \"failed\" with the reason.");
     expect(p).toContain("restoring only that edit's lines to their `HEAD` content");
     expect(p).toContain("restore a whole file only when every simplify edit in it contradicts the spec");
     expect(p).toContain("\n3. Run `git status --porcelain`. Non-empty → `git add -A`, then `git commit -m \"Simplify branch changes\"`");
