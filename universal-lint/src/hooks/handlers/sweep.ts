@@ -152,7 +152,7 @@ async function sweepFile(names: ReadonlyArray<string>, args: PostToolUseHookInpu
   } catch {
   }
 
-  return lintResolved(s.fp, last.cwd, ranges, "PostToolUse");
+  return lintResolved(s.fp, last.cwd, ranges, "FileChanged", typeof args.session_id === "string" ? args.session_id : "");
 }
 
 function restoreClaims(claims: ReadonlyArray<{ names: ReadonlyArray<string>; recs: ReadonlyArray<PendingRecord> }>) {
