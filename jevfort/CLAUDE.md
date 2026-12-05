@@ -32,4 +32,4 @@ Part rules (load with their files): `.claude/rules/register-hooks.md` (hooks, `$
 
 ## Tests
 
-One test set, `claude-tests/*.test.ts` on `claude-code/testing`, runs on `src/` (`pnpm --filter jevfort test`, `portable: "error"`, `strictSandbox: { size: false }`, the manifest's `userConfig` defaults as options) and on the built `register.js` (`test:plugin`). `test/` holds only what is not a mod test. Standard: root `.claude/rules/hook-tests.md`.
+One test set, `claude-tests/*.test.ts` on `claude-code/testing`, runs on `src/` (`pnpm --filter jevfort test`, `portable: "error"`, `strictSandbox: { size: false }`, the manifest's `userConfig` defaults as options) and on the built `register.js` (`test:plugin`). `test/` holds only what is not a mod test. Exception: `src/hooks/own-call-check.test.ts` is a vitest file on `register.ts` that drives `tool.check` by hand (the kit cannot yet raise a check with a plugin origin) and does not run on the built `register.js`. Standard: root `.claude/rules/hook-tests.md`.

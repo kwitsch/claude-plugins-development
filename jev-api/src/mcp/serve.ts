@@ -5,7 +5,7 @@ import process from "node:process";
 import { isRecord, messageOf } from "../shared/basics.js";
 import type { HttpEnv } from "../shared/http.js";
 import { answerRequest } from "./answer.js";
-import { spawnClaude } from "./haiku.js";
+import { spawnClaude, stopHaiku } from "./haiku.js";
 import { newKnowledge } from "./size/knowledge.js";
 import type { Knowledge } from "./size/knowledge.js";
 import { SPEC } from "./tools.js";
@@ -331,6 +331,14 @@ export function startServer() {
 
     buffered = buffered.slice(start);
   });
+
+  for (const sig of ["SIGINT", "SIGTERM"] as const) {
+    process.once(sig, () => {
+      stopHaiku();
+
+      process.exit(0);
+    });
+  }
 
   process.stdin.on("end", () => {
     onLine(buffered);

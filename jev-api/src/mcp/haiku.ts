@@ -195,15 +195,30 @@ export function haikuSchema(questions: Array<Question>) {
 
 let haikuDir: string | undefined;
 
+const running = new Set<ChildProcess>();
+
+/** Kills every running `claude -p` child and removes the private directory; for the exit and signal handlers. */
+export function stopHaiku() {
+  for (const child of running) {
+    child.kill("SIGKILL");
+  }
+
+  running.clear();
+
+  if (haikuDir !== undefined) {
+    rmSync(haikuDir, { recursive: true, force: true });
+
+    haikuDir = undefined;
+  }
+}
+
 function privateDir() {
   if (haikuDir === undefined) {
     const dir = mkdtempSync(join(tmpdir(), "jev-api-haiku-"));
 
     haikuDir = dir;
 
-    process.on("exit", () => {
-      rmSync(dir, { recursive: true, force: true });
-    });
+    process.once("exit", stopHaiku);
   }
 
   return haikuDir;
@@ -266,6 +281,9 @@ export function spawnClaude(argv: Array<string>, stdin: string, timeoutMs: numbe
 
       return;
     }
+
+    running.add(child);
+    child.once("close", () => running.delete(child));
 
     child.stdout?.on("data", (chunk: Buffer) => {
       outBytes += chunk.length;

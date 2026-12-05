@@ -29,7 +29,14 @@ function expectAnswers(result: unknown) {
 
 describe.skipIf(!process.env["JEV_URL"])("live JEV System One (JEV_URL)", () => {
   it("request answers a noul, a choice and a score question in one request", { timeout: 60_000 }, async () => {
-    const r = await answerRequest({ state: "Hello there!", questions: QUESTIONS }, readConfig(process.env), newKnowledge(), deps, new AbortController().signal);
+    const noHaiku: Deps = {
+      ...deps,
+      runClaude: () => {
+        throw new Error("Haiku fallback was used: the Jev request failed");
+      },
+    };
+
+    const r = await answerRequest({ state: "Hello there!", questions: QUESTIONS }, readConfig(process.env), newKnowledge(), noHaiku, new AbortController().signal);
 
     expect(r.deny).toBeUndefined();
 

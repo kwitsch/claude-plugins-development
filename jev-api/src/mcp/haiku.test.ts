@@ -1,9 +1,9 @@
 import { statSync } from "node:fs";
 import { basename } from "node:path";
 import process from "node:process";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { Json } from "../shared/basics.ts";
-import { askHaiku, HAIKU_ARGV_BASE, haikuSchema, spawnClaude } from "./haiku.ts";
+import { askHaiku, HAIKU_ARGV_BASE, haikuSchema, spawnClaude, stopHaiku } from "./haiku.ts";
 import type { ClaudeRun, Question, RunClaude } from "./types.ts";
 import { MAX_BODY_BYTES } from "./util.ts";
 
@@ -206,6 +206,8 @@ describe("askHaiku", () => {
 const node = (script: string, stdin = "", timeoutMs = 10_000, signal: AbortSignal = new AbortController().signal) => spawnClaude(["-e", script], stdin, timeoutMs, signal, process.execPath);
 
 describe("spawnClaude (a real child: node -e)", () => {
+  afterAll(stopHaiku);
+
   it("delivers the prompt on stdin, also one far over the argument size limit", async () => {
     const r = await node("let s='';process.stdin.setEncoding('utf8');process.stdin.on('data',(d)=>{s+=d});process.stdin.on('end',()=>{process.stdout.write(String(s.length)+':'+s.slice(0,3))})", "abc" + "x".repeat(149_997));
 
