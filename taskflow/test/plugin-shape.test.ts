@@ -1239,9 +1239,9 @@ describe("build-task delivery scripts", () => {
       expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["JEV_AVAILABLE", "USE_JEV"]);
     }
 
-    expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["const JEV_HINT = `\\nHint: jev-api is available.", "${JEV_HINT}Return structured output"]);
+    expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["const JEV_HINT = `\\nHint: jev-api may be available.", "${JEV_HINT}Return structured output"]);
 
-    expectHas(`${WORKFLOWS}/build-task-ship.workflow.js`, ["const jevHint = ` Hint: jev-api is available."]);
+    expectHas(`${WORKFLOWS}/build-task-ship.workflow.js`, ["const jevHint = ` Hint: jev-api may be available."]);
 
     expectLacks(`${SKILL}/SKILL.md`, ["JEV_AVAILABLE", "ENV.jevApi"]);
   });
@@ -1936,9 +1936,9 @@ describe("jev-api hints always on (taskflow 3.8.0)", () => {
     for (const revision of ["", "the findings"]) {
       const prompt = fns.plannerPrompt(revision);
 
-      expect(prompt).toContain("\nHint: jev-api is available. To rate a task's complexity, load it with ToolSearch(query: \"select:mcp__plugin_jev-api_jev__request\")");
-      expect(prompt).toContain("otherwise judge it yourself.\nReturn structured output: status, the '## Global Constraints' section verbatim");
-      expect(prompt.indexOf("Hint: jev-api is available.")).toBeLessThan(prompt.indexOf("Return structured output"));
+      expect(prompt).toContain("\nHint: jev-api may be available. To rate a task's complexity, load it with ToolSearch(query: \"select:mcp__plugin_jev-api_jev__request\")");
+      expect(prompt).toContain("judge it yourself.\nReturn structured output: status, the '## Global Constraints' section verbatim");
+      expect(prompt.indexOf("Hint: jev-api may be available.")).toBeLessThan(prompt.indexOf("Return structured output"));
       expect(prompt.startsWith("Spec to plan: /s/spec.md\nPlan file to write (create/overwrite): /s/plan.md\n")).toBe(true);
     }
   });
@@ -1954,8 +1954,8 @@ describe("jev-api hints always on (taskflow 3.8.0)", () => {
 
     const fns: { jevHint: string } = runInNewContext(`${src.slice(start, end)}; ({ jevHint })`, {});
 
-    expect(fns.jevHint.startsWith(" Hint: jev-api is available. To sort a failing job into flaky-infra or code-caused, load it with ToolSearch(query: \"select:mcp__plugin_jev-api_jev__request\")")).toBe(true);
-    expect(fns.jevHint.endsWith("when jev-api is unavailable, fails or answers something else, omit both fields.")).toBe(true);
+    expect(fns.jevHint.startsWith(" Hint: jev-api may be available. To sort a failing job into flaky-infra or code-caused, load it with ToolSearch(query: \"select:mcp__plugin_jev-api_jev__request\")")).toBe(true);
+    expect(fns.jevHint.endsWith("when ToolSearch finds no schema for the tool, or jev-api is refused, fails or answers something else, omit both fields.")).toBe(true);
 
     expectHas(F, ["+ jevHint\n          + \" Structured output only.\""]);
   });
@@ -2041,8 +2041,10 @@ describe("spec-conformant simplify (taskflow 3.8.0)", () => {
   test("with a spec the job reads it, undoes every spec-contradicting edit before the commit, and renumbers the later steps", () => {
     const p = render("/tmp/spec.md");
 
-    expect(p).toContain("\n2. Read the spec at /tmp/spec.md, then run `git status --porcelain` and `git diff HEAD` (the simplify edits, not yet committed: untracked and staged ones included). For each edit decide: does it change behaviour, an interface or a structure that the spec decided? Undo every such edit in the working tree with Edit or Write, restoring exactly the `HEAD` content (`git show HEAD:<path>`); delete a file the skill created only for such an edit. Keep every other edit. Never reset, stash or check out anything. Then run `git status --porcelain` and `git diff HEAD` again and confirm none of the undone edits remain.");
-    expect(p).toContain("When the spec cannot be read, commit nothing and answer \"failed\" with the reason.");
+    expect(p).toContain("\n2. Read the spec at /tmp/spec.md, then run `git status --porcelain` and `git diff HEAD` (the simplify edits, not yet committed: untracked and staged ones included). For each edit decide: does it change behaviour, an interface or a structure that the spec decided? Undo every such edit in the working tree with Edit or Write, restoring only that edit's lines to their `HEAD` content (`git show HEAD:<path>`); restore a whole file only when every simplify edit in it contradicts the spec; delete a file the skill created only for such an edit. Keep every other edit. Never reset, stash or check out anything. Then run `git status --porcelain` and `git diff HEAD` again and confirm none of the undone edits remain.");
+    expect(p).toContain("When the spec cannot be read, undo every simplify edit the same way (nothing can be checked against it), commit nothing and answer \"failed\" with the reason.");
+    expect(p).toContain("restoring only that edit's lines to their `HEAD` content");
+    expect(p).toContain("restore a whole file only when every simplify edit in it contradicts the spec");
     expect(p).toContain("\n3. Run `git status --porcelain`. Non-empty → `git add -A`, then `git commit -m \"Simplify branch changes\"`");
     expect(p).toContain("\n4. Answer status \"committed\"");
     expect(p).toContain("\"unchanged\" when there was nothing to commit, also when step 2 undid every edit (commit \"\")");
