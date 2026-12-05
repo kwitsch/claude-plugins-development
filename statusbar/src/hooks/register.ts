@@ -225,7 +225,20 @@ async function findBinary($: Engine) {
 
   const candidates = binaryCandidates("coderabbit", pathVar, home);
 
-  const found = await Promise.all(candidates.map((p) => $.fs.stat(p).then((s) => s.kind !== "dir", () => false)));
+  const found = await Promise.all(
+    candidates.map((p) =>
+      $.fs.stat(p).then(
+        (s) => s.kind !== "dir",
+        (error: unknown) => {
+          if (/ENOENT|ENOTDIR|no such file|not found|does not exist/i.test(String(error))) {
+            return false;
+          }
+
+          throw error;
+        },
+      )
+    ),
+  );
 
   return candidates.find((_, i) => found[i]);
 }

@@ -27,6 +27,7 @@ type State = {
   refuse?: boolean;
   runHold?: Promise<void>;
   envFail?: boolean;
+  statFail?: boolean;
 };
 
 type Run = { argv: Array<string>; init: unknown };
@@ -64,7 +65,7 @@ function world(on: On, state: State) {
     return text === undefined ? { deny: "ENOENT" } : { value: text };
   });
 
-  on("fs.stat", (_$, e) => (state.rabbit !== undefined && e.path === "/bin/coderabbit" ? { value: { kind: "file", size: 1, mtimeMs: 0 } } : { deny: "ENOENT" }));
+  on("fs.stat", (_$, e) => state.statFail ? { deny: "refused" } : (state.rabbit !== undefined && e.path === "/bin/coderabbit" ? { value: { kind: "file", size: 1, mtimeMs: 0 } } : { deny: "ENOENT" }));
 
   on("env.get", (_$, e) => (state.envFail ? { deny: "refused" } : { value: e.name === "PATH" ? "/bin" : e.name === "HOME" ? "/home/u" : undefined }));
 
@@ -715,6 +716,25 @@ test("a refused env read does not cache 'not installed': a later poll looks agai
   expect(w.runs.length).toBe(0);
 
   state.envFail = false;
+
+  await w.clock.advance(60_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
+});
+
+test("a refused stat does not cache 'not installed': a later poll looks again", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2), statFail: true };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(0);
+
+  state.statFail = false;
 
   await w.clock.advance(60_000);
 
