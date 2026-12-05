@@ -1050,3 +1050,278 @@ test("a refused stat does not cache 'not installed': a later poll looks again", 
 
   expect(w.runs.length).toBe(1);
 });
+
+const ZERO = `\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 42%${X} | \u{1F554} 0%${NO7}`;
+const KEPT = line7(85, Y, 95, R);
+const populated = (): State => ({ context: { percent: 42 }, five: 85, seven: 95 });
+
+const empty = (state: State) => {
+  state.five = undefined;
+  state.seven = undefined;
+};
+
+test("a clear end keeps the last 5h and 7-day figures while usage reports none; a real figure replaces them", async ($, on) => {
+  const state = populated();
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  empty(state);
+
+  const before = w.seen.length;
+
+  await $.session.end(endOf("clear"));
+
+  await w.clock.settle();
+
+  expect(w.seen.slice(before).at(-1)).toBe(KEPT);
+
+  state.five = 40;
+  state.seven = 50;
+
+  await w.clock.advance(10_000);
+
+  expect(w.seen.at(-1)).toBe(line7(40, G, 50, G));
+});
+
+test("each kept figure falls back on its own: a real 5h figure with no 7-day figure shows the kept 7-day one", async ($, on) => {
+  const state = populated();
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  state.five = 40;
+  state.seven = undefined;
+
+  const before = w.seen.length;
+
+  await $.session.end(endOf("clear"));
+
+  await w.clock.settle();
+
+  expect(w.seen.slice(before).at(-1)).toBe(line7(40, G, 95, R));
+});
+
+test("clear end -> session.start -> empty limits: the start's refresh and the timer tick show the kept figures", async ($, on) => {
+  const state = populated();
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  empty(state);
+
+  await $.session.end(endOf("clear"));
+
+  await $.session.start(START);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(KEPT);
+
+  await w.clock.advance(10_000);
+
+  expect(w.seen.at(-1)).toBe(KEPT);
+});
+
+test("a resume end drops the kept figures: the next session.start with empty limits shows 0%", async ($, on) => {
+  const state = populated();
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  empty(state);
+
+  await $.session.end(endOf("resume"));
+
+  await $.session.start(START);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(ZERO);
+});
+
+test("a session.start with no preceding clear end drops the figures: empty limits show 0%", async ($, on) => {
+  const state = populated();
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  empty(state);
+
+  await $.session.start(START);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(ZERO);
+});
+
+test("a non-clear end after a clear end resets the flag: figures seen in between are not kept by the next session.start", async ($, on) => {
+  const state = populated();
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  await $.session.end(endOf("clear"));
+
+  await $.session.end(endOf("resume"));
+
+  await $.turn.complete(DONE);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(KEPT);
+
+  empty(state);
+
+  await $.session.start(START);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(ZERO);
+});
+
+test("the first session.start after a clear end consumes the flag: a second start drops the figures", async ($, on) => {
+  const state = populated();
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  empty(state);
+
+  await $.session.end(endOf("clear"));
+
+  await $.session.start(START);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(KEPT);
+
+  await $.session.start(START);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(ZERO);
+});
+
+test("a refresh that began before a non-clear end does not re-fill the kept figures", async ($, on) => {
+  let release!: () => void;
+
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  const state: State = { ...populated(), hold };
+  const w = world(on, state);
+  const started = $.session.start(START);
+
+  await w.clock.settle();
+
+  state.hold = undefined;
+
+  empty(state);
+
+  await $.session.end(endOf("resume"));
+
+  release();
+
+  await started;
+
+  await $.turn.complete(DONE);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(ZERO);
+});
+
+test("a refresh that began before a clear end does not overwrite the kept figures with stale ones", async ($, on) => {
+  let release!: () => void;
+
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  const state: State = { context: { percent: 42 }, five: 85, seven: 95, hold };
+  const w = world(on, state);
+  const started = $.session.start(START);
+
+  await w.clock.settle();
+
+  state.hold = undefined;
+  state.five = 10;
+  state.seven = 20;
+
+  await $.session.end(endOf("clear"));
+
+  await $.ui.mount(SITE);
+
+  release();
+
+  await started;
+
+  await w.clock.settle();
+
+  empty(state);
+
+  await w.clock.advance(10_000);
+
+  expect(w.seen.at(-1)).toBe(line7(10, G, 20, G));
+});
+
+const nonFinite: Array<[string, number]> = [
+  ["NaN", Number.NaN],
+  ["Infinity", Number.POSITIVE_INFINITY],
+];
+
+for (const [label, value] of nonFinite) {
+  test(`a non-finite figure (${label}) is no real figure: the kept one stays`, async ($, on) => {
+    const state = populated();
+    const w = world(on, state);
+
+    await $.session.start(START);
+
+    await $.ui.mount(SITE);
+
+    await w.clock.settle();
+
+    state.five = value;
+    state.seven = value;
+
+    const before = w.seen.length;
+
+    await $.session.end(endOf("clear"));
+
+    await w.clock.settle();
+
+    expect(w.seen.slice(before).at(-1)).toBe(KEPT);
+  });
+}

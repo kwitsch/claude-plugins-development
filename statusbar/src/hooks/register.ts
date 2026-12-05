@@ -96,9 +96,9 @@ type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
 
 /** The `on` the engine passes to `register`, one overload per hooked event. */
 type On = {
-  /** Arms the timer, draws the first line and, in an interactive session, polls CodeRabbit once. */
+  /** Arms the timer, draws the first line and, in an interactive session, polls CodeRabbit once; right after a `/clear` end it keeps the last rate-limit figures. */
   (event: "session.start", hook: Hook<{ isInteractive?: boolean }, unknown>): void;
-  /** Drops the caches and the line and stops the timer (`/resume`, exit); after `/clear` it re-arms the timer and redraws at once. */
+  /** Drops the caches and the line and stops the timer (`/resume`, exit); after `/clear` it keeps the last rate-limit figures, re-arms the timer and redraws at once. */
   (event: "session.end", hook: Hook<{ reason?: string }, unknown>): void;
   /** Redraws after every completed turn (main or subagent) and polls CodeRabbit when due. */
   (event: "turn.complete", hook: Hook<unknown, unknown>): void;
@@ -127,7 +127,13 @@ let tail: number | undefined;
 let seenKey: string | undefined;
 let polledKey: string | undefined;
 
-function reset() {
+let lastFive: number | undefined;
+let lastSeven: number | undefined;
+let clearEnded = false;
+
+const finiteOrUndefined = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+
+function reset(keepLimits = false) {
   generation++;
 
   timer?.cancel();
@@ -151,6 +157,12 @@ function reset() {
   seenKey = undefined;
 
   polledKey = undefined;
+
+  if (!keepLimits) {
+    lastFive = undefined;
+
+    lastSeven = undefined;
+  }
 }
 
 function armTimer($: Engine) {
@@ -206,8 +218,21 @@ async function refresh($: Engine) {
 
     const c = u.context;
     const context = c.percent ?? (c.window ? ((c.tokens ?? 0) / c.window) * 100 : undefined);
-    const used = (kind: string) => u.rateLimits?.find((r) => r.kind === kind)?.percentUsed;
-    const line = statusLine({ cwd, isGit: git.isGit, branch: git.branch, root: git.root, worktree: git.worktree, context, fiveHour: used("five_hour"), sevenDay: used("seven_day") });
+    const used = (kind: string) => finiteOrUndefined(u.rateLimits?.find((r) => r.kind === kind)?.percentUsed);
+    const five = used("five_hour");
+    const seven = used("seven_day");
+
+    if (gen === generation) {
+      if (five !== undefined) {
+        lastFive = five;
+      }
+
+      if (seven !== undefined) {
+        lastSeven = seven;
+      }
+    }
+
+    const line = statusLine({ cwd, isGit: git.isGit, branch: git.branch, root: git.root, worktree: git.worktree, context, fiveHour: five ?? lastFive, sevenDay: seven ?? lastSeven });
 
     const t = rabbit?.remaining;
 
@@ -352,7 +377,9 @@ export const register = (on: On) => {
   on("session.start", async function sessionStart($, e, next) {
     const r = await next(e);
 
-    reset();
+    reset(clearEnded);
+
+    clearEnded = false;
 
     interactive = e.isInteractive === true;
 
@@ -372,9 +399,13 @@ export const register = (on: On) => {
   on("session.end", async function sessionEnd($, e, next) {
     const r = await next(e);
 
-    reset();
+    const clear = e.reason === "clear";
 
-    if (e.reason === "clear") {
+    reset(clear);
+
+    clearEnded = clear;
+
+    if (clear) {
       armTimer($);
 
       await refresh($);
