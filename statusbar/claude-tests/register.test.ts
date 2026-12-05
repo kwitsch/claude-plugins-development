@@ -26,6 +26,7 @@ type State = {
   rabbit?: Answer;
   refuse?: boolean;
   runHold?: Promise<void>;
+  envFail?: boolean;
 };
 
 type Run = { argv: Array<string>; init: unknown };
@@ -65,7 +66,7 @@ function world(on: On, state: State) {
 
   on("fs.stat", (_$, e) => (state.rabbit !== undefined && e.path === "/bin/coderabbit" ? { value: { kind: "file", size: 1, mtimeMs: 0 } } : { deny: "ENOENT" }));
 
-  on("env.get", (_$, e) => ({ value: e.name === "PATH" ? "/bin" : e.name === "HOME" ? "/home/u" : undefined }));
+  on("env.get", (_$, e) => (state.envFail ? { deny: "refused" } : { value: e.name === "PATH" ? "/bin" : e.name === "HOME" ? "/home/u" : undefined }));
 
   on("process.run", async (_$, e) => {
     runs.push({ argv: Array.isArray(e.argv) ? e.argv.map(String) : [], init: e.init });
@@ -654,4 +655,70 @@ test("in a linked worktree the folder is the main checkout and the branch carrie
   await w.clock.settle();
 
   expect(w.seen.at(-1)).toBe(`\u{1F4C2} repo | \u{1F333} \u{2387} feat | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${Y}\u{1F554} 85%${X}`);
+});
+
+test("without a session.start after session.end the next hooks re-arm the timer and polling continues", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
+
+  await $.session.start(START);
+
+  await $.session.end(END);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
+
+  await w.clock.settle();
+
+  const before = w.counts.usage;
+
+  await w.clock.advance(10_000);
+
+  expect(w.counts.usage - before).toBe(1);
+
+  await w.clock.advance(50_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(2);
+});
+
+test("a cwd change makes the poll due although the previous directory gave no value", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: { exitCode: 1, stdout: "" } };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
+
+  state.cwd = "/other";
+  state.rabbit = usage(2);
+
+  await w.clock.advance(10_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(2);
+  expect(w.runs[1]?.init).toMatchObject({ cwd: "/other" });
+});
+
+test("a refused env read does not cache 'not installed': a later poll looks again", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, rabbit: usage(2), envFail: true };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(0);
+
+  state.envFail = false;
+
+  await w.clock.advance(60_000);
+
+  await $.turn.complete(DONE);
+
+  expect(w.runs.length).toBe(1);
 });

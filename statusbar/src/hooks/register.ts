@@ -125,6 +125,7 @@ let bin: string | null | undefined;
 let rabbit: { cwd: string; remaining: number } | undefined;
 let tail: number | undefined;
 let seenCwd: string | undefined;
+let polledCwd: string | undefined;
 
 function reset() {
   generation++;
@@ -148,6 +149,23 @@ function reset() {
   tail = undefined;
 
   seenCwd = undefined;
+
+  polledCwd = undefined;
+}
+
+function armTimer($: Engine) {
+  if (timer !== undefined) {
+    return;
+  }
+
+  try {
+    timer = $.clock.every(TICK_MS, () => {
+      ticks++;
+
+      void refresh($);
+    });
+  } catch {
+  }
 }
 
 async function refresh($: Engine) {
@@ -167,6 +185,10 @@ async function refresh($: Engine) {
 
       if (rabbit !== undefined && rabbit.cwd !== cwd) {
         rabbit = undefined;
+      }
+
+      if (polledCwd !== undefined && polledCwd !== cwd) {
+        polledCwd = undefined;
 
         waitTicks = 0;
       }
@@ -199,14 +221,7 @@ async function refresh($: Engine) {
 }
 
 async function findBinary($: Engine) {
-  let pathVar: string | undefined;
-  let home: string | undefined;
-
-  try {
-    [pathVar, home] = await Promise.all([$.env.get("PATH"), $.env.get("HOME")]);
-  } catch {
-    return undefined;
-  }
+  const [pathVar, home] = await Promise.all([$.env.get("PATH"), $.env.get("HOME")]);
 
   const candidates = binaryCandidates("coderabbit", pathVar, home);
 
@@ -251,6 +266,8 @@ async function pollRabbit($: Engine) {
       return false;
     }
 
+    polledCwd = cwd;
+
     const stale = () => seenCwd !== undefined && seenCwd !== cwd;
 
     let r: RunResult;
@@ -294,6 +311,8 @@ async function pollRabbit($: Engine) {
 const redraw: Hook<unknown, unknown> = async ($, e, next) => {
   const r = await next(e);
 
+  armTimer($);
+
   await refresh($);
 
   if (await pollRabbit($)) {
@@ -318,14 +337,7 @@ export const register = (on: On) => {
 
     bin = undefined;
 
-    try {
-      timer = $.clock.every(TICK_MS, () => {
-        ticks++;
-
-        void refresh($);
-      });
-    } catch {
-    }
+    armTimer($);
 
     await refresh($);
 

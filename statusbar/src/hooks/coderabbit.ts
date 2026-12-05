@@ -27,16 +27,16 @@ function jsonValues(stdout: string) {
 }
 
 /**
- * The paths where a binary may be, in lookup order: each `PATH` directory, then `<home>/.local/bin` (a copy of
+ * The paths where a binary may be, in lookup order: each absolute `PATH` directory (relative entries are skipped: a binary planted in the project must not run), then `<home>/.local/bin` (a copy of
  * taskflow's `binaryCandidates`; plugins import no code from each other).
  *
  * @param name - The binary name.
  * @param pathVar - The `PATH` value, `undefined` when unset.
  * @param home - The home directory, `undefined` when unknown.
- * @returns `<dir>/<name>` per directory, empty directories skipped, duplicates dropped.
+ * @returns `<dir>/<name>` per directory, relative and empty directories skipped, duplicates dropped.
  */
 export function binaryCandidates(name: string, pathVar: string | undefined, home: string | undefined) {
-  const dirs = (pathVar ?? "").split(":").filter((d) => d !== "");
+  const dirs = (pathVar ?? "").split(":").filter((d) => d.startsWith("/"));
 
   if (home) {
     dirs.push(`${home}/.local/bin`);

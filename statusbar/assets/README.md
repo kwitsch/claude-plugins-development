@@ -21,7 +21,7 @@ You keep your own `statusLine` command in your settings; this plugin does not re
 
 The main checkout is found from the `.git` files: a linked worktree's `.git` file points to its git directory, whose `commondir` file names the main repository.
 
-For the CodeRabbit figure the plugin looks for `coderabbit` on your `PATH` and in `~/.local/bin` when a session starts. In interactive sessions it runs `coderabbit usage --agent` in the session's directory after a turn or a usage update, at most once every 60 seconds (4-second timeout), and keeps the answer for that directory. A refused, timed-out or unstartable run is retried after 5 minutes; a run that exits with an error or prints no readable figure keeps the previous figure and is retried after 60 seconds. Changing the directory drops the figure and asks again at the next turn.
+For the CodeRabbit figure the plugin looks for `coderabbit` in the absolute directories of your `PATH` and in `~/.local/bin` when a session starts. In interactive sessions it runs `coderabbit usage --agent` in the session's directory after a turn or a usage update, at most once every 60 seconds (4-second timeout), and keeps the answer for that directory. A refused, timed-out or unstartable run is retried after 5 minutes; a run that exits with an error or prints no readable figure keeps the previous figure and is retried after 60 seconds. Changing the directory drops the figure and asks again at the next turn.
 
 ## Limits
 

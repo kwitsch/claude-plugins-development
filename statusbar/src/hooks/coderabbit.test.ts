@@ -28,6 +28,8 @@ describe("binaryCandidates", () => {
   const rows: Array<[string, string | undefined, string | undefined, Array<string>]> = [
     ["PATH dirs in order, then ~/.local/bin", "/usr/bin:/bin", "/home/u", ["/usr/bin/coderabbit", "/bin/coderabbit", "/home/u/.local/bin/coderabbit"]],
     ["empty dirs are skipped", "/usr/bin::/bin:", undefined, ["/usr/bin/coderabbit", "/bin/coderabbit"]],
+    ["relative entries are skipped", ".:bin:node_modules/.bin:/usr/bin", undefined, ["/usr/bin/coderabbit"]],
+    ["only relative entries", ".", "/home/u", ["/home/u/.local/bin/coderabbit"]],
     ["duplicates are dropped", "/home/u/.local/bin:/usr/bin", "/home/u", ["/home/u/.local/bin/coderabbit", "/usr/bin/coderabbit"]],
     ["a trailing slash is not doubled", "/opt/cr/", undefined, ["/opt/cr/coderabbit"]],
     ["no PATH, no home", undefined, undefined, []],
