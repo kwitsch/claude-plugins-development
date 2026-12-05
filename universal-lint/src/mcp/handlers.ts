@@ -7,9 +7,11 @@ import type { HookResult, Json, PostToolUseHookInput } from "../hooks/core/hook-
 import { capSet, MAX_CONTEXT_CHARS } from "../hooks/core/limits.js";
 import { truncate } from "../hooks/core/report-text.js";
 import { HOOK_TIMEOUT_MS } from "../hooks/core/timeouts.js";
+import { POOL_AGENT } from "../hooks/edits/pool.js";
 import { ownerOf } from "../hooks/edits/records.js";
 import { isHeadless, settleWaitMs } from "../hooks/edits/settle-wait.js";
 import { markBlocked, stopAlreadyBlocked } from "../hooks/edits/stop-gate.js";
+import { activeAgents, markActive, refreshActive } from "../hooks/edits/subagents.js";
 import { editedHandler } from "../hooks/handlers/edit-handlers.js";
 import { fileChangedHandler } from "../hooks/handlers/file-changed.js";
 import { sweepHandler } from "../hooks/handlers/sweep.js";
@@ -28,6 +30,19 @@ const EMPTY_AS_ABSENT = ["agent_id", "scratchpad_dir", "file_path", "event", "ke
 const mainOwner = (session: unknown) => ownerOf({ cwd: "", session_id: session });
 const inline = () => settleWaitMs(0, 0) === 0;
 
+function subagent_started(raw: ToolArgs) {
+  try {
+    const a = normalise(raw);
+
+    if (typeof a.session_id === "string" && a.session_id !== "" && typeof a.agent_id === "string" && a.agent_id !== "") {
+      markActive(a.session_id, a.agent_id);
+    }
+  } catch {
+  }
+
+  return {};
+}
+
 function normalise(raw: ToolArgs) {
   const a: ToolArgs = { ...raw };
 
@@ -43,9 +58,9 @@ function normalise(raw: ToolArgs) {
 }
 
 /**
- * Creates the five tool handlers with their shared state.
+ * Creates the six tool handlers with their shared state.
  *
- * @returns `file_edited`, `next_report` (called by the mod, keyed), `stop`, `file_changed`, `prompt_submitted` (called by `mcp_tool` hooks) and `closeAll` (stdin closed: abort every detached run, release every waiter; the linter groups of awaited runs die with the process, see `installSignalHandler`).
+ * @returns `file_edited`, `next_report` (called by the mod, keyed), `stop`, `file_changed`, `prompt_submitted`, `subagent_started` (called by `mcp_tool` hooks) and `closeAll` (stdin closed: abort every detached run, release every waiter; the linter groups of awaited runs die with the process, see `installSignalHandler`).
  */
 export function createHandlers() {
   const roots = new Map<string, true>();
@@ -207,6 +222,10 @@ export function createHandlers() {
         a.scratchpad_dir = sp;
       }
 
+      if (typeof a.agent_id === "string") {
+        refreshActive(String(a.session_id), a.agent_id);
+      }
+
       const owner = ownerOf(a);
 
       await lintInto(owner, () => editedHandler(a), signal);
@@ -313,9 +332,11 @@ export function createHandlers() {
 
       learn(a);
 
-      const owner = mainOwner(a.session_id);
+      if (a.agent_id === undefined && activeAgents(a.session_id).length > 0) {
+        a.agent_id = POOL_AGENT;
+      }
 
-      await lintInto(owner, () => fileChangedHandler(a), signal);
+      await lintInto(ownerOf(a), () => fileChangedHandler(a), signal);
     } catch {
     }
 
@@ -349,5 +370,5 @@ export function createHandlers() {
     }
   }
 
-  return { file_edited, next_report, stop, file_changed, prompt_submitted, closeAll };
+  return { file_edited, next_report, stop, file_changed, prompt_submitted, subagent_started, closeAll };
 }

@@ -1,0 +1,206 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { afterEach, test, vi } from "vitest";
+import { makeEnv } from "../../test/support/lint-hook.ts";
+import type { LintEnv } from "../../test/support/lint-hook.ts";
+import { poolOwnerOf } from "../hooks/edits/pool.ts";
+import { journal, ownerOf } from "../hooks/edits/records.ts";
+import { activeAgents, SUBAGENT_STALE_MS } from "../hooks/edits/subagents.ts";
+import { createHandlers } from "./handlers.ts";
+import type { Answer } from "./handlers.ts";
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const sig = () => new AbortController().signal;
+
+let sessions = 0;
+const sid = () => `handlers-test-${sessions++}`;
+
+type Handlers = ReturnType<typeof createHandlers>;
+
+async function scenario(body: (e: LintEnv, h: Handlers) => Promise<void>) {
+  const e = makeEnv();
+
+  e.recStub("shellcheck", 1);
+
+  const keys = ["PATH", "OUT", "RECORD", "HOME", "GIT_CONFIG_NOSYSTEM", "UNIVERSAL_LINT_SETTLE_MS", "CLAUDE_PLUGIN_DATA"];
+  const keep = keys.map((k) => [k, process.env[k]] as const);
+
+  Object.assign(process.env, { PATH: `${e.bin}${path.delimiter}${process.env.PATH ?? ""}`, OUT: "a.sh:1:6: note: m [SC2086]", RECORD: e.record, HOME: e.home, GIT_CONFIG_NOSYSTEM: "1", UNIVERSAL_LINT_SETTLE_MS: "0", CLAUDE_PLUGIN_DATA: e.data });
+
+  const h = createHandlers();
+
+  try {
+    await body(e, h);
+  } finally {
+    h.closeAll();
+
+    for (const [k, v] of keep) {
+      if (v === undefined) {
+        delete process.env[k];
+      } else {
+        process.env[k] = v;
+      }
+    }
+  }
+}
+
+const changed = (e: LintEnv, session_id: string, file_path: string) => ({ cwd: e.cwd, session_id, file_path, event: "change", hook_event_name: "FileChanged" });
+const started = (e: LintEnv, session_id: string, agent_id: string) => ({ cwd: e.cwd, session_id, agent_id });
+const owned = (owner: string) => [...journal.keys()].filter((n) => n.endsWith(`-${owner}.json`));
+const mainOf = (session_id: string) => ownerOf({ cwd: "", session_id });
+
+const field = (answer: Answer, name: string) => answer[name];
+
+const edited = (e: LintEnv, session_id: string, key: unknown, file_path: string, agent_id?: string) => {
+  const a = { cwd: e.cwd, session_id, key, tool_name: "Write", tool_input: { file_path, content: "echo a\n" }, tool_response: {} };
+
+  if (agent_id !== undefined) {
+    Object.assign(a, { agent_id });
+  }
+
+  return a;
+};
+
+async function keyOf(h: Handlers, e: LintEnv, session_id: string) {
+  const first = await h.file_edited({ cwd: e.cwd, session_id, tool_name: "Write", tool_input: {} }, sig());
+
+  const key = field(first, "key");
+
+  assert.equal(typeof key, "string");
+
+  return key;
+}
+
+test("file_changed with no active subagent lints under the main owner and reports to the main conversation (unchanged behaviour)", async () => {
+  await scenario(async (e, h) => {
+    const s = sid();
+    const fp = e.file("a.sh", "echo a\n");
+
+    assert.deepEqual(await h.file_changed(changed(e, s, fp), sig()), {});
+
+    assert.equal(e.lines().length, 1, "the file was linted at once");
+
+    assert.deepEqual(owned(poolOwnerOf(s)), []);
+
+    assert.match(JSON.stringify(h.prompt_submitted({ cwd: e.cwd, session_id: s })), /SC2086/);
+  });
+});
+
+test("after subagent_started file_changed journals under the pool owner: no lint, nothing for the main conversation", async () => {
+  await scenario(async (e, h) => {
+    const s = sid();
+    const fp = e.file("a.sh", "echo a\n");
+
+    assert.deepEqual(h.subagent_started(started(e, s, "A1")), {});
+
+    assert.deepEqual(await h.file_changed(changed(e, s, fp), sig()), {});
+
+    assert.deepEqual(e.lines(), [], "no linter ran");
+
+    assert.equal(owned(poolOwnerOf(s)).length, 1);
+
+    assert.deepEqual(owned(mainOf(s)), []);
+
+    assert.deepEqual(h.prompt_submitted({ cwd: e.cwd, session_id: s }), {}, "prompt_submitted never sees the pool");
+
+    const key = field(await h.next_report({ cwd: e.cwd, session_id: s }, sig()), "key");
+
+    assert.equal(typeof key, "string");
+
+    assert.deepEqual(await h.next_report({ cwd: e.cwd, session_id: s, key, wait_ms: 0 }, sig()), { state: "timeout" }, "next_report has nothing ready");
+  });
+});
+
+test("file_changed of another session routes to main: an active subagent of session one pools nothing of session two", async () => {
+  await scenario(async (e, h) => {
+    const one = sid();
+    const two = sid();
+    const fp = e.file("a.sh", "echo a\n");
+
+    h.subagent_started(started(e, one, "A1"));
+
+    assert.deepEqual(await h.file_changed(changed(e, two, fp), sig()), {});
+
+    assert.equal(e.lines().length, 1, "linted at once under session two's main owner");
+
+    assert.deepEqual(owned(poolOwnerOf(one)), []);
+
+    assert.deepEqual(owned(poolOwnerOf(two)), []);
+  });
+});
+
+test("subagent_started with a missing or empty session_id or agent_id changes nothing and still answers {}", async () => {
+  await scenario(async (e, h) => {
+    const s = sid();
+    const fp = e.file("a.sh", "echo a\n");
+
+    for (const bad of [{ session_id: "", agent_id: "A1" }, { agent_id: "A1" }, { session_id: s, agent_id: "" }, { session_id: s }, {}]) {
+      assert.deepEqual(h.subagent_started({ cwd: e.cwd, ...bad }), {});
+    }
+
+    assert.deepEqual(activeAgents(s), []);
+
+    assert.deepEqual(activeAgents(""), []);
+
+    assert.deepEqual(activeAgents(undefined), []);
+
+    assert.deepEqual(await h.file_changed(changed(e, s, fp), sig()), {});
+
+    assert.equal(e.lines().length, 1, "routed to main");
+  });
+});
+
+test("file_edited of an active agent renews it, of an unknown agent creates nothing", async () => {
+  await scenario(async (e, h) => {
+    const s = sid();
+    const fp = e.file("a.sh", "echo a\n");
+    const t0 = Date.now();
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    vi.setSystemTime(t0);
+
+    const key = await keyOf(h, e, s);
+
+    h.subagent_started(started(e, s, "A1"));
+
+    vi.setSystemTime(t0 + SUBAGENT_STALE_MS - 1000);
+
+    assert.deepEqual(await h.file_edited(edited(e, s, key, fp, "A1"), sig()), {});
+
+    assert.deepEqual(await h.file_edited(edited(e, s, key, fp, "Z9"), sig()), {});
+
+    vi.setSystemTime(t0 + SUBAGENT_STALE_MS + 1000);
+
+    assert.deepEqual(activeAgents(s), ["A1"], "A1 was renewed 2 s ago; Z9 was never started and is not created by its edit");
+  });
+});
+
+test("file_edited with an agent_id journals under the agent's owner, is not linted, and never returns the main outbox", async () => {
+  await scenario(async (e, h) => {
+    const s = sid();
+    const a = e.file("a.sh", "echo a\n");
+    const b = e.file("b.sh", "echo b\n");
+
+    assert.deepEqual(await h.file_changed(changed(e, s, a), sig()), {}, "a main lint puts its report into the main outbox");
+
+    const key = await keyOf(h, e, s);
+
+    const agentOwner = ownerOf({ cwd: "", session_id: s, agent_id: "A1" });
+
+    assert.deepEqual(await h.file_edited(edited(e, s, key, b, "A1"), sig()), {}, "no `context` for a subagent's edit");
+
+    assert.equal(owned(agentOwner).length, 1, "journaled under the agent");
+
+    assert.deepEqual(owned(mainOf(s)), [], "never under the main owner");
+
+    assert.equal(e.lines().length, 1, "the subagent's edit was not linted");
+
+    const main = await h.file_edited(edited(e, s, key, b), sig());
+
+    assert.match(JSON.stringify(field(main, "context")), /SC2086/, "the main conversation's own edit gets the outbox");
+  });
+});
