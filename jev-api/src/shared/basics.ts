@@ -30,15 +30,3 @@ export function messageOf(err: unknown) {
     return "unknown error";
   }
 }
-
-/**
- * An error with the given name, the way a caller's `doFetch` tells {@link sendRequest} its two ends from any other
- * failure: `TimeoutError` (its deadline passed) and `AbortError` (it was cancelled).
- *
- * @param name - `TimeoutError` or `AbortError`.
- * @param message - The text for the model.
- * @returns The error.
- */
-export function named(name: "TimeoutError" | "AbortError", message: string) {
-  return Object.assign(new Error(message), { name });
-}
