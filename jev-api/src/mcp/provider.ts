@@ -1,5 +1,6 @@
-import { contextRefusal, detail } from "../shared/answers.js";
+import { detail } from "../shared/answers.js";
 import { escapeRe, hide, hideHost, hostOf, pathForms } from "../shared/url-text.js";
+import { cutHead } from "./size/cut.js";
 import type { HttpEnv } from "./types.js";
 
 const DEFAULT_JEV_URL = "https://api.typesafe.ai/v1/systemone";
@@ -122,44 +123,11 @@ export function apiErrorRedactor(env: HttpEnv, targetUrl: string) {
  */
 export function apiErrorReason(env: HttpEnv, targetUrl: string, body: string) {
   const { redact, numbers } = apiErrorRedactor(env, targetUrl);
-  const why = detail(body, redact, numbers);
+  const why = detail(body, redact, numbers)?.trim();
 
-  if (why === undefined) {
+  if (!why) {
     return undefined;
   }
 
-  if (why.length <= MAX_DETAIL) {
-    return why;
-  }
-
-  let end = MAX_DETAIL;
-
-  if (/[\uD800-\uDBFF]$/.test(why.slice(0, end))) {
-    end--;
-  }
-
-  return why.slice(0, end) + "…";
-}
-
-/**
- * Reads a context refusal from a raw TypeSafe response body.
- *
- * @param status - The HTTP status code.
- * @param body - The raw response body.
- * @returns The refusal information, if this is a context-size error.
- */
-export function apiContextRefusal(status: number, body: string) {
-  return status === 400 ? contextRefusal(body) : undefined;
-}
-
-/**
- * Redacts an API endpoint, its host, and key from an arbitrary error message.
- *
- * @param env - The provider configuration.
- * @param targetUrl - The resolved endpoint.
- * @param text - The error text.
- * @returns The redacted text.
- */
-export function redactApiText(env: HttpEnv, targetUrl: string, text: string) {
-  return apiErrorRedactor(env, targetUrl).redact(text);
+  return why.length <= MAX_DETAIL ? why : cutHead(why, MAX_DETAIL) + "…";
 }

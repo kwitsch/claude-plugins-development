@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { resolve } from "node:path";
 import { findClaude } from "./claude-path.ts";
 
 const exists = (...files: Array<string>) => (file: string) => files.includes(file);
@@ -16,5 +17,14 @@ describe("findClaude", () => {
   it("leaves the lookup to the SDK when nothing is found", () => {
     expect(findClaude({ PATH: "/bin:" }, exists())).toBeUndefined();
     expect(findClaude({}, exists())).toBeUndefined();
+  });
+});
+
+describe("findClaude paths", () => {
+  it("returns absolute paths, the child's cwd is not the server's", () => {
+    const found = findClaude({ PATH: "rel/bin" }, () => true);
+
+    expect(found).toBe(resolve("rel/bin", "claude"));
+    expect(findClaude({ CLAUDE_CODE_EXECPATH: "rel/claude" }, () => true)).toBe(resolve("rel/claude"));
   });
 });
