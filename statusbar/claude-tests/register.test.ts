@@ -57,6 +57,7 @@ const tree = (v: Drawn): Drawn => {
   const node: Drawn = { type: v.type };
 
   if (v.props !== undefined && Object.keys(v.props).length > 0) {
+    expect(Object.values(v.props).filter((x) => x === undefined)).toEqual([]);
     node.props = v.props;
   }
 
@@ -1178,6 +1179,9 @@ const edgeRows: Array<[string, Record<string, number>, Answer | undefined, objec
   ["with CodeRabbit, columns one short draw the plain line and the rabbit row", { maxRows: 5, columns: WR - 1 }, usage(2), ROW, PLAIN_RABBIT],
   ["with CodeRabbit, columns exactly the boxes' width draw the boxes", { maxRows: 5, columns: WR }, usage(2), ROW, BOXED_RABBIT],
   ["maxRows 5 without columns draws the plain line", { maxRows: 5 }, undefined, PLAIN, ["site"]],
+  ["columns without maxRows draw the plain line", { columns: 200 }, undefined, PLAIN, ["site"]],
+  ["maxRows NaN draws the plain line", { maxRows: Number.NaN, columns: 200 }, undefined, PLAIN, ["site"]],
+  ["columns Infinity draw the plain line", { maxRows: 5, columns: Number.POSITIVE_INFINITY }, undefined, PLAIN, ["site"]],
 ];
 
 for (const [name, props, answer, shape, children] of edgeRows) {

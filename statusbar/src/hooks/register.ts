@@ -441,9 +441,11 @@ export const register = (on: On) => {
       }
 
       const box = (text: string, color: FieldColor | undefined) =>
-        color === undefined
-          ? Box({ borderStyle: "round", children: [Text({ wrap: "truncate-end", children: [text] })] })
-          : Box({ borderStyle: "round", borderColor: color, children: [Text({ color, wrap: "truncate-end", children: [text] })] });
+        Box({
+          borderStyle: "round",
+          ...(color && { borderColor: color }),
+          children: [Text({ ...(color && { color }), wrap: "truncate-end", children: [text] })],
+        });
 
       const row = cells.map((c) => box(c.text, c.color));
 

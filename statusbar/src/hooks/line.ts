@@ -1,4 +1,4 @@
-// oxlint-disable landmines/max-exports-per-module -- the pure status-line model: the field types and the three line builders (statusFields, statusLine, boxesWidth) plus gitBranch share one input type; splitting would break the statusbar tests' single import
+// oxlint-disable landmines/max-exports-per-module -- the pure status-line model: the Field and FieldColor types, the three line builders (statusFields, statusLine, boxesWidth) and gitBranch, which the hook and the tests import from this one module
 /** What the line is built from; a percentage is undefined when Claude Code has none yet. */
 export type LineInput = {
   /** The session's working directory. */
@@ -71,22 +71,18 @@ function lastSep(path: string) {
   return WINDOWS.test(path) ? Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) : path.lastIndexOf("/");
 }
 
-function field(text: string, color: FieldColor | undefined) {
-  const f: Field = color === undefined ? { text } : { text, color };
-
-  return f;
-}
-
 function quota(glyph: string, value: number | undefined) {
   const v = finite(value);
 
   if (v === undefined) {
-    return field(`${glyph} 0%`, undefined);
+    return { text: `${glyph} 0%` };
   }
 
   const p = roundHalfEven(v);
 
-  return field(`${glyph} ${p}%`, p >= 90 ? "red" : p >= 80 ? "yellow" : "green");
+  const color: FieldColor = p >= 90 ? "red" : p >= 80 ? "yellow" : "green";
+
+  return { text: `${glyph} ${p}%`, color };
 }
 
 /**
@@ -102,20 +98,20 @@ export function statusFields(input: LineInput) {
   const base = input.isGit && input.root ? input.root : input.cwd;
   const trimmed = stripSep(base);
   const folder = trimmed.slice(lastSep(trimmed) + 1) || base;
-  const fields: Array<Field> = [field(`${FOLDER} ${folder}`, input.isGit ? undefined : "red")];
+  const fields: Array<Field> = [{ text: `${FOLDER} ${folder}`, ...(!input.isGit && { color: "red" as const }) }];
 
   if (input.isGit && input.branch !== "") {
-    fields.push(field(`${input.worktree ? `${TREE} ` : ""}${BRANCH} ${input.branch}`, undefined));
+    fields.push({ text: `${input.worktree ? `${TREE} ` : ""}${BRANCH} ${input.branch}` });
   }
 
   const context = finite(input.context);
 
   if (context === undefined) {
-    fields.push(field(`${CONTEXT} 0%`, undefined));
+    fields.push({ text: `${CONTEXT} 0%` });
   } else {
     const p = roundHalfEven(context);
 
-    fields.push(field(`${CONTEXT} ${p}%`, p <= 60 ? "green" : p <= 80 ? "yellow" : "red"));
+    fields.push({ text: `${CONTEXT} ${p}%`, color: p <= 60 ? "green" : p <= 80 ? "yellow" : "red" });
   }
 
   fields.push(quota(FIVE_HOUR, input.fiveHour), quota(SEVEN_DAY, input.sevenDay));
