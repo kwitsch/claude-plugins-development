@@ -1,9 +1,10 @@
 import type { Experimental_DecisionQuestion } from "ai";
+import { contextRefusal } from "../shared/answers.js";
 import { isRecord, messageOf } from "../shared/basics.js";
-import { askHaiku, checkAnswer } from "./haiku.js";
+import { askHaiku, hasAnswerShape } from "./haiku.js";
 import { HAIKU_MAX_CHARS } from "./options.js";
 import type { Overflow } from "./options.js";
-import { apiContextRefusal, apiErrorReason, endpoint, redactApiText } from "./provider.js";
+import { apiErrorReason, apiErrorRedactor, endpoint } from "./provider.js";
 import { questionId, questionsBody } from "./questions.js";
 import { cutState, estimateTokens, OPTIMISTIC_FACTOR, stateForBudget } from "./size/cut.js";
 import { learn } from "./size/knowledge.js";
@@ -54,34 +55,33 @@ function isUnit(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
 }
 
-function fromDecision(question: Question, answer: unknown) {
+type Meta = { confidence: unknown; legend: unknown };
+
+function fromDecision(question: Question, answer: unknown, meta: Meta) {
   if (!isRecord(answer)) {
     return undefined;
   }
 
   if (question.type === "noul") {
-    return answer["type"] === "boolean" ? checkAnswer(question, { type: "noul", noul: answer["probability"] }) : undefined;
+    return answer["type"] === "boolean" && isUnit(answer["probability"]) ? { type: "noul", noul: answer["probability"] } : undefined;
   }
 
-  if ((question.type === "choice" && answer["type"] === "choice") || (question.type === "score" && answer["type"] === "score")) {
-    const probabilities = answer["probabilities"];
-    const values = isRecord(probabilities) ? Object.values(probabilities).filter(isUnit) : [];
-
-    if (values.length === 0) {
-      return undefined;
-    }
-
-    const confidence = Math.max(...values);
-
-    return checkAnswer(
-      question,
-      question.type === "choice"
-        ? { type: "choice", choice: answer["choice"], confidence, probabilities }
-        : { type: "score", score: answer["score"], confidence, probabilities },
-    );
+  if (answer["type"] !== question.type || !isUnit(meta.confidence)) {
+    return undefined;
   }
 
-  return undefined;
+  const base = { type: question.type, confidence: meta.confidence };
+
+  if (question.type === "choice") {
+    const mapped = { ...base, choice: answer["choice"], probabilities: answer["probabilities"] };
+
+    return hasAnswerShape(question, mapped) ? mapped : undefined;
+  }
+
+  const legend = isRecord(meta.legend) ? meta.legend : Object.fromEntries(question.criteria.map((level, i) => [i, level]));
+  const mapped = { ...base, score: answer["score"], legend, probabilities: answer["probabilities"] };
+
+  return hasAnswerShape(question, mapped) ? mapped : undefined;
 }
 
 function responseError(error: unknown) {
@@ -95,12 +95,32 @@ function responseError(error: unknown) {
   };
 }
 
-function networkMessage(error: unknown) {
-  const text = messageOf(error);
-  const cause = isRecord(error) ? error["cause"] : undefined;
-  const code = isRecord(cause) ? cause["code"] : undefined;
+function networkCode(error: unknown) {
+  let current: unknown = error;
 
-  return typeof code === "string" && NETWORK_CODE.test(code) && !text.includes(`(${code})`) ? `${text} (${code})` : text;
+  for (let depth = 0; depth < 4 && isRecord(current); depth++) {
+    const code = current["code"];
+
+    if (typeof code === "string" && NETWORK_CODE.test(code)) {
+      return code;
+    }
+
+    current = current["cause"];
+  }
+
+  return undefined;
+}
+
+function networkMessage(error: unknown) {
+  const code = networkCode(error);
+
+  if (isRecord(error) && error["name"] === "AI_APICallError") {
+    return code ? `fetch failed (${code})` : "fetch failed";
+  }
+
+  const text = messageOf(error);
+
+  return code && !text.includes(`(${code})`) ? `${text} (${code})` : text;
 }
 
 /**
@@ -126,14 +146,11 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
 
   const timeout = AbortSignal.timeout(timeoutMs);
   const requestSignal = AbortSignal.any([timeout, signal]);
-  const baseURL = env.jevUrl ? undefined : env.base ? `${env.base.replace(/\/+$/, "")}/v1` : undefined;
 
   const provider = createTypeSafeAi({
     apiKey: env.key ?? "",
-    baseURL,
-    fetch: async (input, init) => {
-      const url = env.jevUrl ? target.url : typeof input === "string" ? input : "href" in input ? input.href : input.url;
-
+    fetch: async (_input, init) => {
+      const url = target.url;
       const headers = new Headers(init?.headers);
 
       if (!env.key || !/^https:/i.test(url)) {
@@ -172,10 +189,18 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
 
     onSample(chars, result.usage.inputTokens);
 
-    const list: Array<NonNullable<ReturnType<typeof checkAnswer>>> = [];
+    const list: Array<NonNullable<ReturnType<typeof fromDecision>>> = [];
+    const typesafe: unknown = result.providerMetadata?.["typesafe"];
+
+    const metaOf = (field: "confidence" | "legend", id: string) => {
+      const map = isRecord(typesafe) ? typesafe[field] : undefined;
+
+      return isRecord(map) ? map[id] : undefined;
+    };
 
     for (const [i, question] of questions.entries()) {
-      const answer = fromDecision(question, isRecord(result.answers) ? result.answers[ids[i]] : undefined);
+      const id = ids[i];
+      const answer = fromDecision(question, isRecord(result.answers) ? result.answers[id] : undefined, { confidence: metaOf("confidence", id), legend: metaOf("legend", id) });
 
       if (answer === undefined) {
         return fail(`response had no valid ${question.type} answer for questions[${i}]`);
@@ -194,10 +219,18 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
       return fail(`timeout after ${timeoutMs}ms`);
     }
 
+    if (isRecord(error) && error["name"] === "AI_InvalidResponseDataError") {
+      return fail("response had no valid answer for the questions");
+    }
+
     const { status, body } = responseError(error);
 
+    if (status !== undefined && status < 400) {
+      return fail(`HTTP ${status} response was not valid JSON`);
+    }
+
     if (status !== undefined) {
-      const refusal = body === undefined ? undefined : apiContextRefusal(status, body);
+      const refusal = body === undefined || status !== 400 ? undefined : contextRefusal(body);
 
       if (refusal) {
         onSample(chars, refusal.tokens);
@@ -210,7 +243,7 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
       return { failed: `HTTP ${status}${reason === undefined ? "" : `: ${reason}`}` };
     }
 
-    return fail(redactApiText(env, target.url, networkMessage(error)));
+    return fail(apiErrorRedactor(env, target.url).redact(networkMessage(error)));
   }
 }
 

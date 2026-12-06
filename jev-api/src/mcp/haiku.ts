@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +12,9 @@ import type { Question, RunHaiku, ToolResult } from "./types.js";
 import { fail, message } from "./util.js";
 import { createClaudeCode, generateText, Output, z } from "./vendor.js";
 
-const HAIKU_MODEL = "haiku";
+const HAIKU_MODEL = "claude-haiku-5-5";
+const SCHEMA_MAX_BYTES = 100_000;
+const KILL_GRACE_MS = 2000;
 
 const HAIKU_SYSTEM = `You stand in for a text classifier. Answer every question about the given text and reply with JSON only (no prose, no code fence): {"answers":{"<id>":<answer>}} with one answer per question id.
 An answer is, by question type:
@@ -147,36 +151,74 @@ function answerSchema(q: Question) {
 }
 
 /**
- * The exact structured-output schema: every question is required and additional keys are rejected.
+ * The structured-output schema: exact (every question required, additional keys rejected) unless its JSON text exceeds
+ * {@link SCHEMA_MAX_BYTES}, then a generic `{ answers: record }` schema (`checkAnswer` still validates every answer).
  *
  * @param questions - The questions, in input order.
  * @returns The schema for the generated `answers` object.
  */
 export function haikuSchema(questions: Array<Question>) {
-  return z.object({ answers: z.object(Object.fromEntries(questions.map((q, i) => [questionId(i), answerSchema(q)]))).strict() }).strict();
+  const exact = z.object({ answers: z.object(Object.fromEntries(questions.map((q, i) => [questionId(i), answerSchema(q)]))).strict() }).strict();
+
+  if (Buffer.byteLength(JSON.stringify(z.toJSONSchema(exact)), "utf8") <= SCHEMA_MAX_BYTES) {
+    return exact;
+  }
+
+  return z.object({ answers: z.record(z.string(), z.record(z.string(), z.json())) });
 }
 
 const haikuDirs = new Set<string>();
+const haikuChildren = new Set<ChildProcess>();
 let exitCleanupRegistered = false;
 
-/** Removes every private generation directory, including on process shutdown. */
-export function stopHaiku() {
-  for (const dir of haikuDirs) {
+function removeDir(dir: string) {
+  try {
     rmSync(dir, { recursive: true, force: true });
+
+    haikuDirs.delete(dir);
+  } catch {
+  }
+}
+
+/** Kills every live Haiku child and removes every private generation directory, including on process shutdown. */
+export function stopHaiku() {
+  for (const child of haikuChildren) {
+    child.kill("SIGKILL");
   }
 
-  haikuDirs.clear();
+  haikuChildren.clear();
+
+  for (const dir of haikuDirs) {
+    removeDir(dir);
+  }
 }
+
+function terminate(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null) {
+    return;
+  }
+
+  child.kill("SIGTERM");
+
+  setTimeout(() => {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill("SIGKILL");
+    }
+  }, KILL_GRACE_MS).unref();
+}
+
+type SpawnArgs = { command: string; args: Array<string>; cwd?: string | undefined; env: Record<string, string | undefined>; signal: AbortSignal };
 
 /**
  * Runs one structured generation through Claude Code's AI SDK provider in a private, settings-free working directory.
  *
  * @param prompt - The state and questions.
- * @param schema - The exact answer schema.
+ * @param schema - The answer schema.
+ * @param _timeoutMs - Informational: the deadline is already part of `signal`.
  * @param signal - Aborts when the request is cancelled or reaches its deadline.
  * @returns The validated structured output.
  */
-export async function generateClaude(prompt: string, schema: z.ZodType, timeoutMs: number, signal: AbortSignal) {
+export async function generateClaude(prompt: string, schema: z.ZodType, _timeoutMs: number, signal: AbortSignal) {
   const cwd = mkdtempSync(join(tmpdir(), "jev-api-haiku-"));
 
   haikuDirs.add(cwd);
@@ -187,6 +229,8 @@ export async function generateClaude(prompt: string, schema: z.ZodType, timeoutM
     process.once("exit", stopHaiku);
   }
 
+  const mine = new Set<ChildProcess>();
+
   try {
     const provider = createClaudeCode({
       defaultSettings: {
@@ -194,20 +238,41 @@ export async function generateClaude(prompt: string, schema: z.ZodType, timeoutM
         env: { CLAUDECODE: undefined, JEV_API_HAIKU_CHILD: "1" },
         settingSources: [],
         tools: [],
+        strictMcpConfig: true,
+        systemPrompt: HAIKU_SYSTEM,
         pathToClaudeCodeExecutable: findClaude(process.env),
         sdkOptions: { persistSession: false },
+        spawnClaudeCodeProcess: (options: SpawnArgs) => {
+          const child = spawn(options.command, options.args, { cwd: options.cwd, env: options.env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+
+          mine.add(child);
+
+          haikuChildren.add(child);
+
+          child.once("exit", () => haikuChildren.delete(child));
+
+          return child;
+        },
       },
     });
 
-    const requestSignal = AbortSignal.any([AbortSignal.timeout(timeoutMs), signal]);
+    const onAbort = () => {
+      for (const child of mine) {
+        terminate(child);
+      }
+    };
 
-    const { output } = await generateText({ model: provider(HAIKU_MODEL), system: HAIKU_SYSTEM, prompt, output: Output.object({ schema }), abortSignal: requestSignal, maxRetries: 0 });
+    signal.addEventListener("abort", onAbort, { once: true });
 
-    return z.object({ answers: z.record(z.string(), z.record(z.string(), z.json())) }).parse(output);
+    try {
+      const { output } = await generateText({ model: provider(HAIKU_MODEL), prompt, output: Output.object({ schema }), abortSignal: signal, maxRetries: 0 });
+
+      return z.object({ answers: z.record(z.string(), z.record(z.string(), z.json())) }).parse(output);
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+    }
   } finally {
-    haikuDirs.delete(cwd);
-
-    rmSync(cwd, { recursive: true, force: true });
+    removeDir(cwd);
   }
 }
 

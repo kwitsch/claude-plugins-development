@@ -43,7 +43,7 @@ paths:
   - Numbers are matched on their source text (`JSON.parse` rounds a 20-digit key), and only when the key is made of number characters: a reviver over every number of a megabyte body took seconds.
   - The URL becomes the variable's name, the host `<host>`, a key of 6 or more characters `<TYPESAFE_API_KEY>`.
 - The bearer key is sent only to an https endpoint; over http the same request goes out without `Authorization`.
-- `JEV_URL` is rewritten by the SDK fetch adapter to the exact configured URL; a custom base URL is passed as the TypeSafe provider's API base.
+- The SDK fetch adapter always posts to the one resolved endpoint (`endpoint()` in `provider.ts`), so `TYPESAFE_AI_BASE_URL` of the environment cannot redirect the request or the key. A 2xx reply the SDK cannot parse is `HTTP <status> response was not valid JSON` (never handed to Haiku); only status 400 and above is. A connection failure reports `fetch failed (<code>)`, not the wrapped address.
 - The live server answers every error, a missing field and malformed JSON included, as `{ error: { code, message, type } }`, e.g. an unknown model as 400 `model 'x' not found`. The public docs say a top-level `detail` instead: a string for 400, an array for 422. `detail` reads both; a reason that is not a string is passed on as JSON text.
 
 ## System One questions and answers (`input.ts`, `tools.ts`, `util.ts`)
@@ -51,5 +51,5 @@ paths:
 - The request's `questions` is an object keyed by ids the caller picks, and the answers come back under the same ids: `q0`, `q1`, ... by index (`questionId`).
 - The limits follow the live server (model `d1-3b`), not the public docs: `choice` 1 to 255 options (256: HTTP 400), `score` 2 to 10 levels (1 or 11: HTTP 400; the docs say `minItems` 1).
 - The validators are stricter than that server, which also takes blank `instructions` and `state` and null `choice` descriptions: they want non-blank text and string descriptions. A `noul` `criteria` of `{}` passes both.
-- A `score` answer is a fractional expected level, with `legend` and `probabilities` keyed by the level index as a string; `choice` `probabilities` are keyed by option name. The provider result has no `confidence` field, so the server derives it from the highest returned probability before preserving Jev's answer shape.
+- A `score` answer is a fractional expected level, with `legend` and `probabilities` keyed by the level index as a string; `choice` `probabilities` are keyed by option name. The SDK hands Jev's `confidence` and `legend` over in `providerMetadata.typesafe`; the server passes them, the `score` and the probabilities through as Jev returned them (shape validated only, no stretch, renormalizing or rebuilding: that is Haiku-only).
 - An invalid call is answered before any I/O; an already abandoned call sends nothing.

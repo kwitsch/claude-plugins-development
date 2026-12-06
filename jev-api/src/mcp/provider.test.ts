@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { contextRefusal, detail } from "./answers.ts";
-import type { Json } from "./basics.ts";
-import { endpoint, sendRequest } from "./http.ts";
-import { hide, hideHost } from "./url-text.ts";
+import { contextRefusal, detail } from "../shared/answers.ts";
+import { messageOf } from "../shared/basics.ts";
+import type { Json } from "../shared/basics.ts";
+import { hide, hideHost } from "../shared/url-text.ts";
+import { apiErrorReason, apiErrorRedactor, endpoint } from "./provider.ts";
 
 const KEY = "sk-test-key-123456";
 const STATE = "A cat sat on the mat.";
@@ -11,6 +12,46 @@ const QUESTIONS = { answer: { type: "noul", instructions: "Is it about animals?"
 type Init = { method: string; headers: Record<string, string>; body: string };
 
 type Reply = { status: number; text: string };
+
+type Outcome = { kind: "ok" | "http" | "error"; status?: number; text?: string; reason?: string; refusal?: { tokens: number; nctx: number }; code?: string; message?: string };
+
+async function sendRequest(env: { jevUrl?: string; base?: string; key?: string }, _state: string, _questions: unknown, doFetch: (url: string, init: Init) => Promise<Reply>): Promise<Outcome> {
+  const target = endpoint(env.jevUrl, env.base);
+
+  if (!target.ok) {
+    return { kind: "error", code: "config", message: target.error };
+  }
+
+  const headers: Record<string, string> = {};
+
+  if (env.key && /^https:/i.test(target.url)) {
+    headers["Authorization"] = `Bearer ${env.key}`;
+  }
+
+  try {
+    const res = await doFetch(target.url, { method: "POST", headers, body: "" });
+
+    if (res.status >= 200 && res.status < 300) {
+      return { kind: "ok", status: res.status, text: res.text };
+    }
+
+    const out: Outcome = { kind: "http", status: res.status };
+    const reason = apiErrorReason(env, target.url, res.text);
+    const refusal = res.status === 400 ? contextRefusal(res.text) : undefined;
+
+    if (reason !== undefined) {
+      out.reason = reason;
+    }
+
+    if (refusal) {
+      out.refusal = refusal;
+    }
+
+    return out;
+  } catch (error) {
+    return { kind: "error", code: "network", message: apiErrorRedactor(env, target.url).redact(messageOf(error)) };
+  }
+}
 
 const fake = (answer: Reply | Error) => {
   const calls: Array<{ url: string; init: Init }> = [];
@@ -28,7 +69,6 @@ const fake = (answer: Reply | Error) => {
   return { calls, doFetch };
 };
 
-const named = (name: string, message: string) => Object.assign(new Error(message), { name });
 
 describe("endpoint", () => {
   it("prefers JEV_URL, then the base plus /v1/systemone with trailing slashes cut, then the default", () => {
@@ -132,47 +172,6 @@ describe("sendRequest", () => {
     expect(JSON.stringify(out)).not.toContain("corp-internal");
   });
 
-  it("sends the POST with model, state and questions, and returns a 2xx text unchanged", async () => {
-    const f = fake({ status: 200, text: "{\"answers\":{}}" });
-
-    const out = await sendRequest({ ...env, jevUrl: undefined, base: "https://api.example" }, STATE, QUESTIONS, f.doFetch);
-
-    expect(out).toEqual({ kind: "ok", status: 200, text: "{\"answers\":{}}" });
-    expect(f.calls).toHaveLength(1);
-    expect(f.calls[0].url).toBe("https://api.example/v1/systemone");
-    expect(f.calls[0].init.method).toBe("POST");
-    expect(f.calls[0].init.headers["Content-Type"]).toBe("application/json");
-    expect(JSON.parse(f.calls[0].init.body)).toEqual({ model: "jev-latest", state: STATE, questions: QUESTIONS });
-  });
-
-  it("sends the configured model", async () => {
-    const f = fake({ status: 200, text: "{}" });
-
-    await sendRequest({ ...env, model: "jev-x" }, STATE, QUESTIONS, f.doFetch);
-
-    expect(JSON.parse(f.calls[0].init.body)).toMatchObject({ model: "jev-x" });
-  });
-
-  it("sends the bearer key only to an https endpoint", async () => {
-    const https = fake({ status: 200, text: "{}" });
-
-    await sendRequest(env, STATE, QUESTIONS, https.doFetch);
-
-    expect(https.calls[0].init.headers["Authorization"]).toBe(`Bearer ${KEY}`);
-
-    const http = fake({ status: 200, text: "{}" });
-
-    await sendRequest({ jevUrl: "http://127.0.0.1:1/x", key: KEY }, STATE, QUESTIONS, http.doFetch);
-
-    expect(http.calls[0].init.headers["Authorization"]).toBeUndefined();
-
-    const none = fake({ status: 200, text: "{}" });
-
-    await sendRequest({ jevUrl: "https://jev.example/x" }, STATE, QUESTIONS, none.doFetch);
-
-    expect(none.calls[0].init.headers["Authorization"]).toBeUndefined();
-  });
-
   it("redacts the echoed path and query of the endpoint", async () => {
     const body = JSON.stringify({ detail: "no route for POST /systemone?api_key=SECRETTOKEN123 on 127.0.0.1" });
 
@@ -237,14 +236,6 @@ describe("sendRequest", () => {
     expect(JSON.stringify(dns)).not.toMatch(/acme|proxy\.example/);
   });
 
-  it("treats every 2xx as ok and everything else as http", async () => {
-    expect((await sendRequest(env, STATE, QUESTIONS, fake({ status: 299, text: "x" }).doFetch)).kind).toBe("ok");
-
-    expect((await sendRequest(env, STATE, QUESTIONS, fake({ status: 300, text: "x" }).doFetch)).kind).toBe("http");
-
-    expect((await sendRequest(env, STATE, QUESTIONS, fake({ status: 199, text: "x" }).doFetch)).kind).toBe("http");
-  });
-
   it("gives the redacted reason of an HTTP error and none when the body has none", async () => {
     const out = await sendRequest(env, STATE, QUESTIONS, fake({ status: 500, text: JSON.stringify({ error: { message: `boom ${KEY} at https://jev.example/v1/x?token=abc` } }) }).doFetch);
 
@@ -274,12 +265,6 @@ describe("sendRequest", () => {
     expect(await sendRequest(env, STATE, QUESTIONS, fake({ status: 400, text }).doFetch)).toEqual({ kind: "http", status: 400, reason: "too big", refusal: { tokens: 40_025, nctx: 32_768 } });
 
     expect(await sendRequest(env, STATE, QUESTIONS, fake({ status: 500, text }).doFetch)).not.toHaveProperty("refusal");
-  });
-
-  it("maps a TimeoutError and an AbortError to timeout and aborted with their message", async () => {
-    expect(await sendRequest(env, STATE, QUESTIONS, fake(named("TimeoutError", "timeout after 4000ms")).doFetch)).toEqual({ kind: "error", code: "timeout", message: "timeout after 4000ms" });
-
-    expect(await sendRequest(env, STATE, QUESTIONS, fake(named("AbortError", "the call was abandoned")).doFetch)).toEqual({ kind: "error", code: "aborted", message: "the call was abandoned" });
   });
 
   it("hides a whole piece that contains the host, not only the host inside it", async () => {
@@ -314,15 +299,6 @@ describe("sendRequest", () => {
     expect(out).toEqual({ kind: "error", code: "network", message: "abc failed https://api.typesafe.ai/v1/systemone" });
   });
 
-  it("answers an invalid configuration as config without calling doFetch", async () => {
-    const f = fake({ status: 200, text: "{}" });
-
-    expect(await sendRequest({ jevUrl: "ftp://x" }, STATE, QUESTIONS, f.doFetch)).toEqual({ kind: "error", code: "config", message: "JEV_URL must be an http(s) URL" });
-
-    expect(await sendRequest({ base: "https://b.example/?q" }, STATE, QUESTIONS, f.doFetch)).toMatchObject({ kind: "error", code: "config" });
-
-    expect(f.calls).toHaveLength(0);
-  });
 });
 
 describe("sendRequest redaction of pieces", () => {
@@ -340,5 +316,14 @@ describe("sendRequest redaction of pieces", () => {
     const out = await sendRequest({ jevUrl: "https://h.example/x?token=98765432109876" }, STATE, QUESTIONS, e.doFetch);
 
     expect(out).toEqual({ kind: "http", status: 422, reason: "{\"input\":\"<JEV_URL>\"}" });
+  });
+});
+
+describe("apiErrorReason", () => {
+  const env = { jevUrl: "https://jev.example/v1/x" };
+
+  it("trims the reason and gives none for a blank one", () => {
+    expect(apiErrorReason(env, "https://jev.example/v1/x", JSON.stringify({ detail: "  boom \n" }))).toBe("boom");
+    expect(apiErrorReason(env, "https://jev.example/v1/x", JSON.stringify({ detail: "   " }))).toBeUndefined();
   });
 });

@@ -1,5 +1,5 @@
 import { accessSync, constants, statSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { delimiter, resolve } from "node:path";
 import process from "node:process";
 
 function isExecutable(file: string) {
@@ -22,16 +22,19 @@ function isExecutable(file: string) {
 export function findClaude(env: Record<string, string | undefined>, executable: (file: string) => boolean = isExecutable) {
   const exec = env["CLAUDE_CODE_EXECPATH"];
 
-  if (exec && executable(exec)) {
-    return exec;
+  if (exec && executable(resolve(exec))) {
+    return resolve(exec);
   }
 
   const names = process.platform === "win32" ? ["claude.exe", "claude.cmd"] : ["claude"];
+  const dirs = (env["PATH"] ?? "").split(delimiter).filter(Boolean);
 
-  for (const dir of (env["PATH"] ?? "").split(delimiter)) {
-    for (const name of names) {
-      if (dir && executable(join(dir, name))) {
-        return join(dir, name);
+  for (const name of names) {
+    for (const dir of dirs) {
+      const file = resolve(dir, name);
+
+      if (executable(file)) {
+        return file;
       }
     }
   }

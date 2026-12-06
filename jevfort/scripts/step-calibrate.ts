@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { URL } from "node:url";
-import { sendRequest } from "../../jev-api/src/shared/http.ts";
 import { stepEffortQuestion } from "../src/hooks/effort-questions.ts";
 import { EFFORT_CUTS, effortLevel } from "../src/hooks/effort.ts";
 
@@ -24,17 +23,22 @@ const deltas = Array.isArray(rawDeltas) ? rawDeltas.filter(isDelta) : [];
 async function scoreOnce(d: Delta) {
   const state = JSON.stringify({ request: d.request, effort: SESSION_EFFORT, delta: d.delta });
 
-  const out = await sendRequest(env, state, { q0: stepEffortQuestion }, async (url, init) => {
-    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
+  const url = env.jevUrl ?? (env.base ? `${env.base.replace(/\/+$/, "")}/v1/systemone` : "https://api.typesafe.ai/v1/systemone");
+  const headers = new Headers({ "Content-Type": "application/json" });
 
-    return { status: res.status, text: await res.text() };
-  });
-
-  if (out.kind !== "ok") {
-    throw new Error(`delta ${d.id}: ${out.kind === "http" ? `HTTP ${out.status} ${out.reason ?? ""}` : out.message}`);
+  if (env.key && url.startsWith("https:")) {
+    headers.set("Authorization", `Bearer ${env.key}`);
   }
 
-  const parsed: unknown = JSON.parse(out.text);
+  const res = await fetch(url, { method: "POST", headers, body: JSON.stringify({ model: env.model ?? "jev-latest", state, questions: { q0: stepEffortQuestion } }), signal: AbortSignal.timeout(30_000) });
+
+  const text = await res.text();
+
+  if (!res.ok) {
+    throw new Error(`delta ${d.id}: HTTP ${res.status} ${text.slice(0, 200)}`);
+  }
+
+  const parsed: unknown = JSON.parse(text);
   const answers = typeof parsed === "object" && parsed !== null && "answers" in parsed ? parsed.answers : undefined;
   const answer = typeof answers === "object" && answers !== null && "q0" in answers ? answers.q0 : undefined;
   const score = typeof answer === "object" && answer !== null && "score" in answer ? answer.score : undefined;

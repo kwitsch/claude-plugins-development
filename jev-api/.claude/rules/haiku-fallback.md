@@ -18,11 +18,11 @@ paths:
 
 ## Claude Code AI SDK provider (`generateClaude`)
 
-- Uses `ai` `generateText` with `ai-sdk-provider-claude-code`'s `haiku` model and `Output.object({ schema })`; the schema is question-specific and validated again by `checkAnswer`.
-- The provider runs with no tools or MCP servers, no filesystem setting sources, no persisted session and a private temporary working directory. Its subprocess environment removes `CLAUDECODE` and sets `JEV_API_HAIKU_CHILD=1`.
+- Uses `ai` `generateText` with `ai-sdk-provider-claude-code` and the pinned model `claude-haiku-5-5` and `Output.object({ schema })`; the schema is question-specific and validated again by `checkAnswer`.
+- The provider runs with no tools, `strictMcpConfig: true` (no user or managed MCP servers), the calibration text as `systemPrompt` (not mixed into the user turn), no filesystem setting sources, no persisted session and a private temporary working directory. Its subprocess environment removes `CLAUDECODE` and sets `JEV_API_HAIKU_CHILD=1`.
 - The shipped plugin has no `node_modules`, so the Agent SDK cannot find its own native binary: `findClaude` (`claude-path.ts`) passes `pathToClaudeCodeExecutable` from `CLAUDE_CODE_EXECPATH`, else `claude` on `PATH`; if neither is found the SDK error becomes the `fallback:` reason. Only the built server shows this (unit tests run with `node_modules`): smoke-test `plugin/mcp/server.mjs` over stdio after a change.
 - The prompt is passed as a normal AI SDK prompt; no handwritten CLI argument construction or JSON-envelope parsing remains.
-- `AbortSignal.any([AbortSignal.timeout(timeoutMs), callSignal])` stops a timed-out or abandoned generation. The private directory is removed in `finally` and on process exit.
+- `AbortSignal.any([AbortSignal.timeout(timeoutMs), callSignal])` (built once, in `askHaiku`) stops a timed-out or abandoned generation. The `spawnClaudeCodeProcess` hook keeps a handle to each child: on abort it sends SIGTERM and SIGKILL after 2 s, and `stopHaiku` (process exit) SIGKILLs live children. The private directory is removed in `finally` and on process exit; a failing removal is swallowed and retried at shutdown.
 - Authentication uses the existing Claude Code session through the Agent SDK provider.
 
 ## Reading the reply
@@ -37,7 +37,7 @@ In this order:
 ## The schema (`haikuSchema`)
 
 - `{ answers: { q0, q1, ... } }`, all required, no extra properties. noul: `type` const and `noul` 0..1. choice: `type` const, `choice` enum of the option names, `confidence` 0..1, `probabilities` with every option required (0..1). score: `type` const, `score` 0..levels-1, `confidence` 0..1, `probabilities` `"0"`..`"<levels-1>"` required (0..1).
-- The structured schema requires every question and rejects additional properties; its size is handled by the provider instead of a command-line argument.
+- The structured schema requires every question and rejects additional properties; above 100000 bytes of JSON schema (`SCHEMA_MAX_BYTES`; the Agent SDK passes it as one `--json-schema` argument and Linux caps one argument at 128 KiB) a generic `{ answers: record }` schema is used and `checkAnswer` validates every answer.
 
 ## Calibration toward Jev (keep all three)
 

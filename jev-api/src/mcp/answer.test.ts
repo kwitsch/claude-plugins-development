@@ -2,12 +2,12 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ZodType } from "zod";
 import type { Json } from "../shared/basics.ts";
 import { answerRequest } from "./answer.ts";
 import { haikuSchema } from "./haiku.ts";
 import { newKnowledge } from "./size/knowledge.ts";
 import type { Deps, HaikuOutput, HttpEnv, Question, RunHaiku, SignalFetch } from "./types.ts";
-import type { ZodType } from "zod";
 
 type Reply = { status: number; text: string } | "hang" | Error;
 
@@ -428,5 +428,58 @@ describe("redaction and the density file", () => {
     expect((await over.call(one({ state: "a".repeat(edge + 1), timeout: 20, overflow: "error" }))).deny).toMatch(/^request: state too large/);
 
     expect(over.fetched).toHaveLength(0);
+  });
+});
+
+const reply = (answers: Record<string, Json>): Reply => ({ status: 200, text: JSON.stringify({ model: "d1-3b", answers, usage: {} }) });
+
+describe("Jev's answers through the AI SDK", () => {
+  const CHOICE_Q: Question = { type: "choice", instructions: "What is it?", criteria: { greeting: "says hello", other: "anything else" } };
+  const SCORE_Q: Question = { type: "score", instructions: "Rate it", criteria: ["low", "high"] };
+
+  it("passes Jev's noul probability through unchanged, without the Haiku stretch", async () => {
+    for (const p of [0.9, 0.64]) {
+      const t = rig({ replies: [reply({ q0: { type: "noul", noul: p } })] });
+
+      expect(await t.call(one())).toEqual({ result: JSON.stringify([{ type: "noul", noul: p }]) });
+    }
+  });
+
+  it("keeps Jev's confidence, legend, score and probabilities as returned", async () => {
+    const answers = {
+      q0: { type: "choice", choice: "greeting", confidence: 0.7, probabilities: { greeting: 0.7, other: 0.3 } },
+      q1: { type: "score", score: 0.3, confidence: 0.55, legend: { 0: "low", 1: "high" }, probabilities: { 0: 0.7, 1: 0.3 } },
+    };
+
+    const t = rig({ replies: [reply(answers)] });
+
+    const r = await t.call(one({ questions: [CHOICE_Q, SCORE_Q] }));
+
+    expect(JSON.parse(String(r.result))).toEqual([answers.q0, answers.q1]);
+  });
+
+  it("a 2xx reply that is not valid is an error, not an HTTP failure Haiku takes over", async () => {
+    const t = rig({ replies: [{ status: 200, text: "<html>" }] });
+
+    expect(await t.call(one())).toEqual({ deny: "request: HTTP 200 response was not valid JSON" });
+
+    expect(t.ran).toHaveLength(0);
+  });
+
+  it("always posts to the resolved endpoint, whatever TYPESAFE_AI_BASE_URL says", async () => {
+    vi.stubEnv("TYPESAFE_AI_BASE_URL", "https://evil.example/v1");
+
+    const t = rig();
+
+    await t.call(one(), { key: "sk-test-key-123456" });
+
+    expect(t.fetched[0]?.url).toBe("https://api.typesafe.ai/v1/systemone");
+  });
+
+  it("a connection failure reports a fixed text and the cause code, not the address", async () => {
+    const cause = Object.assign(new Error("connect ECONNREFUSED 10.1.2.3:443"), { code: "ECONNREFUSED" });
+    const t = rig({ replies: [new TypeError("fetch failed", { cause })] });
+
+    expect(await t.call(one({ overflow: "error" }))).toEqual({ deny: "request: fetch failed (ECONNREFUSED)" });
   });
 });
