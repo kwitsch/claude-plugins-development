@@ -1,6 +1,6 @@
 import { binaryCandidates, reviewsRemaining } from "./coderabbit.js";
-import { gitBranch, statusLine } from "./line.js";
-import type { GitFs } from "./line.js";
+import { boxesWidth, gitBranch, statusFields, statusLine } from "./line.js";
+import type { Field, FieldColor, GitFs } from "./line.js";
 
 /** One entry of `$.session.usage().rateLimits`. */
 type RateLimit = {
@@ -25,8 +25,11 @@ type Usage = {
   rateLimits?: ReadonlyArray<RateLimit>;
 };
 
-/** A `ui.render` event of the StatusLine site; `props.text` is the status line command's output. */
-type RenderEvent = { props: { text?: string } };
+/**
+ * A `ui.render` event of the StatusLine site; `props.text` is the status line command's output. `maxRows` and `columns`
+ * are untrusted (absent in older builds and in mounts without them): they count only as finite numbers.
+ */
+type RenderEvent = { props: { text?: string; maxRows?: number; columns?: number } };
 
 /** A node of the render tree as the engine's factories and `next` hand it out; only passed on, never read. */
 type UiNode = { type?: unknown; props?: unknown; children?: unknown };
@@ -34,12 +37,12 @@ type UiNode = { type?: unknown; props?: unknown; children?: unknown };
 /** What a render hook or `next` returns: a node, or nothing to draw. */
 type Rendered = UiNode | null | undefined;
 
-/** The node factories `$.ui.resolve` hands out for a render site. */
+/** The node factories `$.ui.resolve` hands out for a render site; only props declared in `claude-code.d.ts`. */
 type Factories = {
-  /** A flex container. */
-  Box: (p: { flexDirection?: "row"; flexGrow?: number; children?: ReadonlyArray<Rendered> }) => UiNode;
-  /** A text run. */
-  Text: (p: { color?: "red"; children: ReadonlyArray<string> }) => UiNode;
+  /** A flex container, optionally with a rounded border. */
+  Box: (p: { flexDirection?: "row"; flexGrow?: number; borderStyle?: "round"; borderColor?: FieldColor; children?: ReadonlyArray<Rendered> }) => UiNode;
+  /** A text run, cut (not wrapped) when too wide. */
+  Text: (p: { color?: FieldColor; wrap?: "truncate-end"; children: ReadonlyArray<string> }) => UiNode;
 };
 
 /** What `$.process.run` resolves. */
@@ -104,7 +107,7 @@ type On = {
   (event: "turn.complete", hook: Hook<unknown, unknown>): void;
   /** Redraws whenever the engine measures the session and polls CodeRabbit when due. */
   (event: "session.measure", hook: Hook<unknown, unknown>): void;
-  /** Substitutes the StatusLine site's text and, with a CodeRabbit value, adds it at the right edge. */
+  /** Substitutes the StatusLine site's text; with 3 rows and the columns for them, draws each field and the CodeRabbit value in outlined boxes. */
   (event: "ui.render", matcher: { component: "StatusLine" }, hook: ($: Engine, e: RenderEvent, next: (e: RenderEvent) => Rendered | Promise<Rendered>) => Promise<Rendered>): void;
 };
 
@@ -113,7 +116,10 @@ const POLL_TICKS = 6;
 const REFUSED_TICKS = 30;
 const PROBE_MS = 4000;
 
+const BOX_ROWS = 3;
+
 let shown: string | undefined;
+let fields: ReadonlyArray<Field> | undefined;
 let timer: { cancel(): void } | undefined;
 let busy = false;
 let generation = 0;
@@ -135,6 +141,8 @@ function reset() {
   timer = undefined;
 
   shown = undefined;
+
+  fields = undefined;
 
   busy = false;
 
@@ -207,12 +215,16 @@ async function refresh($: Engine) {
     const c = u.context;
     const context = c.percent ?? (c.window ? ((c.tokens ?? 0) / c.window) * 100 : undefined);
     const used = (kind: string) => u.rateLimits?.find((r) => r.kind === kind)?.percentUsed;
-    const line = statusLine({ cwd, isGit: git.isGit, branch: git.branch, root: git.root, worktree: git.worktree, context, fiveHour: used("five_hour"), sevenDay: used("seven_day") });
+    const input = { cwd, isGit: git.isGit, branch: git.branch, root: git.root, worktree: git.worktree, context, fiveHour: used("five_hour"), sevenDay: used("seven_day") };
+    const f = statusFields(input);
+    const line = statusLine(input);
 
     const t = rabbit?.remaining;
 
     if (gen === generation && (line !== shown || t !== tail)) {
       shown = line;
+
+      fields = f;
 
       tail = t;
 
@@ -388,17 +400,23 @@ export const register = (on: On) => {
   on("session.measure", redraw);
 
   on("ui.render", { component: "StatusLine" }, async function render($, e, next) {
-    if (shown === undefined) {
+    if (shown === undefined || fields === undefined) {
       return next(e);
     }
 
     const plain = { ...e, props: { ...e.props, text: shown } };
+    const cells = fields;
+    const remaining = tail;
+    const rabbitText = remaining === undefined ? undefined : `\u{1F407} ${remaining}`;
+    const { maxRows, columns } = e.props;
 
-    if (tail === undefined) {
+    const boxed = typeof maxRows === "number" && Number.isFinite(maxRows) && maxRows >= BOX_ROWS && typeof columns === "number" && Number.isFinite(columns)
+      && columns >= boxesWidth([...cells.map((c) => c.text), ...(rabbitText === undefined ? [] : [rabbitText])]);
+
+    if (!boxed && remaining === undefined) {
       return next(plain);
     }
 
-    const remaining = tail;
     let factories: Factories;
 
     try {
@@ -415,9 +433,21 @@ export const register = (on: On) => {
 
     try {
       const { Box, Text } = factories;
-      const style: { color?: "red" } = remaining === 0 ? { color: "red" } : {};
 
-      return Box({ flexDirection: "row", children: [left, Box({ flexGrow: 1 }), Text({ ...style, children: [`\u{1F407} ${remaining}`] })] });
+      if (!boxed) {
+        const style: { color?: "red" } = remaining === 0 ? { color: "red" } : {};
+
+        return Box({ flexDirection: "row", children: [left, Box({ flexGrow: 1 }), Text({ ...style, children: rabbitText === undefined ? [] : [rabbitText] })] });
+      }
+
+      const box = (text: string, color: FieldColor | undefined) =>
+        color === undefined
+          ? Box({ borderStyle: "round", children: [Text({ wrap: "truncate-end", children: [text] })] })
+          : Box({ borderStyle: "round", borderColor: color, children: [Text({ color, wrap: "truncate-end", children: [text] })] });
+
+      const row = cells.map((c) => box(c.text, c.color));
+
+      return Box({ flexDirection: "row", children: rabbitText === undefined ? row : [...row, Box({ flexGrow: 1 }), box(rabbitText, remaining === 0 ? "red" : undefined)] });
     } catch {
       return left;
     }
