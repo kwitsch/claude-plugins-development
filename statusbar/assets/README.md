@@ -19,7 +19,7 @@ Percentages are rounded half to even (60.5 % shows 60 %). A field's colour appli
 
 You keep your own `statusLine` command in your settings; this plugin does not read or change your settings. Once the plugin has computed its first line, it replaces the text your command printed with its own line, so the line appears once. Until then your command's output shows unchanged. Without a `statusLine` entry in your settings the line still shows.
 
-The boxes take 3 rows instead of 1 and need a line wide enough for all of them in one row. When Claude Code has fewer than 3 rows to spare for the status line, or the line is too narrow, the plugin draws the plain one-row line instead.
+The boxes take 3 rows instead of 1 and need a line wide enough for all of them in one row. When Claude Code has fewer than 3 rows to spare for the status line, or the line is too narrow, the plugin draws the plain one-row line instead. The boxed row is the plugin's own: it replaces whatever the rest of the StatusLine hook chain would draw.
 
 The main checkout is found from the `.git` files: a linked worktree's `.git` file points to its git directory, whose `commondir` file names the main repository.
 
