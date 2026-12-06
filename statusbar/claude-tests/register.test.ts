@@ -1,4 +1,5 @@
 import { expect, mock, test } from "claude-code/testing";
+import type { Mounted } from "claude-code/testing";
 
 type On = Parameters<typeof mock.clock>[0];
 
@@ -40,6 +41,8 @@ type Run = { argv: Array<string>; init: unknown };
 
 type Site = { find(q: { type: string; text: RegExp }): Promise<{ props: { color?: unknown }; children: Array<unknown> } | undefined> };
 
+type Drawn = { type: string; props?: object; children?: Array<unknown> };
+
 const usage = (remaining: number): Answer => ({ exitCode: 0, stdout: JSON.stringify({ type: "status", phase: "usage", includedReviews: { state: "available", limit: 3, remaining } }) });
 
 const rabbit = async (ui: Site, _seen: Array<unknown>) => {
@@ -47,6 +50,51 @@ const rabbit = async (ui: Site, _seen: Array<unknown>) => {
 
   return node === undefined ? undefined : { text: node.children.join(""), color: node.props.color };
 };
+
+const isDrawn = (v: unknown): v is Drawn => typeof v === "object" && v !== null && "type" in v && typeof v.type === "string";
+
+const tree = (v: Drawn): Drawn => {
+  const node: Drawn = { type: v.type };
+
+  if (v.props !== undefined && Object.keys(v.props).length > 0) {
+    expect(Object.values(v.props).filter((x) => x === undefined)).toEqual([]);
+
+    node.props = v.props;
+  }
+
+  const kids = (v.children ?? []).map((c) => (isDrawn(c) ? tree(c) : c));
+
+  if (kids.length > 0) {
+    node.children = kids;
+  }
+
+  return node;
+};
+
+const drawn = async (ui: Mounted) => {
+  const row = await ui.drawn();
+
+  return isDrawn(row) ? tree(row) : undefined;
+};
+
+const BOXED = { ...SITE, props: { text: "cmd", maxRows: 5, columns: 200 } };
+const sized = (props: Record<string, number>) => ({ ...SITE, props: { text: "cmd", ...props } });
+
+const cell = (text: string, color?: string) => ({
+  type: "Box",
+  props: color === undefined ? { borderStyle: "round" } : { borderStyle: "round", borderColor: color },
+  children: [{ type: "Text", props: color === undefined ? { wrap: "truncate-end" } : { color, wrap: "truncate-end" }, children: [text] }],
+});
+
+const SPACER = { type: "Box", props: { flexGrow: 1 } };
+const FIELDS = [cell("\u{1F4C2} proj"), cell("\u{2387} main"), cell("\u{1F5C3}\u{FE0F} 42%", "green"), cell("\u{1F554} 85%", "yellow"), cell(`${D7} 95%`, "red")];
+const BOXED_STATE: State = { context: { percent: 42 }, five: 85, seven: 95 };
+const BORDER = 2;
+const COLUMNS = { folder: 9, branch: 9, context: 10, fiveHour: 8, sevenDay: 10 };
+const W = COLUMNS.folder + COLUMNS.branch + COLUMNS.context + COLUMNS.fiveHour + COLUMNS.sevenDay;
+const RABBIT_2_COLUMNS = 2 + 1 + 1 + BORDER;
+const WR = W + RABBIT_2_COLUMNS;
+const SITE_TEXT = { type: "Text", children: ["site"] };
 
 function stubs(on: On, state: State) {
   const seen: Array<unknown> = [];
@@ -1077,3 +1125,81 @@ test("after a clear end usage() still reports both figures: the real 7-day figur
 
   expect(w.seen.at(-1)).toBe(line7(90, R, 95, R));
 });
+
+test("with 3 rows and the columns for them each field is drawn in its own outlined box, colored on text and border", async ($, on) => {
+  const w = world(on, { ...BOXED_STATE });
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(BOXED);
+
+  await w.clock.settle();
+
+  const row = await drawn(ui);
+
+  expect(row).toMatchObject({ type: "Box", props: { flexDirection: "row" } });
+  expect(row?.children).toEqual(FIELDS);
+
+  await ui.unmount();
+});
+
+const boxedRabbitRows: Array<[number, string | undefined]> = [
+  [0, "red"],
+  [2, undefined],
+];
+
+for (const [remaining, color] of boxedRabbitRows) {
+  test(`boxed: the CodeRabbit value ${remaining} gets its own box at the right edge (color ${String(color)})`, async ($, on) => {
+    const w = world(on, { ...BOXED_STATE, rabbit: usage(remaining) });
+
+    await $.session.start(START);
+
+    const ui = await $.ui.mount(BOXED);
+
+    await w.clock.settle();
+
+    const row = await drawn(ui);
+
+    expect(row).toMatchObject({ type: "Box", props: { flexDirection: "row" } });
+    expect(row?.children).toEqual([...FIELDS, SPACER, cell(`\u{1F407} ${remaining}`, color)]);
+
+    await ui.unmount();
+  });
+}
+
+const ROW = { type: "Box", props: { flexDirection: "row" } };
+const PLAIN = { type: "Text" };
+const PLAIN_RABBIT = [SITE_TEXT, SPACER, { type: "Text", children: ["\u{1F407} 2"] }];
+const BOXED_RABBIT = [...FIELDS, SPACER, cell("\u{1F407} 2")];
+
+const edgeRows: Array<[string, Record<string, number>, Answer | undefined, object, Array<unknown>]> = [
+  ["maxRows 2 draws the plain line", { maxRows: 2, columns: 200 }, undefined, PLAIN, ["site"]],
+  ["maxRows 3 draws the boxes", { maxRows: 3, columns: 200 }, undefined, ROW, FIELDS],
+  ["columns one short of the boxes draw the plain line", { maxRows: 5, columns: W - 1 }, undefined, PLAIN, ["site"]],
+  ["columns exactly the boxes' width draw the boxes", { maxRows: 5, columns: W }, undefined, ROW, FIELDS],
+  ["with CodeRabbit, columns one short draw the plain line and the rabbit row", { maxRows: 5, columns: WR - 1 }, usage(2), ROW, PLAIN_RABBIT],
+  ["with CodeRabbit, columns exactly the boxes' width draw the boxes", { maxRows: 5, columns: WR }, usage(2), ROW, BOXED_RABBIT],
+  ["maxRows 5 without columns draws the plain line", { maxRows: 5 }, undefined, PLAIN, ["site"]],
+  ["columns without maxRows draw the plain line", { columns: 200 }, undefined, PLAIN, ["site"]],
+  ["maxRows NaN draws the plain line", { maxRows: Number.NaN, columns: 200 }, undefined, PLAIN, ["site"]],
+  ["columns Infinity draw the plain line", { maxRows: 5, columns: Number.POSITIVE_INFINITY }, undefined, PLAIN, ["site"]],
+];
+
+for (const [name, props, answer, shape, children] of edgeRows) {
+  test(`boxed edge: ${name}`, async ($, on) => {
+    const w = world(on, { ...BOXED_STATE, rabbit: answer });
+
+    await $.session.start(START);
+
+    const ui = await $.ui.mount(sized(props));
+
+    await w.clock.settle();
+
+    const row = await drawn(ui);
+
+    expect(row).toMatchObject(shape);
+    expect(row?.children).toEqual(children);
+
+    await ui.unmount();
+  });
+}
