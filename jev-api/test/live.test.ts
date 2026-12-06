@@ -1,7 +1,7 @@
 import process from "node:process";
 import { describe, expect, it } from "vitest";
 import { answerRequest } from "../src/mcp/answer.ts";
-import { spawnClaude } from "../src/mcp/haiku.ts";
+import { generateClaude } from "../src/mcp/haiku.ts";
 import { readConfig, realFetch } from "../src/mcp/serve.ts";
 import { newKnowledge } from "../src/mcp/size/knowledge.ts";
 import type { Deps } from "../src/mcp/types.ts";
@@ -13,7 +13,7 @@ const QUESTIONS: Array<Json> = [
   { type: "score", instructions: "Rate the sentiment", criteria: ["negative", "neutral", "positive"] },
 ];
 
-const deps: Deps = { fetch: realFetch, runClaude: spawnClaude, now: () => Date.now(), densityFile: undefined };
+const deps: Deps = { fetch: realFetch, runHaiku: generateClaude, now: () => Date.now(), densityFile: undefined };
 
 function expectAnswers(result: unknown) {
   expect(typeof result).toBe("string");
@@ -31,7 +31,7 @@ describe.skipIf(!process.env["JEV_URL"])("live JEV System One (JEV_URL)", () => 
   it("request answers a noul, a choice and a score question in one request", { timeout: 60_000 }, async () => {
     const noHaiku: Deps = {
       ...deps,
-      runClaude: () => {
+      runHaiku: () => {
         throw new Error("Haiku fallback was used: the Jev request failed");
       },
     };
@@ -44,8 +44,8 @@ describe.skipIf(!process.env["JEV_URL"])("live JEV System One (JEV_URL)", () => 
   });
 });
 
-describe.skipIf(process.env["JEV_API_LIVE_HAIKU"] !== "1")("live Haiku through claude -p (JEV_API_LIVE_HAIKU=1)", () => {
-  it("a claude -p child answers a noul, a choice and a score question and the elapsed ms are logged", { timeout: 60_000 }, async () => {
+describe.skipIf(process.env["JEV_API_LIVE_HAIKU"] !== "1")("live Haiku through the Claude Code AI SDK provider (JEV_API_LIVE_HAIKU=1)", () => {
+  it("the provider answers a noul, a choice and a score question and the elapsed ms are logged", { timeout: 60_000 }, async () => {
     const started = Date.now();
 
     const r = await answerRequest({ state: "Hello there!", questions: QUESTIONS, timeout: 30 }, {}, newKnowledge(), deps, new AbortController().signal);

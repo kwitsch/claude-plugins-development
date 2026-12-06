@@ -16,34 +16,28 @@ paths:
   - Haiku fails too: `request: HTTP <status>: <reason>; fallback: <reason>` (only texts starting `request: fallback: ` are rewritten).
 - A timeout, a network error or an invalid endpoint stays an error.
 
-## The `claude -p` child (`spawnClaude`)
+## Claude Code AI SDK provider (`generateClaude`)
 
-- argv: `HAIKU_ARGV_BASE` = `-p`, `--model claude-haiku-5-5`, `--output-format json`, `--system-prompt <HAIKU_SYSTEM>`, `--tools ""` (no built-in tools), `--strict-mcp-config` (no MCP servers), `--setting-sources project` (no user/local settings, so no user plugins), `--disable-slash-commands`, `--no-session-persistence`; `askHaiku` appends `--json-schema <haikuSchema(questions)>` per call.
-- Left out on purpose: `--bare` (it reads auth only from `ANTHROPIC_API_KEY` or `apiKeyHelper`, never the OAuth/keychain login) and `--max-turns` (structured output may need an extra internal turn; the deadline limits the run).
-- cwd: a private 0700 directory made once per process (`mkdtempSync(join(tmpdir(), "jev-api-haiku-"))`), removed on `process` `exit`. Never the shared tmpdir: with `--setting-sources project` the cwd's `.claude/settings.json` hooks, `env` and `apiKeyHelper` apply under `-p` without a trust check.
-- The prompt goes in on stdin (a 150000-character state does not fit one 128 KiB argument).
-- env: a copy of `process.env` without `CLAUDECODE` and with `JEV_API_HAIKU_CHILD=1`. Recursion guard: with `JEV_API_HAIKU_CHILD` set in the server's own environment, `askHaiku` answers `fallback: refusing to start Haiku inside a jev-api Haiku child` and spawns nothing.
-- Kill: `spawn`'s `signal` = `AbortSignal.any([AbortSignal.timeout(timeoutMs), callSignal])` with `killSignal: "SIGKILL"`; `aborted` (call signal, checked first) and `timedOut` record which fired. stdout is capped at `MAX_BODY_BYTES` (1 MiB; over it the child is killed, `tooLarge`), stderr keeps 2000 characters. A spawn error resolves with `spawnError` (`ENOENT`); `spawnClaude` never rejects.
-- Auth: the child uses the session's login (OAuth/keychain or `ANTHROPIC_API_KEY` in the environment); auth only from an `apiKeyHelper` in user settings does not reach it.
-- Measured start-up: 3711 ms for one noul, one choice and one score question (live check `JEV_API_LIVE_HAIKU=1`, 2026-12-05, `claude --version` 2.1.337). jevfort's 15 s / 14 s Haiku budgets stay; a retune is a follow-up.
+- Uses `ai` `generateText` with `ai-sdk-provider-claude-code` and the pinned model `claude-haiku-5-5` and `Output.object({ schema })`; the schema is question-specific and validated again by `checkAnswer`.
+- The provider runs with no tools, `strictMcpConfig: true` (no user or managed MCP servers), the calibration text as `systemPrompt` (not mixed into the user turn), no filesystem setting sources, no persisted session and a private temporary working directory. Its subprocess environment removes `CLAUDECODE` and sets `JEV_API_HAIKU_CHILD=1`.
+- The shipped plugin has no `node_modules`, so the Agent SDK cannot find its own native binary: `findClaude` (`claude-path.ts`) passes `pathToClaudeCodeExecutable` from `CLAUDE_CODE_EXECPATH`, else `claude` on `PATH`; if neither is found the SDK error becomes the `fallback:` reason. Only the built server shows this (unit tests run with `node_modules`): smoke-test `plugin/mcp/server.mjs` over stdio after a change.
+- The prompt is passed as a normal AI SDK prompt; no handwritten CLI argument construction or JSON-envelope parsing remains.
+- `AbortSignal.any([AbortSignal.timeout(timeoutMs), callSignal])` (built once, in `askHaiku`) stops a timed-out or abandoned generation. The `spawnClaudeCodeProcess` hook keeps a handle to each child: on abort it sends SIGTERM and SIGKILL after 2 s, and `stopHaiku` (process exit) SIGKILLs live children. The private directory is removed in `finally` and on process exit; a failing removal is swallowed and retried at shutdown.
+- Authentication uses the existing Claude Code session through the Agent SDK provider.
 
 ## Reading the reply
 
 In this order:
 
-1. `aborted` → `request: the call was abandoned`, no `fallback:` prefix (user decision: abandon is outside the Haiku error rule).
-2. `timedOut` → `fallback: timeout after <ms>ms`.
-3. `spawnError` `ENOENT` → `fallback: claude CLI not found on PATH`; another → `fallback: <code>`.
-4. `tooLarge` → `fallback: Haiku's reply was too large`.
-5. stdout not a JSON object: exit 0 → `fallback: claude's output was not JSON`; else `fallback: claude exited <code>: <stderr cut to 300>`.
-6. `is_error: true` → `fallback: <result cut to 300>`.
-7. Body: `structured_output` when it is an object, else `result` with a code fence stripped.
-8. `checkAnswer` per question; a missing or invalid answer → `fallback: Haiku's reply had no valid <type> answer for questions[<i>]`. Never a made-up answer.
+1. An abandoned call → `request: the call was abandoned`, no `fallback:` prefix (user decision: abandon is outside the Haiku error rule).
+2. A deadline → `fallback: timeout after <ms>ms`.
+3. Any other AI SDK/provider error → `fallback: <error message>`.
+4. `checkAnswer` validates each structured answer; a missing or invalid answer → `fallback: Haiku's reply had no valid <type> answer for questions[<i>]`. Never a made-up answer.
 
 ## The schema (`haikuSchema`)
 
 - `{ answers: { q0, q1, ... } }`, all required, no extra properties. noul: `type` const and `noul` 0..1. choice: `type` const, `choice` enum of the option names, `confidence` 0..1, `probabilities` with every option required (0..1). score: `type` const, `score` 0..levels-1, `confidence` 0..1, `probabilities` `"0"`..`"<levels-1>"` required (0..1).
-- Over 100000 UTF-8 bytes of schema (255 long option names; bytes, not UTF-16 units, because one argv string is limited to 128 KiB) the generic `{ answers: object }` schema is used; `checkAnswer` still enforces the exact shape.
+- The structured schema requires every question and rejects additional properties; above 100000 bytes of JSON schema (`SCHEMA_MAX_BYTES`; the Agent SDK passes it as one `--json-schema` argument and Linux caps one argument at 128 KiB) a generic `{ answers: record }` schema is used and `checkAnswer` validates every answer.
 
 ## Calibration toward Jev (keep all three)
 
