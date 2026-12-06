@@ -31,6 +31,7 @@ export default defineConfig({
     "**/plugin/**",
     "**/*.workflow.js",
     "**/hook-inputs.d.ts",
+    "development/types/claude-code.d.ts",
   ],
   rules: {
     ...debt,
