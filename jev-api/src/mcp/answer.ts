@@ -1,5 +1,4 @@
 import type { Json } from "../shared/basics.js";
-import type { HttpEnv } from "../shared/http.js";
 import { askHaiku } from "./haiku.js";
 import { parseInput } from "./input.js";
 import { answerJev } from "./jev.js";
@@ -8,7 +7,7 @@ import { cutState } from "./size/cut.js";
 import { loadKnowledge } from "./size/knowledge.js";
 import type { Knowledge } from "./size/knowledge.js";
 import { DEFAULT_TIMEOUT_S, seconds } from "./timeout.js";
-import type { Deps, ToolResult } from "./types.js";
+import type { Deps, HttpEnv, ToolResult } from "./types.js";
 import { fail, message } from "./util.js";
 
 /**
@@ -39,7 +38,7 @@ export async function answerRequest(args: Record<string, Json>, config: HttpEnv,
     }
 
     if (!config.key && !config.base && !config.jevUrl) {
-      return await askHaiku(deps.runClaude, cutState(input.state, HAIKU_MAX_CHARS), input.questions, timeoutMs, signal);
+      return await askHaiku(deps.runHaiku, cutState(input.state, HAIKU_MAX_CHARS), input.questions, timeoutMs, signal);
     }
 
     loadKnowledge(know, deps.densityFile);

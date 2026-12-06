@@ -3,17 +3,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Json } from "../shared/basics.ts";
-import type { HttpEnv } from "../shared/http.ts";
 import { answerRequest } from "./answer.ts";
-import { HAIKU_ARGV_BASE, haikuSchema } from "./haiku.ts";
+import { haikuSchema } from "./haiku.ts";
 import { newKnowledge } from "./size/knowledge.ts";
-import type { ClaudeRun, Deps, Question, RunClaude, SignalFetch } from "./types.ts";
+import type { Deps, HaikuOutput, HttpEnv, Question, RunHaiku, SignalFetch } from "./types.ts";
+import type { ZodType } from "zod";
 
 type Reply = { status: number; text: string } | "hang" | Error;
 
 type Fetched = { url: string; signal: AbortSignal; body: { model: string; state: string; questions: Record<string, Json> } };
 
-type Ran = { argv: Array<string>; stdin: string; timeoutMs: number; signal: AbortSignal };
+type Ran = { prompt: string; schema: ZodType; timeoutMs: number; signal: AbortSignal };
 
 const NOUL = { type: "noul", instructions: "Is this text a greeting?", criteria: { true: "a greeting", false: "anything else" } };
 const NOUL_Q: Question = { type: "noul", instructions: "Is this text a greeting?", criteria: { true: "a greeting", false: "anything else" } };
@@ -25,7 +25,7 @@ const ABANDONED = { deny: "request: the call was abandoned" };
 const ok = (tokens?: number): Reply => ({ status: 200, text: JSON.stringify({ model: "d1-3b", answers: { q0: { type: "noul", noul: 0.9 } }, usage: tokens === undefined ? {} : { input_tokens: tokens, output_tokens: 0 } }) });
 const tooBig = (tokens: number, nctx = 32_768): Reply => ({ status: 400, text: JSON.stringify({ error: { code: 400, message: "too big", type: "exceed_context_size_error", n_prompt_tokens: tokens, n_ctx: nctx } }) });
 const http500: Reply = { status: 500, text: JSON.stringify({ detail: "boom" }) };
-const claudeRun = (over: Partial<ClaudeRun> = {}): ClaudeRun => ({ code: 0, stdout: JSON.stringify({ type: "result", is_error: false, result: "", structured_output: { answers: { q0: { type: "noul", noul: 0.5 } } } }), stderr: "", tooLarge: false, timedOut: false, aborted: false, ...over });
+const HAIKU_ANSWER = { answers: { q0: { type: "noul", noul: 0.5 } } };
 
 const budgetTokens = (seconds: number) => {
   const a = 0.7 * 1.3;
@@ -58,7 +58,7 @@ afterEach(() => {
   }
 });
 
-function rig(opts: { replies?: Array<Reply>; haiku?: ClaudeRun | "hang"; clock?: Array<number>; densityFile?: string } = {}) {
+function rig(opts: { replies?: Array<Reply>; haiku?: HaikuOutput | "hang" | Error; clock?: Array<number>; densityFile?: string } = {}) {
   const fetched: Array<Fetched> = [];
   const ran: Array<Ran> = [];
   const replies = opts.replies ?? [ok()];
@@ -96,23 +96,27 @@ function rig(opts: { replies?: Array<Reply>; haiku?: ClaudeRun | "hang"; clock?:
     return reply;
   };
 
-  const runClaude: RunClaude = async (argv, stdin, timeoutMs, signal) => {
-    ran.push({ argv, stdin, timeoutMs, signal });
+  const runHaiku: RunHaiku = async (prompt, schema, timeoutMs, signal) => {
+    ran.push({ prompt, schema, timeoutMs, signal });
 
     seen?.();
 
-    const h = opts.haiku ?? claudeRun();
+    const h = opts.haiku ?? HAIKU_ANSWER;
 
     if (h === "hang") {
-      return new Promise<ClaudeRun>((resolve) => {
-        signal.addEventListener("abort", () => resolve(claudeRun({ code: null, stdout: "", aborted: true })), { once: true });
+      return new Promise((resolve) => {
+        signal.addEventListener("abort", () => resolve(HAIKU_ANSWER), { once: true });
       });
+    }
+
+    if (h instanceof Error) {
+      throw h;
     }
 
     return h;
   };
 
-  const deps: Deps = { fetch, runClaude, now: () => clock[Math.min(reads++, clock.length - 1)] ?? 0, densityFile: opts.densityFile };
+  const deps: Deps = { fetch, runHaiku, now: () => clock[Math.min(reads++, clock.length - 1)] ?? 0, densityFile: opts.densityFile };
   const call = (args: Record<string, Json>, config: HttpEnv = JEV, signal: AbortSignal = new AbortController().signal) => answerRequest(args, config, newKnowledge(), deps, signal);
 
   return { fetched, ran, ranSeen, fetchSeen, call };
@@ -164,7 +168,7 @@ describe("defaults apply only where the call gives none", () => {
 });
 
 describe("the Haiku-only path (no Jev variable set)", () => {
-  it("runs the child with the fixed argv plus the schema and the prompt on stdin, and fetches nothing", async () => {
+  it("passes the exact structured schema and prompt to the Claude Code provider, and fetches nothing", async () => {
     const t = rig();
 
     const r = await t.call(one(), HAIKU_ONLY);
@@ -172,8 +176,11 @@ describe("the Haiku-only path (no Jev variable set)", () => {
     expect(r).toEqual({ result: JSON.stringify([{ type: "noul", noul: 0.5 }]) });
 
     expect(t.fetched).toHaveLength(0);
-    expect(t.ran[0]?.argv).toEqual([...HAIKU_ARGV_BASE, "--json-schema", JSON.stringify(haikuSchema([NOUL_Q]))]);
-    expect(t.ran[0]?.stdin).toBe(`Text:\nHello there!\n\nQuestions (JSON):\n${JSON.stringify({ q0: NOUL })}`);
+    expect(t.ran[0]?.schema).toEqual(haikuSchema([NOUL_Q]));
+    expect(t.ran[0]?.schema.safeParse({ answers: { q0: { type: "noul", noul: 0.5 } } }).success).toBe(true);
+    expect(t.ran[0]?.schema.safeParse({ answers: { q0: { type: "noul", noul: 1.5 } } }).success).toBe(false);
+    expect(t.ran[0]?.prompt).toBe(`Text:\nHello there!\n\nQuestions (JSON):\n${JSON.stringify({ q0: NOUL })}`);
+    expect(t.ran[0]?.timeoutMs).toBe(20_000);
   });
 
   it("passes a state of exactly 150000 characters whole and cuts one of 150001", async () => {
@@ -183,10 +190,10 @@ describe("the Haiku-only path (no Jev variable set)", () => {
 
     await t.call(one({ state: "b".repeat(150_001) }), HAIKU_ONLY);
 
-    expect(t.ran[0]?.stdin).toContain("b".repeat(150_000));
-    expect(t.ran[0]?.stdin.includes("omitted")).toBe(false);
-    expect(t.ran[1]?.stdin).toContain("characters omitted");
-    expect((t.ran[1]?.stdin.length ?? 0) < 150_000 + 1000).toBe(true);
+    expect(t.ran[0]?.prompt).toContain("b".repeat(150_000));
+    expect(t.ran[0]?.prompt.includes("omitted")).toBe(false);
+    expect(t.ran[1]?.prompt).toContain("characters omitted");
+    expect((t.ran[1]?.prompt.length ?? 0) < 150_000 + 1000).toBe(true);
   });
 
   it("never writes the density file", async () => {
@@ -219,9 +226,9 @@ describe("Haiku takes over an HTTP error within the time left", () => {
   });
 
   it("a failing child is reported after the HTTP error", async () => {
-    const t = rig({ replies: [http500], haiku: claudeRun({ code: 1, stdout: "", stderr: "overloaded" }) });
+    const t = rig({ replies: [http500], haiku: new Error("overloaded") });
 
-    expect(await t.call(one({ timeout: 20 }))).toEqual({ deny: "request: HTTP 500: boom; fallback: claude exited 1: overloaded" });
+    expect(await t.call(one({ timeout: 20 }))).toEqual({ deny: "request: HTTP 500: boom; fallback: overloaded" });
   });
 
   it("a network error stays an error and starts no child", async () => {

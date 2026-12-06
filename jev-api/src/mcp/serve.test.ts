@@ -4,15 +4,15 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createServer, densityFileOf, readConfig, realFetch, TOOLS } from "./serve.ts";
 import { newKnowledge } from "./size/knowledge.ts";
-import type { ClaudeRun, Deps, RunClaude } from "./types.ts";
+import type { Deps, RunHaiku } from "./types.ts";
 
-const ANSWER: ClaudeRun = { code: 0, stdout: JSON.stringify({ type: "result", is_error: false, result: "", structured_output: { answers: { q0: { type: "noul", noul: 0.5 } } } }), stderr: "", tooLarge: false, timedOut: false, aborted: false };
+const ANSWER = { answers: { q0: { type: "noul", noul: 0.5 } } };
 const ARGS = { state: "Hello", questions: [{ type: "noul", instructions: "A greeting?" }] };
 const MODERN = { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } };
 
 function rpc(deps: Partial<Deps> = {}) {
   const sent: Array<JSONRPCResultResponse | JSONRPCErrorResponse> = [];
-  const full: Deps = { fetch: async () => ({ status: 500, text: "" }), runClaude: async () => ANSWER, now: () => 0, densityFile: undefined, ...deps };
+  const full: Deps = { fetch: async () => ({ status: 500, text: "" }), runHaiku: async () => ANSWER, now: () => 0, densityFile: undefined, ...deps };
   const server = createServer({}, newKnowledge(), full, (m) => void sent.push(m));
 
   const resultOf = (id: number) => {
@@ -74,14 +74,14 @@ describe("the request tool", () => {
   it("notifications/cancelled aborts the call, kills its work and sends no answer", async () => {
     let seen: AbortSignal | undefined;
 
-    const runClaude: RunClaude = (_argv, _stdin, _ms, signal) =>
-      new Promise<ClaudeRun>((resolve) => {
+    const runHaiku: RunHaiku = (_prompt, _schema, _ms, signal) =>
+      new Promise((resolve) => {
         seen = signal;
 
-        signal.addEventListener("abort", () => resolve({ ...ANSWER, code: null, stdout: "", aborted: true }), { once: true });
+        signal.addEventListener("abort", () => resolve(ANSWER), { once: true });
       });
 
-    const t = rpc({ runClaude });
+    const t = rpc({ runHaiku });
     const call = t.handle({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "request", arguments: ARGS } });
 
     await vi.waitFor(() => expect(seen).toBeDefined());
