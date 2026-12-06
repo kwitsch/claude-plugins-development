@@ -1,3 +1,4 @@
+// oxlint-disable landmines/max-exports-per-module -- the pure status-line model: the field types and the three line builders (statusFields, statusLine, boxesWidth) plus gitBranch share one input type; splitting would break the statusbar tests' single import
 /** What the line is built from; a percentage is undefined when Claude Code has none yet. */
 export type LineInput = {
   /** The session's working directory. */
@@ -26,10 +27,17 @@ export type GitFs = {
   read(path: string): Promise<string>;
 };
 
+/** A field's color, as a raw Ink color name; absent = the terminal's default. */
+export type FieldColor = "red" | "yellow" | "green";
+
+/** One status line field: its text without escapes and its color. */
+export type Field = { text: string; color?: FieldColor };
+
 const RED = "\u001b[0;31m";
 const GREEN = "\u001b[0;32m";
 const YELLOW = "\u001b[0;33m";
 const RESET = "\u001b[0m";
+const CODES: Record<FieldColor, string> = { red: RED, yellow: YELLOW, green: GREEN };
 const FOLDER = "\u{1F4C2}";
 const BRANCH = "\u{2387}";
 const TREE = "\u{1F333}";
@@ -49,7 +57,7 @@ function paint(color: string | undefined, text: string) {
   return color === undefined ? text : `${color}${text}${RESET}`;
 }
 
-export function finite(v: number | undefined) {
+function finite(v: number | undefined) {
   return v !== undefined && Number.isFinite(v) ? v : undefined;
 }
 
@@ -63,56 +71,94 @@ function lastSep(path: string) {
   return WINDOWS.test(path) ? Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) : path.lastIndexOf("/");
 }
 
+function field(text: string, color: FieldColor | undefined) {
+  const f: Field = color === undefined ? { text } : { text, color };
+
+  return f;
+}
+
+function quota(glyph: string, value: number | undefined) {
+  const v = finite(value);
+
+  if (v === undefined) {
+    return field(`${glyph} 0%`, undefined);
+  }
+
+  const p = roundHalfEven(v);
+
+  return field(`${glyph} ${p}%`, p >= 90 ? "red" : p >= 80 ? "yellow" : "green");
+}
+
 /**
- * The line `statusline-command.sh` prints, without its trailing newline: folder (red outside git), branch, context %,
- * 5-hour % and 7-day %, joined with `" | "`. Three deliberate divergences from
- * the script: inside git the folder is the last part of the main checkout's directory (`root`), a linked worktree
- * prefixes the branch with 🌳, and the 7-day segment is always drawn (`0%` without a figure).
+ * The fields of the line `statusline-command.sh` prints, in order: folder (red outside git), branch, context %,
+ * 5-hour % and 7-day %. Three deliberate divergences from the script: inside git the folder is the last part of the
+ * main checkout's directory (`root`), a linked worktree prefixes the branch with 🌳, and the 7-day field is always
+ * present (`0%` without a figure). A field without a color has no `color` key.
  *
  * @param input - What the line is built from.
- * @returns The ANSI line.
+ * @returns Each field's text (no escapes) and color.
  */
-export function statusLine(input: LineInput) {
+export function statusFields(input: LineInput) {
   const base = input.isGit && input.root ? input.root : input.cwd;
   const trimmed = stripSep(base);
   const folder = trimmed.slice(lastSep(trimmed) + 1) || base;
-  const parts = [paint(input.isGit ? undefined : RED, `${FOLDER} ${folder}`)];
+  const fields: Array<Field> = [field(`${FOLDER} ${folder}`, input.isGit ? undefined : "red")];
 
   if (input.isGit && input.branch !== "") {
-    parts.push(`${input.worktree ? `${TREE} ` : ""}${BRANCH} ${input.branch}`);
+    fields.push(field(`${input.worktree ? `${TREE} ` : ""}${BRANCH} ${input.branch}`, undefined));
   }
 
   const context = finite(input.context);
 
   if (context === undefined) {
-    parts.push(`${CONTEXT} 0%`);
+    fields.push(field(`${CONTEXT} 0%`, undefined));
   } else {
     const p = roundHalfEven(context);
 
-    parts.push(paint(p <= 60 ? GREEN : p <= 80 ? YELLOW : RED, `${CONTEXT} ${p}%`));
+    fields.push(field(`${CONTEXT} ${p}%`, p <= 60 ? "green" : p <= 80 ? "yellow" : "red"));
   }
 
-  const five = finite(input.fiveHour);
+  fields.push(quota(FIVE_HOUR, input.fiveHour), quota(SEVEN_DAY, input.sevenDay));
 
-  if (five === undefined) {
-    parts.push(`${FIVE_HOUR} 0%`);
-  } else {
-    const p = roundHalfEven(five);
+  return fields;
+}
 
-    parts.push(paint(p >= 90 ? RED : p >= 80 ? YELLOW : GREEN, `${FIVE_HOUR} ${p}%`));
+/**
+ * The line `statusline-command.sh` prints, without its trailing newline: the text form of `statusFields`, each
+ * field painted in its ANSI color and joined with `" | "`.
+ *
+ * @param input - What the line is built from.
+ * @returns The ANSI line.
+ */
+export function statusLine(input: LineInput) {
+  return statusFields(input).map((f) => paint(f.color === undefined ? undefined : CODES[f.color], f.text)).join(" | ");
+}
+
+function width(text: string) {
+  let n = 0;
+
+  for (const ch of text) {
+    n += (ch.codePointAt(0) ?? 0) >= 0x11_00 ? 2 : 1;
   }
 
-  const seven = finite(input.sevenDay);
+  return n;
+}
 
-  if (seven === undefined) {
-    parts.push(`${SEVEN_DAY} 0%`);
-  } else {
-    const p = roundHalfEven(seven);
+/**
+ * The columns a row of bordered boxes needs: each text's width plus 2 border columns per box (a spacer adds 0).
+ * Over-estimates: every code point from U+1100 up (CJK, Hangul, full-width forms, emoji, variation selectors, `⎇`) counts as 2 columns, so the guard never lets a wide folder or branch name wrap; narrow symbols above U+1100 only switch to the text line a few columns early.
+ *
+ * @param texts - The texts of the boxes, without escapes.
+ * @returns The columns the row needs.
+ */
+export function boxesWidth(texts: ReadonlyArray<string>) {
+  let sum = 0;
 
-    parts.push(paint(p >= 90 ? RED : p >= 80 ? YELLOW : GREEN, `${SEVEN_DAY} ${p}%`));
+  for (const text of texts) {
+    sum += width(text) + 2;
   }
 
-  return parts.join(" | ");
+  return sum;
 }
 
 const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { gitBranch, statusLine } from "./line.ts";
-import type { GitFs, LineInput } from "./line.ts";
+import { boxesWidth, gitBranch, statusFields, statusLine } from "./line.ts";
+import type { Field, GitFs, LineInput } from "./line.ts";
 
 const R = "\u001b[0;31m";
 const G = "\u001b[0;32m";
@@ -97,6 +97,68 @@ const folderRows: Array<[string, LineInput, string]> = [
 for (const [label, input, line] of folderRows) {
   test(`line: ${label}`, () => {
     expect(statusLine(input)).toBe(line);
+  });
+}
+
+const fieldRows: Array<[string, LineInput, Array<Field>]> = [
+  ["git repo: uncolored folder and branch, figures without data", BASE, [{ text: `${DIR} proj` }, { text: `${BR} main` }, { text: `${CTX} 0%` }, { text: `${H5} 0%` }, { text: `${D7} 0%` }]],
+  ["not a git repo: red folder, no branch", { ...BASE, isGit: false }, [{ text: `${DIR} proj`, color: "red" }, { text: `${CTX} 0%` }, { text: `${H5} 0%` }, { text: `${D7} 0%` }]],
+  ["linked worktree: tree before the branch", { ...BASE, worktree: true }, [{ text: `${DIR} proj` }, { text: `${TREE} ${BR} main` }, { text: `${CTX} 0%` }, { text: `${H5} 0%` }, { text: `${D7} 0%` }]],
+  ["empty branch: no branch field", { ...BASE, branch: "" }, [{ text: `${DIR} proj` }, { text: `${CTX} 0%` }, { text: `${H5} 0%` }, { text: `${D7} 0%` }]],
+  ["all figures", { ...BASE, context: 42, fiveHour: 85, sevenDay: 95 }, [{ text: `${DIR} proj` }, { text: `${BR} main` }, { text: `${CTX} 42%`, color: "green" }, { text: `${H5} 85%`, color: "yellow" }, { text: `${D7} 95%`, color: "red" }]],
+];
+
+for (const [label, input, fields] of fieldRows) {
+  test(`fields: ${label}`, () => {
+    expect(statusFields(input)).toStrictEqual(fields);
+  });
+}
+
+const contextFieldRows: Array<[string, number | undefined, Field]> = [
+  ["undefined", undefined, { text: `${CTX} 0%` }],
+  ["60", 60, { text: `${CTX} 60%`, color: "green" }],
+  ["61", 61, { text: `${CTX} 61%`, color: "yellow" }],
+  ["80", 80, { text: `${CTX} 80%`, color: "yellow" }],
+  ["81", 81, { text: `${CTX} 81%`, color: "red" }],
+];
+
+for (const [label, context, field] of contextFieldRows) {
+  test(`fields: context ${label}`, () => {
+    expect(statusFields({ ...BASE, context })[2]).toStrictEqual(field);
+  });
+}
+
+const quotaFieldRows: Array<[string, number | undefined, string | undefined, "green" | "yellow" | "red" | undefined]> = [
+  ["undefined", undefined, "0%", undefined],
+  ["79", 79, "79%", "green"],
+  ["80", 80, "80%", "yellow"],
+  ["89", 89, "89%", "yellow"],
+  ["90", 90, "90%", "red"],
+];
+
+for (const [label, value, shown, color] of quotaFieldRows) {
+  test(`fields: 5h ${label}`, () => {
+    expect(statusFields({ ...BASE, fiveHour: value })[3]).toStrictEqual(color === undefined ? { text: `${H5} ${shown}` } : { text: `${H5} ${shown}`, color });
+  });
+
+  test(`fields: 7d ${label}`, () => {
+    expect(statusFields({ ...BASE, sevenDay: value })[4]).toStrictEqual(color === undefined ? { text: `${D7} ${shown}` } : { text: `${D7} ${shown}`, color });
+  });
+}
+
+const widthRows: Array<[string, Array<string>, number]> = [
+  ["no boxes", [], 0],
+  ["ASCII text plus 2 border columns", ["proj"], 6],
+  ["U+10FF counts 1", ["\u{10FF}"], 3],
+  ["U+1100 counts 2", ["\u{1100}"], 4],
+  ["emoji and CJK count 2", ["\u{1F4C2} \u{65E5}\u{672C}"], 9],
+  ["variation selector counts 2", ["\u{1F5C3}\u{FE0F} 42%"], 10],
+  ["sum over several boxes", ["proj", "\u{1100}", "\u{1F5C3}\u{FE0F} 42%"], 20],
+];
+
+for (const [label, texts, width] of widthRows) {
+  test(`boxesWidth: ${label}`, () => {
+    expect(boxesWidth(texts)).toBe(width);
   });
 }
 
