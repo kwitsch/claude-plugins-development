@@ -98,8 +98,8 @@ type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
 type On = {
   /** Arms the timer, draws the first line and, in an interactive session, polls CodeRabbit once. */
   (event: "session.start", hook: Hook<{ isInteractive?: boolean }, unknown>): void;
-  /** Stops the timer and drops the line (`/clear`, `/resume`, exit). */
-  (event: "session.end", hook: Hook<unknown, unknown>): void;
+  /** Drops the caches and the line and stops the timer (`/resume`, exit); after `/clear` it re-arms the timer and redraws at once. */
+  (event: "session.end", hook: Hook<{ reason?: string }, unknown>): void;
   /** Redraws after every completed turn (main or subagent) and polls CodeRabbit when due. */
   (event: "turn.complete", hook: Hook<unknown, unknown>): void;
   /** Redraws whenever the engine measures the session and polls CodeRabbit when due. */
@@ -369,10 +369,16 @@ export const register = (on: On) => {
     return r;
   });
 
-  on("session.end", async function sessionEnd(_$, e, next) {
+  on("session.end", async function sessionEnd($, e, next) {
     const r = await next(e);
 
     reset();
+
+    if (e.reason === "clear") {
+      armTimer($);
+
+      await refresh($);
+    }
 
     return r;
   });
