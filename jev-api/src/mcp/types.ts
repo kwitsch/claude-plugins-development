@@ -1,6 +1,6 @@
 // oxlint-disable landmines/max-exports-per-module -- the server's one shared type vocabulary (question, result and injected I/O types); every logic module imports them from here
 import type { Json } from "../shared/basics.js";
-import type { DoFetch } from "../shared/http.js";
+import type { ZodType } from "zod";
 
 /** The System One question types a `request` question may have. */
 export const TYPES = ["noul", "choice", "score"] as const;
@@ -38,6 +38,14 @@ export type Question =
     criteria: Array<string>;
   };
 
+/** TypeSafe API configuration read from the MCP server's environment. */
+export type HttpEnv = {
+  key?: string | undefined;
+  base?: string | undefined;
+  jevUrl?: string | undefined;
+  model?: string | undefined;
+};
+
 /** What the server's logic answers one call: the answers text, or the error text (`request: <reason>`) the server sends as an `isError` result. */
 export type ToolResult = {
   /** The tool's output: the JSON array of the answers. */
@@ -46,36 +54,20 @@ export type ToolResult = {
   deny?: string;
 } & Record<string, Json>;
 
-/** The real HTTP call: like DoFetch, plus the signal that must reach `fetch` and the body read, so a deadline or a cancel closes the connection. */
-export type SignalFetch = (url: string, init: Parameters<DoFetch>[1], signal: AbortSignal) => Promise<{ status: number; text: string }>;
+/** The HTTP transport injected into the TypeSafe AI SDK provider. */
+export type SignalFetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }, signal: AbortSignal) => Promise<{ status: number; text: string }>;
 
-/** What one `claude -p` child came to. */
-export type ClaudeRun = {
-  /** The exit code; null when the child was killed or never started. */
-  code: number | null;
-  /** Everything the child wrote to stdout, up to the cap. */
-  stdout: string;
-  /** The first characters the child wrote to stderr. */
-  stderr: string;
-  /** Whether stdout went over the cap and the child was killed. */
-  tooLarge: boolean;
-  /** The spawn error's code (`ENOENT`) or message; absent when the child started. */
-  spawnError?: string;
-  /** Whether the deadline killed the child. */
-  timedOut: boolean;
-  /** Whether the call's signal killed the child (checked before the deadline). */
-  aborted: boolean;
-};
+/** Runs a structured Claude Code generation through the AI SDK. */
+export type HaikuOutput = { answers: Record<string, Record<string, Json>> };
 
-/** Runs one `claude -p` child with `argv`, the prompt on stdin, killed at `timeoutMs` or when `signal` aborts; never rejects. */
-export type RunClaude = (argv: Array<string>, stdin: string, timeoutMs: number, signal: AbortSignal) => Promise<ClaudeRun>;
+export type RunHaiku = (prompt: string, schema: ZodType, timeoutMs: number, signal: AbortSignal) => Promise<HaikuOutput>;
 
 /** The I/O the server's logic uses, injected so tests can stand in for every piece. */
 export type Deps = {
-  /** serve.ts passes realFetch; tests pass a double that sees the signal. */
+  /** The TypeSafe provider's transport; tests pass a double that sees the request and signal. */
   fetch: SignalFetch;
-  /** serve.ts passes spawnClaude (haiku.ts). */
-  runClaude: RunClaude;
+  /** serve.ts passes the Claude Code AI SDK generator. */
+  runHaiku: RunHaiku;
   /** Date.now in serve.ts; tests inject. */
   now: () => number;
   /** join(CLAUDE_PLUGIN_DATA, "density.json"); undefined when the variable is unset or blank. */

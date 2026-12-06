@@ -7,5 +7,6 @@ const { claudePlugin } = JSON.parse(readFileSync(new URL("package.json", import.
 
 export default await pluginConfig({
   mcpTemplate: "mcp.template.json",
+  bundles: { "mcp/vendor": "src/mcp/vendor.ts" },
   manifest: claudePlugin,
 });

@@ -3,14 +3,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 import { isRecord, messageOf } from "../shared/basics.js";
-import type { HttpEnv } from "../shared/http.js";
 import { answerRequest } from "./answer.js";
-import { spawnClaude, stopHaiku } from "./haiku.js";
+import { generateClaude, stopHaiku } from "./haiku.js";
 import { newKnowledge } from "./size/knowledge.js";
 import type { Knowledge } from "./size/knowledge.js";
 import { SPEC } from "./tools.js";
 import { TOOL } from "./types.js";
-import type { Deps, SignalFetch, ToolResult } from "./types.js";
+import type { Deps, HttpEnv, SignalFetch, ToolResult } from "./types.js";
 import { MAX_BODY_BYTES } from "./util.js";
 
 const SERVER_NAME = "jev-api";
@@ -306,7 +305,7 @@ export function createServer(config: HttpEnv, know: Knowledge, deps: Deps, send:
 
 /** Starts the stdio server: config read once, one knowledge per process, stdin split at `\n` only (never `readline`). Never exits for a missing configuration. */
 export function startServer() {
-  const deps: Deps = { fetch: realFetch, runClaude: spawnClaude, now: () => Date.now(), densityFile: densityFileOf(process.env["CLAUDE_PLUGIN_DATA"]) };
+  const deps: Deps = { fetch: realFetch, runHaiku: generateClaude, now: () => Date.now(), densityFile: densityFileOf(process.env["CLAUDE_PLUGIN_DATA"]) };
 
   const { onLine } = createServer(readConfig(process.env), newKnowledge(), deps, (msg) => {
     process.stdout.write(JSON.stringify(msg) + "\n");
