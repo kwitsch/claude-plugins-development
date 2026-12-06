@@ -57,9 +57,10 @@ export type ToolResult = {
 /** The HTTP transport injected into the TypeSafe AI SDK provider. */
 export type SignalFetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }, signal: AbortSignal) => Promise<{ status: number; text: string }>;
 
-/** Runs a structured Claude Code generation through the AI SDK. */
+/** The structured object Haiku returns: one answer record per question id. */
 export type HaikuOutput = { answers: Record<string, Record<string, Json>> };
 
+/** Runs a structured Claude Code generation through the AI SDK. */
 export type RunHaiku = (prompt: string, schema: ZodType, timeoutMs: number, signal: AbortSignal) => Promise<HaikuOutput>;
 
 /** The I/O the server's logic uses, injected so tests can stand in for every piece. */
