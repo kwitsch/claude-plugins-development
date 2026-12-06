@@ -58,6 +58,7 @@ const tree = (v: Drawn): Drawn => {
 
   if (v.props !== undefined && Object.keys(v.props).length > 0) {
     expect(Object.values(v.props).filter((x) => x === undefined)).toEqual([]);
+
     node.props = v.props;
   }
 
