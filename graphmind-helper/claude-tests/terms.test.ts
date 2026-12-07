@@ -101,6 +101,7 @@ const nudgeRows = [
   { name: "an exhaustive search", call: asEvent("Bash", { command: "grep -rn foo src", description: "find all usages of foo" }), nudge: false },
   { name: "a count", call: asEvent("Bash", { command: "grep -rc foo src" }), nudge: false },
   { name: "an Explore agent", call: asEvent("Agent", { subagent_type: "Explore" }), nudge: true },
+  { name: "an exhaustive Agent search", call: asEvent("Agent", { subagent_type: "Explore", description: "find all usages of foo" }), nudge: false },
   { name: "an agent that does not search", call: asEvent("Agent", { prompt: "write the docs" }), nudge: false },
   { name: "Read", call: asEvent("Read"), nudge: false },
 ];

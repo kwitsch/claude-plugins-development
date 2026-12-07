@@ -630,18 +630,14 @@ async function buildCandidates($: Engine, request: string, steps: ReadonlyArray<
 }
 
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-async function summarizeResult($: Engine, request: string, action: string, output: string): Promise<Summary> {
+export async function summarizeResult($: { model: Pick<Engine["model"], "complete"> }, request: string, action: string, output: string): Promise<Summary> {
   const r = await $.model.complete({
     model: SUMMARY_MODEL,
     system: SYSTEM,
     prompt: `Request: ${clip(request, 2000)}\nAction: ${action}\nOutput:\n${clip(output, 12_000)}`,
     maxTokens: 600,
     timeoutMs: 20_000,
-  }).catch(() => undefined);
-
-  if (r === undefined) {
-    return { ok: false, reason: "api-error" };
-  }
+  }).catch((error: unknown) => ({ isAnswered: false as const, reason: error instanceof Error ? error.message : String(error) }));
 
   if (!r.isAnswered) {
     return { ok: false, reason: r.reason };

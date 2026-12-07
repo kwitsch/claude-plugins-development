@@ -1,8 +1,8 @@
 {
   "name": "decide",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
-  "description": "Adds decision support to Claude Code.",
+  "description": "Adds no functionality yet.",
   "keywords": [],
   "author": {
     "name": "Kwitsch"

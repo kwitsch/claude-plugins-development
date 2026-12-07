@@ -18,7 +18,7 @@ function str(v: unknown) {
  */
 export function shouldNudge(call: Args<"tool.call">) {
   const command = call.tool === "Bash" ? str(call.command) : "";
-  const description = call.tool === "Bash" ? str(call.description) : "";
+  const description = call.tool === "Bash" || call.tool === "Agent" ? str(call.description) : "";
   const check = `${command} ${description}`;
   let search = false;
 

@@ -8,6 +8,13 @@ import { CACHE_COMPACT_WINDOW_MS, compactDue } from "./compact-due.ts";
 import { JEV_REQUEST, JEV_TOOL_PREFIX } from "./jev/tools.ts";
 import type { ChoiceAnswer } from "./jev/types.ts";
 import { mentionedPaths } from "./mentions.ts";
+import { summarizeResult } from "./register.ts";
+
+test("summarizeResult preserves a rejected model completion's reason", async () => {
+  const $: Parameters<typeof summarizeResult>[0] = { model: { complete: async () => { throw new Error("provider unavailable"); } } };
+
+  expect(await summarizeResult($, "request", "action", "output")).toEqual({ ok: false, reason: "provider unavailable" });
+});
 
 test("the jev-api tool prefix of the mod tests equals JEV_TOOL_PREFIX of src/hooks/jev/tools.ts", () => {
   expect(TOOL_PREFIX).toBe(JEV_TOOL_PREFIX);
