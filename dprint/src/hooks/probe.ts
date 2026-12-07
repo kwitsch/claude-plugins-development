@@ -1,4 +1,4 @@
-import type { Engine, Next } from "./engine-types.js";
+import type { Args, EngineInterface, EventResult, Next } from "claude-code";
 import type { NoticeState, Probe, Problem } from "./types.js";
 
 /**
@@ -24,7 +24,7 @@ const MIN_VERSION = "0.50.0";
 
 const NOT_INSTALLED = "no dprint is installed (none on PATH, in $DPRINT_INSTALL/bin (default ~/.dprint/bin) or in the npx cache)";
 
-async function clockNow($: Engine) {
+async function clockNow($: EngineInterface) {
   return $.clock.now().catch(() => Date.now());
 }
 
@@ -45,8 +45,8 @@ function parentOf(dir: string) {
 }
 
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-async function judge($: Engine, argv: Array<string>, cwd: string, name: string): Promise<Problem | null> {
-  let r: Awaited<ReturnType<Engine["process"]["run"]>>;
+async function judge($: EngineInterface, argv: Array<string>, cwd: string, name: string): Promise<Problem | null> {
+  let r: Awaited<ReturnType<EngineInterface["process"]["run"]>>;
 
   try {
     r = await $.process.run(argv, { cwd, timeoutMs: PROBE_TIMEOUT_MS });
@@ -82,7 +82,7 @@ async function judge($: Engine, argv: Array<string>, cwd: string, name: string):
   return { kind: "old", text: `${name} is dprint ${m[1]}.${m[2]}.${m[3]}${m[4] ?? ""}, the plugin needs >= ${MIN_VERSION}` };
 }
 
-async function dprintProblem($: Engine, st: NoticeState) {
+async function dprintProblem($: EngineInterface, st: NoticeState) {
   const now = await clockNow($);
 
   const prev = st.probe;
@@ -138,7 +138,7 @@ async function dprintProblem($: Engine, st: NoticeState) {
   return entry.problem;
 }
 
-async function warnIfNoDprint($: Engine, st: NoticeState, dir: string) {
+async function warnIfNoDprint($: EngineInterface, st: NoticeState, dir: string) {
   const recentlyShown = (now: number) => st.shownAt !== undefined && withinMs(st.shownAt, TOAST_MS, now);
 
   if (dir) {
@@ -185,7 +185,11 @@ async function warnIfNoDprint($: Engine, st: NoticeState, dir: string) {
   $.ui.toast(`dprint: ${dir} (or a parent up to the git root) has a dprint config but ${problem}; run /dprint:dprint init`, { timeoutMs: TOAST_MS });
 }
 
-async function resultingCwd($: Engine, e: unknown, r: unknown) {
+async function resultingCwd(
+  $: EngineInterface,
+  e: Args<"session.start" | "tool.call">,
+  r: EventResult<"session.start" | "tool.call">,
+) {
   const ev = loose(e);
   const key = ev.tool === "ExitWorktree" ? "restoredCwd" : ev.tool === "EnterWorktree" ? "worktreePath" : null;
 
@@ -220,7 +224,12 @@ const loose = (value: unknown) => {
  * @param next - Continues the hook chain.
  * @returns `next`'s result, unchanged.
  */
-export async function afterSessionCwd($: Engine, st: NoticeState, e: unknown, next: Next) {
+export async function afterSessionCwd<N extends "session.start" | "tool.call">(
+  $: EngineInterface,
+  st: NoticeState,
+  e: Args<N>,
+  next: Next<N>,
+) {
   const r = await next(e);
 
   // oxlint-disable-next-line landmines/no-silent-catch -- fail open: this background step is best effort
@@ -239,7 +248,7 @@ export async function afterSessionCwd($: Engine, st: NoticeState, e: unknown, ne
  * @param next - Continues the hook chain.
  * @returns `next`'s result, unchanged.
  */
-export async function afterBash($: Engine, st: NoticeState, e: unknown, next: Next) {
+export async function afterBash($: EngineInterface, st: NoticeState, e: Args<"tool.call">, next: Next<"tool.call">) {
   const r = await next(e);
 
   if (!st.dprintRuns) {

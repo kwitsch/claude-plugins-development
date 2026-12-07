@@ -1,4 +1,4 @@
-import type { Json } from "./types.js";
+import type { JsonValue as Json } from "claude-code";
 
 function isRecord(v: unknown): v is Record<string, Json> {
   return typeof v === "object" && v !== null && !Array.isArray(v);

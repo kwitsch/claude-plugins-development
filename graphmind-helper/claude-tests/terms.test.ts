@@ -1,5 +1,4 @@
 import { expect, test } from "claude-code/testing";
-import type { SearchCall } from "../src/hooks/nudge.js";
 import { CWD, prompt, SETUP, setup, toolCall } from "./kit.js";
 import { OWN } from "./world.js";
 
@@ -88,18 +87,22 @@ for (const c of codeRows) {
   });
 }
 
-const nudgeRows: Array<{ name: string; call: SearchCall; nudge: boolean }> = [
-  { name: "Grep", call: { tool: "Grep" }, nudge: true },
-  { name: "rg after cd &&", call: { tool: "Bash", command: "cd src && rg foo" }, nudge: true },
-  { name: "rg on a later line", call: { tool: "Bash", command: "cd src\nrg foo" }, nudge: true },
-  { name: "graphmind itself", call: { tool: "Bash", command: "graphmind search foo" }, nudge: false },
-  { name: "graphmind on any line", call: { tool: "Bash", command: "cd src\ngraphmind search foo\nrg bar" }, nudge: false },
-  { name: "grep after a pipe", call: { tool: "Bash", command: "cat x | grep foo" }, nudge: false },
-  { name: "an exhaustive search", call: { tool: "Bash", command: "grep -rn foo src", description: "find all usages of foo" }, nudge: false },
-  { name: "a count", call: { tool: "Bash", command: "grep -rc foo src" }, nudge: false },
-  { name: "an Explore agent", call: { tool: "Agent", subagent_type: "Explore" }, nudge: true },
-  { name: "an agent that does not search", call: { tool: "Agent", prompt: "write the docs" }, nudge: false },
-  { name: "Read", call: { tool: "Read" }, nudge: false },
+type NudgeInput = { command?: string; description?: string; subagent_type?: string; prompt?: string };
+
+const asEvent = (tool: string, input: NudgeInput = {}) => ({ tool, tool_use_id: "test", ...input });
+
+const nudgeRows = [
+  { name: "Grep", call: asEvent("Grep"), nudge: true },
+  { name: "rg after cd &&", call: asEvent("Bash", { command: "cd src && rg foo" }), nudge: true },
+  { name: "rg on a later line", call: asEvent("Bash", { command: "cd src\nrg foo" }), nudge: true },
+  { name: "graphmind itself", call: asEvent("Bash", { command: "graphmind search foo" }), nudge: false },
+  { name: "graphmind on any line", call: asEvent("Bash", { command: "cd src\ngraphmind search foo\nrg bar" }), nudge: false },
+  { name: "grep after a pipe", call: asEvent("Bash", { command: "cat x | grep foo" }), nudge: false },
+  { name: "an exhaustive search", call: asEvent("Bash", { command: "grep -rn foo src", description: "find all usages of foo" }), nudge: false },
+  { name: "a count", call: asEvent("Bash", { command: "grep -rc foo src" }), nudge: false },
+  { name: "an Explore agent", call: asEvent("Agent", { subagent_type: "Explore" }), nudge: true },
+  { name: "an agent that does not search", call: asEvent("Agent", { prompt: "write the docs" }), nudge: false },
+  { name: "Read", call: asEvent("Read"), nudge: false },
 ];
 
 for (const c of nudgeRows) {

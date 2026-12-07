@@ -1,8 +1,8 @@
 {
   "name": "decide",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
-  "description": "",
+  "description": "Adds decision support to Claude Code.",
   "keywords": [],
   "author": {
     "name": "Kwitsch"
@@ -10,7 +10,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run"
+    "test": "vitest run --passWithNoTests"
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",

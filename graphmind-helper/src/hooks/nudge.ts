@@ -1,22 +1,10 @@
+import type { Args } from "claude-code";
+
 const SEG = String.raw`(^|&&|\|\||;)\s*(rtk\s+)?`;
 
 const GRAPHMIND_CMD = new RegExp(`${SEG}graphmind\\b`, "m");
 
 const SEARCH_CMD = new RegExp(`${SEG}(grep|egrep|rg|ag|ugrep|find|fd|bfs)\\b`, "m");
-
-/** A tool call as the nudge rule reads it: the tool name and the input fields the engine puts on the event. */
-export type SearchCall = {
-  /** The full tool name. */
-  tool: string;
-  /** A `Bash` command. */
-  command?: unknown;
-  /** A `Bash` description. */
-  description?: unknown;
-  /** The agent type of an `Agent` call. */
-  subagent_type?: unknown;
-  /** The prompt of an `Agent` call. */
-  prompt?: unknown;
-};
 
 function str(v: unknown) {
   return typeof v === "string" ? v : "";
@@ -28,9 +16,10 @@ function str(v: unknown) {
  * @param call - The tool call.
  * @returns True to nudge.
  */
-export function shouldNudge(call: SearchCall) {
-  const command = str(call.command);
-  const check = `${command} ${str(call.description)}`;
+export function shouldNudge(call: Args<"tool.call">) {
+  const command = call.tool === "Bash" ? str(call.command) : "";
+  const description = call.tool === "Bash" ? str(call.description) : "";
+  const check = `${command} ${description}`;
   let search = false;
 
   if (call.tool === "Grep" || call.tool === "Glob") {

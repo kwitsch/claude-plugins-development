@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import type { Json } from "../hooks/types.js";
+import type { JsonValue as Json } from "claude-code";
 import { DeadlineError, ShipError } from "./errors.js";
 import { ensureMergeable } from "./mergeable.js";
 import type { MergeState, Platform } from "./mergeable.js";

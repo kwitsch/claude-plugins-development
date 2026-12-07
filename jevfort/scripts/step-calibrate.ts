@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { URL } from "node:url";
 import { sendRequest } from "../../jev-api/src/shared/http.ts";
 import { stepEffortQuestion } from "../src/hooks/effort-questions.ts";
 import { EFFORT_CUTS, effortLevel } from "../src/hooks/effort.ts";

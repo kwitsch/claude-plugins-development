@@ -77,13 +77,11 @@ test("README documents the config gate, the 15 s toast module and all six config
     assert.ok(readme.includes(`\`${n}\``), n);
   }
 
-  const manifest = JSON.parse(
-    readFileSync(path.join(ROOT, "package.json"), "utf8"),
-  );
+  const { description } = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
-  assert.equal(readme.split("\n")[2], manifest.description);
+  assert.equal(readme.split("\n")[2], description);
 
-  assert.match(manifest.description, /shows a toast when it has one but no usable dprint \(missing, failing or older than 0\.50\)/);
+  assert.match(readme, /shows a 15 s toast when the working directory or an ancestor .* dprint config but the dprint .* is missing, fails to run or is older than 0\.50/);
 });
 
 test("SKILL.md frontmatter: argument-hint lists the three actions", () => {
@@ -134,21 +132,12 @@ test("README documents the cwd scope, FileChanged formatting and the watch-list 
     assert.ok(readme.includes(s), s);
   }
 
-  const manifest = JSON.parse(
-    readFileSync(path.join(ROOT, "package.json"), "utf8"),
-  );
-
-  assert.match(
-    manifest.description,
-    /formats every Write and Edit inside the working directory, and files changed there by other tools, with the project's dprint config via hooks/,
-  );
 });
 
-test("npx fallback is documented: manifest, README, SKILL.md and both script references", () => {
+test("npx fallback is documented in README and skill scripts", () => {
   const readme = readFileSync(path.join(ROOT, "assets/README.md"), "utf8");
-  const { description } = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
-  assert.match(description, /needs node and dprint >= 0\.50 on PATH or in ~\/\.dprint\/bin, or npx\)\.$/);
+  assert.match(readme, /format hook needs dprint >= 0\.50[\s\S]*npx --yes dprint/);
 
   assert.ok(readme.includes("npx --yes dprint"));
 

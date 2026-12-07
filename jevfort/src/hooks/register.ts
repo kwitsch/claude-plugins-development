@@ -1,3 +1,15 @@
+import type {
+  Args,
+  Chunk as EventChunk,
+  EngineInterface as Engine,
+  EventResult,
+  HookStream,
+  JsonValue as Json,
+  Register,
+  SessionMessage,
+  ToolCallResult as ToolResult,
+  ToolUseSummary as ToolUse,
+} from "claude-code";
 import { nextActionQuestion, pickCandidate, singleActionQuestion, taskEndQuestion } from "./actions.js";
 import { GENERAL, SWITCH_AT } from "./agents.js";
 import { CACHE_TTL, cacheColor, cacheLabel, minutesLeft, nextTtl } from "./cache.js";
@@ -22,124 +34,27 @@ import { EVERY_TURN_MODELS, inScratchpad } from "./policy.js";
 import { absolute, isSafeScript, isSafeToOffer, SAFE_MAKE } from "./safety.js";
 import { AUTH_TOOL, BUILTIN_COMMANDS, dedupeSkills, relevant, SKILL_BLOCKLIST_KEY } from "./skills.js";
 import { SUMMARY_MODEL, SYSTEM } from "./summarize.js";
-import type { ModelUsage, Summary } from "./summarize.js";
-import type { Json, SessionMessage, ToolUse, TurnContext } from "./transcript.js";
+import type { Summary } from "./summarize.js";
+import type { TurnContext } from "./transcript.js";
 
-/** One entry of `$.command.list()`. */
-type CommandInfo = { name: string; description: string; source: string };
+type CommandInfo = Awaited<ReturnType<Engine["command"]["list"]>>[number];
 
-/** One entry of `$.tool.list()`. */
-type ToolInfo = { name: string; description: string; mcp?: boolean };
+type ToolInfo = Awaited<ReturnType<Engine["tool"]["list"]>>[number];
 
-/** What `$.model.complete` resolves. */
-type Completion = { isAnswered: true; text: string; usage: ModelUsage } | { isAnswered: false; reason: string };
+type Step = Args<"turn.step">;
 
-/** The part of the engine interface `$` this module uses. */
-type Engine = {
-  /** Time. */
-  clock: {
-    now(): Promise<number>;
-    /** Calls `fn` once after `ms` unless cancelled (the budget races cancel it: `sleep` has no cancel and stays pending). */
-    after(ms: number, fn: () => void): { cancel(): void };
-    /** Calls `fn` every `ms` until cancelled; the engine does not wait for `fn`, so a slow call overlaps the next. */
-    every(ms: number, fn: () => void): { cancel(): void };
-  };
-  /** Environment of the Claude Code process. */
-  env: { get(name: string): Promise<string | undefined> };
-  /** This plugin's key-value store. */
-  store: { get(key: string): Promise<Json | undefined>; set(key: string, value: Json): Promise<void> };
-  /** The session's transcript, directory and id. */
-  session: {
-    messages(opts: { agentId?: string }): Promise<Array<SessionMessage>>;
-    cwd(): Promise<string>;
-    id(): Promise<string>;
-    /** The context fill (`percent`, 0–100) and token counts. */
-    usage(): Promise<{ context: { tokens?: number; window?: number; percent?: number } }>;
-  };
-  /** Filesystem. */
-  fs: {
-    exists(path: string): Promise<boolean>;
-    stat(path: string): Promise<{ kind: string; size: number; isLink?: boolean }>;
-    read(path: string): Promise<string>;
-  };
-  /** Slash commands. */
-  command: {
-    list(): Promise<Array<CommandInfo>>;
-    /** Runs a slash command as if typed: queued until the session is idle, resolves once it ran, rejects when refused. */
-    run(spec: { command: string; args: string }): Promise<void>;
-  };
-  /** Tools: the listed ones, and calling one (the jev-api tools). */
-  tool: {
-    list(): Promise<Array<ToolInfo>>;
-    /** Runs a tool through every hook but the calling one; resolves its result or `{ deny }` (it rejects only for an unknown tool or an abort). */
-    call(input: { tool: string } & Payload): Promise<ToolResult>;
-  };
-  /** Model requests. */
-  model: { complete(spec: { model: string; system: string; prompt: string; maxTokens: number; timeoutMs: number }): Promise<Completion> };
-  /** User interface. */
-  ui: {
-    /** Writes a line to Claude Code's debug log (`--debug`) with `{ to: "debug" }`; without it the line goes to the transcript, so every caller passes it. */
-    log(text: string, options?: { to?: "transcript" | "debug" }): void;
-    /** Redraws the render sites of an event (the effort band). */
-    invalidate(event: "ui.render"): void;
-    resolve(e: unknown): {
-      /** Layout container. */
-      Box: (props: Payload) => Payload;
-      /** Styled text run. */
-      Text: (props: Payload) => Payload;
-      /** Pressable button. */
-      Button: (props: Payload) => Payload;
-    };
-  };
-};
+type StepRun = HookStream<EventChunk<"turn.step">, EventResult<"turn.step">>;
 
-/** Continues the hook chain with an event; `origin` names the plugin whose call raised the event (typed structurally, as the engine passes it). */
-type Next<E, R> = ((e: E) => Promise<R>) & { readonly origin?: { readonly plugin: string } };
+type SessionMessages = Awaited<ReturnType<typeof readMessages>>;
 
-/** A function hook taking event `E` and resolving `R`. */
-type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
+type Verdict = EventResult<"tool.check">;
+
+type TurnEnd = Args<"turn.complete">;
 
 interface Payload {
-  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine event, tool and UI payloads are owned by the engine and open-ended
+  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- internal state passed to Jev as JSON
   [key: string]: unknown;
 }
-
-/** A step's token usage as `turn.step` reports it; `null` when unknown. */
-type Usage = Record<string, Json> | null;
-
-/** One chunk of a `turn.step` stream. */
-type Chunk =
-  | { kind: "text"; index: number; text: string }
-  | { kind: "tool"; index: number; id: string; name: string }
-  | { kind: "input"; index: number; json: string }
-  | { kind: "stop"; stopReason: string; usage: Usage };
-
-/** What a `turn.step` run returns when it ends. */
-type StepResult = { turnId: string; index: number; answer: string; toolUses: ReadonlyArray<{ name: string; input?: unknown }>; stopReason: string; usage: Usage };
-
-/** A `turn.step` run: the step's stream, ending in its result. */
-type StepRun = AsyncGenerator<Chunk, StepResult, unknown>;
-
-/** A `turn.step` event. */
-type Step = { turnId: string; index: number; model: string; effort?: unknown; agentId?: string } & Payload;
-
-/** A `tool.call` event. */
-type ToolCall = { tool: string; tool_use_id?: string; agentId?: string } & Payload;
-
-/** A `tool.call` event of the Agent tool. */
-type AgentCall = ToolCall & { subagent_type?: string; prompt: string; description: string };
-
-/** A `tool.call` result. */
-type ToolResult = { deny?: unknown; isError?: boolean } & Payload;
-
-/** A `tool.check` event. */
-type Check = { tool: string; tool_use_id?: string; agentId?: string; input?: unknown } & Payload;
-
-/** A `tool.check` result; `rule` is the settings rule that decided, absent for a tool's own check. */
-type Verdict = { decision: string; reason?: string; rule?: string } & Payload;
-
-/** An `agent.offer` event. */
-type OfferEvent = { agent: string; description: string } & Payload;
 
 interface EffortBand {
   configured?: Effort;
@@ -151,14 +66,6 @@ interface BandStyle {
   color?: "blue";
   dimColor?: true;
 }
-
-/** A `ui.render` event of the band above the prompt. */
-type Rendered = Payload | undefined;
-
-type BandEvent = { props: { hasSurvey: boolean } } & Payload;
-
-/** A `turn.complete` event. */
-type TurnEnd = { turnId: string; reason?: string; agentId?: string; answer?: string } & Payload;
 
 type PathScan = {
   request?: string;
@@ -181,24 +88,6 @@ type TurnCache = {
 
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
 const newCache = (): TurnCache => ({ statted: new Map(), scan: newScan() });
-
-/** The `on` the engine passes to `register`, one overload per hooked event. */
-type On = {
-  (event: "session.start", hook: Hook<unknown, unknown>): void;
-  /** Raised for /clear and an in-process /resume, where no `session.start` follows. */
-  (event: "session.end", hook: Hook<unknown, unknown>): void;
-  (event: "turn.complete", hook: Hook<TurnEnd, unknown>): void;
-  (event: "tool.call", hook: Hook<ToolCall, ToolResult>): void;
-  (event: "tool.call", matcher: { tool: "Agent" }, hook: Hook<AgentCall, ToolResult>): void;
-  (event: "turn.step", hook: ($: Engine, e: Step, next: (e: Step) => StepRun) => StepRun): void;
-  (event: "tool.check", hook: Hook<Check, Verdict>): void;
-  (event: "agent.offer", hook: Hook<OfferEvent, unknown>): void;
-  /** Registers the effort band render hook for the `AbovePrompt` site. */
-  (event: "ui.render", matcher: { component: "AbovePrompt" }, hook: ($: Engine, e: BandEvent, next: (e: BandEvent) => Rendered | Promise<Rendered>) => Rendered | Promise<Rendered>): void;
-};
-
-/** The plugin options the engine passes to `register` (the manifest's `userConfig` values). */
-type Options = Partial<Payload>;
 
 const CACHE_TICK_MS = 15_000;
 const WRITE_TOOLS = new Set(["Edit", "Write", "NotebookEdit"]);
@@ -464,7 +353,7 @@ async function cacheTick($: Engine, autoCompactPercent: number) {
 async function* cacheWatch($: Engine, original: Step, run: StepRun) {
   const result = yield* run;
 
-  if (original.agentId === undefined && result.usage) {
+  if (original.agentId === undefined && result?.usage) {
     try {
       const now = await $.clock.now();
 
@@ -544,12 +433,16 @@ function jevApply($: Engine, missing: Array<string>) {
   redraw($);
 }
 
+async function readMessages($: Engine, agentId?: string) {
+  return $.session.messages(agentId ? { agentId } : {});
+}
+
 async function readTurn($: Engine, agentId?: string) {
-  return turnOf(await $.session.messages(agentId ? { agentId } : {}));
+  return turnOf(await readMessages($, agentId));
 }
 
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-function turnOf(messages: Array<SessionMessage> | undefined): TurnContext | undefined {
+function turnOf(messages: SessionMessages): TurnContext | undefined {
   if (!Array.isArray(messages)) {
     return undefined;
   }
@@ -557,7 +450,7 @@ function turnOf(messages: Array<SessionMessage> | undefined): TurnContext | unde
   return splitTurn(messages);
 }
 
-function previousReply(messages: Array<SessionMessage> | undefined) {
+function previousReply(messages: SessionMessages) {
   if (!Array.isArray(messages)) {
     return undefined;
   }
@@ -744,8 +637,11 @@ async function summarizeResult($: Engine, request: string, action: string, outpu
     prompt: `Request: ${clip(request, 2000)}\nAction: ${action}\nOutput:\n${clip(output, 12_000)}`,
     maxTokens: 600,
     timeoutMs: 20_000,
-    // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  }).catch((error: unknown): Completion => ({ isAnswered: false, reason: String(error).slice(0, 80) }));
+  }).catch(() => undefined);
+
+  if (r === undefined) {
+    return { ok: false, reason: "api-error" };
+  }
 
   if (!r.isAnswered) {
     return { ok: false, reason: r.reason };
@@ -848,7 +744,7 @@ async function fillPercent($: Engine) {
  * @param on - Registers a hook for an event.
  * @param options - The manifest's `userConfig` values.
  */
-export const register = (on: On, options: Options) => {
+export const register: Register = (on, options) => {
   const routing = options.routing !== false;
   const stepEffort = options.stepEffort === true;
   const subagents = options.subagents !== false;
@@ -870,7 +766,7 @@ export const register = (on: On, options: Options) => {
   let band: EffortBand = {};
   let autoOff = false;
 
-  on("ui.render", { component: "AbovePrompt" }, async function onRenderBand($: Engine, e: BandEvent, next: (e: BandEvent) => Rendered | Promise<Rendered>) {
+  on("ui.render", { component: "AbovePrompt" }, async function onRenderBand($, e, next) {
     const effortRow = routing && jevState === "";
 
     if (e.props.hasSurvey || (!effortRow && shownMinutes === null)) {
@@ -928,7 +824,7 @@ export const register = (on: On, options: Options) => {
   if (options.agentTypes !== false) {
     const offered = new Map<string, { description: string; turn: number }>();
 
-    on("agent.offer", async function onAgentOffer($: Engine, e: OfferEvent, next: Next<OfferEvent, unknown>) {
+    on("agent.offer", async function onAgentOffer($, e, next) {
       if ((await jevMissing($)).length) {
         return next(e);
       }
@@ -936,20 +832,22 @@ export const register = (on: On, options: Options) => {
       const r = await next(e);
 
       if (isRecord(r) && r["isOffered"] === false) {
-        offered.delete(e.agent);
-      } else {
+        if (typeof e.agent === "string") {
+          offered.delete(e.agent);
+        }
+      } else if (typeof e.agent === "string" && typeof e.description === "string") {
         offered.set(e.agent, { description: e.description, turn: agentTurn });
       }
 
       return r;
     });
 
-    on("tool.call", { tool: "Agent" }, async function onAgentCall($: Engine, e: AgentCall, next: Next<AgentCall, ToolResult>) {
+    on("tool.call", { tool: "Agent" }, async function onAgentCall($, e, next) {
       if ((await jevMissing($)).length) {
         return next(e);
       }
 
-      const claudeType = e.subagent_type ?? "";
+      const claudeType = typeof e.subagent_type === "string" ? e.subagent_type : "";
       const latest = Math.max(...[...offered.values()].map((o) => o.turn));
 
       for (const [name, o] of offered) {
@@ -970,7 +868,7 @@ export const register = (on: On, options: Options) => {
 
       const r = await askJev(
         $,
-        { task: clip(e.prompt, 3000), description: e.description },
+        { task: clip(typeof e.prompt === "string" ? e.prompt : "", 3000), description: typeof e.description === "string" ? e.description : "" },
         { agent_type: { type: "choice", instructions: "Which agent type is best suited to carry out `task`?", criteria } },
       );
 
@@ -1016,7 +914,7 @@ export const register = (on: On, options: Options) => {
     scratchpad = undefined;
   };
 
-  on("session.start", async function onSessionStart($: Engine, e: unknown, next: Next<unknown, unknown>) {
+  on("session.start", async function onSessionStart($, e, next) {
     forgetConversation();
 
     resetCache($);
@@ -1043,7 +941,7 @@ export const register = (on: On, options: Options) => {
     return result;
   });
 
-  on("session.end", async function onSessionEnd($: Engine, e: unknown, next: Next<unknown, unknown>) {
+  on("session.end", async function onSessionEnd($, e, next) {
     forgetConversation();
 
     resetCache($);
@@ -1051,7 +949,7 @@ export const register = (on: On, options: Options) => {
     return next(e);
   });
 
-  on("turn.complete", async function onTurnComplete($: Engine, e: TurnEnd, next: Next<TurnEnd, unknown>) {
+  on("turn.complete", async function onTurnComplete($, e, next) {
     if (e.agentId === undefined) {
       turnRunning = false;
 
@@ -1081,7 +979,7 @@ export const register = (on: On, options: Options) => {
     return next(e);
   });
 
-  on("tool.call", async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResult>) {
+  on("tool.call", async function onToolCall($, e, next) {
     if ((await jevMissing($)).length) {
       return next(e);
     }
@@ -1103,7 +1001,7 @@ export const register = (on: On, options: Options) => {
     return result;
   });
 
-  on("turn.step", async function* onTurnStep($: Engine, e: Step, rawNext: (e: Step) => StepRun) {
+  on("turn.step", async function* onTurnStep($, e, rawNext) {
     if (e.agentId === undefined) {
       if (!turnRunning && readBetweenTurns) {
         dropTurnReads();
@@ -1132,7 +1030,7 @@ export const register = (on: On, options: Options) => {
       redraw($);
     }
 
-    const messages = await $.session.messages(e.agentId ? { agentId: e.agentId } : {});
+    const messages = await readMessages($, e.agentId);
 
     const ctx = turnOf(messages);
     const routed = (step: Step) => (turn.effort ? { ...step, effort: turn.effort } : step);
@@ -1391,7 +1289,7 @@ export const register = (on: On, options: Options) => {
     return yield* next(stepRouted(r));
   });
 
-  on("tool.check", async function onToolCheck($: Engine, e: Check, next: Next<Check, Verdict>) {
+  on("tool.check", async function onToolCheck($, e, next) {
     if ((await jevMissing($)).length) {
       return next(e);
     }

@@ -1,4 +1,5 @@
 import type { TestApi } from "claude-code/testing";
+import type { compactionMark } from "../src/hooks/compaction.ts";
 
 /** The test's `$`. */
 export type Runner = TestApi;
@@ -13,7 +14,7 @@ export type Model = { value: { isAnswered: true; text: string; usage: Record<str
 export type Run = { exitCode: number; stdout: string };
 
 /** One transcript row, as `$.session.messages` answers it. */
-export type SessionMessage = { role: string; text: string };
+export type SessionMessage = Parameters<typeof compactionMark>[0][number];
 
 /** The fake machine the environment probes and the file check look at. */
 export type World = {

@@ -10,7 +10,7 @@ import { parseInput } from "./size/input.js";
 import { FALLBACK_MODEL, MODEL_SYSTEM, modelPrompt } from "./size/model.js";
 import { MIN_PROBABILITY, QUESTION } from "./size/question.js";
 import type { Size } from "./size/question.js";
-import type { Engine, Json, On } from "./types.js";
+import type { EngineInterface as Engine, On } from "claude-code";
 
 type ToolSpec = Parameters<Engine["tool"]["register"]>[0];
 
@@ -250,8 +250,12 @@ type KeyRead = {
 
 async function cacheKey($: Engine) {
   // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  const read = (async (): Promise<KeyRead> => {
+  const read = (async (): Promise<KeyRead | undefined> => {
     const [id, cwd, rows, tools] = await Promise.all([$.session.id(), $.session.cwd(), $.session.messages({}), $.tool.list()]);
+
+    if (!Array.isArray(rows)) {
+      return undefined;
+    }
 
     const listed = listedTools(tools.map((t) => t.name));
 
@@ -322,7 +326,7 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
   return { result: json };
 }
 
-async function answerCheckFile($: Engine, input: Record<string, Json>, next: { readonly signal: AbortSignal }) {
+async function answerCheckFile($: Engine, input: unknown, next: { readonly signal: AbortSignal }) {
   const parsed = parseCheckInput(input);
 
   if ("error" in parsed) {

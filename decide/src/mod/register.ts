@@ -1,8 +1,8 @@
-import type { On } from "claude-code";
+import type { Register } from "claude-code";
 
 /**
  * Registers the module's hooks.
  *
  * @param on - The engine's hook registrar.
  */
-export function register(on: On) {}
+export const register: Register = (_on) => {};

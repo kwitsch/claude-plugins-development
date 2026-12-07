@@ -1,4 +1,4 @@
-import type { Json } from "../hooks/types.js";
+import type { JsonValue as Json } from "claude-code";
 import { DeadlineError, ShipError } from "./errors.js";
 import { run, sleep } from "./run.js";
 

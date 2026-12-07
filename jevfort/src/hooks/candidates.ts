@@ -1,5 +1,5 @@
 import { head, text } from "./context.js";
-import type { Json } from "./transcript.js";
+import type { JsonValue as Json, ToolUseSummary } from "claude-code";
 
 /** One action Jev may take. */
 export type Candidate = {
@@ -19,7 +19,7 @@ export const MAX_READS = 8;
 export const MAX_STATS = 16;
 
 /** A tool call, for comparison. */
-type Call = { tool: string; input: Record<string, Json> };
+type Call = Pick<ToolUseSummary, "tool" | "input">;
 
 /**
  * Whether two calls are the same action, by the argument that matters per tool.

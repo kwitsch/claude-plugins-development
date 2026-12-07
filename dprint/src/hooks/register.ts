@@ -1,4 +1,4 @@
-import type { On } from "./engine-types.js";
+import type { Register } from "claude-code";
 import { afterBash, afterSessionCwd } from "./probe.js";
 import type { NoticeState } from "./types.js";
 
@@ -7,7 +7,7 @@ import type { NoticeState } from "./types.js";
  *
  * @param on - Registers a hook for an event.
  */
-export const register = (on: On) => {
+export const register: Register = (on) => {
   const st: NoticeState = { shownAt: undefined, probe: null, dprintRuns: false, lastDir: undefined };
 
   on("session.start", async function onSessionStart($, e, next) {

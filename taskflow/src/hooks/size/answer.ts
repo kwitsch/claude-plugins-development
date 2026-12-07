@@ -1,4 +1,4 @@
-import type { Json, ToolResult } from "../types.js";
+import type { JsonValue as Json, ToolCallResult as ToolResult } from "claude-code";
 import { SIZES } from "./question.js";
 import type { Size } from "./question.js";
 

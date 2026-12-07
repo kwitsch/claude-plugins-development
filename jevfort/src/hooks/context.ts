@@ -1,4 +1,5 @@
-import type { Json, SessionMessage, TurnContext } from "./transcript.js";
+import type { SessionMessage } from "claude-code";
+import type { TurnContext } from "./transcript.js";
 
 type StepSummary = { assistant?: string; tool?: string; input?: string; result?: string; isError?: true };
 
@@ -173,4 +174,4 @@ export function summarize(steps: ReadonlyArray<SessionMessage>, limit = 8) {
   return out.slice(-limit);
 }
 
-export const text = (v: Json | undefined) => (typeof v === "string" ? v : typeof v === "object" && v !== null ? JSON.stringify(v) : String(v));
+export const text = (v: unknown) => (typeof v === "string" ? v : typeof v === "object" && v !== null ? JSON.stringify(v) : String(v));

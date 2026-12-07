@@ -1,4 +1,4 @@
-import type { Json } from "../src/hooks/types.ts";
+import type { Environment } from "../src/hooks/environment.js";
 import { CHECK_FILE, GET_ENVIRONMENT, SIZE_TASK } from "./tools.ts";
 import type { Runner } from "./types.ts";
 
@@ -15,7 +15,7 @@ const answerOf = (value: unknown) => {
  * @param input - The tool input (default a typo task).
  * @returns The tool's result or refusal.
  */
-export const size = async ($: Runner, input: Record<string, Json> = { task: "Fix a typo in the README." }) => answerOf(await $.tool.call({ tool: SIZE_TASK, ...input }));
+export const size = async ($: Runner, input: { task?: unknown; subsystems?: unknown } = { task: "Fix a typo in the README." }) => answerOf(await $.tool.call({ tool: SIZE_TASK, ...input }));
 
 /**
  * Calls get-environment.
@@ -31,7 +31,7 @@ export const environment = async ($: Runner) => answerOf(await $.tool.call({ too
  * @param r - The tool's answer.
  * @returns The five flags.
  */
-export const flags = (r: { result?: string }): Record<string, Json> => JSON.parse(r.result ?? "null");
+export const flags = (r: { result?: string }): Environment => JSON.parse(r.result ?? "null");
 
 /**
  * Calls check-file.
@@ -40,7 +40,7 @@ export const flags = (r: { result?: string }): Record<string, Json> => JSON.pars
  * @param input - The tool input.
  * @returns The tool's result or refusal.
  */
-export const check = async ($: Runner, input: Record<string, Json>) => answerOf(await $.tool.call({ tool: CHECK_FILE, ...input }));
+export const check = async ($: Runner, input: { path?: unknown; lenses?: unknown }) => answerOf(await $.tool.call({ tool: CHECK_FILE, ...input }));
 
 /**
  * The JSON text check-file answers, keys in the answer's order.

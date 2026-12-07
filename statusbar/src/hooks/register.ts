@@ -1,115 +1,9 @@
+import type { EngineInterface, Register } from "claude-code";
 import { binaryCandidates, reviewsRemaining } from "./coderabbit.js";
 import { boxesWidth, gitBranch, statusFields, statusLine } from "./line.js";
-import type { Field, FieldColor, GitFs } from "./line.js";
+import type { Field, FieldColor } from "./line.js";
 
-/** One entry of `$.session.usage().rateLimits`. */
-type RateLimit = {
-  /** The window: `five_hour`, `seven_day`, ... */
-  kind: string;
-  /** How much of it is used, 0-100. */
-  percentUsed: number;
-};
-
-/** What `$.session.usage()` resolves. */
-type Usage = {
-  /** The context fill. */
-  context: {
-    /** Tokens in the context. */
-    tokens?: number;
-    /** The context window size. */
-    window?: number;
-    /** The fill, 0-100; may be missing while tokens and window are known. */
-    percent?: number;
-  };
-  /** The account's rate-limit windows; absent when Claude Code has none. */
-  rateLimits?: ReadonlyArray<RateLimit>;
-};
-
-/**
- * A `ui.render` event of the StatusLine site; `props.text` is the status line command's output. `maxRows` and `columns`
- * are untrusted (absent in older builds and in mounts without them): they count only as finite numbers.
- */
-type RenderEvent = { props: { text?: string; maxRows?: number; columns?: number } };
-
-/** A node of the render tree as the engine's factories and `next` hand it out; only passed on, never read. */
-type UiNode = { type?: unknown; props?: unknown; children?: unknown };
-
-/** What a render hook or `next` returns: a node, or nothing to draw. */
-type Rendered = UiNode | null | undefined;
-
-/** The node factories `$.ui.resolve` hands out for a render site; only props declared in `claude-code.d.ts`. */
-type Factories = {
-  /** A flex container, optionally with a rounded border. */
-  Box: (p: { flexDirection?: "row"; flexGrow?: number; borderStyle?: "round"; borderColor?: FieldColor; children?: ReadonlyArray<Rendered> }) => UiNode;
-  /** A text run, cut (not wrapped) when too wide. */
-  Text: (p: { color?: FieldColor; wrap?: "truncate-end"; children: ReadonlyArray<string> }) => UiNode;
-};
-
-/** What `$.process.run` resolves. */
-type RunResult = {
-  /** The exit code. */
-  exitCode: number;
-  /** The standard output. */
-  stdout: string;
-};
-
-/** The part of the engine interface `$` this module uses. */
-type Engine = {
-  /** The session's directory and usage. */
-  session: {
-    /** The session's working directory. */
-    cwd(): Promise<string>;
-    /** Context fill and rate limits (an in-memory read). */
-    usage(): Promise<Usage>;
-  };
-  /** Environment variables for the binary lookup. */
-  env: {
-    /** The value of a variable, `undefined` when unset. */
-    get(name: string): Promise<string | undefined>;
-  };
-  /** Filesystem reads for the git lookup and the binary lookup. */
-  fs: GitFs & {
-    /** What lies at `path`; rejects when nothing does. */
-    stat(path: string): Promise<{ kind: string }>;
-  };
-  /** Child processes. */
-  process: {
-    /** Runs `argv` and resolves its exit code and output; rejects on refusal, timeout or spawn error. */
-    run(argv: ReadonlyArray<string>, init: { cwd?: string; timeoutMs: number }): Promise<RunResult>;
-  };
-  /** Time. */
-  clock: {
-    /** Calls `fn` every `ms` until cancelled; the engine does not wait for `fn`, so a slow call overlaps the next. */
-    every(ms: number, fn: () => void): { cancel(): void };
-  };
-  /** User interface. */
-  ui: {
-    /** Redraws the render sites of an event. */
-    invalidate(event: "ui.render"): void;
-    /** The node factories of a render site. */
-    resolve(e: RenderEvent): Factories;
-  };
-};
-
-/** Continues the hook chain with an event. */
-type Next<E, R> = (e: E) => Promise<R>;
-
-/** A function hook taking event `E` and resolving `R`. */
-type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
-
-/** The `on` the engine passes to `register`, one overload per hooked event. */
-type On = {
-  /** Arms the timer, draws the first line and, in an interactive session, polls CodeRabbit once. */
-  (event: "session.start", hook: Hook<{ isInteractive?: boolean }, unknown>): void;
-  /** Drops the caches and the line and stops the timer (`/resume`, exit); after `/clear` it re-arms the timer and redraws at once. */
-  (event: "session.end", hook: Hook<{ reason?: string }, unknown>): void;
-  /** Redraws after every completed turn (main or subagent) and polls CodeRabbit when due. */
-  (event: "turn.complete", hook: Hook<unknown, unknown>): void;
-  /** Redraws whenever the engine measures the session and polls CodeRabbit when due. */
-  (event: "session.measure", hook: Hook<unknown, unknown>): void;
-  /** Substitutes the StatusLine site's text; with 3 rows and the columns for them, draws each field and the CodeRabbit value in outlined boxes. */
-  (event: "ui.render", matcher: { component: "StatusLine" }, hook: ($: Engine, e: RenderEvent, next: (e: RenderEvent) => Rendered | Promise<Rendered>) => Promise<Rendered>): void;
-};
+type RunResult = Awaited<ReturnType<EngineInterface["process"]["run"]>>;
 
 const TICK_MS = 10_000;
 const POLL_TICKS = 6;
@@ -161,7 +55,7 @@ function reset() {
   polledKey = undefined;
 }
 
-function armTimer($: Engine) {
+function armTimer($: EngineInterface) {
   if (timer !== undefined) {
     return;
   }
@@ -176,11 +70,11 @@ function armTimer($: Engine) {
   }
 }
 
-const gitAt = ($: Engine, cwd: string) => gitBranch(cwd, { exists: (path) => $.fs.exists(path), read: (path) => $.fs.read(path) });
+const gitAt = ($: EngineInterface, cwd: string) => gitBranch(cwd, { exists: (path) => $.fs.exists(path), read: (path) => $.fs.read(path) });
 
 const repoKey = (cwd: string, git: { isGit: boolean; root: string }) => (git.isGit ? git.root : cwd);
 
-async function refresh($: Engine) {
+async function refresh($: EngineInterface) {
   if (busy) {
     return;
   }
@@ -238,7 +132,7 @@ async function refresh($: Engine) {
   }
 }
 
-async function findBinary($: Engine) {
+async function findBinary($: EngineInterface) {
   const [pathVar, home] = await Promise.all([$.env.get("PATH"), $.env.get("HOME")]);
 
   const candidates = binaryCandidates("coderabbit", pathVar, home);
@@ -261,7 +155,7 @@ async function findBinary($: Engine) {
   return candidates.find((_, i) => found[i]);
 }
 
-async function pollRabbit($: Engine) {
+async function pollRabbit($: EngineInterface) {
   if (!interactive || polling || ticks < waitTicks) {
     return false;
   }
@@ -341,8 +235,8 @@ async function pollRabbit($: Engine) {
   }
 }
 
-const redraw: Hook<unknown, unknown> = async ($, e, next) => {
-  const r = await next(e);
+async function redraw<T>($: EngineInterface, run: () => Promise<T>) {
+  const r = await run();
 
   armTimer($);
 
@@ -353,14 +247,14 @@ const redraw: Hook<unknown, unknown> = async ($, e, next) => {
   }
 
   return r;
-};
+}
 
 /**
  * Registers the module's hooks.
  *
  * @param on - The engine's hook registration.
  */
-export const register = (on: On) => {
+export const register: Register = (on) => {
   on("session.start", async function sessionStart($, e, next) {
     const r = await next(e);
 
@@ -395,9 +289,13 @@ export const register = (on: On) => {
     return r;
   });
 
-  on("turn.complete", redraw);
+  on("turn.complete", async function turnComplete($, e, next) {
+    return redraw($, () => next(e));
+  });
 
-  on("session.measure", redraw);
+  on("session.measure", async function sessionMeasure($, e, next) {
+    return redraw($, () => next(e));
+  });
 
   on("ui.render", { component: "StatusLine" }, async function render($, e, next) {
     if (shown === undefined || fields === undefined) {
@@ -417,7 +315,7 @@ export const register = (on: On) => {
       return next(plain);
     }
 
-    let factories: Factories;
+    let factories: ReturnType<EngineInterface["ui"]["resolve"]>;
 
     try {
       factories = $.ui.resolve(e);
