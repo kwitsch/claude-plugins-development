@@ -17,12 +17,13 @@ function str(v: unknown) {
  * @returns True to nudge.
  */
 export function shouldNudge(call: Args<"tool.call">) {
+  const tool = String(call.tool);
   const command = call.tool === "Bash" ? str(call.command) : "";
   const description = call.tool === "Bash" || call.tool === "Agent" ? str(call.description) : "";
   const check = `${command} ${description}`;
   let search = false;
 
-  if (call.tool === "Grep" || call.tool === "Glob") {
+  if (tool === "Grep" || tool === "Glob") {
     search = true;
   } else if (call.tool === "Bash") {
     search = !GRAPHMIND_CMD.test(command) && SEARCH_CMD.test(command);

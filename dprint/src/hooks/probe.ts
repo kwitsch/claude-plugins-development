@@ -224,11 +224,11 @@ const loose = (value: unknown) => {
  * @param next - Continues the hook chain.
  * @returns `next`'s result, unchanged.
  */
-export async function afterSessionCwd<N extends "session.start" | "tool.call">(
+export async function afterSessionCwd<N extends "session.start" | "tool.call", E extends Args<N>>(
   $: EngineInterface,
   st: NoticeState,
-  e: Args<N>,
-  next: Next<N>,
+  e: E,
+  next: Next<N, E>,
 ) {
   const r = await next(e);
 
@@ -248,7 +248,12 @@ export async function afterSessionCwd<N extends "session.start" | "tool.call">(
  * @param next - Continues the hook chain.
  * @returns `next`'s result, unchanged.
  */
-export async function afterBash($: EngineInterface, st: NoticeState, e: Args<"tool.call">, next: Next<"tool.call">) {
+export async function afterBash<E extends Args<"tool.call">>(
+  $: EngineInterface,
+  st: NoticeState,
+  e: E,
+  next: Next<"tool.call", E>,
+) {
   const r = await next(e);
 
   if (!st.dprintRuns) {

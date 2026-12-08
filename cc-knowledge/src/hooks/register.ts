@@ -9,7 +9,7 @@ function normalize(value: unknown) {
     .replaceAll(/^-+|-+$/g, "");
 }
 
-function rerouteType(subagentType: unknown) {
+function rerouteType(subagentType: string | undefined) {
   return normalize(subagentType) === "claude-code-guide" ? REROUTE_TARGET : subagentType;
 }
 
@@ -19,7 +19,7 @@ function rerouteType(subagentType: unknown) {
  * @param on - The engine's hook registrar.
  */
 export const register: Register = (on) => {
-  on("tool.call", { tool: ["Agent", "Task"] }, function reroute(_$, e, next) {
+  on("tool.call", { tool: "Agent" }, function reroute(_$, e, next) {
     const subagent_type = rerouteType(e.subagent_type);
 
     return next(subagent_type === e.subagent_type ? e : { ...e, subagent_type });

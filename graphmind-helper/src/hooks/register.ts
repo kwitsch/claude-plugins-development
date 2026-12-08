@@ -57,7 +57,12 @@ function textOf(r: EventResult<"tool.call">) {
   return parts.length ? parts.join("\n") : undefined;
 }
 
-async function callText($: EngineInterface, tool: string, cwd: string, input: Record<string, string | number | boolean> = {}) {
+async function callText(
+  $: EngineInterface,
+  tool: GmTools[keyof GmTools],
+  cwd: string,
+  input: Record<string, string | number | boolean> = {},
+) {
   return textOf(await $.tool.call({ tool, project: cwd, ...input }).catch(() => ({ deny: "failed" })));
 }
 

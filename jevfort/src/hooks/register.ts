@@ -1,15 +1,4 @@
-import type {
-  Args,
-  Chunk as EventChunk,
-  EngineInterface as Engine,
-  EventResult,
-  HookStream,
-  JsonValue as Json,
-  Register,
-  SessionMessage,
-  ToolCallResult as ToolResult,
-  ToolUseSummary as ToolUse,
-} from "claude-code";
+import type { Args, Chunk as EventChunk, EngineInterface as Engine, EventResult, HookStream, JsonValue as Json, Register, SessionMessage, ToolCallResult as ToolResult, ToolUseSummary as ToolUse } from "claude-code";
 import { nextActionQuestion, pickCandidate, singleActionQuestion, taskEndQuestion } from "./actions.js";
 import { GENERAL, SWITCH_AT } from "./agents.js";
 import { CACHE_TTL, cacheColor, cacheLabel, minutesLeft, nextTtl } from "./cache.js";
@@ -987,10 +976,8 @@ export const register: Register = (on, options) => {
 
       ownCalls.delete(e.tool_use_id);
 
-      const skill = e.skill;
-
-      if (isError && e.tool === "Skill" && typeof skill === "string") {
-        await blockSkill($, skill);
+      if (isError && e.tool === "Skill" && typeof e.skill === "string") {
+        await blockSkill($, e.skill);
       }
     }
 

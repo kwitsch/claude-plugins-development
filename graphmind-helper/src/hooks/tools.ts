@@ -1,18 +1,23 @@
 import { binaryDirs } from "@shared/graphmind-paths.js";
+import type { McpToolName } from "claude-code";
 
 /** The scripts `graphmind setup` installs; their names in `~/.claude/settings.json` mean the user already wired the hooks. */
 export const SETUP_SCRIPTS = ["graphmind-session.sh", "graphmind-prompt.sh", "graphmind-search.sh"];
 
+function isMcpToolName(name: string): name is McpToolName {
+  return /^mcp__.+__.+$/.test(name);
+}
+
 /** The graphmind MCP tools the module uses. */
 export type GmTools = {
   /** `gm_status`. */
-  status: string;
+  status: McpToolName;
   /** `gm_map`. */
-  map: string;
+  map: McpToolName;
   /** `gm_memory_list`. */
-  memoryList: string;
+  memoryList: McpToolName;
   /** `gm_search`. */
-  search: string;
+  search: McpToolName;
 };
 
 /**
@@ -25,7 +30,7 @@ export type GmTools = {
  */
 export function resolveTools(tools: ReadonlyArray<{ name: string }>) {
   const find = (suffix: string) => {
-    const hits = tools.flatMap((t) => (/^mcp__.*graphmind.*__gm_/.test(t.name) && t.name.endsWith(`__gm_${suffix}`) ? [t.name] : []));
+    const hits = tools.flatMap((t) => /^mcp__.*graphmind.*__gm_/.test(t.name) && t.name.endsWith(`__gm_${suffix}`) && isMcpToolName(t.name) ? [t.name] : []);
 
     return hits.find((n) => n.includes("plugin_graphmind-helper")) ?? hits[0];
   };

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { URL as NodeURL } from "node:url";
 import { describe, expect, test } from "vitest";
 import { coderabbitAllowanceLeft, coderabbitAuthenticated } from "./coderabbit.ts";
 import { COMPACTION_PREFIX, compactionMark } from "./compaction.ts";
@@ -8,7 +9,7 @@ type Json = string | number | boolean | null | undefined | Array<Json> | { [key:
 
 type SessionMessage = Parameters<typeof compactionMark>[0][number];
 
-const FIXTURE = readFileSync(new URL("../../test/fixtures/coderabbit-usage.json", import.meta.url), "utf8");
+const FIXTURE = readFileSync(new NodeURL("../../test/fixtures/coderabbit-usage.json", import.meta.url), "utf8");
 
 describe("listedTools", () => {
   const none = { graphmind: false };

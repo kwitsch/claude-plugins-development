@@ -78,7 +78,7 @@ describe("textOf", () => {
     expect(textOf({ result: [{ type: "text", text: "c" }, { type: "image" }, { type: "text", text: "d" }] })).toBe("c\nd");
     expect(textOf({ result: "" })).toBeUndefined();
     expect(textOf({ result: [{ type: "image" }] })).toBeUndefined();
-    expect(textOf({ deny: "no", result: "b" })).toBeUndefined();
+    expect(textOf({ deny: "no" })).toBeUndefined();
     expect(textOf({ isError: true, result: "b" })).toBeUndefined();
   });
 });

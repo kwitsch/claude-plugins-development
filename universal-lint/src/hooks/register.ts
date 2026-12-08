@@ -185,15 +185,16 @@ export const register: Register = (on) => {
     try {
       const [cwd, session_id] = await Promise.all([$.session.cwd(), $.session.id()]);
 
-      const output = isToolOutput(r.result) ? r.result : {};
+      const output: ToolOutput = isToolOutput(r.result) ? r.result : {};
       const filePath = typeof e.file_path === "string" ? e.file_path : undefined;
+      const content = typeof output.content === "string" ? output.content : e.tool === "Write" ? e.content : undefined;
 
       const a = await call($, st, "file_edited", {
         cwd,
         session_id,
         agent_id: e.agentId,
         tool_name: e.tool,
-        tool_input: { file_path: filePath, content: typeof output.content === "string" ? output.content : e.content },
+        tool_input: { file_path: filePath, content },
         tool_response: { structuredPatch: output.structuredPatch, originalFile: output.originalFile },
       });
 
