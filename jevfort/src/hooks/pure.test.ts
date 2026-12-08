@@ -11,7 +11,13 @@ import { mentionedPaths } from "./mentions.ts";
 import { summarizeResult } from "./register.ts";
 
 test("summarizeResult preserves a rejected model completion's reason", async () => {
-  const $: Parameters<typeof summarizeResult>[0] = { model: { complete: async () => { throw new Error("provider unavailable"); } } };
+  const $: Parameters<typeof summarizeResult>[0] = {
+    model: {
+      complete: async () => {
+        throw new Error("provider unavailable");
+      },
+    },
+  };
 
   expect(await summarizeResult($, "request", "action", "output")).toEqual({ ok: false, reason: "provider unavailable" });
 });

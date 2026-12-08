@@ -217,34 +217,34 @@ export const register: Register = (on) => {
 
       $.clock.after(0, () => {
         void (async () => {
-        try {
-          for (;;) {
-            if (gen !== st.gen) {
-              return;
+          try {
+            for (;;) {
+              if (gen !== st.gen) {
+                return;
+              }
+
+              const a = await call($, st, "next_report", { session_id: await $.session.id() });
+
+              if (gen !== st.gen) {
+                return;
+              }
+
+              if (a?.state === "ready") {
+                await $.prompt.submit({ text: WAKE_TEXT });
+
+                return;
+              }
+
+              if (a?.state !== "timeout") {
+                return;
+              }
             }
-
-            const a = await call($, st, "next_report", { session_id: await $.session.id() });
-
-            if (gen !== st.gen) {
-              return;
-            }
-
-            if (a?.state === "ready") {
-              await $.prompt.submit({ text: WAKE_TEXT });
-
-              return;
-            }
-
-            if (a?.state !== "timeout") {
-              return;
+          } catch {
+          } finally {
+            if (gen === st.gen) {
+              st.waiting = false;
             }
           }
-        } catch {
-        } finally {
-          if (gen === st.gen) {
-            st.waiting = false;
-          }
-        }
         })();
       });
     }

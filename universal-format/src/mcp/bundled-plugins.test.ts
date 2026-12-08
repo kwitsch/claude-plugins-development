@@ -3,10 +3,10 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { test } from "vitest";
+import { tmp } from "../../test/support/plugin.ts";
 import { bundledPluginsFor } from "./prettier-plugins.ts";
 import { formatInProcess } from "./prettier.ts";
 import { PRETTIER_LANGS } from "./registry.ts";
-import { tmp } from "../../test/support/plugin.ts";
 
 const MD_FENCES = "# t\n\n```sh\necho    hi\n```\n\n```java\nclass A {  }\n```\n\n```php\n<?php  echo \"hi\";\n```\n";
 const MD_FENCES_FORMATTED = "# t\n\n```sh\necho hi\n```\n\n```java\nclass A {}\n```\n\n```php\n<?php echo \"hi\";\n```\n";

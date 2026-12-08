@@ -1,6 +1,6 @@
-import type { ScoreAnswer } from "./jev/types.js";
 import { EFFORT_CUTS, EFFORT_ORDER, effortLevel, isEffort } from "./effort.js";
 import type { Effort } from "./effort.js";
+import type { ScoreAnswer } from "./jev/types.js";
 
 /** The model families the estimate knows, cheapest first. */
 export type EstimateModel = "haiku" | "sonnet" | "opus" | "fable";

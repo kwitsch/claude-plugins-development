@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
 import type { JsonValue } from "claude-code";
+import { readFileSync } from "node:fs";
 import { DeadlineError, ShipError } from "./errors.js";
 import { ensureMergeable } from "./mergeable.js";
 import type { MergeState, Platform } from "./mergeable.js";

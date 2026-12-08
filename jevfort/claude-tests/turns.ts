@@ -1,6 +1,6 @@
-import type { Dict } from "./world.js";
 import { asRecord, isRecord } from "./records.js";
 import type { Chunk, Msg, Runner } from "./types.js";
+import type { Dict } from "./world.js";
 
 export const user = (text: string): Msg => ({ role: "user", text, toolUses: [] });
 

@@ -1,3 +1,4 @@
+import type { EngineInterface, On } from "claude-code";
 import { lensLines, MAX_READ_BYTES, parseCheckInput } from "./check-file.js";
 import type { FileCheck } from "./check-file.js";
 import { coderabbitAllowanceLeft, coderabbitAuthenticated } from "./coderabbit.js";
@@ -10,7 +11,6 @@ import { parseInput } from "./size/input.js";
 import { FALLBACK_MODEL, MODEL_SYSTEM, modelPrompt } from "./size/model.js";
 import { MIN_PROBABILITY, QUESTION } from "./size/question.js";
 import type { Size } from "./size/question.js";
-import type { EngineInterface, On } from "claude-code";
 
 type ToolSpec = Parameters<EngineInterface["tool"]["register"]>[0];
 

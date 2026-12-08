@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { resolveBase } from "./handlers.ts";
 import { tmp } from "../../test/support/plugin.ts";
+import { resolveBase } from "./handlers.ts";
 
 function assertAncestor(base: string, resolved: string): void {
   const rel = path.relative(base, resolved);

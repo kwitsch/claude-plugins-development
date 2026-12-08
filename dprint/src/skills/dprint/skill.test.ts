@@ -131,7 +131,6 @@ test("README documents the cwd scope, FileChanged formatting and the watch-list 
   ) {
     assert.ok(readme.includes(s), s);
   }
-
 });
 
 test("npx fallback is documented in README and skill scripts", () => {

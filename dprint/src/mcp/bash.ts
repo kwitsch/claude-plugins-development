@@ -1,15 +1,15 @@
 import { statSync } from "node:fs";
 import path from "node:path";
 import { findConfig } from "../skills/dprint/find-config.js";
-import type { HookInput } from "./hook-input-types.js";
-import { dprintFilePaths } from "./watch-list.js";
 import { slowRoots, watchCache } from "./caches.js";
 import { overrideKey } from "./cwd-state.js";
 import { gitChanged } from "./git.js";
+import type { HookInput } from "./hook-input-types.js";
 import { errText } from "./io.js";
 import { notice, takeNotices } from "./notices.js";
 import { inScope, scopeOf } from "./scope.js";
 import type { Scope } from "./scope.js";
+import { dprintFilePaths } from "./watch-list.js";
 import { formatOnDisk } from "./write.js";
 
 const bashStart = new Map<string, number>();

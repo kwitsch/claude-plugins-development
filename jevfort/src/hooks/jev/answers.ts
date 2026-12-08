@@ -1,5 +1,5 @@
-import type { Answer, Question } from "./types.js";
 import type { JsonValue } from "claude-code";
+import type { Answer, Question } from "./types.js";
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
