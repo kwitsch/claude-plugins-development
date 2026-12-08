@@ -1,5 +1,5 @@
 import { head, text } from "./context.js";
-import type { JsonValue as Json, ToolUseSummary } from "claude-code";
+import type { JsonValue, ToolUseSummary } from "claude-code";
 
 /** One action Jev may take. */
 export type Candidate = {
@@ -10,7 +10,7 @@ export type Candidate = {
   /** The tool that carries it out. */
   tool: "Read" | "Bash" | "Skill" | "ToolSearch";
   /** The tool input. */
-  input: Record<string, Json>;
+  input: Record<string, JsonValue>;
 };
 
 /** How many file reads a turn may be offered. */

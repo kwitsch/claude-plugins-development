@@ -1,4 +1,4 @@
-import type { JsonValue as Json, ToolCallResult as ToolResult } from "claude-code";
+import type { JsonValue, ToolCallResult } from "claude-code";
 import { SIZES } from "./question.js";
 import type { Size } from "./question.js";
 
@@ -42,7 +42,7 @@ export function readAnswer(text: string) {
   return typeof p === "number" && Number.isFinite(p) ? { size: choice, probability: p } : undefined;
 }
 
-const isRecord = (value: unknown): value is Record<string, Json> => typeof value === "object" && value !== null;
+const isRecord = (value: unknown): value is Record<string, JsonValue> => typeof value === "object" && value !== null;
 
 function isSize(s: string): s is Size {
   return (SIZES as ReadonlyArray<string>).includes(s);
@@ -66,7 +66,7 @@ export function readModelSize(text: string) {
  * @param r - The result.
  * @returns The text, or undefined for a refusal, an error or a result without text.
  */
-export function textOf(r: ToolResult) {
+export function textOf(r: ToolCallResult) {
   if (r.deny !== undefined || r.isError === true) {
     return undefined;
   }

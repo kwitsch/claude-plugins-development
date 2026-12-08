@@ -1,6 +1,6 @@
-import type { JsonValue as Json } from "claude-code";
+import type { JsonValue } from "claude-code";
 
-function isRecord(v: unknown): v is Record<string, Json> {
+function isRecord(v: unknown): v is Record<string, JsonValue> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 

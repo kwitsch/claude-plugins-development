@@ -10,9 +10,9 @@ import { parseInput } from "./size/input.js";
 import { FALLBACK_MODEL, MODEL_SYSTEM, modelPrompt } from "./size/model.js";
 import { MIN_PROBABILITY, QUESTION } from "./size/question.js";
 import type { Size } from "./size/question.js";
-import type { EngineInterface as Engine, On } from "claude-code";
+import type { EngineInterface, On } from "claude-code";
 
-type ToolSpec = Parameters<Engine["tool"]["register"]>[0];
+type ToolSpec = Parameters<EngineInterface["tool"]["register"]>[0];
 
 const TOOL = "size-task";
 
@@ -90,7 +90,7 @@ function freshState(full: string) {
   return { names: new Set([full]), registered: false, pending: undefined, logged: false, failures: 0, retryAt: 0 };
 }
 
-async function within<T, L>($: Engine, ms: number, p: Promise<T>, late: L) {
+async function within<T, L>($: EngineInterface, ms: number, p: Promise<T>, late: L) {
   let timer: { cancel(): void } | undefined;
 
   try {
@@ -105,7 +105,7 @@ async function within<T, L>($: Engine, ms: number, p: Promise<T>, late: L) {
   }
 }
 
-async function ensureTool($: Engine, st: RegState, spec: ToolSpec, ms: number) {
+async function ensureTool($: EngineInterface, st: RegState, spec: ToolSpec, ms: number) {
   try {
     const now = Date.now();
 
@@ -151,7 +151,7 @@ async function ensureTool($: Engine, st: RegState, spec: ToolSpec, ms: number) {
 }
 
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-async function askJev($: Engine, state: string): Promise<Pick | undefined> {
+async function askJev($: EngineInterface, state: string): Promise<Pick | undefined> {
   try {
     const call = $.tool.call({ tool: JEV_REQUEST, state, questions: [QUESTION], timeout: JEV_TIMEOUT_S }).catch(() => undefined);
 
@@ -166,7 +166,7 @@ async function askJev($: Engine, state: string): Promise<Pick | undefined> {
 }
 
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-async function askModel($: Engine, state: string, signal: AbortSignal): Promise<Size | undefined> {
+async function askModel($: EngineInterface, state: string, signal: AbortSignal): Promise<Size | undefined> {
   try {
     const r = await $.model.complete({ model: FALLBACK_MODEL, system: MODEL_SYSTEM, prompt: modelPrompt(state), maxTokens: 16, timeoutMs: MODEL_TIMEOUT_MS }, { signal });
 
@@ -176,7 +176,7 @@ async function askModel($: Engine, state: string, signal: AbortSignal): Promise<
   }
 }
 
-async function readSettings($: Engine, path: string) {
+async function readSettings($: EngineInterface, path: string) {
   try {
     return (await $.fs.exists(path)) ? await $.fs.read(path) : undefined;
   } catch {
@@ -184,11 +184,11 @@ async function readSettings($: Engine, path: string) {
   }
 }
 
-function bounded<T>($: Engine, p: Promise<T>, fallback: T) {
+function bounded<T>($: EngineInterface, p: Promise<T>, fallback: T) {
   return within($, PROBE_MS, p, fallback).catch(() => fallback);
 }
 
-async function settingsTexts($: Engine, knownCwd?: string) {
+async function settingsTexts($: EngineInterface, knownCwd?: string) {
   const [cwd, home, configDir] = await Promise.all([knownCwd ?? $.session.cwd(), $.env.get("HOME"), $.env.get("CLAUDE_CONFIG_DIR")]);
 
   const userDir = configDir || (home ? `${home}/.claude` : "");
@@ -197,7 +197,7 @@ async function settingsTexts($: Engine, knownCwd?: string) {
   return Promise.all(paths.map((p) => readSettings($, p)));
 }
 
-async function findBinary($: Engine, name: string) {
+async function findBinary($: EngineInterface, name: string) {
   const [pathVar, home] = await Promise.all([$.env.get("PATH"), $.env.get("HOME")]);
 
   const candidates = binaryCandidates(name, pathVar, home);
@@ -207,7 +207,7 @@ async function findBinary($: Engine, name: string) {
   return candidates.find((_, i) => found[i]);
 }
 
-async function coderabbitReady($: Engine, live: () => boolean) {
+async function coderabbitReady($: EngineInterface, live: () => boolean) {
   const bin = await findBinary($, "coderabbit");
 
   if (bin === undefined || !live()) {
@@ -224,7 +224,7 @@ async function coderabbitReady($: Engine, live: () => boolean) {
   return auth.exitCode === 0 && coderabbitAuthenticated(auth.stdout) && allowance;
 }
 
-async function graphmindRegistered($: Engine, live: () => boolean, knownCwd?: string) {
+async function graphmindRegistered($: EngineInterface, live: () => boolean, knownCwd?: string) {
   const bin = await findBinary($, "graphmind");
 
   if (bin === undefined) {
@@ -248,7 +248,7 @@ type KeyRead = {
   cwd: string;
 };
 
-async function cacheKey($: Engine) {
+async function cacheKey($: EngineInterface) {
   // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
   const read = (async (): Promise<KeyRead | undefined> => {
     const [id, cwd, rows, tools] = await Promise.all([$.session.id(), $.session.cwd(), $.session.messages({}), $.tool.list()]);
@@ -270,7 +270,7 @@ type Probed<T> = {
   complete: boolean;
 };
 
-function probe<T>($: Engine, p: Promise<T>, fallback: T) {
+function probe<T>($: EngineInterface, p: Promise<T>, fallback: T) {
   return bounded<Probed<T>>($, p.then((value) => ({ value, complete: true })), { value: fallback, complete: false });
 }
 
@@ -279,7 +279,7 @@ type EnvCache = {
   json: string | undefined;
 };
 
-async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal }, cache: EnvCache) {
+async function answerEnvironment($: EngineInterface, next: { readonly signal: AbortSignal }, cache: EnvCache) {
   const k = await cacheKey($);
 
   if (k !== undefined && k.key === cache.key && cache.json !== undefined) {
@@ -326,7 +326,7 @@ async function answerEnvironment($: Engine, next: { readonly signal: AbortSignal
   return { result: json };
 }
 
-async function answerCheckFile($: Engine, input: unknown, next: { readonly signal: AbortSignal }) {
+async function answerCheckFile($: EngineInterface, input: unknown, next: { readonly signal: AbortSignal }) {
   const parsed = parseCheckInput(input);
 
   if ("error" in parsed) {

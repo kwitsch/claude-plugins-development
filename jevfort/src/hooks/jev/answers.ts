@@ -1,5 +1,5 @@
 import type { Answer, Question } from "./types.js";
-import type { JsonValue as Json } from "claude-code";
+import type { JsonValue } from "claude-code";
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
@@ -9,7 +9,7 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
  * @param v - The value to test.
  * @returns True for an object, so its members can be read as `unknown`.
  */
-export const isRecord = (v: unknown): v is { [k: string]: Json } => typeof v === "object" && v !== null;
+export const isRecord = (v: unknown): v is { [k: string]: JsonValue } => typeof v === "object" && v !== null;
 
 /**
  * Whether a request answer has the asked type and the fields jevfort reads from it.
