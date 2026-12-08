@@ -35,7 +35,6 @@ export default defineConfig({
     "jevfort/src/hooks/own-call-check.test.ts",
     "taskflow/src/hooks/abandoned.test.ts",
     "taskflow/src/hooks/own-call-check.test.ts",
-    // Fixtures do not match the generated claude-code/testing contract yet; keep type-checked elsewhere.
     "**/claude-tests/**",
     "development/types/claude-code.d.ts",
   ],
