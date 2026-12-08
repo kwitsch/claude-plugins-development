@@ -31,10 +31,12 @@ export default defineConfig({
     "**/plugin/**",
     "**/*.workflow.js",
     "**/hook-inputs.d.ts",
+    // Vitest-only register fakes intentionally do not model the generated `On` overload.
     "dprint/src/notice.test.ts",
     "jevfort/src/hooks/own-call-check.test.ts",
     "taskflow/src/hooks/abandoned.test.ts",
     "taskflow/src/hooks/own-call-check.test.ts",
+    // Fixtures do not match the generated claude-code/testing contract yet; keep type-checked elsewhere.
     "**/claude-tests/**",
     "development/types/claude-code.d.ts",
   ],
