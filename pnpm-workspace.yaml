@@ -5,10 +5,10 @@ packages:
 
 catalog:
   "@cloudflare/oxlint-config": 0.2.0
-  "@ai-sdk/typesafe-ai": 3.0.47
+  "@ai-sdk/typesafe-ai": 3.0.50
   "@interfere/landmines": 0.4.0
-  ai: 7.1.1
-  ai-sdk-provider-claude-code: 4.4.1
+  ai: 7.1.4
+  ai-sdk-provider-claude-code: 4.6.1
   "@kwitsch/claude-code-plugin-cli": 0.12.1
   "@kwitsch/tsdown-preset-claude-code": 0.14.0
   "@kwitsch/vitest-plugin-claude-code-mod": 0.26.1
@@ -28,6 +28,11 @@ catalog:
 # pnpm 11 rejects releases younger than a day; the preset is installed minutes after its release.
 minimumReleaseAgeExclude:
   - "@kwitsch/*"
+  - "@ai-sdk/gateway@4.0.166"
+  - "@ai-sdk/provider-utils@5.0.91"
+  - "@ai-sdk/typesafe-ai@3.0.50"
+  - ai-sdk-provider-claude-code@4.6.1
+  - ai@7.1.4
 
 permissions:
   "@cloudflare/oxlint-config":
