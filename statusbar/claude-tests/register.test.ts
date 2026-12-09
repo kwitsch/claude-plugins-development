@@ -1203,3 +1203,65 @@ for (const [name, props, answer, shape, children] of edgeRows) {
     await ui.unmount();
   });
 }
+
+const PROMPT_HINT = { plugin: "statusbar", component: "PromptHint", props: { isDraft: false, isWorking: false, hint: "auto mode on (shift+tab to cycle)" }, surface: "terminal" };
+const hintSite = (isDraft: boolean, isWorking: boolean, surface: string) => ({ ...PROMPT_HINT, props: { ...PROMPT_HINT.props, isDraft, isWorking }, surface });
+
+// The resolve-throw fallback (`next(e)` when `$.ui.resolve(e)` throws) is not tested here:
+// the mod test kit cannot make `$.ui.resolve` throw for a mounted site.
+const hintRows: Array<[string, boolean, boolean, string]> = [
+  ["idle, terminal", false, false, "terminal"],
+  ["typing a draft, terminal", true, false, "terminal"],
+  ["a turn is running, terminal", false, true, "terminal"],
+  ["idle, desktop", false, false, "desktop"],
+  ["a turn is running, desktop", false, true, "desktop"],
+];
+
+for (const [name, isDraft, isWorking, surface] of hintRows) {
+  test(`PromptHint: the hint row is an empty Box before any status line exists (${name})`, async ($, on) => {
+    const w = world(on, { ...BOXED_STATE });
+
+    const ui = await $.ui.mount(hintSite(isDraft, isWorking, surface));
+
+    await w.clock.settle();
+
+    expect(await drawn(ui)).toEqual({ type: "Box" });
+    expect(w.seen).toEqual([]);
+
+    await ui.unmount();
+  });
+}
+
+for (const [name, isDraft, isWorking, surface] of hintRows) {
+  test(`PromptHint: the hint row is an empty Box after session.start too (${name})`, async ($, on) => {
+    const w = world(on, { ...BOXED_STATE });
+
+    await $.session.start(START);
+
+    const ui = await $.ui.mount(hintSite(isDraft, isWorking, surface));
+
+    await w.clock.settle();
+
+    expect(await drawn(ui)).toEqual({ type: "Box" });
+    expect(w.seen).toEqual([]);
+
+    await ui.unmount();
+  });
+}
+
+test("PromptHint: hiding the hint row leaves the StatusLine site drawing the mod's line", async ($, on) => {
+  const w = world(on, { ...BOXED_STATE });
+
+  await $.session.start(START);
+
+  const hint = await $.ui.mount(hintSite(false, false, "terminal"));
+  const ui = await $.ui.mount(BOXED);
+
+  await w.clock.settle();
+
+  expect(await drawn(hint)).toEqual({ type: "Box" });
+  expect((await drawn(ui))?.children).toEqual(FIELDS);
+
+  await hint.unmount();
+  await ui.unmount();
+});
