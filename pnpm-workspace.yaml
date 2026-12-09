@@ -5,7 +5,10 @@ packages:
 
 catalog:
   "@cloudflare/oxlint-config": 0.2.0
+  "@ai-sdk/typesafe-ai": 3.0.50
   "@interfere/landmines": 0.4.0
+  ai: 7.1.4
+  ai-sdk-provider-claude-code: 4.6.1
   "@kwitsch/claude-code-plugin-cli": 0.12.1
   "@kwitsch/tsdown-preset-claude-code": 0.14.0
   "@kwitsch/vitest-plugin-claude-code-mod": 0.26.1
@@ -20,10 +23,18 @@ catalog:
   sh-syntax: 0.4.2
   tsdown: 0.23.8
   vitest: 5.1.2
+  zod: 4.6.7
 
-# pnpm 11 rejects releases younger than a day; the preset is installed minutes after its release.
+# pnpm 11 rejects releases younger than a day; the preset is installed minutes after its release. The version-pinned
+# entries let a release of jev-api's bundled AI SDK packages install on the day it was bumped by hand; drop them once
+# the release is a day old.
 minimumReleaseAgeExclude:
   - "@kwitsch/*"
+  - "@ai-sdk/gateway@4.0.166"
+  - "@ai-sdk/provider-utils@5.0.91"
+  - "@ai-sdk/typesafe-ai@3.0.50"
+  - ai-sdk-provider-claude-code@4.6.1
+  - ai@7.1.4
 
 permissions:
   "@cloudflare/oxlint-config":

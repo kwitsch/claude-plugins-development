@@ -1,4 +1,3 @@
-import type { Json } from "../shared/basics.js";
 import { OVERFLOWS } from "./options.js";
 import type { Overflow } from "./options.js";
 import { TYPES } from "./types.js";
@@ -14,14 +13,16 @@ export function isOverflow(v: unknown): v is Overflow {
   return (OVERFLOWS as ReadonlyArray<unknown>).includes(v);
 }
 
+export { isRecord } from "../shared/basics.js";
+
 /**
- * Whether a value is a plain object (not an array, not null).
+ * Whether a value is a finite number from 0 to 1.
  *
  * @param v - The value to test.
- * @returns True for a plain object.
+ * @returns True for a probability.
  */
-export function isRecord(v: unknown): v is Record<string, Json> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+export function isUnit(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 }
 
 /**

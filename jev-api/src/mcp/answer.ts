@@ -1,5 +1,5 @@
+import { messageOf } from "../shared/basics.js";
 import type { Json } from "../shared/basics.js";
-import type { HttpEnv } from "../shared/http.js";
 import { askHaiku } from "./haiku.js";
 import { parseInput } from "./input.js";
 import { answerJev } from "./jev.js";
@@ -8,8 +8,8 @@ import { cutState } from "./size/cut.js";
 import { loadKnowledge } from "./size/knowledge.js";
 import type { Knowledge } from "./size/knowledge.js";
 import { DEFAULT_TIMEOUT_S, seconds } from "./timeout.js";
-import type { Deps, ToolResult } from "./types.js";
-import { fail, message } from "./util.js";
+import type { Deps, HttpEnv, ToolResult } from "./types.js";
+import { fail } from "./util.js";
 
 /**
  * Answers one `request` call: validation first (no I/O before it), then the defaults (the only place they apply), then
@@ -39,13 +39,13 @@ export async function answerRequest(args: Record<string, Json>, config: HttpEnv,
     }
 
     if (!config.key && !config.base && !config.jevUrl) {
-      return await askHaiku(deps.runClaude, cutState(input.state, HAIKU_MAX_CHARS), input.questions, timeoutMs, signal);
+      return await askHaiku(deps.runHaiku, cutState(input.state, HAIKU_MAX_CHARS), input.questions, timeoutMs, signal);
     }
 
     loadKnowledge(know, deps.densityFile);
 
     return await answerJev(deps, input, mode, config, timeoutMs, signal, know);
   } catch (error) {
-    return fail(message(error));
+    return fail(messageOf(error));
   }
 }

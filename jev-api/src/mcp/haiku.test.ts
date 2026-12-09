@@ -1,37 +1,36 @@
-import { statSync } from "node:fs";
-import { basename } from "node:path";
-import process from "node:process";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import type { Json } from "../shared/basics.ts";
-import { askHaiku, HAIKU_ARGV_BASE, haikuSchema, spawnClaude, stopHaiku } from "./haiku.ts";
-import type { ClaudeRun, Question, RunClaude } from "./types.ts";
-import { MAX_BODY_BYTES } from "./util.ts";
+import { askHaiku, haikuSchema } from "./haiku.ts";
+import type { HaikuOutput, Question, RunHaiku } from "./types.ts";
 
 const NOUL: Question = { type: "noul", instructions: "Is this text a greeting?" };
 const CHOICE: Question = { type: "choice", instructions: "What is this text?", criteria: { greeting: "says hello", question: "asks something" } };
 const SCORE: Question = { type: "score", instructions: "Rate the sentiment", criteria: ["negative", "neutral", "positive"] };
-const UNIT = { type: "number", minimum: 0, maximum: 1 };
-const GENERIC = { type: "object", properties: { answers: { type: "object" } }, required: ["answers"] };
 
-const run = (over: Partial<ClaudeRun> = {}): ClaudeRun => ({ code: 0, stdout: "", stderr: "", tooLarge: false, timedOut: false, aborted: false, ...over });
-const envelope = (fields: Record<string, Json>) => JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "", ...fields });
-const answered = (answers: Record<string, Json>) => run({ stdout: envelope({ structured_output: { answers } }) });
+type Call = { prompt: string; schema: unknown; timeoutMs: number; signal: AbortSignal };
 
-async function ask(reply: ClaudeRun, questions: Array<Question> = [NOUL], timeoutMs = 20_000) {
-  const calls: Array<{ argv: Array<string>; stdin: string; timeoutMs: number }> = [];
+const answered = (answers: Record<string, Record<string, Json>>): HaikuOutput => ({ answers });
 
-  const runClaude: RunClaude = async (argv, stdin, ms) => {
-    calls.push({ argv, stdin, timeoutMs: ms });
+async function ask(reply: HaikuOutput | Error, questions: Array<Question> = [NOUL], timeoutMs = 20_000, signal: AbortSignal = new AbortController().signal) {
+  const calls: Array<Call> = [];
+
+  const runHaiku: RunHaiku = async (prompt, schema, ms, sig) => {
+    calls.push({ prompt, schema, timeoutMs: ms, signal: sig });
+
+    if (reply instanceof Error) {
+      throw reply;
+    }
 
     return reply;
   };
 
-  const res = await askHaiku(runClaude, "Hello there!", questions, timeoutMs, new AbortController().signal);
+  const res = await askHaiku(runHaiku, "Hello there!", questions, timeoutMs, signal);
 
   return { res, calls };
 }
 
-const first = async (reply: ClaudeRun, questions: Array<Question> = [NOUL]) => {
+const first = async (reply: HaikuOutput, questions: Array<Question> = [NOUL]) => {
   const { res } = await ask(reply, questions);
 
   const list: Array<Record<string, Json>> = JSON.parse(typeof res.result === "string" ? res.result : "[]");
@@ -43,141 +42,92 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-const choice = (pad: number): Question => ({ type: "choice", instructions: "Pick", criteria: Object.fromEntries(Array.from({ length: 255 }, (_, i) => [`${"n".repeat(pad)}${i}`, "d"])) });
+const ok = (questions: Array<Question>, value: unknown) => haikuSchema(questions).safeParse(value).success;
 
 describe("haikuSchema", () => {
-  it("asks a noul for its type and a probability", () => {
-    expect(haikuSchema([NOUL])).toEqual({
-      type: "object",
-      properties: { answers: { type: "object", properties: { q0: { type: "object", properties: { type: { const: "noul" }, noul: UNIT }, required: ["type", "noul"] } }, required: ["q0"], additionalProperties: false } },
-      required: ["answers"],
-      additionalProperties: false,
-    });
+  it("asks a noul for its type and a probability from 0 to 1", () => {
+    expect(ok([NOUL], { answers: { q0: { type: "noul", noul: 0.5 } } })).toBe(true);
+    expect(ok([NOUL], { answers: { q0: { type: "noul", noul: 1.5 } } })).toBe(false);
+    expect(ok([NOUL], { answers: { q0: { type: "choice", noul: 0.5 } } })).toBe(false);
   });
 
   it("asks a choice for one of its options, a confidence and every option's probability", () => {
-    expect(haikuSchema([CHOICE])).toMatchObject({
-      properties: {
-        answers: {
-          properties: {
-            q0: {
-              type: "object",
-              properties: { type: { const: "choice" }, choice: { type: "string", enum: ["greeting", "question"] }, confidence: UNIT, probabilities: { type: "object", properties: { greeting: UNIT, question: UNIT }, required: ["greeting", "question"] } },
-              required: ["type", "choice", "confidence", "probabilities"],
-            },
-          },
-        },
-      },
-    });
+    const answer = { type: "choice", choice: "greeting", confidence: 0.9, probabilities: { greeting: 0.9, question: 0.1 } };
+
+    expect(ok([CHOICE], { answers: { q0: answer } })).toBe(true);
+    expect(ok([CHOICE], { answers: { q0: { ...answer, choice: "other" } } })).toBe(false);
+    expect(ok([CHOICE], { answers: { q0: { ...answer, probabilities: { greeting: 0.9 } } } })).toBe(false);
+    expect(ok([CHOICE], { answers: { q0: { ...answer, probabilities: { greeting: 0.9, question: 0.1, extra: 0 } } } })).toBe(false);
+    expect(ok([CHOICE], { answers: { q0: { ...answer, confidence: 2 } } })).toBe(false);
   });
 
   it("asks a score for a level from 0 to levels-1, a confidence and every level's probability", () => {
-    expect(haikuSchema([SCORE])).toMatchObject({
-      properties: {
-        answers: {
-          properties: {
-            q0: {
-              type: "object",
-              properties: { type: { const: "score" }, score: { type: "number", minimum: 0, maximum: 2 }, confidence: UNIT, probabilities: { type: "object", properties: { 0: UNIT, 1: UNIT, 2: UNIT }, required: ["0", "1", "2"] } },
-              required: ["type", "score", "confidence", "probabilities"],
-            },
-          },
-        },
-      },
-    });
+    const answer = { type: "score", score: 1.5, confidence: 0.5, probabilities: { 0: 0.1, 1: 0.5, 2: 0.4 } };
+
+    expect(ok([SCORE], { answers: { q0: answer } })).toBe(true);
+    expect(ok([SCORE], { answers: { q0: { ...answer, score: 3 } } })).toBe(false);
+    expect(ok([SCORE], { answers: { q0: { ...answer, score: -0.1 } } })).toBe(false);
+    expect(ok([SCORE], { answers: { q0: { ...answer, probabilities: { 0: 0.1, 1: 0.5 } } } })).toBe(false);
   });
 
-  it("keys several questions q0, q1, q2, all required", () => {
-    expect(haikuSchema([NOUL, CHOICE, SCORE])).toMatchObject({ properties: { answers: { required: ["q0", "q1", "q2"] } } });
-  });
+  it("keys several questions q0, q1, q2, all required, and rejects an extra key", () => {
+    const answers = {
+      q0: { type: "noul", noul: 0.5 },
+      q1: { type: "choice", choice: "greeting", confidence: 1, probabilities: { greeting: 1, question: 0 } },
+      q2: { type: "score", score: 1, confidence: 1, probabilities: { 0: 0, 1: 1, 2: 0 } },
+    };
 
-  it("falls back to the generic schema only above 100000 bytes", () => {
-    let pad = 0;
-
-    while (JSON.stringify(haikuSchema([choice(pad + 1)])).includes("\"enum\"")) {
-      pad++;
-    }
-
-    const below = JSON.stringify(haikuSchema([choice(pad)]));
-
-    expect(below).toContain("\"enum\"");
-    expect(below.length).toBeLessThanOrEqual(100_000);
-    expect(below.length + 3 * 255).toBeGreaterThan(100_000);
-    expect(haikuSchema([choice(pad + 1)])).toEqual(GENERIC);
-  });
-
-  it("measures the schema in UTF-8 bytes: multibyte option names under 100000 characters still fall back", () => {
-    const wide: Question = { type: "choice", instructions: "Pick", criteria: Object.fromEntries(Array.from({ length: 255 }, (_, i) => [`${"\u6F22".repeat(50)}${i}`, "d"])) };
-    const chars = JSON.stringify(Object.keys(wide.type === "choice" ? wide.criteria : {})).length;
-
-    expect(chars * 3).toBeLessThan(100_000);
-    expect(Buffer.byteLength(JSON.stringify(Object.keys(wide.type === "choice" ? wide.criteria : {})), "utf8") * 3).toBeGreaterThan(100_000);
-    expect(haikuSchema([wide])).toEqual(GENERIC);
+    expect(ok([NOUL, CHOICE, SCORE], { answers })).toBe(true);
+    expect(ok([NOUL, CHOICE, SCORE], { answers: { q0: answers.q0, q1: answers.q1 } })).toBe(false);
+    expect(ok([NOUL, CHOICE, SCORE], { answers: { ...answers, q3: answers.q0 } })).toBe(false);
+    expect(ok([NOUL], { answers: { q0: answers.q0 }, extra: 1 })).toBe(false);
   });
 });
 
+const untilAborted: RunHaiku = (_prompt, _schema, _ms, signal) =>
+  new Promise((_, reject) => {
+    signal.addEventListener("abort", () => {
+      reject(new Error("aborted"));
+    });
+  });
+
 describe("askHaiku", () => {
-  it("runs claude -p with the fixed flags plus the call's schema, the prompt on stdin and the call's timeout", async () => {
+  it("hands the generator the prompt, the call's schema, the timeout and a signal", async () => {
     const { calls } = await ask(answered({ q0: { type: "noul", noul: 0.5 } }));
 
-    const argv = calls[0]?.argv ?? [];
-
-    expect(HAIKU_ARGV_BASE).toEqual(["-p", "--model", "claude-haiku-5-5", "--output-format", "json", "--system-prompt", HAIKU_ARGV_BASE[6], "--tools", "", "--strict-mcp-config", "--setting-sources", "project", "--disable-slash-commands", "--no-session-persistence"]);
-    expect(HAIKU_ARGV_BASE).not.toContain("--bare");
-    expect(argv).toEqual([...HAIKU_ARGV_BASE, "--json-schema", JSON.stringify(haikuSchema([NOUL]))]);
-    expect(argv[argv.indexOf("--model") + 1]).toBe("claude-haiku-5-5");
-    expect(calls[0]?.stdin).toBe(`Text:\nHello there!\n\nQuestions (JSON):\n${JSON.stringify({ q0: NOUL })}`);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.prompt).toBe(`Text:\nHello there!\n\nQuestions (JSON):\n${JSON.stringify({ q0: NOUL })}`);
     expect(calls[0]?.timeoutMs).toBe(20_000);
+    expect(calls[0]?.signal.aborted).toBe(false);
+    expect(calls[0]?.schema).toBeInstanceOf(z.ZodObject);
   });
 
-  it("the system prompt carries the calibration guidance", async () => {
-    const { calls } = await ask(answered({ q0: { type: "noul", noul: 0.5 } }));
-
-    const argv = calls[0]?.argv ?? [];
-    const system = argv[argv.indexOf("--system-prompt") + 1] ?? "";
-
-    expect(system).toMatch(/calibrated estimator/);
-    expect(system).toMatch(/lowest level that fully handles the case/);
-  });
-
-  it("reads structured_output", async () => {
+  it("reads the structured answers", async () => {
     expect((await ask(answered({ q0: { type: "noul", noul: 0.5 } }))).res).toEqual({ result: JSON.stringify([{ type: "noul", noul: 0.5 }]) });
   });
 
-  it("reads result when structured_output is no object, with and without a code fence", async () => {
-    const body = JSON.stringify({ answers: { q0: { type: "noul", noul: 0.5 } } });
-
-    for (const result of [body, "```json\n" + body + "\n```\n", "```\n" + body + "\n```"]) {
-      expect((await ask(run({ stdout: envelope({ structured_output: null, result }) }))).res).toEqual({ result: JSON.stringify([{ type: "noul", noul: 0.5 }]) });
-    }
+  it("a generator error is a fallback error with its message", async () => {
+    expect((await ask(new Error("rate limited"))).res).toEqual({ deny: "request: fallback: rate limited" });
   });
 
-  it("an is_error envelope is a fallback error with its result cut to 300 characters", async () => {
-    expect((await ask(run({ stdout: envelope({ is_error: true, result: "rate limited" }) }))).res).toEqual({ deny: "request: fallback: rate limited" });
+  it("cuts a long generator error after 1000 characters", async () => {
+    expect((await ask(new Error("x".repeat(5000)))).res).toEqual({ deny: `request: fallback: ${"x".repeat(1000)}` });
 
-    expect((await ask(run({ stdout: envelope({ is_error: true, result: "x".repeat(400) }) }))).res).toEqual({ deny: `request: fallback: ${"x".repeat(300)}` });
+    expect((await ask(new Error("y".repeat(1000)))).res).toEqual({ deny: `request: fallback: ${"y".repeat(1000)}` });
   });
 
-  it("output that is not JSON is an error: with exit 0 plainly, otherwise with the exit code and the cut stderr", async () => {
-    expect((await ask(run({ stdout: "hello" }))).res).toEqual({ deny: "request: fallback: claude's output was not JSON" });
+  it("an abandoned call answers the unprefixed abandon text, also when the generator failed", async () => {
+    const controller = new AbortController();
 
-    expect((await ask(run({ code: 1, stdout: "", stderr: "boom\n" }))).res).toEqual({ deny: "request: fallback: claude exited 1: boom" });
+    controller.abort();
 
-    expect((await ask(run({ code: 2, stdout: "", stderr: "e".repeat(500) }))).res).toEqual({ deny: `request: fallback: claude exited 2: ${"e".repeat(300)}` });
+    expect((await ask(new Error("aborted"), [NOUL], 20_000, controller.signal)).res).toEqual({ deny: "request: the call was abandoned" });
+
+    expect((await ask(answered({ q0: { type: "noul", noul: 0.5 } }), [NOUL], 20_000, controller.signal)).res).toEqual({ deny: "request: the call was abandoned" });
   });
 
-  it("an abandoned run answers the unprefixed abandon text, before a deadline that also fired", async () => {
-    expect((await ask(run({ code: null, aborted: true, timedOut: true }))).res).toEqual({ deny: "request: the call was abandoned" });
-  });
-
-  it("a deadline, a missing CLI, another spawn error and a reply too large are fallback errors", async () => {
-    expect((await ask(run({ code: null, timedOut: true }))).res).toEqual({ deny: "request: fallback: timeout after 20000ms" });
-
-    expect((await ask(run({ code: null, spawnError: "ENOENT" }))).res).toEqual({ deny: "request: fallback: claude CLI not found on PATH" });
-
-    expect((await ask(run({ code: null, spawnError: "EACCES" }))).res).toEqual({ deny: "request: fallback: EACCES" });
-
-    expect((await ask(run({ code: null, tooLarge: true }))).res).toEqual({ deny: "request: fallback: Haiku's reply was too large" });
+  it("a deadline is a fallback error", async () => {
+    expect(await askHaiku(untilAborted, "Hello", [NOUL], 5, new AbortController().signal)).toEqual({ deny: "request: fallback: timeout after 5ms" });
   });
 
   it("a reply that does not fit the question is an error, never a made-up answer", async () => {
@@ -209,73 +159,5 @@ describe("askHaiku", () => {
 
     expect(res).toEqual({ deny: "request: fallback: refusing to start Haiku inside a jev-api Haiku child" });
     expect(calls).toHaveLength(0);
-  });
-});
-
-const node = (script: string, stdin = "", timeoutMs = 10_000, signal: AbortSignal = new AbortController().signal) => spawnClaude(["-e", script], stdin, timeoutMs, signal, process.execPath);
-
-describe("spawnClaude (a real child: node -e)", () => {
-  afterAll(stopHaiku);
-
-  it("delivers the prompt on stdin, also one far over the argument size limit", async () => {
-    const r = await node("let s='';process.stdin.setEncoding('utf8');process.stdin.on('data',(d)=>{s+=d});process.stdin.on('end',()=>{process.stdout.write(String(s.length)+':'+s.slice(0,3))})", "abc" + "x".repeat(149_997));
-
-    expect(r).toMatchObject({ code: 0, stdout: "150000:abc", tooLarge: false, timedOut: false, aborted: false });
-  });
-
-  it("keeps stdout of exactly 1 MiB and kills the child one byte over it", async () => {
-    const at = await node(`process.stdout.write('x'.repeat(${MAX_BODY_BYTES}))`);
-
-    expect(at.tooLarge).toBe(false);
-    expect(at.stdout.length).toBe(MAX_BODY_BYTES);
-
-    const over = await node(`process.stdout.write('x'.repeat(${MAX_BODY_BYTES + 1}))`);
-
-    expect(over.tooLarge).toBe(true);
-  });
-
-  it("kills the child at the deadline", async () => {
-    expect(await node("setInterval(()=>{},1000)", "", 100)).toMatchObject({ code: null, timedOut: true, aborted: false });
-  });
-
-  it("kills the child when the call is abandoned", async () => {
-    const ctl = new AbortController();
-    const pending = node("setInterval(()=>{},1000)", "", 10_000, ctl.signal);
-
-    ctl.abort();
-
-    expect(await pending).toMatchObject({ code: null, aborted: true, timedOut: false });
-  });
-
-  it("starts nothing for a call already abandoned", async () => {
-    expect(await node("process.stdout.write('ran')", "", 10_000, AbortSignal.abort())).toMatchObject({ code: null, stdout: "", aborted: true });
-  });
-
-  it("answers ENOENT for a program that does not exist, without rejecting", async () => {
-    const r = await spawnClaude(["-e", "1"], "", 10_000, new AbortController().signal, "/nonexistent/jev-api-no-such-program");
-
-    expect(r.spawnError).toBe("ENOENT");
-  });
-
-  it("runs in one private 0700 directory per process", async () => {
-    const a = await node("process.stdout.write(process.cwd())");
-
-    const b = await node("process.stdout.write(process.cwd())");
-
-    expect(basename(a.stdout).startsWith("jev-api-haiku-")).toBe(true);
-    expect(statSync(a.stdout).mode & 0o777).toBe(0o700);
-    expect(b.stdout).toBe(a.stdout);
-  });
-
-  it("drops CLAUDECODE from the child's environment and sets JEV_API_HAIKU_CHILD=1", async () => {
-    vi.stubEnv("CLAUDECODE", "1");
-
-    const r = await node("process.stdout.write(JSON.stringify({c:process.env.CLAUDECODE??null,j:process.env.JEV_API_HAIKU_CHILD??null}))");
-
-    expect(JSON.parse(r.stdout)).toEqual({ c: null, j: "1" });
-  });
-
-  it("keeps the first 2000 characters of stderr", async () => {
-    expect((await node("process.stderr.write('e'.repeat(5000))")).stderr.length).toBe(2000);
   });
 });

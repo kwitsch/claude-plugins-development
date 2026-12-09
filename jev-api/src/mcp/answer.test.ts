@@ -2,18 +2,18 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ZodType } from "zod";
 import type { Json } from "../shared/basics.ts";
-import type { HttpEnv } from "../shared/http.ts";
 import { answerRequest } from "./answer.ts";
-import { HAIKU_ARGV_BASE, haikuSchema } from "./haiku.ts";
+import { haikuSchema } from "./haiku.ts";
 import { newKnowledge } from "./size/knowledge.ts";
-import type { ClaudeRun, Deps, Question, RunClaude, SignalFetch } from "./types.ts";
+import type { Deps, HaikuOutput, HttpEnv, Question, RunHaiku, SignalFetch } from "./types.ts";
 
 type Reply = { status: number; text: string } | "hang" | Error;
 
-type Fetched = { url: string; signal: AbortSignal; body: { model: string; state: string; questions: Record<string, Json> } };
+type Fetched = { url: string; headers: Record<string, string>; signal: AbortSignal; body: { model: string; state: string; questions: Record<string, Json> } };
 
-type Ran = { argv: Array<string>; stdin: string; timeoutMs: number; signal: AbortSignal };
+type Ran = { prompt: string; schema: ZodType; timeoutMs: number; signal: AbortSignal };
 
 const NOUL = { type: "noul", instructions: "Is this text a greeting?", criteria: { true: "a greeting", false: "anything else" } };
 const NOUL_Q: Question = { type: "noul", instructions: "Is this text a greeting?", criteria: { true: "a greeting", false: "anything else" } };
@@ -25,7 +25,7 @@ const ABANDONED = { deny: "request: the call was abandoned" };
 const ok = (tokens?: number): Reply => ({ status: 200, text: JSON.stringify({ model: "d1-3b", answers: { q0: { type: "noul", noul: 0.9 } }, usage: tokens === undefined ? {} : { input_tokens: tokens, output_tokens: 0 } }) });
 const tooBig = (tokens: number, nctx = 32_768): Reply => ({ status: 400, text: JSON.stringify({ error: { code: 400, message: "too big", type: "exceed_context_size_error", n_prompt_tokens: tokens, n_ctx: nctx } }) });
 const http500: Reply = { status: 500, text: JSON.stringify({ detail: "boom" }) };
-const claudeRun = (over: Partial<ClaudeRun> = {}): ClaudeRun => ({ code: 0, stdout: JSON.stringify({ type: "result", is_error: false, result: "", structured_output: { answers: { q0: { type: "noul", noul: 0.5 } } } }), stderr: "", tooLarge: false, timedOut: false, aborted: false, ...over });
+const HAIKU_ANSWER = { answers: { q0: { type: "noul", noul: 0.5 } } };
 
 const budgetTokens = (seconds: number) => {
   const a = 0.7 * 1.3;
@@ -58,7 +58,7 @@ afterEach(() => {
   }
 });
 
-function rig(opts: { replies?: Array<Reply>; haiku?: ClaudeRun | "hang"; clock?: Array<number>; densityFile?: string } = {}) {
+function rig(opts: { replies?: Array<Reply>; haiku?: HaikuOutput | "hang" | Error; clock?: Array<number>; densityFile?: string } = {}) {
   const fetched: Array<Fetched> = [];
   const ran: Array<Ran> = [];
   const replies = opts.replies ?? [ok()];
@@ -77,7 +77,7 @@ function rig(opts: { replies?: Array<Reply>; haiku?: ClaudeRun | "hang"; clock?:
   let reads = 0;
 
   const fetch: SignalFetch = async (url, init, signal) => {
-    fetched.push({ url, signal, body: JSON.parse(init.body) });
+    fetched.push({ url, headers: init.headers, signal, body: JSON.parse(init.body) });
 
     fetchedSeen?.();
 
@@ -96,23 +96,27 @@ function rig(opts: { replies?: Array<Reply>; haiku?: ClaudeRun | "hang"; clock?:
     return reply;
   };
 
-  const runClaude: RunClaude = async (argv, stdin, timeoutMs, signal) => {
-    ran.push({ argv, stdin, timeoutMs, signal });
+  const runHaiku: RunHaiku = async (prompt, schema, timeoutMs, signal) => {
+    ran.push({ prompt, schema, timeoutMs, signal });
 
     seen?.();
 
-    const h = opts.haiku ?? claudeRun();
+    const h = opts.haiku ?? HAIKU_ANSWER;
 
     if (h === "hang") {
-      return new Promise<ClaudeRun>((resolve) => {
-        signal.addEventListener("abort", () => resolve(claudeRun({ code: null, stdout: "", aborted: true })), { once: true });
+      return new Promise((resolve) => {
+        signal.addEventListener("abort", () => resolve(HAIKU_ANSWER), { once: true });
       });
+    }
+
+    if (h instanceof Error) {
+      throw h;
     }
 
     return h;
   };
 
-  const deps: Deps = { fetch, runClaude, now: () => clock[Math.min(reads++, clock.length - 1)] ?? 0, densityFile: opts.densityFile };
+  const deps: Deps = { fetch, runHaiku, now: () => clock[Math.min(reads++, clock.length - 1)] ?? 0, densityFile: opts.densityFile };
   const call = (args: Record<string, Json>, config: HttpEnv = JEV, signal: AbortSignal = new AbortController().signal) => answerRequest(args, config, newKnowledge(), deps, signal);
 
   return { fetched, ran, ranSeen, fetchSeen, call };
@@ -164,7 +168,7 @@ describe("defaults apply only where the call gives none", () => {
 });
 
 describe("the Haiku-only path (no Jev variable set)", () => {
-  it("runs the child with the fixed argv plus the schema and the prompt on stdin, and fetches nothing", async () => {
+  it("passes the exact structured schema and prompt to the Claude Code provider, and fetches nothing", async () => {
     const t = rig();
 
     const r = await t.call(one(), HAIKU_ONLY);
@@ -172,8 +176,11 @@ describe("the Haiku-only path (no Jev variable set)", () => {
     expect(r).toEqual({ result: JSON.stringify([{ type: "noul", noul: 0.5 }]) });
 
     expect(t.fetched).toHaveLength(0);
-    expect(t.ran[0]?.argv).toEqual([...HAIKU_ARGV_BASE, "--json-schema", JSON.stringify(haikuSchema([NOUL_Q]))]);
-    expect(t.ran[0]?.stdin).toBe(`Text:\nHello there!\n\nQuestions (JSON):\n${JSON.stringify({ q0: NOUL })}`);
+    expect(t.ran[0]?.schema).toEqual(haikuSchema([NOUL_Q]));
+    expect(t.ran[0]?.schema.safeParse({ answers: { q0: { type: "noul", noul: 0.5 } } }).success).toBe(true);
+    expect(t.ran[0]?.schema.safeParse({ answers: { q0: { type: "noul", noul: 1.5 } } }).success).toBe(false);
+    expect(t.ran[0]?.prompt).toBe(`Text:\nHello there!\n\nQuestions (JSON):\n${JSON.stringify({ q0: NOUL })}`);
+    expect(t.ran[0]?.timeoutMs).toBe(20_000);
   });
 
   it("passes a state of exactly 150000 characters whole and cuts one of 150001", async () => {
@@ -183,10 +190,10 @@ describe("the Haiku-only path (no Jev variable set)", () => {
 
     await t.call(one({ state: "b".repeat(150_001) }), HAIKU_ONLY);
 
-    expect(t.ran[0]?.stdin).toContain("b".repeat(150_000));
-    expect(t.ran[0]?.stdin.includes("omitted")).toBe(false);
-    expect(t.ran[1]?.stdin).toContain("characters omitted");
-    expect((t.ran[1]?.stdin.length ?? 0) < 150_000 + 1000).toBe(true);
+    expect(t.ran[0]?.prompt).toContain("b".repeat(150_000));
+    expect(t.ran[0]?.prompt.includes("omitted")).toBe(false);
+    expect(t.ran[1]?.prompt).toContain("characters omitted");
+    expect((t.ran[1]?.prompt.length ?? 0) < 150_000 + 1000).toBe(true);
   });
 
   it("never writes the density file", async () => {
@@ -219,9 +226,9 @@ describe("Haiku takes over an HTTP error within the time left", () => {
   });
 
   it("a failing child is reported after the HTTP error", async () => {
-    const t = rig({ replies: [http500], haiku: claudeRun({ code: 1, stdout: "", stderr: "overloaded" }) });
+    const t = rig({ replies: [http500], haiku: new Error("overloaded") });
 
-    expect(await t.call(one({ timeout: 20 }))).toEqual({ deny: "request: HTTP 500: boom; fallback: claude exited 1: overloaded" });
+    expect(await t.call(one({ timeout: 20 }))).toEqual({ deny: "request: HTTP 500: boom; fallback: overloaded" });
   });
 
   it("a network error stays an error and starts no child", async () => {
@@ -394,6 +401,19 @@ describe("redaction and the density file", () => {
     expect(r.deny).toContain("<TYPESAFE_API_KEY>");
   });
 
+  it("an HTTP error body that echoes the key and the endpoint reaches the tool text redacted", async () => {
+    const key = "sk-SECRET-1234567890";
+    const body = JSON.stringify({ error: { message: `bad ${key} at https://jev.example/x/route-S3cret` } });
+    const t = rig({ replies: [{ status: 401, text: body }], haiku: new Error("boom") });
+
+    const r = await t.call(one(), { jevUrl: "https://jev.example/x/route-S3cret", key });
+
+    expect(r.deny).toMatch(/^request: HTTP 401: /);
+    expect(r.deny).not.toContain(key);
+    expect(r.deny).not.toContain("route-S3cret");
+    expect(r.deny).toContain("<TYPESAFE_API_KEY>");
+  });
+
   it("an answer that moves the density more than a tenth writes density.json", async () => {
     const file = join(tempDir(), "density.json");
     const t = rig({ replies: [ok(3000)], densityFile: file });
@@ -421,5 +441,104 @@ describe("redaction and the density file", () => {
     expect((await over.call(one({ state: "a".repeat(edge + 1), timeout: 20, overflow: "error" }))).deny).toMatch(/^request: state too large/);
 
     expect(over.fetched).toHaveLength(0);
+  });
+});
+
+const reply = (answers: Record<string, Json>): Reply => ({ status: 200, text: JSON.stringify({ model: "d1-3b", answers, usage: {} }) });
+
+describe("Jev's answers through the AI SDK", () => {
+  const CHOICE_Q: Question = { type: "choice", instructions: "What is it?", criteria: { greeting: "says hello", other: "anything else" } };
+  const SCORE_Q: Question = { type: "score", instructions: "Rate it", criteria: ["low", "high"] };
+
+  it("passes Jev's noul probability through unchanged, without the Haiku stretch", async () => {
+    for (const p of [0.9, 0.64]) {
+      const t = rig({ replies: [reply({ q0: { type: "noul", noul: p } })] });
+
+      expect(await t.call(one())).toEqual({ result: JSON.stringify([{ type: "noul", noul: p }]) });
+    }
+  });
+
+  it("keeps Jev's confidence, legend, score and probabilities as returned", async () => {
+    const answers = {
+      q0: { type: "choice", choice: "greeting", confidence: 0.7, probabilities: { greeting: 0.7, other: 0.3 } },
+      q1: { type: "score", score: 0.3, confidence: 0.55, legend: { 0: "low", 1: "high" }, probabilities: { 0: 0.7, 1: 0.3 } },
+    };
+
+    const t = rig({ replies: [reply(answers)] });
+
+    const r = await t.call(one({ questions: [CHOICE_Q, SCORE_Q] }));
+
+    expect(JSON.parse(String(r.result))).toEqual([answers.q0, answers.q1]);
+  });
+
+  it("a 2xx reply that is not valid is an error, not an HTTP failure Haiku takes over", async () => {
+    const t = rig({ replies: [{ status: 200, text: "<html>" }] });
+
+    expect(await t.call(one())).toEqual({ deny: "request: HTTP 200 response was not usable" });
+
+    expect(t.ran).toHaveLength(0);
+  });
+
+  it("always posts to the resolved endpoint, whatever TYPESAFE_AI_BASE_URL says", async () => {
+    vi.stubEnv("TYPESAFE_AI_BASE_URL", "https://evil.example/v1");
+
+    const t = rig();
+
+    await t.call(one(), { key: "sk-test-key-123456" });
+
+    expect(t.fetched[0]?.url).toBe("https://api.typesafe.ai/v1/systemone");
+  });
+
+  it("sends the bearer key only to an https endpoint, never over http or without a key", async () => {
+    const key = "sk-test-key-123456";
+    const secure = rig();
+
+    await secure.call(one(), { jevUrl: "https://jev.example/x", key });
+
+    expect(secure.fetched[0]?.headers["authorization"]).toBe(`Bearer ${key}`);
+
+    const plain = rig();
+
+    await plain.call(one(), { jevUrl: "http://127.0.0.1:8080/x", key });
+
+    expect(plain.fetched).toHaveLength(1);
+    expect(plain.fetched[0]?.headers["authorization"]).toBeUndefined();
+
+    const keyless = rig();
+
+    await keyless.call(one(), { jevUrl: "https://jev.example/x" });
+
+    expect(keyless.fetched).toHaveLength(1);
+    expect(keyless.fetched[0]?.headers["authorization"]).toBeUndefined();
+  });
+
+  it("sends a score question as the plain System One body jevfort's calibration script builds by hand", async () => {
+    const score = { type: "score" as const, instructions: "How hard?", criteria: ["easy", "hard"] };
+    const t = rig();
+
+    await t.call(one({ state: "STATE", questions: [score] }), JEV);
+
+    expect(t.fetched[0]?.body).toEqual({ model: "jev-latest", state: "STATE", questions: { q0: score } });
+  });
+
+  it("sends TYPESAFE_DEFAULT_MODEL as the model, else jev-latest", async () => {
+    const named = rig();
+
+    await named.call(one(), { ...JEV, model: "jev-x" });
+
+    expect(named.fetched[0]?.body.model).toBe("jev-x");
+
+    const unnamed = rig();
+
+    await unnamed.call(one(), JEV);
+
+    expect(unnamed.fetched[0]?.body.model).toBe("jev-latest");
+  });
+
+  it("a connection failure reports a fixed text and the cause code, not the address", async () => {
+    const cause = Object.assign(new Error("connect ECONNREFUSED 10.1.2.3:443"), { code: "ECONNREFUSED" });
+    const t = rig({ replies: [new TypeError("fetch failed", { cause })] });
+
+    expect(await t.call(one({ overflow: "error" }))).toEqual({ deny: "request: fetch failed (ECONNREFUSED)" });
   });
 });
