@@ -1,7 +1,7 @@
 import { TOOL } from "./types.js";
 import type { ToolResult } from "./types.js";
 
-/** The most bytes the server reads of one HTTP body or one Haiku child's stdout. */
+/** The most bytes the server reads of one HTTP body. */
 export const MAX_BODY_BYTES = 1_048_576;
 
 /**

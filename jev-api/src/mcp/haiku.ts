@@ -15,7 +15,6 @@ import { createClaudeCode, generateText, Output, z } from "./vendor.js";
 
 const HAIKU_MODEL = "claude-haiku-5-5";
 const SCHEMA_MAX_BYTES = 100_000;
-const KILL_GRACE_MS = 2000;
 
 const HAIKU_SYSTEM = `You stand in for a text classifier. Answer every question about the given text and reply with JSON only (no prose, no code fence): {"answers":{"<id>":<answer>}} with one answer per question id.
 An answer is, by question type:
@@ -191,20 +190,6 @@ export function stopHaiku() {
   }
 }
 
-function terminate(child: ChildProcess) {
-  if (child.exitCode !== null || child.signalCode !== null) {
-    return;
-  }
-
-  child.kill("SIGTERM");
-
-  setTimeout(() => {
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill("SIGKILL");
-    }
-  }, KILL_GRACE_MS).unref();
-}
-
 type SpawnArgs = { command: string; args: Array<string>; cwd?: string | undefined; env: Record<string, string | undefined>; signal: AbortSignal };
 
 /**
@@ -227,8 +212,6 @@ export async function generateClaude(prompt: string, schema: z.ZodType, _timeout
     process.once("exit", stopHaiku);
   }
 
-  const mine = new Set<ChildProcess>();
-
   try {
     const provider = createClaudeCode({
       defaultSettings: {
@@ -241,9 +224,7 @@ export async function generateClaude(prompt: string, schema: z.ZodType, _timeout
         pathToClaudeCodeExecutable: findClaude(process.env),
         sdkOptions: { persistSession: false },
         spawnClaudeCodeProcess: (options: SpawnArgs) => {
-          const child = spawn(options.command, options.args, { cwd: options.cwd, env: options.env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
-
-          mine.add(child);
+          const child = spawn(options.command, options.args, { cwd: options.cwd, env: options.env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, signal: options.signal });
 
           haikuChildren.add(child);
 
@@ -254,21 +235,9 @@ export async function generateClaude(prompt: string, schema: z.ZodType, _timeout
       },
     });
 
-    const onAbort = () => {
-      for (const child of mine) {
-        terminate(child);
-      }
-    };
+    const { output } = await generateText({ model: provider(HAIKU_MODEL), prompt, output: Output.object({ schema }), abortSignal: signal, maxRetries: 0 });
 
-    signal.addEventListener("abort", onAbort, { once: true });
-
-    try {
-      const { output } = await generateText({ model: provider(HAIKU_MODEL), prompt, output: Output.object({ schema }), abortSignal: signal, maxRetries: 0 });
-
-      return GENERIC_SCHEMA.parse(output);
-    } finally {
-      signal.removeEventListener("abort", onAbort);
-    }
+    return GENERIC_SCHEMA.parse(output);
   } finally {
     removeDir(cwd);
   }
