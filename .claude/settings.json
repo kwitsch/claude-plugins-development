@@ -27,7 +27,8 @@
       "source": {
         "source": "github",
         "repo": "kwitsch/claude-plugins"
-      },
+      }
+    },
     "stalemap": {
       "source": {
         "source": "github",
