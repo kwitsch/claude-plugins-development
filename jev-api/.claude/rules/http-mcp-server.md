@@ -43,7 +43,7 @@ paths:
   - Numbers are matched on their source text (`JSON.parse` rounds a 20-digit key), and only when the key is made of number characters: a reviver over every number of a megabyte body took seconds.
   - The URL becomes the variable's name, the host `<host>`, a key of 6 or more characters `<TYPESAFE_API_KEY>`.
 - The bearer key is sent only to an https endpoint; over http the same request goes out without `Authorization`.
-- The SDK fetch adapter always posts to the one resolved endpoint (`endpoint()` in `provider.ts`), so `TYPESAFE_AI_BASE_URL` of the environment cannot redirect the request or the key. A 2xx reply the SDK cannot parse is `HTTP <status> response was not valid JSON` (never handed to Haiku); only status 400 and above is. A connection failure reports `fetch failed (<code>)`, not the wrapped address.
+- The SDK fetch adapter always posts to the one resolved endpoint (`endpoint()` in `provider.ts`), so `TYPESAFE_AI_BASE_URL` of the environment cannot redirect the request or the key. A 2xx reply the SDK cannot use (not JSON, or JSON of the wrong shape) is `HTTP <status> response was not usable` (never handed to Haiku); only status 400 and above is. A connection failure reports `fetch failed (<code>)`, not the wrapped address.
 - The live server answers every error, a missing field and malformed JSON included, as `{ error: { code, message, type } }`, e.g. an unknown model as 400 `model 'x' not found`. The public docs say a top-level `detail` instead: a string for 400, an array for 422. `detail` reads both; a reason that is not a string is passed on as JSON text.
 
 ## System One questions and answers (`input.ts`, `tools.ts`, `util.ts`)

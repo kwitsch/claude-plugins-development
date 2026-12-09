@@ -1,6 +1,9 @@
 ---
 paths:
   - "src/mcp/haiku.ts"
+  - "src/mcp/claude-path.ts"
+  - "src/mcp/vendor.ts"
+  - "src/mcp/generate.test.ts"
   - "src/mcp/jev.ts"
   - "src/mcp/answer.ts"
 ---
@@ -19,11 +22,13 @@ paths:
 ## Claude Code AI SDK provider (`generateClaude`)
 
 - Uses `ai` `generateText` with `ai-sdk-provider-claude-code` and the pinned model `claude-haiku-5-5` and `Output.object({ schema })`; the schema is question-specific and validated again by `checkAnswer`.
-- The provider runs with no tools, `strictMcpConfig: true` (no user or managed MCP servers), the calibration text as `systemPrompt` (not mixed into the user turn), no filesystem setting sources, no persisted session and a private temporary working directory. Its subprocess environment removes `CLAUDECODE` and sets `JEV_API_HAIKU_CHILD=1`.
-- The shipped plugin has no `node_modules`, so the Agent SDK cannot find its own native binary: `findClaude` (`claude-path.ts`) passes `pathToClaudeCodeExecutable` from `CLAUDE_CODE_EXECPATH`, else `claude` on `PATH`; if neither is found the SDK error becomes the `fallback:` reason. Only the built server shows this (unit tests run with `node_modules`): smoke-test `plugin/mcp/server.mjs` over stdio after a change.
+- The provider runs with no tools, `strictMcpConfig: true` (no user or managed MCP servers), the calibration text as `systemPrompt` (not mixed into the user turn), no filesystem setting sources, no persisted session and a private temporary working directory. Its subprocess environment removes `CLAUDECODE` and sets `JEV_API_HAIKU_CHILD=1`. The provider does not hand the child the server's whole environment, only an allowlist (`HOME`, `PATH`, `LANG`, `TERM`, `TMPDIR`, proxy and CA variables, `CLAUDE_CONFIG_DIR` and every name starting `ANTHROPIC_`, `CLAUDE_`, `AWS_` or `GOOGLE_`): `TYPESAFE_API_KEY` and `JEV_URL` never reach it, an `ALL_PROXY` or `AZURE_*` does not either.
+- The shipped plugin has no `node_modules`, so the Agent SDK cannot find its own native binary: `findClaude` (`claude-path.ts`) passes `pathToClaudeCodeExecutable` from `CLAUDE_CODE_EXECPATH`, else `claude` on `PATH`; if neither is found and the generation fails, the reason is `fallback: claude CLI not found on PATH or CLAUDE_CODE_EXECPATH (<SDK error>)`. Only the built server shows this (unit tests run with `node_modules`): smoke-test `plugin/mcp/server.mjs` over stdio after a change.
 - The prompt is passed as a normal AI SDK prompt; no handwritten CLI argument construction or JSON-envelope parsing remains.
-- `AbortSignal.any([AbortSignal.timeout(timeoutMs), callSignal])` (built once, in `askHaiku`) stops a timed-out or abandoned generation. The `spawnClaudeCodeProcess` hook passes the SDK's forwarded `signal` to `spawn`, so Node kills the child once the SDK's graceful close has run, and keeps a handle to each child: `stopHaiku` (process exit) SIGKILLs live children. The private directory is removed in `finally` and on process exit; a failing removal is swallowed and retried at shutdown.
+- `AbortSignal.any([AbortSignal.timeout(timeoutMs), callSignal])` (built once, in `askHaiku`) stops a timed-out or abandoned generation. The `spawnClaudeCodeProcess` hook passes the SDK's forwarded `signal` to `spawn`, so Node kills the child once the SDK's graceful close has run (`askHaiku` races the generator against the signal, so the answer still comes at the deadline while the close runs behind it), and keeps a handle to each child: `stopHaiku` (process exit) SIGKILLs live children. The private directory is removed in `finally` and on process exit; a failing removal is swallowed and retried at shutdown.
 - Authentication uses the existing Claude Code session through the Agent SDK provider.
+- `vendor.ts` (the bundle entry) exports `z` statically and `ai`, `ai-sdk-provider-claude-code` and `@ai-sdk/typesafe-ai` as dynamic-`import()` loaders: a server start evaluates only zod, a call loads what it uses (about 140 ms and 48 MB RSS for all three).
+- The provider's `logger` is off and `AI_SDK_LOG_WARNINGS` is `false`: the pinned model id is not in the provider's list and would log the same warnings on every call.
 
 ## Reading the reply
 

@@ -17,7 +17,7 @@ import type { TooBig } from "./size/refusal.js";
 import { TOOL } from "./types.js";
 import type { Deps, HttpEnv, Question, ToolResult } from "./types.js";
 import { fail, stopped } from "./util.js";
-import { createTypeSafeAi, experimental_decide } from "./vendor.js";
+import { loadAi, loadTypeSafe } from "./vendor.js";
 
 const NETWORK_CODE = /^[A-Z0-9_]{1,64}$/;
 const DEFAULT_MODEL = "jev-latest";
@@ -144,6 +144,8 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
   const timeout = AbortSignal.timeout(timeoutMs);
   const requestSignal = AbortSignal.any([timeout, signal]);
 
+  const [{ experimental_decide }, { createTypeSafeAi }] = await Promise.all([loadAi(), loadTypeSafe()]);
+
   const provider = createTypeSafeAi({
     apiKey: env.key ?? "",
     fetch: async (_input, init) => {
@@ -218,7 +220,7 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
     const { status, body } = responseError(error);
 
     if (status !== undefined && status < 400) {
-      return fail(`HTTP ${status} response was not valid JSON`);
+      return fail(`HTTP ${status} response was not usable`);
     }
 
     if (status !== undefined) {

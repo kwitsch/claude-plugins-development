@@ -1,6 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { URL } from "node:url";
-import { endpoint } from "../../jev-api/src/mcp/provider.ts";
 import { stepEffortQuestion } from "../src/hooks/effort-questions.ts";
 import { EFFORT_CUTS, effortLevel } from "../src/hooks/effort.ts";
 
@@ -24,16 +23,10 @@ const deltas = Array.isArray(rawDeltas) ? rawDeltas.filter(isDelta) : [];
 async function scoreOnce(d: Delta) {
   const state = JSON.stringify({ request: d.request, effort: SESSION_EFFORT, delta: d.delta });
 
-  const target = endpoint(env.jevUrl, env.base);
-
-  if (!target.ok) {
-    throw new Error(target.error);
-  }
-
-  const url = target.url;
+  const url = env.jevUrl ?? (env.base ? `${env.base.replace(/\/+$/, "")}/v1/systemone` : "https://api.typesafe.ai/v1/systemone");
   const headers = new Headers({ "Content-Type": "application/json" });
 
-  if (env.key && url.startsWith("https:")) {
+  if (env.key && /^https:/i.test(url)) {
     headers.set("Authorization", `Bearer ${env.key}`);
   }
 

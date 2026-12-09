@@ -7,7 +7,7 @@ import { z } from "zod";
 
 type Spawn = (options: { command: string; args: Array<string>; cwd: undefined; env: NodeJS.ProcessEnv; signal: AbortSignal }) => ChildProcess;
 
-type Settings = { cwd: string; strictMcpConfig: boolean; settingSources: Array<string>; tools: Array<string>; systemPrompt: string; spawnClaudeCodeProcess: Spawn };
+type Settings = { cwd: string; env: Record<string, string | undefined>; strictMcpConfig: boolean; settingSources: Array<string>; tools: Array<string>; systemPrompt: string; sdkOptions: { persistSession: boolean }; spawnClaudeCodeProcess: Spawn };
 
 type Seen = { settings?: Settings };
 
@@ -16,12 +16,14 @@ const generate = vi.hoisted(() => vi.fn<(options: { prompt: string; abortSignal:
 
 vi.mock("./vendor.ts", async (original) => ({
   ...(await original<{ z: unknown }>()),
-  createClaudeCode: (options: { defaultSettings: Settings }) => {
-    seen.settings = options.defaultSettings;
+  loadClaudeCode: async () => ({
+    createClaudeCode: (options: { defaultSettings: Settings }) => {
+      seen.settings = options.defaultSettings;
 
-    return () => "model";
-  },
-  generateText: generate,
+      return () => "model";
+    },
+  }),
+  loadAi: async () => ({ generateText: generate, Output: { object: (options: unknown) => options } }),
 }));
 
 const { generateClaude, haikuSchema, stopHaiku } = await import("./haiku.ts");
@@ -44,12 +46,67 @@ describe("generateClaude", () => {
     expect(existsSync(seen.settings?.cwd ?? "")).toBe(false);
   });
 
+  it("starts the child with the recursion guard, without CLAUDECODE and without a persisted session", async () => {
+    generate.mockResolvedValueOnce(noAnswers);
+
+    await generateClaude("prompt", schema, 1000, new AbortController().signal);
+
+    expect(seen.settings?.env).toEqual({ CLAUDECODE: undefined, JEV_API_HAIKU_CHILD: "1" });
+    expect(Object.hasOwn(seen.settings?.env ?? {}, "CLAUDECODE")).toBe(true);
+    expect(seen.settings?.sdkOptions).toEqual({ persistSession: false });
+  });
+
+  it("ties the spawned child to the SDK's signal: aborting it stops the child", async () => {
+    const controller = new AbortController();
+    const children: Array<ChildProcess> = [];
+
+    generate.mockImplementationOnce(async () => {
+      const spawned = seen.settings?.spawnClaudeCodeProcess({ command: process.execPath, args: ["-e", "setInterval(() => {}, 1000)"], cwd: undefined, env: process.env, signal: controller.signal });
+
+      if (spawned) {
+        children.push(spawned);
+
+        spawned.on("error", () => undefined);
+      }
+
+      return noAnswers;
+    });
+
+    await generateClaude("prompt", schema, 1000, new AbortController().signal);
+
+    const [child] = children;
+
+    if (!child) {
+      throw new Error("no child spawned");
+    }
+
+    controller.abort();
+
+    await once(child, "exit");
+
+    expect(child.signalCode).toBe("SIGTERM");
+  });
+
   it("removes the directory when the generation fails", async () => {
     generate.mockRejectedValueOnce(new Error("boom"));
 
     await expect(generateClaude("prompt", schema, 1000, new AbortController().signal)).rejects.toThrow("boom");
 
     expect(existsSync(seen.settings?.cwd ?? "")).toBe(false);
+  });
+
+  it("names the missing claude executable when none is found and the generation fails", async () => {
+    vi.stubEnv("PATH", "");
+
+    vi.stubEnv("CLAUDE_CODE_EXECPATH", "");
+
+    try {
+      generate.mockRejectedValueOnce(new Error("Native CLI binary for linux-x64 not found"));
+
+      await expect(generateClaude("prompt", schema, 1000, new AbortController().signal)).rejects.toThrow("claude CLI not found on PATH or CLAUDE_CODE_EXECPATH (Native CLI binary");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("stopHaiku kills a live child that the provider spawned", async () => {
@@ -81,6 +138,8 @@ describe("generateClaude", () => {
   });
 });
 
+const choiceOf = (letter: string) => [{ type: "choice" as const, instructions: "pick", criteria: Object.fromEntries(Array.from({ length: 255 }, (_, i) => [`o${i}-${letter.repeat(60)}`, "d"])) }];
+
 describe("haikuSchema size", () => {
   it("falls back to a generic schema over 100000 bytes of JSON schema, which still takes any answers record", () => {
     const options = Object.fromEntries(Array.from({ length: 255 }, (_, i) => [`option-${i}-${"x".repeat(60)}`, "d"]));
@@ -89,5 +148,13 @@ describe("haikuSchema size", () => {
     expect(Buffer.byteLength(JSON.stringify(z.toJSONSchema(haikuSchema(questions.slice(0, 1)))), "utf8")).toBeLessThan(100_000);
 
     expect(haikuSchema(questions).safeParse({ answers: { q0: { type: "choice" } } }).success).toBe(true);
+  });
+
+  it("measures the schema in UTF-8 bytes: multibyte option names of the same length as ASCII ones still fall back", () => {
+    const ascii = choiceOf("x");
+    const cjk = choiceOf("漢");
+
+    expect(haikuSchema(ascii).safeParse({ answers: { q0: { type: "choice" } } }).success).toBe(false);
+    expect(haikuSchema(cjk).safeParse({ answers: { q0: { type: "choice" } } }).success).toBe(true);
   });
 });

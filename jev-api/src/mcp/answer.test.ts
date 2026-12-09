@@ -401,6 +401,19 @@ describe("redaction and the density file", () => {
     expect(r.deny).toContain("<TYPESAFE_API_KEY>");
   });
 
+  it("an HTTP error body that echoes the key and the endpoint reaches the tool text redacted", async () => {
+    const key = "sk-SECRET-1234567890";
+    const body = JSON.stringify({ error: { message: `bad ${key} at https://jev.example/x/route-S3cret` } });
+    const t = rig({ replies: [{ status: 401, text: body }], haiku: new Error("boom") });
+
+    const r = await t.call(one(), { jevUrl: "https://jev.example/x/route-S3cret", key });
+
+    expect(r.deny).toMatch(/^request: HTTP 401: /);
+    expect(r.deny).not.toContain(key);
+    expect(r.deny).not.toContain("route-S3cret");
+    expect(r.deny).toContain("<TYPESAFE_API_KEY>");
+  });
+
   it("an answer that moves the density more than a tenth writes density.json", async () => {
     const file = join(tempDir(), "density.json");
     const t = rig({ replies: [ok(3000)], densityFile: file });
@@ -461,7 +474,7 @@ describe("Jev's answers through the AI SDK", () => {
   it("a 2xx reply that is not valid is an error, not an HTTP failure Haiku takes over", async () => {
     const t = rig({ replies: [{ status: 200, text: "<html>" }] });
 
-    expect(await t.call(one())).toEqual({ deny: "request: HTTP 200 response was not valid JSON" });
+    expect(await t.call(one())).toEqual({ deny: "request: HTTP 200 response was not usable" });
 
     expect(t.ran).toHaveLength(0);
   });

@@ -1,7 +1,7 @@
-export { experimental_decide, generateText, Output } from "ai";
-
-export { createClaudeCode } from "ai-sdk-provider-claude-code";
-
-export { createTypeSafeAi } from "@ai-sdk/typesafe-ai";
-
 export { z } from "zod";
+
+export const loadAi = () => import("ai");
+
+export const loadClaudeCode = () => import("ai-sdk-provider-claude-code");
+
+export const loadTypeSafe = () => import("@ai-sdk/typesafe-ai");

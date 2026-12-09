@@ -11,7 +11,7 @@ import { isRecord, isUnit } from "./guards.js";
 import { questionId, questionsBody } from "./questions.js";
 import type { Question, RunHaiku, ToolResult } from "./types.js";
 import { fail, stopped } from "./util.js";
-import { createClaudeCode, generateText, Output, z } from "./vendor.js";
+import { loadAi, loadClaudeCode, z } from "./vendor.js";
 
 const HAIKU_MODEL = "claude-haiku-5-5";
 const SCHEMA_MAX_BYTES = 100_000;
@@ -212,16 +212,23 @@ export async function generateClaude(prompt: string, schema: z.ZodType, _timeout
     process.once("exit", stopHaiku);
   }
 
+  const claude = findClaude(process.env);
+
   try {
+    const [{ generateText, Output }, { createClaudeCode }] = await Promise.all([loadAi(), loadClaudeCode()]);
+
+    Reflect.set(globalThis, "AI_SDK_LOG_WARNINGS", false);
+
     const provider = createClaudeCode({
       defaultSettings: {
+        logger: false,
         cwd,
         env: { CLAUDECODE: undefined, JEV_API_HAIKU_CHILD: "1" },
         settingSources: [],
         tools: [],
         strictMcpConfig: true,
         systemPrompt: HAIKU_SYSTEM,
-        pathToClaudeCodeExecutable: findClaude(process.env),
+        pathToClaudeCodeExecutable: claude,
         sdkOptions: { persistSession: false },
         spawnClaudeCodeProcess: (options: SpawnArgs) => {
           const child = spawn(options.command, options.args, { cwd: options.cwd, env: options.env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true, signal: options.signal });
@@ -238,9 +245,25 @@ export async function generateClaude(prompt: string, schema: z.ZodType, _timeout
     const { output } = await generateText({ model: provider(HAIKU_MODEL), prompt, output: Output.object({ schema }), abortSignal: signal, maxRetries: 0 });
 
     return GENERIC_SCHEMA.parse(output);
+  } catch (error) {
+    if (claude === undefined && !signal.aborted) {
+      throw new Error(`claude CLI not found on PATH or CLAUDE_CODE_EXECPATH (${messageOf(error)})`, { cause: error });
+    }
+
+    throw error;
   } finally {
     removeDir(cwd);
   }
+}
+
+function abortion(signal: AbortSignal) {
+  return new Promise<undefined>((resolve) => {
+    if (signal.aborted) {
+      resolve(undefined);
+    } else {
+      signal.addEventListener("abort", () => resolve(undefined), { once: true });
+    }
+  });
 }
 
 /**
@@ -265,7 +288,7 @@ export async function askHaiku(runHaiku: RunHaiku, state: string, questions: Arr
   const prompt = `Text:\n${state}\n\nQuestions (JSON):\n${JSON.stringify(questionsBody(questions))}`;
 
   try {
-    const output = await runHaiku(prompt, haikuSchema(questions), timeoutMs, combined);
+    const output = await Promise.race([runHaiku(prompt, haikuSchema(questions), timeoutMs, combined), abortion(combined)]);
 
     const stop = stopped(signal, timeout, timeoutMs, "fallback: ");
 
