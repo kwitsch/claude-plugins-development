@@ -1,6 +1,6 @@
 # statusbar
 
-Keeps Claude Code's status line current while long work runs: the folder, the git branch, the context use and the 5-hour and 7-day quota, refreshed after every turn and at least every 10 seconds, so hour-long workflows that complete no turn still show the current 5-hour quota. With the CodeRabbit CLI installed it also shows how many included CodeRabbit reviews are left.
+Keeps Claude Code's status line current while long work runs: the folder, the git branch, the context use and the 5-hour and 7-day quota, refreshed after every turn and at least every 10 seconds, so hour-long workflows that complete no turn still show the current 5-hour quota. It also hides Claude Code's permission-mode and "esc to interrupt" hint line. With the CodeRabbit CLI installed it also shows how many included CodeRabbit reviews are left.
 
 ## What it shows
 
