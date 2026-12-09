@@ -512,6 +512,15 @@ describe("Jev's answers through the AI SDK", () => {
     expect(keyless.fetched[0]?.headers["authorization"]).toBeUndefined();
   });
 
+  it("sends a score question as the plain System One body jevfort's calibration script builds by hand", async () => {
+    const score = { type: "score" as const, instructions: "How hard?", criteria: ["easy", "hard"] };
+    const t = rig();
+
+    await t.call(one({ state: "STATE", questions: [score] }), JEV);
+
+    expect(t.fetched[0]?.body).toEqual({ model: "jev-latest", state: "STATE", questions: { q0: score } });
+  });
+
   it("sends TYPESAFE_DEFAULT_MODEL as the model, else jev-latest", async () => {
     const named = rig();
 
