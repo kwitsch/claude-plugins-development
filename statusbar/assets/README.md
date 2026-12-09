@@ -17,7 +17,7 @@ Percentages are rounded half to even (60.5 % shows 60 %). A field's colour appli
 
 ## What it hides
 
-The dim hint line Claude Code draws under the prompt (the permission mode such as `auto mode on (shift+tab to cycle)`, `esc to interrupt`, `? for shortcuts` and the pills beside them, e.g. the PR number) is not drawn, so the status line is the only row there. Shift+tab still cycles the permission mode, but the active mode is no longer shown there.
+The dim hint line Claude Code draws under the prompt (the permission mode such as `auto mode on (shift+tab to cycle)`, `esc to interrupt`, `? for shortcuts` and the pills beside them, e.g. the PR number) is not drawn once the plugin has answered; it can show briefly at session start until the plugin's first answer arrives. Shift+tab still cycles the permission mode, but the active mode is no longer shown there.
 
 ## How it works
 
