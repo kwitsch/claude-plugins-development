@@ -14,28 +14,24 @@
       "Bash(pnpm -r test*)",
       "Bash(pnpm --filter *)",
       "Bash(claude plugin validate *)"
-    ],
-    "deny": [
-      "Edit(./*/plugin/**/*.mjs)",
-      "Edit(./*/plugin/**/*.js)",
-      "Edit(./*/plugin/.claude-plugin/plugin.json)",
-      "Edit(./*/plugin/**/*.ts)",
-      "Edit(./*/plugin/**/*.mts)",
-      "Edit(./*/plugin/**/*.test.*)",
-      "Edit(./*/plugin/**/test/**)",
-      "Edit(./*/plugin/**/CLAUDE.md)"
     ]
   },
   "enabledPlugins": {
     "universal-format@kwitsch-plugins": false,
     "universal-lint@kwitsch-plugins": true,
-    "dprint@kwitsch-plugins": true
+    "dprint@kwitsch-plugins": true,
+    "stalemap@stalemap": true
   },
   "extraKnownMarketplaces": {
     "kwitsch-plugins": {
       "source": {
         "source": "github",
         "repo": "kwitsch/claude-plugins"
+      },
+    "stalemap": {
+      "source": {
+        "source": "github",
+        "repo": "Umair/stalemap"
       }
     }
   }
