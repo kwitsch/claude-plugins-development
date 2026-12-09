@@ -15,6 +15,10 @@ Each field sits in its own rounded outlined box: `📂 <folder>`, `🌳 ⎇ <bra
 
 Percentages are rounded half to even (60.5 % shows 60 %). A field's colour applies to both its text and its box border.
 
+## What it hides
+
+The dim hint line Claude Code draws under the prompt (the permission mode such as `auto mode on (shift+tab to cycle)`, `esc to interrupt`, `? for shortcuts` and the pills beside them, e.g. the PR number) is not drawn, so the status line is the only row there. Shift+tab still cycles the permission mode, but the active mode is no longer shown there.
+
 ## How it works
 
 You keep your own `statusLine` command in your settings; this plugin does not read or change your settings. Once the plugin has computed its first line, it replaces the text your command printed with its own line, so the line appears once. Until then your command's output shows unchanged. Without a `statusLine` entry in your settings the line still shows.
@@ -33,4 +37,5 @@ For the CodeRabbit figure the plugin looks for `coderabbit` in the absolute dire
 - A short view (fewer than 3 rows to spare, e.g. fullscreen with a task list) or a narrow terminal gets the plain line instead of the boxes. Wide characters (CJK, emoji) count double in the width check, so a long CJK folder or branch name switches to the plain line sooner.
 - The CodeRabbit figure is asked for at session start and then only after turns and usage updates: an idle session does not ask again until its next turn; a switch into another repository (or between directories outside git) shows no figure until the next turn.
 - No CodeRabbit figure without the `coderabbit` binary, in `claude -p` (no status line there). Only the number of included reviews left is shown; the other fields of the usage output are never shown.
-- No options: disable the plugin to get your command's own line back.
+- Claude Code's notification-bar warnings, e.g. "Couldn't install your organization's plugin marketplace", cannot be hidden by a plugin: fix the marketplace configuration or see `/plugin`.
+- No options: disable the plugin to get your command's own line and the hint line back.
