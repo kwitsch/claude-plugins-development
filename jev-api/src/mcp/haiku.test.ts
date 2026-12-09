@@ -110,6 +110,12 @@ describe("askHaiku", () => {
     expect((await ask(new Error("rate limited"))).res).toEqual({ deny: "request: fallback: rate limited" });
   });
 
+  it("cuts a long generator error after 1000 characters", async () => {
+    expect((await ask(new Error("x".repeat(5000)))).res).toEqual({ deny: `request: fallback: ${"x".repeat(1000)}` });
+
+    expect((await ask(new Error("y".repeat(1000)))).res).toEqual({ deny: `request: fallback: ${"y".repeat(1000)}` });
+  });
+
   it("an abandoned call answers the unprefixed abandon text, also when the generator failed", async () => {
     const controller = new AbortController();
 

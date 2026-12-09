@@ -11,7 +11,7 @@ import type { Deps, HaikuOutput, HttpEnv, Question, RunHaiku, SignalFetch } from
 
 type Reply = { status: number; text: string } | "hang" | Error;
 
-type Fetched = { url: string; signal: AbortSignal; body: { model: string; state: string; questions: Record<string, Json> } };
+type Fetched = { url: string; headers: Record<string, string>; signal: AbortSignal; body: { model: string; state: string; questions: Record<string, Json> } };
 
 type Ran = { prompt: string; schema: ZodType; timeoutMs: number; signal: AbortSignal };
 
@@ -77,7 +77,7 @@ function rig(opts: { replies?: Array<Reply>; haiku?: HaikuOutput | "hang" | Erro
   let reads = 0;
 
   const fetch: SignalFetch = async (url, init, signal) => {
-    fetched.push({ url, signal, body: JSON.parse(init.body) });
+    fetched.push({ url, headers: init.headers, signal, body: JSON.parse(init.body) });
 
     fetchedSeen?.();
 
@@ -487,6 +487,43 @@ describe("Jev's answers through the AI SDK", () => {
     await t.call(one(), { key: "sk-test-key-123456" });
 
     expect(t.fetched[0]?.url).toBe("https://api.typesafe.ai/v1/systemone");
+  });
+
+  it("sends the bearer key only to an https endpoint, never over http or without a key", async () => {
+    const key = "sk-test-key-123456";
+    const secure = rig();
+
+    await secure.call(one(), { jevUrl: "https://jev.example/x", key });
+
+    expect(secure.fetched[0]?.headers["authorization"]).toBe(`Bearer ${key}`);
+
+    const plain = rig();
+
+    await plain.call(one(), { jevUrl: "http://127.0.0.1:8080/x", key });
+
+    expect(plain.fetched).toHaveLength(1);
+    expect(plain.fetched[0]?.headers["authorization"]).toBeUndefined();
+
+    const keyless = rig();
+
+    await keyless.call(one(), { jevUrl: "https://jev.example/x" });
+
+    expect(keyless.fetched).toHaveLength(1);
+    expect(keyless.fetched[0]?.headers["authorization"]).toBeUndefined();
+  });
+
+  it("sends TYPESAFE_DEFAULT_MODEL as the model, else jev-latest", async () => {
+    const named = rig();
+
+    await named.call(one(), { ...JEV, model: "jev-x" });
+
+    expect(named.fetched[0]?.body.model).toBe("jev-x");
+
+    const unnamed = rig();
+
+    await unnamed.call(one(), JEV);
+
+    expect(unnamed.fetched[0]?.body.model).toBe("jev-latest");
   });
 
   it("a connection failure reports a fixed text and the cause code, not the address", async () => {

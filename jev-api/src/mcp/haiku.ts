@@ -9,12 +9,14 @@ import type { Json } from "../shared/basics.js";
 import { findClaude } from "./claude-path.js";
 import { isRecord, isUnit } from "./guards.js";
 import { questionId, questionsBody } from "./questions.js";
+import { cutHead } from "./size/cut.js";
 import type { Question, RunHaiku, ToolResult } from "./types.js";
 import { fail, stopped } from "./util.js";
 import { loadAi, loadClaudeCode, z } from "./vendor.js";
 
 const HAIKU_MODEL = "claude-haiku-5-5";
 const SCHEMA_MAX_BYTES = 100_000;
+const REASON_MAX_CHARS = 1000;
 
 const HAIKU_SYSTEM = `You stand in for a text classifier. Answer every question about the given text and reply with JSON only (no prose, no code fence): {"answers":{"<id>":<answer>}} with one answer per question id.
 An answer is, by question type:
@@ -235,6 +237,9 @@ export async function generateClaude(prompt: string, schema: z.ZodType, _timeout
 
           haikuChildren.add(child);
 
+          // WARNING: the SDK reads stderr only for a child it spawns itself; an unread pipe blocks the child at 64 KiB, so drain it.
+          child.stderr?.resume();
+
           child.once("exit", () => haikuChildren.delete(child));
 
           return child;
@@ -246,7 +251,7 @@ export async function generateClaude(prompt: string, schema: z.ZodType, _timeout
 
     return GENERIC_SCHEMA.parse(output);
   } catch (error) {
-    if (claude === undefined && !signal.aborted) {
+    if (claude === undefined && !signal.aborted && /not found|ENOENT/i.test(messageOf(error))) {
       throw new Error(`claude CLI not found on PATH or CLAUDE_CODE_EXECPATH (${messageOf(error)})`, { cause: error });
     }
 
@@ -311,6 +316,6 @@ export async function askHaiku(runHaiku: RunHaiku, state: string, questions: Arr
 
     return { result: JSON.stringify(list) };
   } catch (error) {
-    return stopped(signal, timeout, timeoutMs, "fallback: ") ?? fail(`fallback: ${messageOf(error)}`);
+    return stopped(signal, timeout, timeoutMs, "fallback: ") ?? fail(`fallback: ${cutHead(messageOf(error), REASON_MAX_CHARS)}`);
   }
 }

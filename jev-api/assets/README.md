@@ -6,7 +6,7 @@ Coming from 0.7: the tool is now served by the plugin's own MCP server. Rename `
 
 ## Requirements
 
-- **Node** on the `PATH` of Claude Code's environment: the server runs on it (there is no fallback).
+- **Node 22 or later** on the `PATH` of Claude Code's environment: the server runs on it (there is no fallback), and the bundled AI SDK packages require it.
 - **`claude`** on the same `PATH` for the Haiku fallback: Haiku runs through the Claude Code AI SDK provider (`ai-sdk-provider-claude-code`), which starts `claude` with your login (OAuth/keychain or `ANTHROPIC_API_KEY` in the environment). Auth that comes only from an `apiKeyHelper` in your user settings does not reach the child.
 
 ## Environment

@@ -109,6 +109,48 @@ describe("generateClaude", () => {
     }
   });
 
+  it("does not blame a missing claude executable for an unrelated failure", async () => {
+    vi.stubEnv("PATH", "");
+
+    vi.stubEnv("CLAUDE_CODE_EXECPATH", "");
+
+    try {
+      generate.mockRejectedValueOnce(new Error("Not logged in"));
+
+      await expect(generateClaude("prompt", schema, 1000, new AbortController().signal)).rejects.toThrow(/^Not logged in$/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("drains the child's stderr, so a chatty child cannot block on a full pipe", async () => {
+    const children: Array<ChildProcess> = [];
+
+    generate.mockImplementationOnce(async () => {
+      const spawned = seen.settings?.spawnClaudeCodeProcess({ command: process.execPath, args: ["-e", "process.stderr.write('x'.repeat(1_000_000))"], cwd: undefined, env: process.env, signal: new AbortController().signal });
+
+      if (spawned) {
+        children.push(spawned);
+      }
+
+      return noAnswers;
+    });
+
+    await generateClaude("prompt", schema, 1000, new AbortController().signal);
+
+    const [child] = children;
+
+    if (!child) {
+      throw new Error("no child spawned");
+    }
+
+    if (child.exitCode === null) {
+      await once(child, "exit");
+    }
+
+    expect(child.exitCode).toBe(0);
+  });
+
   it("stopHaiku kills a live child that the provider spawned", async () => {
     const children: Array<ChildProcess> = [];
 
