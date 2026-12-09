@@ -1,24 +1,8 @@
-import type { Json } from "../shared/basics.js";
 import { TOOL } from "./types.js";
 import type { ToolResult } from "./types.js";
 
 /** The most bytes the server reads of one HTTP body or one Haiku child's stdout. */
 export const MAX_BODY_BYTES = 1_048_576;
-
-/**
- * Parses JSON without throwing.
- *
- * @param text - The raw text.
- * @param reviver - Optional `JSON.parse` reviver; its third argument carries a primitive's source text where the runtime supports it.
- * @returns The parsed value, or undefined when the text is not JSON (valid JSON never parses to undefined).
- */
-export function json(text: string, reviver?: (key: string, value: Json, context?: { source?: string }) => Json) {
-  try {
-    return JSON.parse(text, reviver) as unknown;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Builds a tool error: the server sends its `deny` text as an `isError` result.
@@ -32,19 +16,18 @@ export function fail(reason: string): ToolResult {
 }
 
 /**
- * The message of a thrown value.
+ * The error answer for a call that was abandoned or ran into its deadline.
  *
- * @param err - What was thrown or rejected.
- * @returns Its message, or the value as text.
+ * @param signal - The caller's signal.
+ * @param timeout - The deadline signal.
+ * @param timeoutMs - The deadline, for the text.
+ * @param prefix - Text before the timeout reason (`fallback: ` for Haiku).
+ * @returns The error answer; undefined while neither fired (cancellation wins over the deadline).
  */
-export function message(err: unknown) {
-  if (err instanceof Error) {
-    return err.message;
+export function stopped(signal: AbortSignal, timeout: AbortSignal, timeoutMs: number, prefix = "") {
+  if (signal.aborted) {
+    return fail("the call was abandoned");
   }
 
-  try {
-    return String(err);
-  } catch {
-    return "unknown error";
-  }
+  return timeout.aborted ? fail(`${prefix}timeout after ${timeoutMs}ms`) : undefined;
 }

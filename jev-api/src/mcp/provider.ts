@@ -39,8 +39,9 @@ export function endpoint(jev: string | undefined, base: string | undefined) {
  */
 export function apiErrorRedactor(env: HttpEnv, targetUrl: string) {
   const pieces = new Set<string>();
+  const custom = env.jevUrl || env.base;
 
-  if (env.jevUrl || env.base) {
+  if (custom) {
     try {
       const u = new URL(targetUrl);
       const segs = u.pathname.split("/");
@@ -69,7 +70,6 @@ export function apiErrorRedactor(env: HttpEnv, targetUrl: string) {
     }
   }
 
-  const custom = env.jevUrl || env.base;
   const place = env.jevUrl ? "<JEV_URL>" : "<TYPESAFE_BASE_URL>";
   const literals = new Map<string, string>();
 

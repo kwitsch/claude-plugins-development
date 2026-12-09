@@ -1,6 +1,7 @@
 import type { Experimental_DecisionQuestion } from "ai";
 import { contextRefusal } from "../shared/answers.js";
 import { isRecord, messageOf } from "../shared/basics.js";
+import { isUnit } from "./guards.js";
 import { askHaiku, hasAnswerShape } from "./haiku.js";
 import { HAIKU_MAX_CHARS } from "./options.js";
 import type { Overflow } from "./options.js";
@@ -15,7 +16,7 @@ import { isTooBig, preflightError, refusedDensity, tooBigError } from "./size/re
 import type { TooBig } from "./size/refusal.js";
 import { TOOL } from "./types.js";
 import type { Deps, HttpEnv, Question, ToolResult } from "./types.js";
-import { fail } from "./util.js";
+import { fail, stopped } from "./util.js";
 import { createTypeSafeAi, experimental_decide } from "./vendor.js";
 
 const NETWORK_CODE = /^[A-Z0-9_]{1,64}$/;
@@ -49,10 +50,6 @@ function decisionQuestions(questions: Array<Question>) {
   }
 
   return mapped;
-}
-
-function isUnit(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
 }
 
 type Meta = { confidence: unknown; legend: unknown };
@@ -150,14 +147,13 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
   const provider = createTypeSafeAi({
     apiKey: env.key ?? "",
     fetch: async (_input, init) => {
-      const url = target.url;
       const headers = new Headers(init?.headers);
 
-      if (!env.key || !/^https:/i.test(url)) {
+      if (!env.key || !/^https:/i.test(target.url)) {
         headers.delete("Authorization");
       }
 
-      const response = await deps.fetch(url, {
+      const response = await deps.fetch(target.url, {
         method: init?.method ?? "POST",
         headers: Object.fromEntries(headers.entries()),
         body: typeof init?.body === "string" ? init.body : "",
@@ -179,12 +175,10 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
       maxRetries: 0,
     });
 
-    if (signal.aborted) {
-      return fail("the call was abandoned");
-    }
+    const stop = stopped(signal, timeout, timeoutMs);
 
-    if (timeout.aborted) {
-      return fail(`timeout after ${timeoutMs}ms`);
+    if (stop) {
+      return stop;
     }
 
     onSample(chars, result.usage.inputTokens);
@@ -211,12 +205,10 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
 
     return { result: JSON.stringify(list) };
   } catch (error) {
-    if (signal.aborted) {
-      return fail("the call was abandoned");
-    }
+    const stop = stopped(signal, timeout, timeoutMs);
 
-    if (timeout.aborted) {
-      return fail(`timeout after ${timeoutMs}ms`);
+    if (stop) {
+      return stop;
     }
 
     if (isRecord(error) && error["name"] === "AI_InvalidResponseDataError") {

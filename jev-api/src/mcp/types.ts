@@ -1,6 +1,6 @@
 // oxlint-disable landmines/max-exports-per-module -- the server's one shared type vocabulary (question, result and injected I/O types); every logic module imports them from here
-import type { Json } from "../shared/basics.js";
 import type { ZodType } from "zod";
+import type { Json } from "../shared/basics.js";
 
 /** The System One question types a `request` question may have. */
 export const TYPES = ["noul", "choice", "score"] as const;

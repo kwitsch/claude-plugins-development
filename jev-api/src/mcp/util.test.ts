@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { json, messageOf as message } from "../shared/basics.ts";
 import { isOptionalString, isOverflow, isRecord, isText, isType } from "./guards.ts";
 import { questionId, questionsBody } from "./questions.ts";
 import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S, seconds } from "./timeout.ts";
-import { fail, json, MAX_BODY_BYTES, message } from "./util.ts";
+import { fail, MAX_BODY_BYTES } from "./util.ts";
 
 describe("guards", () => {
   it("isOverflow takes exactly the three overflow modes", () => {

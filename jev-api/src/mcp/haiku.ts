@@ -4,12 +4,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
+import { messageOf } from "../shared/basics.js";
 import type { Json } from "../shared/basics.js";
 import { findClaude } from "./claude-path.js";
-import { isRecord } from "./guards.js";
+import { isRecord, isUnit } from "./guards.js";
 import { questionId, questionsBody } from "./questions.js";
 import type { Question, RunHaiku, ToolResult } from "./types.js";
-import { fail, message } from "./util.js";
+import { fail, stopped } from "./util.js";
 import { createClaudeCode, generateText, Output, z } from "./vendor.js";
 
 const HAIKU_MODEL = "claude-haiku-5-5";
@@ -24,10 +25,7 @@ An answer is, by question type:
 Calibration: be a calibrated estimator, not a cautious one. For noul use the whole range: 0.97 to 0.99 when the answer is clearly yes, 0.01 to 0.03 when it is clearly no, values in between only when the case is genuinely open. For choice and score spread the probabilities honestly over neighbouring options; a score is the probability-weighted mean of the level indexes, so it is rarely a whole number. For a score over ordered levels pick the lowest level that fully handles the case: most everyday cases sit in the lower half of the scale and the top two levels are rare, so when two neighbouring levels fit, give the lower one more weight.`;
 
 const NOUL_STRETCH = 2.5;
-
-function isUnit(v: unknown): v is number {
-  return typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
-}
+const GENERIC_SCHEMA = z.object({ answers: z.record(z.string(), z.record(z.string(), z.json())) });
 
 function hasProbabilities(v: unknown, keys: Array<string>): v is Record<string, number> {
   return isRecord(v) && keys.every((k) => isUnit(v[k]));
@@ -74,7 +72,7 @@ function round4(v: number) {
   return Math.round(v * 10_000) / 10_000;
 }
 
-export function checkAnswer(q: Question, a: unknown) {
+function checkAnswer(q: Question, a: unknown) {
   if (!isRecord(a) || a["type"] !== q.type) {
     return undefined;
   }
@@ -164,7 +162,7 @@ export function haikuSchema(questions: Array<Question>) {
     return exact;
   }
 
-  return z.object({ answers: z.record(z.string(), z.record(z.string(), z.json())) });
+  return GENERIC_SCHEMA;
 }
 
 const haikuDirs = new Set<string>();
@@ -267,7 +265,7 @@ export async function generateClaude(prompt: string, schema: z.ZodType, _timeout
     try {
       const { output } = await generateText({ model: provider(HAIKU_MODEL), prompt, output: Output.object({ schema }), abortSignal: signal, maxRetries: 0 });
 
-      return z.object({ answers: z.record(z.string(), z.record(z.string(), z.json())) }).parse(output);
+      return GENERIC_SCHEMA.parse(output);
     } finally {
       signal.removeEventListener("abort", onAbort);
     }
@@ -300,12 +298,10 @@ export async function askHaiku(runHaiku: RunHaiku, state: string, questions: Arr
   try {
     const output = await runHaiku(prompt, haikuSchema(questions), timeoutMs, combined);
 
-    if (signal.aborted) {
-      return fail("the call was abandoned");
-    }
+    const stop = stopped(signal, timeout, timeoutMs, "fallback: ");
 
-    if (timeout.aborted) {
-      return fail(`fallback: timeout after ${timeoutMs}ms`);
+    if (stop) {
+      return stop;
     }
 
     const answers = isRecord(output) ? output["answers"] : undefined;
@@ -323,14 +319,6 @@ export async function askHaiku(runHaiku: RunHaiku, state: string, questions: Arr
 
     return { result: JSON.stringify(list) };
   } catch (error) {
-    if (signal.aborted) {
-      return fail("the call was abandoned");
-    }
-
-    if (timeout.aborted) {
-      return fail(`fallback: timeout after ${timeoutMs}ms`);
-    }
-
-    return fail(`fallback: ${message(error)}`);
+    return stopped(signal, timeout, timeoutMs, "fallback: ") ?? fail(`fallback: ${messageOf(error)}`);
   }
 }
