@@ -1204,8 +1204,12 @@ for (const [name, props, answer, shape, children] of edgeRows) {
   });
 }
 
-const PROMPT_HINT = { plugin: "statusbar", component: "PromptHint", props: { isDraft: false, isWorking: false, hint: "auto mode on (shift+tab to cycle)" }, surface: "terminal" };
-const hintSite = (isDraft: boolean, isWorking: boolean, surface: string) => ({ ...PROMPT_HINT, props: { ...PROMPT_HINT.props, isDraft, isWorking }, surface });
+const hintSite = (isDraft: boolean, isWorking: boolean, surface: string) => ({
+  plugin: "statusbar",
+  component: "PromptHint",
+  props: { isDraft, isWorking, hint: "auto mode on (shift+tab to cycle)" },
+  surface,
+});
 
 // The resolve-throw fallback (`next(e)` when `$.ui.resolve(e)` throws) is not tested here:
 // the mod test kit cannot make `$.ui.resolve` throw for a mounted site.
