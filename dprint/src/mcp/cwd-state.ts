@@ -1,5 +1,5 @@
-import type { HookInput } from "./hook-input-types.js";
 import { slowRoots, watchCache } from "./caches.js";
+import type { HookInput } from "./hook-input-types.js";
 
 export const cwdOverrides = new Map<string, string>();
 

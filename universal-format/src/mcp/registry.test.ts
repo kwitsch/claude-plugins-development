@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import { tmp } from "../../test/support/plugin.ts";
 import { buildInvocation } from "./editorconfig.ts";
 import { hasPrettierProjectConfig, shouldOverridePrintWidth } from "./prettier.ts";
 import { cargoEdition, EXT_MAP, PRETTIER_LANGS, REGISTRY, selectFormatter } from "./registry.ts";
-import { tmp } from "../../test/support/plugin.ts";
 
 const gofmt = REGISTRY.go.chain[1];
 const ruff = REGISTRY.python.chain[0];

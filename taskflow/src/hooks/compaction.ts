@@ -1,4 +1,4 @@
-import type { SessionMessage } from "./types.js";
+import type { SessionMessage } from "claude-code";
 
 /** The start of the user row Claude Code writes after a compaction (`/compact` and auto-compact; live 2.1.325). */
 export const COMPACTION_PREFIX = "This session is being continued from a previous conversation that ran out of context.";

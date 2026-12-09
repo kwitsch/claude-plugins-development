@@ -1,6 +1,6 @@
 #!/usr/bin/env node
+import type { JsonValue } from "claude-code";
 import { readFileSync } from "node:fs";
-import type { Json } from "../hooks/types.js";
 import { DeadlineError, ShipError } from "./errors.js";
 import { ensureMergeable } from "./mergeable.js";
 import type { MergeState, Platform } from "./mergeable.js";
@@ -260,7 +260,7 @@ function detectPlatform(host: string) {
   throw new ShipError(`cannot tell the platform of origin host ${host}: ${why}; run gh auth login --hostname ${host} (GitHub) or glab auth login --hostname ${host} (GitLab)`);
 }
 
-const isRecord = (value: unknown): value is Record<string, Json> => typeof value === "object" && value !== null;
+const isRecord = (value: unknown): value is Record<string, JsonValue> => typeof value === "object" && value !== null;
 
 function parseObject(out: string) {
   try {
@@ -367,7 +367,7 @@ function gitlabCreateOrUpdate(a: Args, title: string, body: string) {
 
   if (own.length > 0) {
     const first: unknown = own[0];
-    const mr: Record<string, Json> = isRecord(first) ? first : {};
+    const mr: Record<string, JsonValue> = isRecord(first) ? first : {};
 
     keepBase(mr.target_branch, a.base);
 

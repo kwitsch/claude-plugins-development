@@ -3,6 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { URL } from "node:url";
 import { findConfig } from "./find-config.js";
 
 interface RefPlugin {

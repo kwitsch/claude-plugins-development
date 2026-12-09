@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import { tmp } from "../../test/support/plugin.ts";
 import { matchGlob, parseEditorconfig } from "./editorconfig-parse.ts";
 import { buildInvocation, resolveEditorconfig } from "./editorconfig.ts";
 import { REGISTRY } from "./registry.ts";
-import { tmp } from "../../test/support/plugin.ts";
 
 test("matchGlob supports *, *.ext, *.{a,b}, **.ext; rejects unsupported forms", () => {
   assert.equal(matchGlob("*", "Foo.java"), true);

@@ -8,4 +8,4 @@ export const BIN = "/usr/bin/coderabbit";
 export const PROJECT_SETTINGS = "/proj/.claude/settings.json";
 
 /** The `session.start` input of a terminal session. */
-export const START = { source: "startup", cwd: "/proj", surface: "terminal", isInteractive: true };
+export const START = { cwd: "/proj", surface: "terminal", isInteractive: true };

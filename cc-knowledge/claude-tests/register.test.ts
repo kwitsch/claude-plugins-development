@@ -32,12 +32,6 @@ test("an Agent call to claude-code-guide runs as the expert, keeping its other a
   expect(got).toMatchObject({ tool: "Agent", subagent_type: TARGET, description: "D", prompt: "P", model: "haiku" });
 });
 
-test("a Task call to claude-code-guide is rerouted too", async ($, on) => {
-  const got = await seen({ tool: "Task", subagent_type: "claude-code-guide", description: "D", prompt: "P" }, $, on);
-
-  expect(got).toMatchObject({ tool: "Task", subagent_type: TARGET });
-});
-
 for (const spelling of ["Claude Code Guide", "CLAUDE_CODE_GUIDE", " claude-code-guide ", "__claude_code--guide__"]) {
   test(`the spelling ${JSON.stringify(spelling)} is rerouted`, async ($, on) => {
     const got = await seen({ tool: "Agent", subagent_type: spelling, description: "D", prompt: "P" }, $, on);

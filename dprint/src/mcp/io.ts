@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { promisify } from "node:util";
+import { promisify, TextDecoder } from "node:util";
 
 export const written = new Map<string, string>();
 

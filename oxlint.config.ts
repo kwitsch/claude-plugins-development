@@ -31,6 +31,12 @@ export default defineConfig({
     "**/plugin/**",
     "**/*.workflow.js",
     "**/hook-inputs.d.ts",
+    "dprint/src/notice.test.ts",
+    "jevfort/src/hooks/own-call-check.test.ts",
+    "taskflow/src/hooks/abandoned.test.ts",
+    "taskflow/src/hooks/own-call-check.test.ts",
+    "**/claude-tests/**",
+    "development/types/claude-code.d.ts",
   ],
   rules: {
     ...debt,

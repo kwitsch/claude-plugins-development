@@ -1,13 +1,13 @@
 import { readFileSync, statSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { findConfig } from "../skills/dprint/find-config.js";
-import type { HookInput } from "./hook-input-types.js";
 import { overCap } from "./change-slots.js";
 import { applyEdit, changed, trimToEdit } from "./edit.js";
 import { isGitIgnored } from "./git.js";
-import type { UpdatedInput } from "./result.js";
+import type { HookInput } from "./hook-input-types.js";
 import { errText } from "./io.js";
 import { client } from "./lsp-clients.js";
+import type { UpdatedInput } from "./result.js";
 import { inScope, scopeOf } from "./scope.js";
 
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers

@@ -1,6 +1,7 @@
 import type { CallToolResult, DiscoverResult, Implementation, JSONRPCErrorResponse, JSONRPCRequest, JSONRPCResultResponse, ListToolsResult, ServerCapabilities, Tool } from "@modelcontextprotocol/server";
 import { readFileSync } from "node:fs";
 import process from "node:process";
+import { URL } from "node:url";
 
 const DEFAULT_PROTOCOL = "2025-11-25";
 const MODERN_PROTOCOL = "2026-07-28";

@@ -7,7 +7,7 @@ export const MAX_CHOICE_OPTIONS = 255;
 /** Prefix of the jev-api plugin's tools: its bundled MCP server `jev` (jev-api 0.8.0 or later). */
 export const JEV_TOOL_PREFIX = "mcp__plugin_jev-api_jev__";
 /** jev-api's `request` tool: several questions about one `state` in one request; its result is the answers in question order. */
-export const JEV_REQUEST = JEV_TOOL_PREFIX + "request";
+export const JEV_REQUEST = `${JEV_TOOL_PREFIX}request` as const;
 /** The jev-api tools jevfort needs, by full name. */
 export const JEV_TOOLS = [JEV_REQUEST];
 

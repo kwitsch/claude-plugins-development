@@ -1,94 +1,10 @@
+import type { Args, EngineInterface, EventResult, Next, Register } from "claude-code";
 import { entryId, fit, listing } from "./memory.js";
 import type { Block } from "./memory.js";
 import { shouldNudge } from "./nudge.js";
-import type { SearchCall } from "./nudge.js";
 import { isCodePrompt, isRecallable, NUDGE, searchTerms } from "./terms.js";
 import { binaryPaths, resolveTools, SETUP_SCRIPTS } from "./tools.js";
 import type { GmTools } from "./tools.js";
-
-/** One entry of `$.tool.list()`. */
-type ToolInfo = {
-  /** The tool's full name. */
-  name: string;
-};
-
-/** A `tool.call` result. */
-type ToolResult = {
-  /** Why the call was denied. */
-  deny?: unknown;
-  /** Whether the tool reported an error. */
-  isError?: boolean;
-  /** The result: a string or MCP text parts. */
-  result?: unknown;
-  /** The joined text of an MCP result. */
-  text?: unknown;
-  /** Context for the model added by a hook. */
-  context?: unknown;
-};
-
-/** The part of the engine interface `$` this module uses. */
-type Engine = {
-  /** Time. */
-  clock: { now(): Promise<number> };
-  /** Environment of the Claude Code process. */
-  env: { get(name: string): Promise<string | undefined> };
-  /** The session's directory. */
-  session: { cwd(): Promise<string> };
-  /** Filesystem reads. */
-  fs: { exists(path: string): Promise<boolean>; read(path: string): Promise<string>; stat(path: string): Promise<{ kind: "file" | "dir" | "other" }> };
-  /** Tools: the listed ones and calling one (the graphmind MCP tools). */
-  tool: {
-    list(): Promise<Array<ToolInfo>>;
-    /** Runs a tool through every hook but the calling one; resolves its result or `{ deny }`. */
-    call(input: { tool: string } & Record<string, string | number | boolean>): Promise<ToolResult>;
-  };
-  /** Child processes. */
-  process: { run(argv: Array<string>, init?: { cwd?: string; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }> };
-  /** User interface. */
-  ui: { toast(text: string, options?: { timeoutMs?: number }): void };
-};
-
-/** Continues the hook chain with an event. */
-type Next<E, R> = ((e: E) => Promise<R>) & {
-  /** Aborts when the dispatch is abandoned (interrupt, a hook above settled first, budget). */
-  signal?: AbortSignal;
-};
-
-/** A function hook taking event `E` and resolving `R`. */
-type Hook<E, R> = ($: Engine, e: E, next: Next<E, R>) => Promise<R>;
-
-/** A `prompt.submit` event. */
-type PromptEvent = {
-  /** Set for a slash command. */
-  command?: unknown;
-  /** Set for a meta prompt. */
-  isMeta?: boolean;
-  /** The prompt text. */
-  text: string;
-  /** Context entries already attached. */
-  context?: ReadonlyArray<string>;
-  /** Who submitted the prompt. */
-  origin?: { kind?: string };
-};
-
-/** A `tool.call` event; the tool's input fields sit on the event itself. */
-type ToolCall = SearchCall;
-
-/** A `session.compact` event (only the fields read here). */
-type CompactEvent = {
-  /** Who compacts: `manual`, `auto`, `plugin` or `precompute` (installs nothing). */
-  trigger: string;
-  /** Set for a subagent's or fork's own transcript; absent for the main conversation. */
-  agentId?: string;
-};
-
-/** The `on` the engine passes to `register`, one overload per hooked event. */
-type On = {
-  (event: "session.start" | "session.end", hook: Hook<unknown, unknown>): void;
-  (event: "session.compact", hook: Hook<CompactEvent, unknown>): void;
-  (event: "prompt.submit", hook: Hook<PromptEvent, unknown>): void;
-  (event: "tool.call", hook: Hook<ToolCall, ToolResult>): void;
-};
 
 const TOAST_MS = 15_000;
 const TOOLS_TTL_MS = 30_000;
@@ -119,7 +35,7 @@ function fresh(): State {
   return { ready: new Map(), briefed: false, nudged: false, turns: 0, shown: new Set(), searched: new Map() };
 }
 
-function textOf(r: ToolResult) {
+function textOf(r: EventResult<"tool.call">) {
   if (r.deny !== undefined || r.isError === true) {
     return undefined;
   }
@@ -141,11 +57,16 @@ function textOf(r: ToolResult) {
   return parts.length ? parts.join("\n") : undefined;
 }
 
-async function callText($: Engine, tool: string, cwd: string, input: Record<string, string | number | boolean> = {}) {
+async function callText(
+  $: EngineInterface,
+  tool: GmTools[keyof GmTools],
+  cwd: string,
+  input: Record<string, string | number | boolean> = {},
+) {
   return textOf(await $.tool.call({ tool, project: cwd, ...input }).catch(() => ({ deny: "failed" })));
 }
 
-async function graphmindBin($: Engine, now: number) {
+async function graphmindBin($: EngineInterface, now: number) {
   if (state.bin) {
     return state.bin;
   }
@@ -166,7 +87,7 @@ async function graphmindBin($: Engine, now: number) {
   return state.bin;
 }
 
-async function cli($: Engine, bin: string, args: Array<string>, cwd: string) {
+async function cli($: EngineInterface, bin: string, args: Array<string>, cwd: string) {
   try {
     const r = await $.process.run([bin, ...args], { cwd, timeoutMs: RUN_MS });
 
@@ -176,7 +97,7 @@ async function cli($: Engine, bin: string, args: Array<string>, cwd: string) {
   }
 }
 
-async function setupWired($: Engine) {
+async function setupWired($: EngineInterface) {
   if (state.wired !== undefined) {
     return state.wired;
   }
@@ -201,7 +122,7 @@ async function setupWired($: Engine) {
   return wired;
 }
 
-async function graphmindTools($: Engine, now: number) {
+async function graphmindTools($: EngineInterface, now: number) {
   if (state.tools && now - state.tools.at < TOOLS_TTL_MS) {
     return state.tools.tools;
   }
@@ -227,7 +148,7 @@ type Usable = {
 };
 
 // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-async function usable($: Engine): Promise<Usable | undefined> {
+async function usable($: EngineInterface): Promise<Usable | undefined> {
   if (await setupWired($)) {
     return undefined;
   }
@@ -258,7 +179,7 @@ async function usable($: Engine): Promise<Usable | undefined> {
   return status === undefined ? undefined : { bin, tools, cwd, now, status };
 }
 
-async function recallFor($: Engine, prompt: string, signal?: AbortSignal) {
+async function recallFor($: EngineInterface, prompt: string, signal?: AbortSignal) {
   if (!isRecallable(prompt)) {
     return [];
   }
@@ -346,7 +267,7 @@ async function recallFor($: Engine, prompt: string, signal?: AbortSignal) {
   return [out.text.trimEnd(), rec].filter(Boolean);
 }
 
-async function onSessionStart($: Engine, e: unknown, next: Next<unknown, unknown>) {
+async function onSessionStart($: EngineInterface, e: Args<"session.start">, next: Next<"session.start">) {
   state = fresh();
 
   const r = await next(e);
@@ -361,13 +282,13 @@ async function onSessionStart($: Engine, e: unknown, next: Next<unknown, unknown
   return r;
 }
 
-async function onSessionEnd(_$: Engine, e: unknown, next: Next<unknown, unknown>) {
+async function onSessionEnd(_$: EngineInterface, e: Args<"session.end">, next: Next<"session.end">) {
   state = { ...fresh(), bin: state.bin, wired: state.wired };
 
   return next(e);
 }
 
-async function onSessionCompact(_$: Engine, e: CompactEvent, next: Next<CompactEvent, unknown>) {
+async function onSessionCompact(_$: EngineInterface, e: Args<"session.compact">, next: Next<"session.compact">) {
   const r = await next(e);
 
   const skipped = r !== null && typeof r === "object" && (r as { skip?: unknown }).skip !== undefined;
@@ -381,7 +302,7 @@ async function onSessionCompact(_$: Engine, e: CompactEvent, next: Next<CompactE
   return r;
 }
 
-async function onPromptSubmit($: Engine, e: PromptEvent, next: Next<PromptEvent, unknown>) {
+async function onPromptSubmit($: EngineInterface, e: Args<"prompt.submit">, next: Next<"prompt.submit">) {
   if (e.origin?.kind === "plugin" || e.isMeta || e.command) {
     return next(e);
   }
@@ -391,10 +312,10 @@ async function onPromptSubmit($: Engine, e: PromptEvent, next: Next<PromptEvent,
   return next(added.length ? { ...e, context: [...(e.context ?? []), ...added] } : e);
 }
 
-async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResult>) {
+async function onToolCall($: EngineInterface, e: Args<"tool.call">, next: Next<"tool.call">) {
   const r = await next(e);
 
-  if (state.nudged || !shouldNudge(e)) {
+  if (state.nudged || !shouldNudge(e) || r.deny !== undefined) {
     return r;
   }
 
@@ -409,7 +330,7 @@ async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResul
 
     state.nudged = true;
 
-    return { ...r, context: [...(Array.isArray(r.context) ? r.context as Array<unknown> : []), NUDGE] };
+    return { ...r, context: [...(r.context ?? []), NUDGE] };
   } catch {
     return r;
   }
@@ -420,7 +341,7 @@ async function onToolCall($: Engine, e: ToolCall, next: Next<ToolCall, ToolResul
  *
  * @param on - Registers a hook for an event.
  */
-export const register = (on: On) => {
+export const register: Register = (on) => {
   on("session.start", onSessionStart);
 
   on("session.end", onSessionEnd);

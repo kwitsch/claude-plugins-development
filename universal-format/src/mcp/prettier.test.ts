@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
+import { formatPre, tmp } from "../../test/support/plugin.ts";
+import type { HookOut } from "../../test/support/plugin.ts";
 import { applyEdit, shrinkSwap } from "./edit-text.ts";
 import { resolveConfigPlugins } from "./prettier-plugins.ts";
 import { formatInProcess } from "./prettier.ts";
-import { formatPre, tmp } from "../../test/support/plugin.ts";
-import type { HookOut } from "../../test/support/plugin.ts";
 
 function installNoopPrettierPlugin(cwd: string): string {
   const dir = path.join(cwd, "node_modules", "uf-test-plugin");

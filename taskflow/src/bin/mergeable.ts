@@ -1,4 +1,4 @@
-import type { Json } from "../hooks/types.js";
+import type { JsonValue } from "claude-code";
 import { DeadlineError, ShipError } from "./errors.js";
 import { run, sleep } from "./run.js";
 
@@ -30,7 +30,7 @@ function parse(out: string) {
   }
 }
 
-const isRecord = (value: unknown): value is Record<string, Json> => typeof value === "object" && value !== null;
+const isRecord = (value: unknown): value is Record<string, JsonValue> => typeof value === "object" && value !== null;
 
 function get(doc: unknown, key: string) {
   if (doc === null) {

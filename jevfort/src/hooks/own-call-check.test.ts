@@ -19,8 +19,7 @@ function checkHook(): CheckHook {
     }
   };
 
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double: the overloaded `on` of the engine is faked by the one overload this test reaches
-  register(on as Parameters<typeof register>[0], {});
+  register(on, {});
 
   const hook = hooks.get("tool.check");
 

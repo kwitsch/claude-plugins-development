@@ -1,5 +1,3 @@
-import type { Json } from "../types.js";
-
 /** The longest task text taken (characters); longer input is refused. */
 export const MAX_TASK_CHARS = 20_000;
 
@@ -13,13 +11,23 @@ function buildState(task: string, subsystems: ReadonlyArray<string>) {
   return [task.trim(), ...subsystems.map((s) => s.trim())].join("\n");
 }
 
+type TaskInput = { task?: unknown; subsystems?: unknown };
+
+function isTaskInput(value: unknown): value is TaskInput {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /**
  * Checks the tool input and builds the state.
  *
  * @param input - The `tool.call` event (task, optional subsystems).
  * @returns The state, or the reason the input is refused.
  */
-export function parseInput(input: Record<string, Json>) {
+export function parseInput(input: unknown) {
+  if (!isTaskInput(input)) {
+    return { error: "task must be a non-blank string" };
+  }
+
   const task = input["task"];
 
   if (typeof task !== "string" || task.trim() === "") {
@@ -40,4 +48,4 @@ export function parseInput(input: Record<string, Json>) {
   return buildState(task, list.map((s) => Array.from(s).slice(0, MAX_SUBSYSTEM_CHARS).join("")));
 }
 
-const isNonBlankStrings = (value: Json): value is Array<string> => Array.isArray(value) && value.every((s) => typeof s === "string" && s.trim() !== "");
+const isNonBlankStrings = (value: unknown): value is Array<string> => Array.isArray(value) && value.every((s) => typeof s === "string" && s.trim() !== "");
