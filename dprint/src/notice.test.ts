@@ -12,9 +12,12 @@ const SRC = import.meta.dirname;
 plainTest("registers exactly session.start and tool.call for Bash, EnterWorktree and ExitWorktree", () => {
   const out: Array<{ event: string; matcher: unknown; hook: unknown }> = [];
 
-  register((event: string, a: unknown, b?: unknown) => {
-    out.push(b === undefined ? { event, matcher: undefined, hook: a } : { event, matcher: a, hook: b });
-  });
+  register(
+    (event: string, a: unknown, b?: unknown) => {
+      out.push(b === undefined ? { event, matcher: undefined, hook: a } : { event, matcher: a, hook: b });
+    },
+    {},
+  );
 
   assert.deepEqual(
     out.map(({ event, matcher }) => ({ event, matcher })),

@@ -1,6 +1,5 @@
 import { expect, mock, test } from "claude-code/testing";
 import type { On } from "claude-code/testing";
-import type { Json } from "../src/hooks/types.ts";
 import { bytesOf, check, environment, fileAnswer, flags, size } from "./calls.ts";
 import { COMPACTION_PREFIX, FALLBACK_MODEL, MAX_READ_BYTES } from "./copies.ts";
 import { BIN, GM_BIN, PROJECT_SETTINGS, START } from "./paths.ts";
@@ -88,7 +87,7 @@ test("nothing answered: a refusal naming the tool", async ($, on) => {
   expect((await size($)).deny).toBe("size-task: neither jev-api nor the model gave a size");
 });
 
-const INVALID_INPUTS: Array<Record<string, Json>> = [{}, { task: " " }, { task: "x", subsystems: "a" }];
+const INVALID_INPUTS: Array<{ task?: unknown; subsystems?: unknown }> = [{}, { task: " " }, { task: "x", subsystems: "a" }];
 
 for (const input of INVALID_INPUTS) {
   test(`invalid input ${JSON.stringify(input)} is refused before anything is asked`, async ($, on) => {
@@ -379,7 +378,7 @@ test("every probe stub refusing still answers, all false", async ($, on) => {
   expect(flags(r)).toEqual(ALL_FALSE);
 });
 
-const summary = (text: string): SessionMessage => ({ role: "user", text: `${COMPACTION_PREFIX} ${text}` });
+const summary = (text: string): SessionMessage => ({ role: "user", text: `${COMPACTION_PREFIX} ${text}`, toolUses: [] });
 
 async function twoCalls($: Runner, on: On, change: (w: World, files: Record<string, string>) => void, base: World = {}) {
   const files: Record<string, string> = {};
@@ -415,17 +414,17 @@ const DROP_ROWS: Array<[string, World, (w: World, files: Record<string, string>)
 
     files[PROJECT_SETTINGS] = ponytailEntry(true);
   }],
-  ["a first compaction summary (/compact)", { messages: [{ role: "user", text: "hi" }] }, (w, files) => {
-    w.messages = [{ role: "user", text: "hi" }, summary("one")];
+  ["a first compaction summary (/compact)", { messages: [{ role: "user", text: "hi", toolUses: [] }] }, (w, files) => {
+    w.messages = [{ role: "user", text: "hi", toolUses: [] }, summary("one")];
 
     files[PROJECT_SETTINGS] = ponytailEntry(true);
   }],
   ["a second compaction summary with the earlier one kept (/compact)", { messages: [summary("one")] }, (w, files) => {
-    w.messages = [summary("one"), { role: "user", text: "hi" }, summary("two")];
+    w.messages = [summary("one"), { role: "user", text: "hi", toolUses: [] }, summary("two")];
 
     files[PROJECT_SETTINGS] = ponytailEntry(true);
   }],
-  ["an auto-compaction that restarts the rows at a new summary", { messages: [summary("one"), { role: "user", text: "hi" }] }, (w, files) => {
+  ["an auto-compaction that restarts the rows at a new summary", { messages: [summary("one"), { role: "user", text: "hi", toolUses: [] }] }, (w, files) => {
     w.messages = [summary("two")];
 
     files[PROJECT_SETTINGS] = ponytailEntry(true);
@@ -555,7 +554,7 @@ test("check-file on a missing file answers exists false, bytes 0, empty lists", 
   expect((await check($, { path: "/s/missing.json", lenses: true })).result).toBe(fileAnswer({ exists: false, bytes: 0 }));
 });
 
-const BAD_CHECK_INPUTS: Array<[Record<string, Json>, string]> = [
+const BAD_CHECK_INPUTS: Array<[{ path?: unknown; lenses?: unknown }, string]> = [
   [{ path: "a/b" }, "check-file: path must be an absolute path"],
   [{ path: "" }, "check-file: path must be an absolute path"],
   [{ path: 5 }, "check-file: path must be an absolute path"],

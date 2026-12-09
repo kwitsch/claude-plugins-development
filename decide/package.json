@@ -1,0 +1,22 @@
+{
+  "name": "decide",
+  "version": "0.0.3",
+  "private": true,
+  "description": "Adds no functionality yet.",
+  "keywords": [],
+  "author": {
+    "name": "Kwitsch"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "@kwitsch/tsdown-preset-claude-code": "catalog:",
+    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
+    "tsdown": "catalog:"
+  },
+  "claudePlugin": {},
+  "pluginBuild": {}
+}

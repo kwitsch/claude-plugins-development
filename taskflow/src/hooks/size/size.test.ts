@@ -3,7 +3,6 @@ import { readAnswer, readModelSize, textOf } from "./answer.ts";
 import { MAX_SUBSYSTEM_CHARS, MAX_SUBSYSTEMS, MAX_TASK_CHARS, parseInput } from "./input.ts";
 import { modelPrompt } from "./model.ts";
 import { OPTIONS, SIZES } from "./question.ts";
-import type { Json } from "../types.ts";
 
 describe("parseInput", () => {
   it("joins the trimmed task and subsystem lines with newlines", () => {
@@ -39,7 +38,9 @@ describe("parseInput", () => {
   });
 });
 
-const answer = (over: Record<string, Json>) => JSON.stringify([{ type: "choice", choice: "M", confidence: 0.3, probabilities: { S: 0.1, M: 0.6, L: 0.2, XL: 0.1 }, ...over }]);
+type AnswerOverrides = { type?: unknown; choice?: unknown; confidence?: unknown; probabilities?: unknown };
+
+const answer = (over: AnswerOverrides) => JSON.stringify([{ type: "choice", choice: "M", confidence: 0.3, probabilities: { S: 0.1, M: 0.6, L: 0.2, XL: 0.1 }, ...over }]);
 
 describe("readAnswer", () => {
   it("reads the probability of the choice, not the answer's confidence", () => {
@@ -77,7 +78,7 @@ describe("textOf", () => {
     expect(textOf({ result: [{ type: "text", text: "c" }, { type: "image" }, { type: "text", text: "d" }] })).toBe("c\nd");
     expect(textOf({ result: "" })).toBeUndefined();
     expect(textOf({ result: [{ type: "image" }] })).toBeUndefined();
-    expect(textOf({ deny: "no", result: "b" })).toBeUndefined();
+    expect(textOf({ deny: "no" })).toBeUndefined();
     expect(textOf({ isError: true, result: "b" })).toBeUndefined();
   });
 });

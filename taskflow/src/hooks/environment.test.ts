@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
+import { URL as NodeURL } from "node:url";
 import { describe, expect, test } from "vitest";
 import { coderabbitAllowanceLeft, coderabbitAuthenticated } from "./coderabbit.ts";
 import { COMPACTION_PREFIX, compactionMark } from "./compaction.ts";
 import { advisorConfigured, binaryCandidates, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.ts";
-import type { Json, SessionMessage } from "./types.ts";
 
-const FIXTURE = readFileSync(new URL("../../test/fixtures/coderabbit-usage.json", import.meta.url), "utf8");
+type Json = string | number | boolean | null | undefined | Array<Json> | { [key: string]: Json };
+
+type SessionMessage = Parameters<typeof compactionMark>[0][number];
+
+const FIXTURE = readFileSync(new NodeURL("../../test/fixtures/coderabbit-usage.json", import.meta.url), "utf8");
 
 describe("listedTools", () => {
   const none = { graphmind: false };
@@ -163,8 +167,8 @@ describe("coderabbitAllowanceLeft", () => {
   test.each(rows)("%s", (_name, stdout, want) => expect(coderabbitAllowanceLeft(stdout)).toBe(want));
 });
 
-const user = (text: string): SessionMessage => ({ role: "user", text });
-const assistant = (text: string): SessionMessage => ({ role: "assistant", text });
+const user = (text: string): SessionMessage => ({ role: "user", text, toolUses: [] });
+const assistant = (text: string): SessionMessage => ({ role: "assistant", text, toolUses: [] });
 
 describe("compactionMark", () => {
   const one = `${COMPACTION_PREFIX} Summary one.`;

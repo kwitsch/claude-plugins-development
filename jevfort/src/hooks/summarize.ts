@@ -1,3 +1,5 @@
+import type { ModelUsage } from "claude-code";
+
 /** The small model that reports the result. */
 export const SUMMARY_MODEL = "claude-haiku-5-5";
 
@@ -8,17 +10,7 @@ export const SYSTEM = [
   "Be brief: give the outcome and only the detail the developer needs to act on it, in Markdown. Do not suggest next steps unless something failed. Never invent details that are not in the output.",
 ].join(" ");
 
-/** Token usage of a model request, as the engine reports it. */
-export type ModelUsage = {
-  /** Prompt tokens. */
-  input_tokens: number;
-  /** Reply tokens. */
-  output_tokens: number;
-  /** Prompt tokens written to the cache. */
-  cache_creation_input_tokens?: number;
-  /** Prompt tokens read from the cache. */
-  cache_read_input_tokens?: number;
-};
+export type { ModelUsage } from "claude-code";
 
 /** The summary, or why there is none. */
 export type Summary = { ok: true; text: string; usage: ModelUsage } | { ok: false; reason: string };

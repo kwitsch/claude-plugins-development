@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { URL as NodeURL } from "node:url";
 import { test } from "vitest";
 import { createHandlers } from "./handlers.ts";
 import { buildTools } from "./tools.ts";
@@ -13,7 +14,7 @@ interface McpToolHook {
   input: Record<string, string>;
 }
 
-const template: { hooks: Record<string, Array<{ matcher?: string; hooks: Array<McpToolHook> }>> } = JSON.parse(readFileSync(new URL("../../hooks.template.json", import.meta.url), "utf8"));
+const template: { hooks: Record<string, Array<{ matcher?: string; hooks: Array<McpToolHook> }>> } = JSON.parse(readFileSync(new NodeURL("../../hooks.template.json", import.meta.url), "utf8"));
 
 test("SubagentStart: one mcp_tool hook without a matcher calls subagent_started with the session and the agent", () => {
   const entries = template.hooks.SubagentStart;

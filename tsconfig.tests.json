@@ -7,8 +7,11 @@
       "@shared/*": [
         "./development/shared/src/*"
       ],
-      "claude-code/testing": [
-        "./graphmind-helper/node_modules/@kwitsch/vitest-plugin-claude-code-mod/dist/testing.d.mts"
+      "claude-code": [
+        "./development/types/claude-code.d.ts"
+      ],
+      "claude-code/*": [
+        "./development/types/claude-code.d.ts"
       ]
     }
   },

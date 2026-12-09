@@ -1,5 +1,5 @@
+import type { JsonValue, ToolUseSummary } from "claude-code";
 import { head, text } from "./context.js";
-import type { Json } from "./transcript.js";
 
 /** One action Jev may take. */
 export type Candidate = {
@@ -10,7 +10,7 @@ export type Candidate = {
   /** The tool that carries it out. */
   tool: "Read" | "Bash" | "Skill" | "ToolSearch";
   /** The tool input. */
-  input: Record<string, Json>;
+  input: Record<string, JsonValue>;
 };
 
 /** How many file reads a turn may be offered. */
@@ -19,7 +19,7 @@ export const MAX_READS = 8;
 export const MAX_STATS = 16;
 
 /** A tool call, for comparison. */
-type Call = { tool: string; input: Record<string, Json> };
+type Call = Pick<ToolUseSummary, "tool" | "input">;
 
 /**
  * Whether two calls are the same action, by the argument that matters per tool.

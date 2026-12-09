@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { TOOL_NAMES } from "./environment.ts";
 import { register } from "./register.ts";
-import type { Verdict } from "./types.ts";
+
+type Verdict = { decision: "allow" | "ask" | "deny"; reason?: string; rule?: string };
 
 type CheckHook = (...args: Array<unknown>) => Promise<Verdict>;
 
@@ -10,8 +11,7 @@ const JEV_REQUEST = "mcp__plugin_jev-api_jev__request";
 function checkHook(): CheckHook {
   const hooks = new Map<string, CheckHook>();
 
-  // oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- test double: only the hook registrar this test reaches is faked
-  register(((event: string, hook: CheckHook) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
+  register((event: string, hook: CheckHook) => void hooks.set(event, hook));
 
   const hook = hooks.get("tool.check");
 
@@ -33,8 +33,8 @@ it("taskflow's own call of jev-api's request becomes allow over a bare ask", asy
 });
 
 it("a rule's ask, a deny and an allow beneath stay as they are for taskflow's own call", async () => {
-  const rule = { decision: "ask", rule: JEV_REQUEST };
-  const allow = { decision: "allow", reason: "settings" };
+  const rule: Verdict = { decision: "ask", rule: JEV_REQUEST };
+  const allow: Verdict = { decision: "allow", reason: "settings" };
 
   expect(await check(JEV_REQUEST, rule, { plugin: "taskflow" })).toEqual(rule);
 

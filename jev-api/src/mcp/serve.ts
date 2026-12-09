@@ -2,6 +2,7 @@ import type { CallToolResult, DiscoverResult, Implementation, JSONRPCErrorRespon
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
+import { URL } from "node:url";
 import { isRecord, messageOf } from "../shared/basics.js";
 import type { HttpEnv } from "../shared/http.js";
 import { answerRequest } from "./answer.js";

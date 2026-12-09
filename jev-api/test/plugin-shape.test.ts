@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
+import { URL as NodeURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { Json } from "../src/shared/basics.ts";
 
-const ROOT = new URL("../", import.meta.url);
-const read = (name: string) => readFileSync(new URL(name, ROOT), "utf8");
+const ROOT = new NodeURL("../", import.meta.url);
+const read = (name: string) => readFileSync(new NodeURL(name, ROOT), "utf8");
 const readJson = (name: string): Json => JSON.parse(read(name));
 
 describe("jev-api is an MCP-server-only plugin", () => {
@@ -20,7 +21,7 @@ describe("jev-api is an MCP-server-only plugin", () => {
   });
 
   it("ships no hooks module and no mod test config", () => {
-    const present = ["hooks.template.json", "vitest.config.ts", "src/hooks", "claude-tests", "test/support"].filter((name) => existsSync(new URL(name, ROOT)));
+    const present = ["hooks.template.json", "vitest.config.ts", "src/hooks", "claude-tests", "test/support"].filter((name) => existsSync(new NodeURL(name, ROOT)));
 
     expect(present).toEqual([]);
   });

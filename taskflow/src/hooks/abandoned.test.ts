@@ -1,12 +1,17 @@
 import { expect, it } from "vitest";
 import { register } from "./register.ts";
-import type { Engine, Json } from "./types.ts";
 
 const GET_ENVIRONMENT = "mcp__taskflow__get-environment";
 const CHECK_FILE = "mcp__taskflow__check-file";
 const ALL_FALSE = { graphmind: false, ponytail: false, coderabbit: false, chisle: false, advisor: false };
 
-function fakeEngine(fs: Engine["fs"]): Engine {
+type FakeStat = { kind: string; size?: number | string };
+
+type FakeFs = { exists: () => Promise<boolean>; read: () => Promise<string>; stat: () => Promise<FakeStat> };
+
+type ToolInput = { tool: string; path?: unknown; lenses?: unknown };
+
+function fakeEngine(fs: FakeFs) {
   return {
     tool: { register: async (s) => ({ tool: `mcp__taskflow__${s.name}` }), list: async () => [], call: async () => ({}) },
     env: { get: async () => undefined },
@@ -24,10 +29,9 @@ type ToolHook = (...args: Array<unknown>) => Promise<{ result?: string; deny?: s
 function toolCallHook() {
   const hooks = new Map<string, ToolHook>();
 
-  // oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- test double: only the engine members this test reaches are faked
-  register(((event: string, hook: ToolHook) => void hooks.set(event, hook)) as unknown as Parameters<typeof register>[0]);
+  register((event: string, hook: ToolHook) => void hooks.set(event, hook));
 
-  return (...args: [Engine, Record<string, Json>, AbortSignal]) => hooks.get("tool.call")?.(args[0], args[1], Object.assign(async () => ({}), { signal: args[2] }));
+  return (...args: [object, ToolInput, AbortSignal]) => hooks.get("tool.call")?.(args[0], args[1], Object.assign(async () => ({}), { signal: args[2] }));
 }
 
 it("an abandoned get-environment call answers a refusal and caches nothing: the next call probes again", async () => {
@@ -74,8 +78,7 @@ it("an abandoned check-file call answers a refusal", async () => {
 
 it("without a numeric stat size nothing is read and the call is refused", async () => {
   const live = new AbortController().signal;
-  // oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- test double: only the engine members this test reaches are faked
-  const stats = [async () => ({ kind: "file" }), async () => ({ kind: "file", size: "9" })] as unknown as Array<Engine["fs"]["stat"]>;
+  const stats: Array<FakeFs["stat"]> = [async () => ({ kind: "file" }), async () => ({ kind: "file", size: "9" })];
 
   for (const stat of stats) {
     let reads = 0;

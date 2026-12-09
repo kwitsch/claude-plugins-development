@@ -4,10 +4,10 @@ import type { SpawnSyncReturns } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, URL as NodeURL } from "node:url";
 import { afterAll, beforeAll, test } from "vitest";
 
-const SHIPS = fileURLToPath(new URL("../../../.github/scripts/ships.sh", import.meta.url));
+const SHIPS = fileURLToPath(new NodeURL("../../../.github/scripts/ships.sh", import.meta.url));
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const tmp = mkdtempSync(path.join(os.tmpdir(), "ships-"));
 
@@ -225,7 +225,7 @@ test("a version-only bump with no input change since the previous release stays 
 });
 
 function helper(script: string, ...args: Array<string>): SpawnSyncReturns<string> {
-  return spawnSync("bash", [fileURLToPath(new URL(`../../../.github/scripts/${script}`, import.meta.url)), ...args], { cwd: tmp, env, encoding: "utf8" });
+  return spawnSync("bash", [fileURLToPath(new NodeURL(`../../../.github/scripts/${script}`, import.meta.url)), ...args], { cwd: tmp, env, encoding: "utf8" });
 }
 
 test("changed-plugins.sh lists the changed plugin dirs, not other dirs", () => {
@@ -342,7 +342,7 @@ test("test-set.sh fails closed on an unknown <from>: non-zero exit, empty stdout
 });
 
 test("test-set.sh: pkg_dir recognises exactly the packages: list of pnpm-workspace.yaml", () => {
-  const yaml = readFileSync(fileURLToPath(new URL("../../../pnpm-workspace.yaml", import.meta.url)), "utf8");
+  const yaml = readFileSync(fileURLToPath(new NodeURL("../../../pnpm-workspace.yaml", import.meta.url)), "utf8");
   const [block] = yaml.split(/\n\s*\n/);
 
   const globs = block.split("\n").flatMap((line) => {
