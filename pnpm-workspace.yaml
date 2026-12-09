@@ -11,7 +11,7 @@ catalog:
   ai-sdk-provider-claude-code: 4.6.1
   "@kwitsch/claude-code-plugin-cli": 0.12.1
   "@kwitsch/tsdown-preset-claude-code": 0.14.0
-  "@kwitsch/vitest-plugin-claude-code-mod": 0.26.1
+  "@kwitsch/vitest-plugin-claude-code-mod": 0.27.1
   "@modelcontextprotocol/server": 2.4.0
   "@prettier/plugin-php": 0.25.0
   "@types/node": 26.6.11
