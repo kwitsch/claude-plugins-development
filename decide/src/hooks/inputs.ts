@@ -8,13 +8,9 @@ export const PANE_MAX_BYTES = 1_048_576;
 /** The line that closes a pane text cut to the drawing cap. */
 export const CUT_NOTE = "… (cut, open the file for the rest)";
 
-const ABSOLUTE = /^(\/|[A-Za-z]:[\\/])/;
-
-const MARKDOWN = /\.md$/i;
-
 const SEPARATOR = /[\\/]/;
 
-type Fields = { readonly mode?: unknown; readonly action?: unknown; readonly path?: unknown };
+type Fields = { readonly mode?: unknown };
 
 function isFields(value: unknown): value is Fields {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -34,38 +30,6 @@ export function parseHeadlessInput(input: unknown) {
   }
 
   return { error: "mode must be on, off or status" };
-}
-
-/**
- * Reads the `pane` tool's input. `open` needs an absolute path ending in `.md` (any case) without a `..` segment; the
- * path is not limited to the working directory (the pane only displays a file the model can read anyway).
- *
- * @param input - The event.
- * @returns `{ action: "open", path }`, `{ action: "close" }`, or `{ error }`.
- */
-export function parsePaneInput(input: unknown) {
-  const source: Fields = isFields(input) ? input : {};
-  const action = source.action;
-
-  if (action !== "open" && action !== "close") {
-    return { error: "action must be open or close" };
-  }
-
-  if (action === "close") {
-    return { action: "close" as const };
-  }
-
-  const path = source.path;
-
-  if (typeof path !== "string" || !ABSOLUTE.test(path) || !MARKDOWN.test(path)) {
-    return { error: "path must be an absolute path to a .md file" };
-  }
-
-  if (path.split(SEPARATOR).includes("..")) {
-    return { error: "path must not contain a .. segment" };
-  }
-
-  return { action: "open" as const, path };
 }
 
 function printable(text: string, keepLines: boolean) {
@@ -101,6 +65,35 @@ export function paneMarkdown(text: string, max: number) {
   const keep = Math.max(0, max - Array.from(CUT_NOTE).length - 2);
 
   return `${points.slice(0, keep).join("")}\n\n${CUT_NOTE}`;
+}
+
+/** The largest number of code points the pane draws. */
+export const PANE_DRAW_MAX = 100_000;
+
+/** The file access `loadPaneFile` needs (`$.fs.stat`, `$.fs.read`). */
+export type PaneFs = {
+  stat(path: string): Promise<{ isLink: boolean; kind: string; size: number }>;
+  read(path: string, options: { length: number }): Promise<string>;
+};
+
+/**
+ * Loads a markdown file for the side pane: a regular file, not a link, at most `PANE_MAX_BYTES`; the read is bounded
+ * too, and a text past the cap is refused (the file grew or was replaced after the stat).
+ *
+ * @param fs - The file access.
+ * @param path - The file's path.
+ * @returns The text to draw (`paneMarkdown`) and the pane title, or undefined.
+ */
+export async function loadPaneFile(fs: PaneFs, path: string) {
+  const st = await fs.stat(path);
+
+  if (st.isLink || st.kind !== "file" || st.size > PANE_MAX_BYTES) {
+    return undefined;
+  }
+
+  const text = await fs.read(path, { length: PANE_MAX_BYTES + 1 });
+
+  return utf8Bytes(text) > PANE_MAX_BYTES ? undefined : { text: paneMarkdown(text, PANE_DRAW_MAX), title: baseName(path) };
 }
 
 /**

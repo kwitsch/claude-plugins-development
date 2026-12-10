@@ -1,14 +1,18 @@
 import type { EngineInterface, On } from "claude-code";
-import { baseName, PANE_ID, PANE_MAX_BYTES, paneMarkdown, parseHeadlessInput, parsePaneInput, utf8Bytes } from "./inputs.js";
-import { isQuestionSkill, MODE_TOOL, modeOf, routeSkill, SKILLS_SERVER } from "./skill-mode.js";
-import type { SkillMode } from "./skill-mode.js";
-import { HEADLESS_SPEC, HEADLESS_TOOL, PANE_SPEC, PANE_TOOL } from "./tool-specs.js";
-import type { ToolSpec } from "./tool-specs.js";
-import { ASK_DENY, cut, HEADLESS_ON_LINE, nextStep, PUSH_MAX, pushDelivered } from "./turn-end.js";
+import { nextAction } from "./flow.js";
+import { loadPaneFile, PANE_ID, parseHeadlessInput } from "./inputs.js";
+import { CONTINUE_PROMPT } from "./questions.js";
+import { ensureRegistered, freshRegState, HEADLESS_SPEC, HEADLESS_TOOL } from "./tool-specs.js";
+import type { RegState } from "./tool-specs.js";
+import { ASK_DENY, cut, HEADLESS_ON_LINE, PUSH_MAX, pushDelivered } from "./turn-end.js";
+import { askUser, decideOpen, deciderAnswered, judge } from "./turn-flow.js";
+import type { Io, Pending } from "./turn-flow.js";
+import { JEV_TIMEOUT_S, JEV_TOOL, ownJevCheck, readJev } from "./verdict.js";
+import type { JevAnswer, JevInput } from "./verdict.js";
 
 declare module "claude-code" {
   interface PluginState {
-    decide: { headless: boolean };
+    decide: { headless: boolean; task: string };
   }
 }
 
@@ -16,56 +20,46 @@ const ASK_TOOL = "AskUserQuestion";
 
 const PUSH_TOOL = "PushNotification";
 
-const SKILL_TOOL = "Skill";
-
 const NOTIFY_TITLE = "decide";
 
 const DECIDER_AGENT = "decide:decider";
 
-const PANE_DRAW_MAX = 100_000;
-
 const REGISTER_WAIT_MS = 1000;
 
-const RETRY_BASE_MS = 5000;
+const JEV_WAIT_MS = (JEV_TIMEOUT_S + 2) * 1000;
 
-const MAX_RETRY_MS = 300_000;
+const JEV_PAUSE_MS = 60_000;
 
-const MCP_WAIT_MS = 2000;
+const MODEL_TIMEOUT_MS = 60_000;
 
-type RegState = {
-  names: Set<string>;
-  registered: boolean;
-  pending: Promise<void> | undefined;
-  logged: boolean;
-  failures: number;
-  retryAt: number;
-};
+const DECIDER_WAIT_MS = 900_000;
+
+const TASK_MAX = 20_000;
+
+const BARE_SWITCH = /^\s*(?:on|off|status)?\s*$/i;
 
 type Memory = {
   pendingOwn: boolean;
   switchedOn: boolean;
   followUps: number;
-  escalated: Array<string>;
+  handled: Array<string>;
   paneText: string | undefined;
-  paneTitle: string | undefined;
+  jevPausedUntil: number;
+  deciders: Map<string, Pending & { timer: { cancel(): void } }>;
+  ownAgents: Set<string>;
 };
 
-function freshState(full: string) {
-  return { names: new Set([full]), registered: false, pending: undefined, logged: false, failures: 0, retryAt: 0 };
-}
+const freshMemory = () => ({ pendingOwn: false, switchedOn: false, followUps: 0, handled: [], paneText: undefined, jevPausedUntil: 0, deciders: new Map(), ownAgents: new Set() }) satisfies Memory;
 
 function resetMemory(mem: Memory) {
-  mem.pendingOwn = false;
-  mem.switchedOn = false;
-  mem.followUps = 0;
-  mem.escalated = [];
-  mem.paneText = undefined;
-  mem.paneTitle = undefined;
+  for (const p of mem.deciders.values()) {
+    p.timer.cancel();
+  }
+
+  Object.assign(mem, freshMemory());
 }
 
 type Run = { batch: boolean };
-
-type Sync = { server: string | undefined; logged: boolean; hung: boolean };
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -93,46 +87,15 @@ async function within<T, L>($: EngineInterface, ms: number, p: Promise<T>, late:
   }
 }
 
-async function ensureTool($: EngineInterface, st: RegState, spec: ToolSpec, ms: number) {
+async function ensureTool($: EngineInterface, st: RegState, ms: number) {
   try {
-    const now = Date.now();
-
-    if (st.retryAt - now > MAX_RETRY_MS) {
-      st.retryAt = 0;
-    }
-
-    if (!st.registered && st.pending === undefined && st.retryAt <= now) {
-      st.pending = $.tool
-        .register(spec)
-        .then((r) => {
-          if (typeof r?.tool === "string" && r.tool.startsWith("mcp__") && r.tool.endsWith(`__${spec.name}`)) {
-            st.names.add(r.tool);
-          }
-
-          st.registered = true;
-          st.failures = 0;
-        })
-        .catch((error: unknown) => {
-          const n = ++st.failures;
-
-          st.retryAt = Date.now() + (n === 1 ? 0 : Math.min(MAX_RETRY_MS, RETRY_BASE_MS * 2 ** (n - 2)));
-
-          if (st.logged) {
-            return;
-          }
-
-          st.logged = true;
-
-          log($, `registering ${spec.name} failed: ${messageOf(error)}`);
-        })
-        .finally(() => {
-          st.pending = undefined;
-        });
-    }
-
-    if (st.pending !== undefined) {
-      await within($, ms, st.pending, undefined);
-    }
+    await ensureRegistered(st, {
+      register: async () => $.tool.register(HEADLESS_SPEC),
+      wait: async (p) => {
+        await within($, ms, p, undefined);
+      },
+      log: (text) => log($, text),
+    });
   } catch {}
 }
 
@@ -150,41 +113,13 @@ async function isHeadless($: EngineInterface, run: Run) {
   }
 }
 
-async function reportMode($: EngineInterface, sync: Sync, mode: SkillMode) {
-  // WARNING: a server that hung once is not asked again this session: each report would hold a turn start for MCP_WAIT_MS.
-  if (sync.hung) {
-    return;
-  }
-
+async function readTask($: EngineInterface) {
   try {
-    if (sync.server === undefined) {
-      const c = await within($, MCP_WAIT_MS, $.mcp.connect(SKILLS_SERVER), undefined);
+    const v = (await $.state.get({ plugin: "decide", key: "task" })).value;
 
-      sync.hung = c === undefined;
-
-      if (c === undefined || !c.isConnected) {
-        throw new Error(c === undefined ? "connecting timed out, no further reports this session" : c.message);
-      }
-
-      sync.server = c.server;
-    }
-
-    const r = await within($, MCP_WAIT_MS, $.mcp.call(sync.server, MODE_TOOL, { mode }), undefined);
-
-    sync.hung = r === undefined;
-
-    if (r === undefined || r.isError) {
-      throw new Error(r === undefined ? "the call timed out, no further reports this session" : r.content.map((b) => b.text ?? "").join(" ") || "tool error");
-    }
-  } catch (error) {
-    // WARNING: forget the server name, so the next report connects again (a restarted server starts interactive).
-    sync.server = undefined;
-
-    if (!sync.logged) {
-      sync.logged = true;
-
-      log($, `reporting the mode to ${SKILLS_SERVER} failed: ${cut(messageOf(error), PUSH_MAX)}`);
-    }
+    return typeof v === "string" ? v : "";
+  } catch {
+    return "";
   }
 }
 
@@ -205,10 +140,164 @@ async function notify($: EngineInterface, text: string) {
 
   log($, `${PUSH_TOOL} not sent (${cut(why, PUSH_MAX)}), notifying through ui.notify`);
 
-  await $.ui.notify(text, { title: NOTIFY_TITLE });
+  try {
+    await $.ui.notify(text, { title: NOTIFY_TITLE });
+  } catch (error) {
+    log($, `ui.notify failed: ${messageOf(error)}`);
+  }
 }
 
-async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, run: Run, sync: Sync) {
+async function askJev($: EngineInterface, mem: Memory, input: JevInput, types: ReadonlyArray<JevAnswer["type"]>) {
+  if (Date.now() < mem.jevPausedUntil) {
+    return undefined;
+  }
+
+  try {
+    const r = await within($, JEV_WAIT_MS, $.tool.call({ ...input, tool: JEV_TOOL }), "timeout" as const);
+
+    if (r === "timeout") {
+      // WARNING: a hung backend would cost every turn end JEV_WAIT_MS: pause jev and use the fallback meanwhile.
+      mem.jevPausedUntil = Date.now() + JEV_PAUSE_MS;
+
+      log($, `jev-api timed out after ${JEV_WAIT_MS} ms, judging without it for ${JEV_PAUSE_MS / 1000} s`);
+
+      return undefined;
+    }
+
+    const read = readJev(r, types);
+
+    if (read.answers === undefined) {
+      log($, `jev-api gave no usable answer: ${cut(read.error, PUSH_MAX)}`);
+    }
+
+    return read.answers;
+  } catch (error) {
+    log($, `jev-api failed: ${cut(messageOf(error), PUSH_MAX)}`);
+
+    return undefined;
+  }
+}
+
+async function complete($: EngineInterface, model: string, prompt: string) {
+  try {
+    const r = await $.model.complete({ model, prompt, maxTokens: 1000, timeoutMs: MODEL_TIMEOUT_MS });
+
+    return r.isAnswered ? r.text : undefined;
+  } catch (error) {
+    log($, `${model} gave no answer: ${cut(messageOf(error), PUSH_MAX)}`);
+
+    return undefined;
+  }
+}
+
+async function advisorModel($: EngineInterface) {
+  try {
+    const m = (await $.settings.read()).advisorModel;
+
+    return typeof m === "string" && m.trim() !== "" ? m : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function openPane($: EngineInterface, mem: Memory, path: string) {
+  try {
+    const file = await loadPaneFile({ stat: async (p) => $.fs.stat(p), read: async (p, o) => $.fs.read(p, o) }, path);
+
+    if (file === undefined) {
+      return false;
+    }
+
+    mem.paneText = file.text;
+
+    const r = await $.ui.open({ id: PANE_ID, title: file.title });
+
+    $.ui.invalidate("ui.render");
+
+    return r.isPlaced;
+  } catch (error) {
+    log($, `the side pane did not open: ${messageOf(error)}`);
+
+    return false;
+  }
+}
+
+async function closePane($: EngineInterface, mem: Memory) {
+  if (mem.paneText === undefined) {
+    return;
+  }
+
+  mem.paneText = undefined;
+
+  try {
+    await $.ui.close({ id: PANE_ID });
+  } catch (error) {
+    log($, `closing the pane failed: ${messageOf(error)}`);
+  }
+}
+
+function submitOwn($: EngineInterface, mem: Memory, text: string, identity: string) {
+  mem.pendingOwn = true;
+  mem.followUps += 1;
+
+  mem.handled.push(identity);
+
+  // WARNING: not awaited, a default prompt.submit resolves only once the session is idle, after this hook.
+  void $.prompt.submit({ text }).catch((error: unknown) => {
+    mem.pendingOwn = false;
+
+    log($, `the follow-up prompt failed: ${messageOf(error)}`);
+  });
+}
+
+async function spawnDecider($: EngineInterface, mem: Memory, prompt: string) {
+  try {
+    const r = await $.agent.spawn({ subagentType: DECIDER_AGENT, description: "Decide open questions for decide", prompt });
+
+    if (r.deny === undefined && r.agentId !== undefined) {
+      mem.ownAgents.add(r.agentId);
+
+      return r.agentId;
+    }
+
+    log($, `the decider agent did not start: ${r.deny ?? "no agent id"}`);
+  } catch (error) {
+    log($, `the decider agent did not start: ${messageOf(error)}`);
+  }
+
+  return undefined;
+}
+
+function engineIo($: EngineInterface, mem: Memory, signal: AbortSignal) {
+  return {
+    log: (text) => log($, text),
+    task: async () => readTask($),
+    jev: async (input, types) => askJev($, mem, input, types),
+    complete: async (model, prompt) => complete($, model, prompt),
+    advisorModel: async () => advisorModel($),
+    notify: async (text) => notify($, text),
+    submit: (text, identity) => submitOwn($, mem, text, identity),
+    ask: async (input) => $.agent.call({ tool: ASK_TOOL, input }),
+    spawn: async (prompt) => spawnDecider($, mem, prompt),
+    openPane: async (path) => openPane($, mem, path),
+    closePane: async () => closePane($, mem),
+    aborted: () => signal.aborted,
+  } satisfies Io;
+}
+
+function deciderDone($: EngineInterface, mem: Memory, agentId: string, answer: string) {
+  const p = mem.deciders.get(agentId);
+
+  if (p !== undefined) {
+    mem.deciders.delete(agentId);
+
+    p.timer.cancel();
+
+    deciderAnswered(engineIo($, mem, new AbortController().signal), p, answer);
+  }
+}
+
+async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, run: Run) {
   const parsed = parseHeadlessInput(input);
 
   if ("error" in parsed) {
@@ -227,73 +316,50 @@ async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, r
     mem.switchedOn = value;
 
     isOn = value || run.batch;
-
-    await reportMode($, sync, modeOf(isOn));
   }
 
   return { result: isOn ? `headless: on\n${HEADLESS_ON_LINE}` : "headless: off" };
 }
 
-async function answerPane($: EngineInterface, input: unknown, mem: Memory, run: Run) {
-  const parsed = parsePaneInput(input);
+async function turnEnd($: EngineInterface, mem: Memory, run: Run, e: { reason: string; answer: string }, signal: AbortSignal) {
+  const switchedOn = mem.switchedOn;
 
-  if ("error" in parsed) {
-    return { deny: `${PANE_TOOL}: ${parsed.error}` };
+  mem.switchedOn = false;
+
+  await closePane($, mem);
+
+  const io = engineIo($, mem, signal);
+
+  const headless = await isHeadless($, run);
+
+  const verdict = e.reason === "answer" ? await judge(io, e.answer) : undefined;
+
+  const action = nextAction({ reason: e.reason, answer: e.answer, verdict, headless, switchedOn, followUps: mem.followUps, handled: mem.handled });
+
+  if (action.kind === "notify") {
+    await notify($, action.text);
+  } else if (action.kind === "submit" && !signal.aborted) {
+    submitOwn($, mem, action.text, action.identity);
+  } else if (action.kind === "ask" && verdict !== undefined) {
+    await askUser(io, e.answer, action.identity, verdict.excerpt);
+  } else if (action.kind === "decide" && verdict !== undefined) {
+    const started = await decideOpen(io, e.answer, action.identity, verdict.excerpt);
+
+    if (started !== undefined) {
+      const { agentId, pending } = started;
+
+      mem.deciders.set(agentId, {
+        ...pending,
+        timer: $.clock.after(DECIDER_WAIT_MS, () => {
+          if (mem.deciders.delete(agentId)) {
+            log($, `the decider agent gave no answer within ${DECIDER_WAIT_MS / 1000} s, the model decides itself`);
+
+            submitOwn($, mem, CONTINUE_PROMPT, pending.identity);
+          }
+        }),
+      });
+    }
   }
-
-  if (parsed.action === "close") {
-    await $.ui.close({ id: PANE_ID });
-
-    mem.paneText = undefined;
-    mem.paneTitle = undefined;
-
-    return { result: "pane: closed" };
-  }
-
-  if (await isHeadless($, run)) {
-    return { deny: "pane: headless mode is on, no side pane" };
-  }
-
-  const shown = JSON.stringify(parsed.path);
-
-  const st = await $.fs.stat(parsed.path);
-
-  if (st.isLink) {
-    return { deny: `pane: ${shown} is a symbolic link` };
-  }
-
-  if (st.kind !== "file") {
-    return { deny: `pane: ${shown} is not a file` };
-  }
-
-  if (st.size > PANE_MAX_BYTES) {
-    return { deny: `pane: ${shown} is over the ${PANE_MAX_BYTES}-byte cap` };
-  }
-
-  // WARNING: the file can grow or be replaced after the stat: the read itself is bounded, and a byte past the cap refuses it.
-  const text = await $.fs.read(parsed.path, { length: PANE_MAX_BYTES + 1 });
-
-  if (utf8Bytes(text) > PANE_MAX_BYTES) {
-    return { deny: `pane: ${shown} is over the ${PANE_MAX_BYTES}-byte cap` };
-  }
-
-  mem.paneText = paneMarkdown(text, PANE_DRAW_MAX);
-  mem.paneTitle = baseName(parsed.path);
-
-  let r: Awaited<ReturnType<EngineInterface["ui"]["open"]>>;
-
-  try {
-    r = await $.ui.open({ id: PANE_ID, title: mem.paneTitle });
-  } catch (error) {
-    mem.paneText = undefined;
-    mem.paneTitle = undefined;
-
-    throw error;
-  }
-
-  $.ui.invalidate("ui.render");
-
-  return { result: r.isPlaced ? "pane: opened" : `pane: not shown (${r.reason})` };
 }
 
 /**
@@ -302,51 +368,31 @@ async function answerPane($: EngineInterface, input: unknown, mem: Memory, run: 
  * @param on - The engine's hook registrar.
  */
 export function register(on: On) {
-  const headlessSt = freshState(`mcp__decide__${HEADLESS_TOOL}`);
-  const paneSt = freshState(`mcp__decide__${PANE_TOOL}`);
-  const mem: Memory = { pendingOwn: false, switchedOn: false, followUps: 0, escalated: [], paneText: undefined, paneTitle: undefined };
+  const headlessSt: RegState = freshRegState();
+  const mem: Memory = freshMemory();
   const run: Run = { batch: false };
-  const sync: Sync = { server: undefined, logged: false, hung: false };
 
   on("session.start", async function onSessionStart($, e, next) {
     resetMemory(mem);
 
     run.batch = e.isInteractive === false;
 
-    sync.logged = false;
-    sync.hung = false;
+    await ensureTool($, headlessSt, 5 * REGISTER_WAIT_MS);
 
-    await Promise.all([ensureTool($, headlessSt, HEADLESS_SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, paneSt, PANE_SPEC, 5 * REGISTER_WAIT_MS)]);
-
-    const r = await next(e);
-
-    await reportMode($, sync, modeOf(await isHeadless($, run)));
-
-    return r;
+    return next(e);
   });
 
   on("session.end", async function onSessionEnd($, e, next) {
-    const paneOpen = mem.paneText !== undefined;
+    await closePane($, mem);
 
     resetMemory(mem);
-
-    if (paneOpen) {
-      try {
-        await $.ui.close({ id: PANE_ID });
-      } catch (error) {
-        log($, `closing the pane failed: ${messageOf(error)}`);
-      }
-    }
 
     return next(e);
   });
 
   on("turn.start", async function onTurnStart($, e, next) {
-    if (!headlessSt.registered || !paneSt.registered) {
-      await Promise.all([
-        headlessSt.registered ? undefined : ensureTool($, headlessSt, HEADLESS_SPEC, 0),
-        paneSt.registered ? undefined : ensureTool($, paneSt, PANE_SPEC, 0),
-      ]);
+    if (!headlessSt.registered) {
+      await ensureTool($, headlessSt, 0);
     }
 
     if (e.agentId === undefined) {
@@ -355,105 +401,72 @@ export function register(on: On) {
       } else {
         mem.switchedOn = false;
         mem.followUps = 0;
-        mem.escalated = [];
+        mem.handled = [];
       }
-
-      // WARNING: every main turn, not only on a change: /clear, /resume and a compaction change the flag with no hook a user-tier mod sees, and a restarted server starts interactive.
-      await reportMode($, sync, modeOf(await isHeadless($, run)));
     }
 
     return next(e);
   });
 
-  on("tool.call", { tool: [ASK_TOOL, SKILL_TOOL, `mcp__decide__${HEADLESS_TOOL}`, `mcp__decide__${PANE_TOOL}`] }, async function onToolCall($, e, next) {
-    if (e.tool === SKILL_TOOL) {
-      if (!isQuestionSkill(e.skill)) {
-        return next(e);
-      }
+  on("prompt.submit", async function onPromptSubmit($, e, next) {
+    const own = [...mem.ownAgents].find((id) => e.text.includes(`from="${id}"`));
+    // WARNING: read defensively: a prompt raised without an origin (the test kit's own submits) must not fail the hook.
+    const origin: { kind?: string } = typeof e.origin === "object" ? e.origin : {};
 
-      // WARNING: the mode is read at the call, never cached: the variant must follow a switch made earlier in the same turn.
-      const target = routeSkill(e.skill, modeOf(await isHeadless($, run)));
+    // WARNING: the finished decider's report is queued to the main conversation as a prompt: decide already handed its decisions back.
+    if (own !== undefined && (origin.kind === "peer" || e.isMeta === true)) {
+      mem.ownAgents.delete(own);
 
-      return target === undefined ? next(e) : next({ ...e, skill: target });
+      return { drop: "decide: the decider agent's answer was handled by decide" };
     }
 
+    const switchOnly = e.command?.name === "decide:headless" && BARE_SWITCH.test(e.command.args ?? "");
+
+    if ((origin.kind === "composer" || origin.kind === "sdk") && e.isMeta !== true && !switchOnly && e.text.trim() !== "") {
+      try {
+        await $.state.set({ plugin: "decide", key: "task" }, cut(e.text, TASK_MAX), { lasts: "transcript" });
+      } catch (error) {
+        log($, `storing the task failed: ${messageOf(error)}`);
+      }
+    }
+
+    return next(e);
+  });
+
+  on("tool.check", { tool: JEV_TOOL }, async function onToolCheck(_$, e, next) {
+    const base = await next(e);
+
+    return ownJevCheck(next.origin?.plugin, base);
+  });
+
+  on("tool.call", { tool: [ASK_TOOL, `mcp__decide__${HEADLESS_TOOL}`] }, async function onToolCall($, e, next) {
     if (headlessSt.names.has(e.tool)) {
       try {
         if (!headlessSt.registered) {
-          await ensureTool($, headlessSt, HEADLESS_SPEC, REGISTER_WAIT_MS);
+          await ensureTool($, headlessSt, REGISTER_WAIT_MS);
         }
 
-        return await answerHeadless($, e, mem, run, sync);
+        return await answerHeadless($, e, mem, run);
       } catch (error) {
         return { deny: `${HEADLESS_TOOL}: ${messageOf(error)}` };
       }
     }
 
-    if (paneSt.names.has(e.tool)) {
-      try {
-        if (!paneSt.registered) {
-          await ensureTool($, paneSt, PANE_SPEC, REGISTER_WAIT_MS);
-        }
-
-        return await answerPane($, e, mem, run);
-      } catch (error) {
-        return { deny: `${PANE_TOOL}: ${messageOf(error)}` };
-      }
-    }
-
-    if (e.tool === ASK_TOOL && (await isHeadless($, run))) {
+    if (e.tool === ASK_TOOL && next.origin?.plugin !== "decide" && (await isHeadless($, run))) {
       return { deny: ASK_DENY };
     }
 
     return next(e);
   });
 
-  on("agent.spawn", function onAgentSpawn(_$, e, next) {
-    // WARNING: a background decider ends the skill's turn before its decision, and that turn end notifies "task finished".
-    return e.subagentType === DECIDER_AGENT && e.background ? next({ ...e, background: false }) : next(e);
-  });
-
   on("turn.complete", async function onTurnComplete($, e, next) {
     const r = await next(e);
 
-    if (e.agentId !== undefined) {
-      return r;
-    }
-
-    const switchedOn = mem.switchedOn;
-
-    mem.switchedOn = false;
-
-    if (mem.paneText !== undefined) {
-      mem.paneText = undefined;
-      mem.paneTitle = undefined;
-
-      try {
-        await $.ui.close({ id: PANE_ID });
-      } catch (error) {
-        log($, `closing the pane failed: ${messageOf(error)}`);
-      }
-    }
-
     try {
-      const headless = await isHeadless($, run);
-
-      const step = nextStep({ reason: e.reason, answer: e.answer, headless, switchedOn, followUps: mem.followUps, escalated: mem.escalated });
-
-      if (step.kind === "notify") {
-        await notify($, step.text);
-      } else if (step.kind === "escalate" && !next.signal.aborted) {
-        mem.pendingOwn = true;
-        mem.followUps += 1;
-
-        mem.escalated.push(step.question);
-
-        // WARNING: not awaited, a default prompt.submit resolves only once the session is idle, after this hook.
-        void $.prompt.submit({ text: step.text }).catch((error: unknown) => {
-          mem.pendingOwn = false;
-
-          log($, `the follow-up prompt failed: ${messageOf(error)}`);
-        });
+      if (e.agentId === undefined) {
+        await turnEnd($, mem, run, { reason: e.reason, answer: e.reason === "answer" ? e.answer : "" }, next.signal);
+      } else if (mem.deciders.has(e.agentId)) {
+        deciderDone($, mem, e.agentId, e.reason === "answer" ? e.answer : "");
       }
     } catch (error) {
       log($, `turn end: ${messageOf(error)}`);

@@ -1,7 +1,0 @@
-{
-  "mcpServers": {
-    "decide-skills": {
-      "command": "./src/mcp/server.ts"
-    }
-  }
-}

@@ -26,6 +26,14 @@ export type TaskState = "done" | "stopped_early" | "open_decision" | "blocked" |
  */
 export type Verdict = { state: TaskState; excerpt: string; source: "jev" | "fallback" };
 
+/** The input of jev-api's request tool as decide sends it (without `tool`). */
+export type JevInput = {
+  state: string;
+  timeout: number;
+  overflow: "error";
+  questions: ReadonlyArray<{ type: "choice" | "noul"; instructions: string; criteria: Readonly<Record<string, string>> }>;
+};
+
 /** One parsed jev answer. */
 export type JevAnswer = { type: "choice"; choice: string; probabilities: Record<string, number> } | { type: "noul"; noul: number };
 
@@ -129,18 +137,17 @@ export function verdictRequest(task: string, answer: string) {
   const criteria = Object.fromEntries([[NONE, "no paragraph asks the user anything or leaves a decision to the user"] as const, ...options]);
   const state = `USER TASK:\n${head(task === "" ? "(unknown)" : task, TASK_MAX)}\n\nASSISTANT'S FINAL ANSWER (the last message of its turn):\n${clipAnswer(answer)}`;
 
-  return {
-    input: {
-      state,
-      timeout: JEV_TIMEOUT_S,
-      overflow: "error",
-      questions: [
-        { type: "choice", instructions: STATE_QUESTION, criteria: STATES },
-        { type: "choice", instructions: PARAGRAPH_QUESTION, criteria },
-      ],
-    },
-    paragraphs,
-  };
+  const input = {
+    state,
+    timeout: JEV_TIMEOUT_S,
+    overflow: "error",
+    questions: [
+      { type: "choice", instructions: STATE_QUESTION, criteria: STATES },
+      { type: "choice", instructions: PARAGRAPH_QUESTION, criteria },
+    ],
+  } satisfies JevInput;
+
+  return { input, paragraphs };
 }
 
 /**
@@ -150,7 +157,7 @@ export function verdictRequest(task: string, answer: string) {
  * @returns The tool input (without `tool`).
  */
 export function checkRequest(paragraph: string) {
-  return { state: head(paragraph, CHECK_MAX), timeout: JEV_TIMEOUT_S, overflow: "error", questions: [{ type: "noul", instructions: CHECK_QUESTION, criteria: CHECK_CRITERIA }] };
+  return { state: head(paragraph, CHECK_MAX), timeout: JEV_TIMEOUT_S, overflow: "error", questions: [{ type: "noul", instructions: CHECK_QUESTION, criteria: CHECK_CRITERIA }] } satisfies JevInput;
 }
 
 /** A parsed JSON value. */
@@ -323,4 +330,31 @@ export function toolText(r: unknown) {
   }
 
   return text === "" ? { error: "no result" } : { text };
+}
+
+/**
+ * The `tool.check` verdict for a call of jev-api's request tool: decide's own call (origin plugin `decide`) turns a
+ * bare ask into allow; a rule's ask, a deny and an allow stay as they are, as does every other caller's call.
+ *
+ * @param plugin - The plugin that made the call (`next.origin.plugin`), undefined for a model call.
+ * @param base - The verdict beneath.
+ * @returns The verdict.
+ */
+export function ownJevCheck<V extends { decision: string; rule?: string | undefined }>(plugin: string | undefined, base: V) {
+  // WARNING: only a bare ask is loosened (a reworded allow raises a warning, a rule's ask is the user's).
+  return plugin === "decide" && base.decision === "ask" && base.rule === undefined ? { ...base, decision: "allow" as const, reason: "decide: its own jev-api request" } : base;
+}
+
+/**
+ * Reads a jev-api `$.tool.call` result: the parsed answers, or why there are none.
+ *
+ * @param r - What `$.tool.call` resolved to.
+ * @param types - The asked question types, in order.
+ * @returns `{ answers }`, or `{ error }`.
+ */
+export function readJev(r: unknown, types: ReadonlyArray<JevAnswer["type"]>) {
+  const read = toolText(r);
+  const answers = read.text === undefined ? undefined : parseAnswers(read.text, types);
+
+  return answers === undefined ? { answers, error: read.error ?? `wrong shape: ${read.text ?? ""}` } : { answers, error: "" };
 }
