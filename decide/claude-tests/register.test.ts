@@ -35,8 +35,8 @@ const notices = (w: World, want: Array<Notice>) => want.map((n, i) => (w.notifie
 
 type FileFixture = { text: string; size?: number; isLink?: boolean };
 
-/** How decide's MCP server answers the mode report: `ok` (the default), `deny` (the call is refused), `offline` (not connected). */
-type Mcp = "ok" | "deny" | "offline";
+/** How decide's MCP server answers the mode report: `ok` (the default), `deny` (the call is refused), `offline` (not connected), `hang` (the call never answers). */
+type Mcp = "ok" | "deny" | "offline" | "hang";
 
 /** The name `$.mcp.connect` answers for decide's server, as Claude Code lists it. */
 const SERVER_NAME = `plugin:decide:${SKILLS_SERVER}`;
@@ -60,6 +60,7 @@ function setup(on: On, fx: Fixture = {}) {
   const skills: Array<string> = [];
   const connects: Array<string> = [];
   const modes: Array<{ server: string; tool: string; mode: unknown }> = [];
+  const calls: Array<string> = [];
   const files = fx.files ?? {};
   const clock = mock.clock(on);
 
@@ -70,6 +71,12 @@ function setup(on: On, fx: Fixture = {}) {
   });
 
   on("mcp.call", (_$, e) => {
+    calls.push(String(e.tool));
+
+    if (fx.mcp === "hang") {
+      return new Promise<never>(() => undefined);
+    }
+
     if (fx.mcp === "deny") {
       return { deny: "the server went away" };
     }
@@ -171,7 +178,7 @@ function setup(on: On, fx: Fixture = {}) {
     return f === undefined ? { deny: "ENOENT" } : { value: f.text.slice(0, length) };
   });
 
-  return { specs, submitted, notified, pushed, opened, closed, writes, passed, reads, skills, connects, modes, clock };
+  return { specs, submitted, notified, pushed, opened, closed, writes, passed, reads, skills, connects, modes, calls, clock };
 }
 
 type World = ReturnType<typeof setup>;
@@ -960,3 +967,36 @@ for (const mcp of ["deny", "offline"] as const) {
     expect(w.skills).toEqual([`decide:${VARIANT_SKILL.headless}`]);
   });
 }
+
+test("a mode report that hangs is cut off, and the session asks the server no more until the next session start", async ($, on) => {
+  const fx: Fixture = {};
+  const w = setup(on, fx);
+
+  await $.session.start(START);
+
+  fx.mcp = "hang";
+
+  let settled = false;
+  const turn = userTurn($).then(() => {
+    settled = true;
+  });
+
+  await w.clock.advance(60_000);
+  await turn;
+
+  expect(settled).toBe(true);
+
+  await userTurn($);
+  await headless($, "on");
+  await $.tool.call({ tool: "Skill", skill: "decide:resolve-questions" });
+
+  expect(w.calls).toEqual([MODE_TOOL, MODE_TOOL]);
+  expect(w.skills).toEqual([`decide:${VARIANT_SKILL.headless}`]);
+
+  fx.mcp = "ok";
+
+  await $.session.start(START);
+
+  expect(w.calls).toEqual([MODE_TOOL, MODE_TOOL, MODE_TOOL]);
+  expect(w.modes).toEqual([report("interactive"), report("headless")]);
+});

@@ -1,20 +1,16 @@
 import type { EngineInterface, On } from "claude-code";
 import { baseName, PANE_ID, PANE_MAX_BYTES, paneMarkdown, parseHeadlessInput, parsePaneInput, utf8Bytes } from "./inputs.js";
-import { MODE_TOOL, modeOf, routeSkill, SKILLS_SERVER } from "./skill-mode.js";
+import { isQuestionSkill, MODE_TOOL, modeOf, routeSkill, SKILLS_SERVER } from "./skill-mode.js";
 import type { SkillMode } from "./skill-mode.js";
-import { ASK_DENY, cut, HEADLESS_ON_LINE, nextStep, PANE_DESCRIPTION, PUSH_MAX, pushDelivered } from "./turn-end.js";
+import { HEADLESS_SPEC, HEADLESS_TOOL, PANE_SPEC, PANE_TOOL } from "./tool-specs.js";
+import type { ToolSpec } from "./tool-specs.js";
+import { ASK_DENY, cut, HEADLESS_ON_LINE, nextStep, PUSH_MAX, pushDelivered } from "./turn-end.js";
 
 declare module "claude-code" {
   interface PluginState {
     decide: { headless: boolean };
   }
 }
-
-type ToolSpec = Parameters<EngineInterface["tool"]["register"]>[0];
-
-const HEADLESS_TOOL = "headless";
-
-const PANE_TOOL = "pane";
 
 const ASK_TOOL = "AskUserQuestion";
 
@@ -35,31 +31,6 @@ const RETRY_BASE_MS = 5000;
 const MAX_RETRY_MS = 300_000;
 
 const MCP_WAIT_MS = 2000;
-
-const HEADLESS_SPEC: ToolSpec = {
-  name: HEADLESS_TOOL,
-  description: "Turns decide's headless mode on or off for this session, or reports it. Headless: open questions are decided by the advisor or a decider agent instead of the user.",
-  isDeferred: true,
-  inputSchema: {
-    type: "object",
-    properties: { mode: { type: "string", enum: ["on", "off", "status"], description: "on, off, or status to report the mode." } },
-    required: ["mode"],
-  },
-};
-
-const PANE_SPEC: ToolSpec = {
-  name: PANE_TOOL,
-  description: PANE_DESCRIPTION,
-  isDeferred: true,
-  inputSchema: {
-    type: "object",
-    properties: {
-      action: { type: "string", enum: ["open", "close"], description: "open shows the file, close hides the pane." },
-      path: { type: "string", description: "Absolute path of a .md file; required for open." },
-    },
-    required: ["action"],
-  },
-};
 
 type RegState = {
   names: Set<string>;
@@ -94,7 +65,7 @@ function resetMemory(mem: Memory) {
 
 type Run = { batch: boolean };
 
-type Sync = { server: string | undefined; logged: boolean };
+type Sync = { server: string | undefined; logged: boolean; hung: boolean };
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -180,21 +151,30 @@ async function isHeadless($: EngineInterface, run: Run) {
 }
 
 async function reportMode($: EngineInterface, sync: Sync, mode: SkillMode) {
+  // WARNING: a server that hung once is not asked again this session: each report would hold a turn start for MCP_WAIT_MS.
+  if (sync.hung) {
+    return;
+  }
+
   try {
     if (sync.server === undefined) {
-      const c = await within($, MCP_WAIT_MS, $.mcp.connect(SKILLS_SERVER), { isConnected: false, message: "connecting timed out" } as const);
+      const c = await within($, MCP_WAIT_MS, $.mcp.connect(SKILLS_SERVER), undefined);
 
-      if (!c.isConnected) {
-        throw new Error(c.message);
+      sync.hung = c === undefined;
+
+      if (c === undefined || !c.isConnected) {
+        throw new Error(c === undefined ? "connecting timed out, no further reports this session" : c.message);
       }
 
       sync.server = c.server;
     }
 
-    const r = await within($, MCP_WAIT_MS, $.mcp.call(sync.server, MODE_TOOL, { mode }), { isError: true, content: [{ type: "text", text: "the call timed out" }] });
+    const r = await within($, MCP_WAIT_MS, $.mcp.call(sync.server, MODE_TOOL, { mode }), undefined);
 
-    if (r.isError) {
-      throw new Error(r.content.map((b) => b.text ?? "").join(" ") || "tool error");
+    sync.hung = r === undefined;
+
+    if (r === undefined || r.isError) {
+      throw new Error(r === undefined ? "the call timed out, no further reports this session" : r.content.map((b) => b.text ?? "").join(" ") || "tool error");
     }
   } catch (error) {
     // WARNING: forget the server name, so the next report connects again (a restarted server starts interactive).
@@ -326,7 +306,7 @@ export function register(on: On) {
   const paneSt = freshState(`mcp__decide__${PANE_TOOL}`);
   const mem: Memory = { pendingOwn: false, switchedOn: false, followUps: 0, escalated: [], paneText: undefined, paneTitle: undefined };
   const run: Run = { batch: false };
-  const sync: Sync = { server: undefined, logged: false };
+  const sync: Sync = { server: undefined, logged: false, hung: false };
 
   on("session.start", async function onSessionStart($, e, next) {
     resetMemory(mem);
@@ -334,6 +314,7 @@ export function register(on: On) {
     run.batch = e.isInteractive === false;
 
     sync.logged = false;
+    sync.hung = false;
 
     await Promise.all([ensureTool($, headlessSt, HEADLESS_SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, paneSt, PANE_SPEC, 5 * REGISTER_WAIT_MS)]);
 
@@ -386,6 +367,10 @@ export function register(on: On) {
 
   on("tool.call", { tool: [ASK_TOOL, SKILL_TOOL, `mcp__decide__${HEADLESS_TOOL}`, `mcp__decide__${PANE_TOOL}`] }, async function onToolCall($, e, next) {
     if (e.tool === SKILL_TOOL) {
+      if (!isQuestionSkill(e.skill)) {
+        return next(e);
+      }
+
       // WARNING: the mode is read at the call, never cached: the variant must follow a switch made earlier in the same turn.
       const target = routeSkill(e.skill, modeOf(await isHeadless($, run)));
 

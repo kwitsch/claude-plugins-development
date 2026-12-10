@@ -32,6 +32,16 @@ export const VARIANT_SKILL: Readonly<Record<SkillMode, string>> = {
 const ROUTED = new Set([QUESTION_SKILL, VARIANT_SKILL.interactive, VARIANT_SKILL.headless].flatMap((name) => [name, `${PLUGIN}:${name}`]));
 
 /**
+ * Whether a `Skill` call names decide's question skill (the stub or a variant, with or without the `decide:` prefix).
+ *
+ * @param skill - The `skill` input of the call.
+ * @returns True for a name `routeSkill` routes.
+ */
+export function isQuestionSkill(skill: unknown) {
+  return typeof skill === "string" && ROUTED.has(skill);
+}
+
+/**
  * The mode of `isHeadless`.
  *
  * @param headless - Whether headless mode is effectively on.
@@ -51,7 +61,7 @@ export function modeOf(headless: boolean) {
  * @returns The plugin skill to run instead, or undefined to leave the call as it is.
  */
 export function routeSkill(skill: unknown, mode: SkillMode) {
-  if (typeof skill !== "string" || !ROUTED.has(skill)) {
+  if (!isQuestionSkill(skill)) {
     return undefined;
   }
 
