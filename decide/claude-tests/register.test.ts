@@ -1,10 +1,11 @@
 // Mod tests: run under vitest on src/hooks/register.ts and under `claude plugin test` (pnpm --filter decide
-// test:plugin) on the built plugin/hooks/register.js, with the same test names. Imports only the engine's kit and
-// ./copies.ts. Not driven here: the side pane drawing (`ui.render` for `{ component: "Pane", requestId: PANE_ID }`)
+// test:plugin) on the built plugin/hooks/register.js, with the same test names. Imports only the engine's kit,
+// ./copies.ts and the incident fixture ./incident.ts. Not driven here: the side pane drawing (`ui.render` for `{ component: "Pane", requestId: PANE_ID }`)
 // needs a mounted Pane whose props the kit cannot build portably; the spec's live check 10 covers it.
 import { expect, mock, test } from "claude-code/testing";
 import type { On, TestApi } from "claude-code/testing";
-import { ASK_DENY, ESCALATE_ASK, ESCALATE_HEADLESS, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, MAX_FOLLOW_UPS, OPEN_QUESTION_NOTICE, PANE_ID, PANE_MAX_BYTES, TASK_DONE_NOTICE, TURN_DONE_NOTICE } from "./copies.ts";
+import { ASK_DENY, ESCALATE_ASK, ESCALATE_HEADLESS, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, MAX_FOLLOW_UPS, OPEN_QUESTION_NOTICE, PANE_ID, PANE_MAX_BYTES, TASK_COMPLETE, TASK_DONE_NOTICE, TURN_DONE_NOTICE, VERIFY_HEADLESS } from "./copies.ts";
+import { INCIDENT } from "./incident.ts";
 
 const HEADLESS_TOOL = "mcp__decide__headless";
 const PANE_TOOL = "mcp__decide__pane";
@@ -219,16 +220,109 @@ test("a ? only inside a fenced block and a URL notifies and submits nothing", as
   expect(w.submitted).toEqual([]);
 });
 
-test("headless on, an answer without a question notifies that the headless task finished", async ($, on) => {
+const DONE = `PR #1 is open.\n\n${TASK_COMPLETE}`;
+
+test("headless on, an answer without a question and without the marker submits the verification follow-up, no finish notification", async ($, on) => {
   const w = setup(on);
 
   await headless($, "on");
   await userTurn($);
   await endTurn($, w, "All done.");
 
-  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}All done.`]);
+  expect(w.submitted).toEqual([VERIFY_HEADLESS]);
+  expect(w.pushed).toEqual([]);
+  expect(w.notified).toEqual([]);
+});
+
+test("headless on, an answer with the marker notifies that the headless task finished", async ($, on) => {
+  const w = setup(on);
+
+  await headless($, "on");
+  await userTurn($);
+  await endTurn($, w, DONE);
+
+  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}PR #1 is open.`]);
   expect(w.notified).toEqual([]);
   expect(w.submitted).toEqual([]);
+});
+
+test("headless on, the marker wins over a stray question mark", async ($, on) => {
+  const w = setup(on);
+
+  await headless($, "on");
+  await userTurn($);
+  await endTurn($, w, `Why did Task 8 fail? A typo, fixed.\n\n${DONE}`);
+
+  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}PR #1 is open.`]);
+  expect(w.submitted).toEqual([]);
+});
+
+const INCIDENT_ROWS = [
+  { name: "headless off", start: START, on: false, want: ESCALATE_ASK },
+  { name: "headless on", start: START, on: true, want: ESCALATE_HEADLESS },
+  { name: "claude -p", start: PRINT_START, on: false, want: ESCALATE_HEADLESS },
+];
+
+for (const row of INCIDENT_ROWS) {
+  test(`${row.name}: the incident's final message (an Open decision, no question mark) escalates and raises no notification`, async ($, on) => {
+    const w = setup(on);
+
+    await $.session.start(row.start);
+
+    if (row.on) {
+      await headless($, "on");
+    }
+
+    await userTurn($);
+    await endTurn($, w, INCIDENT);
+
+    expect(w.submitted).toEqual([row.want]);
+    expect(w.pushed).toEqual([]);
+    expect(w.notified).toEqual([]);
+  });
+}
+
+test("headless on, the incident run to the end: escalation, verification after an unmarked report, one finish notification at the marker", async ($, on) => {
+  const w = setup(on);
+
+  await headless($, "on");
+  await userTurn($);
+  await endTurn($, w, INCIDENT);
+  await ownTurn($);
+  await endTurn($, w, "Decided skills: plugin (decider: the client does not load MCP skills).\n\nTask 8 passes with plugin skills.");
+  await ownTurn($);
+  await endTurn($, w, DONE);
+
+  expect(w.submitted).toEqual([ESCALATE_HEADLESS, VERIFY_HEADLESS]);
+  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}PR #1 is open.`]);
+});
+
+test("headless on, the same unmarked answer after the verification follow-up stops with the stuck notice", async ($, on) => {
+  const w = setup(on);
+
+  await headless($, "on");
+  await userTurn($);
+  await endTurn($, w, "Task 8 failed, so I stopped here.");
+  await ownTurn($);
+  await endTurn($, w, "Task 8 failed, so I stopped here.");
+
+  expect(w.submitted).toEqual([VERIFY_HEADLESS]);
+  expect(w.pushed).toEqual([`${HEADLESS_STUCK_NOTICE}Task 8 failed, so I stopped here.`]);
+});
+
+test("headless on, unmarked answers alternating between two texts stop at the first one that comes back", async ($, on) => {
+  const w = setup(on);
+
+  await headless($, "on");
+  await userTurn($);
+  await endTurn($, w, "Still blocked by a permission.");
+  await ownTurn($);
+  await endTurn($, w, "Still blocked, nothing changed.");
+  await ownTurn($);
+  await endTurn($, w, "Still blocked by a permission.");
+
+  expect(w.submitted).toEqual([VERIFY_HEADLESS, VERIFY_HEADLESS]);
+  expect(w.pushed).toEqual([`${HEADLESS_STUCK_NOTICE}Still blocked by a permission.`]);
 });
 
 const MODE_ROWS = [
@@ -590,9 +684,9 @@ test("the turn that switches headless on raises no finish notification, the next
   expect(w.notified).toEqual([]);
 
   await userTurn($);
-  await endTurn($, w, "All done.");
+  await endTurn($, w, DONE);
 
-  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}All done.`]);
+  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}PR #1 is open.`]);
 });
 
 test("a turn that switches headless on and then off notifies that the turn ended", async ($, on) => {
@@ -616,14 +710,20 @@ test("claude -p without a stored flag: a question escalates with ESCALATE_HEADLE
   expect(w.pushed).toEqual([]);
 });
 
-test("claude -p without a stored flag: a turn end without a question notifies that the headless task finished", async ($, on) => {
+test("claude -p without a stored flag: an unmarked turn end gets the verification follow-up, the marked one notifies that the headless task finished", async ($, on) => {
   const w = setup(on);
 
   await $.session.start(PRINT_START);
   await endTurn($, w, "All done.");
 
-  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}All done.`]);
-  expect(w.submitted).toEqual([]);
+  expect(w.submitted).toEqual([VERIFY_HEADLESS]);
+  expect(w.pushed).toEqual([]);
+
+  await ownTurn($);
+  await endTurn($, w, DONE);
+
+  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}PR #1 is open.`]);
+  expect(w.submitted).toEqual([VERIFY_HEADLESS]);
 });
 
 test("claude -p without a stored flag: status reads on, AskUserQuestion and pane open are refused", async ($, on) => {

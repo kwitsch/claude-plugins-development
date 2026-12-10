@@ -8,6 +8,8 @@ const SKILLS = ["decide/assets/skills/resolve-questions/SKILL.md", "decide/asset
 const NO_NARRATION = "No narrative text between tool calls — call tools silently and speak only in\nyour final message (the report or structured output).";
 const ENGLISH = "Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered.";
 
+const TASK_COMPLETE = "decide: task complete";
+
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
 describe("decide:decider agent", () => {
@@ -35,6 +37,13 @@ describe("decide's SKILL.md files", () => {
 
     it(`${rel} has no allowed-tools line, which makes Claude Code ask before the skill runs`, () => {
       expect(/^allowed-tools:/m.test(read(rel))).toBe(false);
+    });
+
+    it(`${rel} names the completion marker and holds no question mark`, () => {
+      const text = read(rel);
+
+      expect(text).toContain(`\`${TASK_COMPLETE}\``);
+      expect(text.includes("?")).toBe(false);
     });
   }
 });

@@ -15,7 +15,8 @@ Arguments: $ARGUMENTS
 2. Call `ToolSearch(query: "select:mcp__decide__headless")`, then
    `mcp__decide__headless` with `{"mode": "<mode>"}`.
 3. Print its answer verbatim: one line, plus a second line while headless is
-   on.
+   on (it names the completion line `decide: task complete`; printing that
+   second line is not the completion line itself).
 4. When the user's message holds a task besides the switch, continue with it
    in the same turn.
 
@@ -24,11 +25,17 @@ Arguments: $ARGUMENTS
 - Every open question is decided with the decide plugin's resolve-questions
   skill (by the advisor, else the `decide:decider` agent), never with
   AskUserQuestion or taskflow:decide.
-- The task counts as finished at the first turn end whose final answer
-  contains no question: the user is notified then (not at the end of the
-  turn that switched headless on). So ask nothing in a final answer before
-  the task is implemented, and do not end a turn while you still wait for a
-  background task you started.
+- Never hand a stop, a decision or a choice back to the user: an early stop,
+  a failed or blocked step, a list of options or a wait for the user is an
+  open decision. Decide it with resolve-questions, investigate with tests or
+  sub-agents where evidence is missing, and continue.
+- The task counts as finished only at a turn end whose final answer holds a
+  one-line outcome and then the line `decide: task complete` on its own, with
+  no open question or decision: the user is notified then (not at the end of
+  the turn that switched headless on). A turn end without that line gets a
+  follow-up that makes you confirm the task or continue it. So print the line
+  only when the whole task is done, and do not end a turn while you still
+  wait for a background task you started.
 - Headless stays on for this session until `off`; `/clear` turns it off. In
   `claude -p` it is always on, and the tool answers `headless: on` even after
   `off`.

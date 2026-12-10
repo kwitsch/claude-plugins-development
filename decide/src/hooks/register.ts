@@ -68,7 +68,7 @@ type Memory = {
   pendingOwn: boolean;
   switchedOn: boolean;
   followUps: number;
-  lastEscalated: string | undefined;
+  escalated: Array<string>;
   paneText: string | undefined;
   paneTitle: string | undefined;
 };
@@ -81,7 +81,7 @@ function resetMemory(mem: Memory) {
   mem.pendingOwn = false;
   mem.switchedOn = false;
   mem.followUps = 0;
-  mem.lastEscalated = undefined;
+  mem.escalated = [];
   mem.paneText = undefined;
   mem.paneTitle = undefined;
 }
@@ -285,7 +285,7 @@ async function answerPane($: EngineInterface, input: unknown, mem: Memory, run: 
 export function register(on: On) {
   const headlessSt = freshState(`mcp__decide__${HEADLESS_TOOL}`);
   const paneSt = freshState(`mcp__decide__${PANE_TOOL}`);
-  const mem: Memory = { pendingOwn: false, switchedOn: false, followUps: 0, lastEscalated: undefined, paneText: undefined, paneTitle: undefined };
+  const mem: Memory = { pendingOwn: false, switchedOn: false, followUps: 0, escalated: [], paneText: undefined, paneTitle: undefined };
   const run: Run = { batch: false };
 
   on("session.start", async function onSessionStart($, e, next) {
@@ -328,7 +328,7 @@ export function register(on: On) {
       } else {
         mem.switchedOn = false;
         mem.followUps = 0;
-        mem.lastEscalated = undefined;
+        mem.escalated = [];
       }
     }
 
@@ -397,14 +397,15 @@ export function register(on: On) {
     try {
       const headless = await isHeadless($, run);
 
-      const step = nextStep({ reason: e.reason, answer: e.answer, headless, switchedOn, followUps: mem.followUps, lastEscalated: mem.lastEscalated });
+      const step = nextStep({ reason: e.reason, answer: e.answer, headless, switchedOn, followUps: mem.followUps, escalated: mem.escalated });
 
       if (step.kind === "notify") {
         await notify($, step.text);
       } else if (step.kind === "escalate" && !next.signal.aborted) {
         mem.pendingOwn = true;
         mem.followUps += 1;
-        mem.lastEscalated = step.question;
+
+        mem.escalated.push(step.question);
 
         // WARNING: not awaited, a default prompt.submit resolves only once the session is idle, after this hook.
         void $.prompt.submit({ text: step.text }).catch((error: unknown) => {

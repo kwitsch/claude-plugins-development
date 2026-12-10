@@ -1,6 +1,6 @@
 ---
 name: resolve-questions
-description: "decide plugin: puts the open questions of Claude's last answer to the user as a bullet summary plus one AskUserQuestion (with a related markdown file in the side pane), or, in headless mode, lets the advisor or a decider agent answer them. Not taskflow:decide."
+description: "decide plugin: puts the open questions and decisions of Claude's last answer to the user as a bullet summary plus one AskUserQuestion (with a related markdown file in the side pane), or, in headless mode, lets the advisor or a decider agent answer them. Not taskflow:decide."
 ---
 
 # resolve-questions: the decide plugin's question step
@@ -20,17 +20,22 @@ other answer means interactive mode.
 
 Read your previous answer as a whole, not only its end, and collect the open
 questions the user must decide: 1 to 4 of them, each with a short `id`
-(letters, digits and `-`), the question and 2 to 4 options. When the answer
-offered no options, derive them from the answer. Pick at most one related
-markdown file: an absolute path ending in `.md` that the answer or the
-question names.
+(letters, digits and `-`), the question and 2 to 4 options. Each of these
+counts as an open question, also without a question mark: a question; an
+"open decision", "decision needed" or "which way to go" statement; a list of
+options left for the user; an early stop (a failed or blocked step, a plan's
+stop condition) whose next step is left open, with the ways to continue as
+options (for example investigate and fix, take another approach, drop the
+step); a wait for the user's go-ahead. When the answer offered no options,
+derive them from the answer. Pick at most one related markdown file: an
+absolute path ending in `.md` that the answer or the question names.
 
 ## 3. No open question
 
-When the previous answer holds no question the user must decide (only
+When the previous answer holds nothing the user must decide (only
 rhetorical questions, headings or quoted text), print exactly
 `decide: no open question.` and continue the task, or end the turn when the
-task is done. Never print a question mark in that case.
+task is done (in `HEADLESS`: with the completion line of step 8).
 
 ## 4. Summary
 
@@ -80,9 +85,16 @@ Print one line per question:
 `Decided <id>: <answer> (<BY>: <reason>)`
 
 Then continue the task in the same message with these answers. Never end the
-turn right after the decision lines. Neither the decision lines nor the rest
-of the turn restate a decided question with a question mark: a restated
-question counts as a new open question when the turn ends. End a turn with a
-question only when a genuinely new question for the user remains. In
-`HEADLESS` there is no limit on how many questions are decided over the run:
-decide every new question this way until the task is done.
+turn right after the decision lines. This skill prints no question mark, and
+neither the decision lines nor the rest of the turn restate a decided
+question with a question mark or as an open decision or option list: a
+restated question counts as a new open question when the turn ends. End a
+turn with a question only when a genuinely new question for the user
+remains.
+
+In `HEADLESS` there is no limit on how many questions are decided over the
+run: decide every new question this way, investigate with tests or
+sub-agents where evidence is missing, and continue until the task is done.
+Never hand a stop, a decision or a choice back to the user. When the whole
+task is done, end the final answer with a one-line outcome and then the line
+`decide: task complete` on its own; never print that line before.
