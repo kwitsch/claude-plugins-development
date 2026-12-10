@@ -48,9 +48,12 @@ export async function judge(io: Io, answer: string) {
   const check = located === undefined ? undefined : await io.jev(checkRequest(located), ["noul"]);
 
   const first = check?.[0];
-  const v = readVerdict(answers, req.paragraphs, first?.type === "noul" ? first.noul : undefined, answer);
+  const noul = first?.type === "noul" ? first.noul : undefined;
+  const v = readVerdict(answers, req.paragraphs, noul, answer);
+  const st = answers?.[0];
+  const judged = st?.type === "choice" ? `: state ${st.choice} ${(st.probabilities[st.choice] ?? 0).toFixed(2)}, paragraph ${located === undefined ? "none" : "located"}, check ${noul?.toFixed(2) ?? "-"}` : "";
 
-  io.log(`verdict ${v.state} (${v.source})`);
+  io.log(`verdict ${v.state} (${v.source})${judged}`);
 
   return v;
 }

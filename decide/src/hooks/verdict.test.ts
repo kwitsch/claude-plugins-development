@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { INCIDENT } from "../../claude-tests/incident.ts";
 import { JUDGE_CASES } from "../../test/fixtures/judge-cases.ts";
 import type { JudgeCase } from "../../test/fixtures/judge-cases.ts";
-import { checkRequest, clipAnswer, fallbackVerdict, JEV_TIMEOUT_S, judgeParagraphs, locatedParagraph, MIN_TOP, NOUL_OPEN, parseAnswers, readVerdict, toolText, topOf, verdictRequest } from "./verdict.ts";
+import { checkRequest, clipAnswer, fallbackVerdict, JEV_TIMEOUT_S, judgeParagraphs, locatedParagraph, MIN_TOP, NOUL_OPEN, OPEN_ALONE, parseAnswers, readVerdict, toolText, topOf, verdictRequest } from "./verdict.ts";
 
 const STATE_NAMES = ["done", "stopped_early", "open_decision", "blocked", "info"];
 
@@ -74,6 +74,13 @@ describe("readVerdict thresholds", () => {
   it("open_decision with no located paragraph takes the question paragraph, else the last paragraph, as excerpt", () => {
     expect(readVerdict(parse(choice("open_decision", states("open_decision", 0.9)), choice("none", { none: 1 })), paragraphs, undefined, answer).excerpt).toBe("Should I go on?");
     expect(readVerdict(parse(choice("open_decision", states("open_decision", 0.9)), choice("none", { none: 1 })), ["A.", "B."], undefined, "A.\n\nB.").excerpt).toBe("B.");
+  });
+
+  it(`open_decision with no located paragraph: at OPEN_ALONE (${OPEN_ALONE}) open, just under it the fallback judges (the live false positive)`, () => {
+    const done = "Chose A: requestTimeoutMs. DONE";
+
+    expect(readVerdict(parse(choice("open_decision", states("open_decision", OPEN_ALONE)), choice("none", { none: 1 })), ["x"], undefined, done)).toEqual({ state: "open_decision", excerpt: done, source: "jev" });
+    expect(readVerdict(parse(choice("open_decision", states("open_decision", OPEN_ALONE - 0.01)), choice("none", { none: 1 })), ["x"], undefined, done)).toEqual({ state: "done", excerpt: "", source: "fallback" });
   });
 
   it("no answers, or a state outside the five, is the fallback", () => {
