@@ -9,6 +9,7 @@ const FIND_ROWS: Array<{ name: string; answer: string; want: string }> = [
   { name: "two question paragraphs → both, joined with ' / '", answer: "Use A?\n\nSome text.\n\nOr B?", want: "Use A? / Or B?" },
   { name: "? only in a ``` fence → not found", answer: "Done.\n\n```\nwhy?\n```", want: "" },
   { name: "? only in a ~~~ fence → not found", answer: "Done.\n\n~~~\nwhy?\n~~~", want: "" },
+  { name: "? only in a fence nested under a list item → not found", answer: "Done.\n\n- item\n\n    ```\n    x = a ? b : c\n    ```", want: "" },
   { name: "? only in an unclosed fence → not found", answer: "Done.\n\n```\nwhy?\nstill code?", want: "" },
   { name: "? only in inline code → not found", answer: "Run `ls -la?` now.", want: "" },
   { name: "? only in a > quote → not found", answer: "You wrote:\n> Is this right?\nIt is.", want: "" },

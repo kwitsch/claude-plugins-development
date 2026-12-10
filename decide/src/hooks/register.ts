@@ -218,6 +218,8 @@ async function answerPane($: EngineInterface, input: unknown, mem: Memory) {
 
   const r = await $.ui.open({ id: PANE_ID, title: mem.paneTitle });
 
+  $.ui.invalidate("ui.render");
+
   return { result: r.isPlaced ? "pane: opened" : `pane: not shown (${r.reason})` };
 }
 
@@ -255,7 +257,14 @@ export function register(on: On) {
     return next(e);
   });
 
-  on("turn.start", function onTurnStart(_$, e, next) {
+  on("turn.start", async function onTurnStart($, e, next) {
+    if (!headlessSt.registered || !paneSt.registered) {
+      await Promise.all([
+        headlessSt.registered ? undefined : ensureTool($, headlessSt, HEADLESS_SPEC, 0),
+        paneSt.registered ? undefined : ensureTool($, paneSt, PANE_SPEC, 0),
+      ]);
+    }
+
     if (e.agentId === undefined) {
       if (mem.pendingOwn) {
         mem.pendingOwn = false;

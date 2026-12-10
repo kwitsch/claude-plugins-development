@@ -51,7 +51,7 @@ export type TurnEnd = {
   lastEscalated: string | undefined;
 };
 
-const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+const FENCE = /^\s*(`{3,}|~{3,})/;
 
 const INLINE_CODE = /(`+).*?\1/g;
 
