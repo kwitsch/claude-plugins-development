@@ -13,13 +13,6 @@ export const JEV_TIMEOUT_S = 8;
  */
 export const MIN_TOP = 0.45;
 
-/**
- * An `open_decision` state with no paragraph located counts only at or above this top probability; below it the regex
- * fallback judges (live runs judged a finished answer open at 0.47 and 0.63 with no paragraph; every open spike case located
- * its paragraph).
- */
-export const OPEN_ALONE = 0.8;
-
 /** At or above this probability the paragraph check (`noul`) makes the answer an open decision. */
 export const NOUL_OPEN = 0.5;
 
@@ -301,11 +294,6 @@ export function readVerdict(answers: ReadonlyArray<JevAnswer> | undefined, parag
   }
 
   const located = locatedParagraph(answers, paragraphs);
-
-  // WARNING: live run: a done answer got open_decision at 0.47 with no paragraph located; a weak open state alone is the fallback's call.
-  if (st.choice === "open_decision" && located === undefined && topOf(st).top < OPEN_ALONE) {
-    return fallbackVerdict(answer);
-  }
 
   if (st.choice === "open_decision" || (noul !== undefined && noul >= NOUL_OPEN)) {
     return { state: "open_decision", excerpt: located ?? (findQuestions(answer) || lastParagraph(answer)), source: "jev" } satisfies Verdict;

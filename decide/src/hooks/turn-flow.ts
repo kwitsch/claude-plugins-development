@@ -122,7 +122,7 @@ export async function askUser(io: Io, answer: string, identity: string, excerpt:
     rows = r.deny === undefined ? readAnswers(questions, r.result) : undefined;
 
     if (r.deny !== undefined) {
-      io.log(`the question was not asked: ${r.deny}`);
+      io.log(`the question was not asked: ${cut(r.deny, 200)}`);
     }
   } catch (error) {
     io.log(`the question was not answered: ${error instanceof Error ? error.message : String(error)}`);

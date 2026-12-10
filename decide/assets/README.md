@@ -51,7 +51,7 @@ When the answer names an absolute path of a markdown file (`.md`, at most 1 MiB,
 - The judge sees the task you typed last (up to 1,500 characters) and the final answer (long answers are clipped), nothing else; the advisor model sees the task and the open paragraph only. The decider agent can read the repository.
 - The mod tool `headless` (`mcp__decide__headless`) runs without Claude Code's permission check; it only switches the mode. decide's own `jev-api` requests are allowed where Claude Code would only ask, never over your own rules.
 - Headless mode handles questions in Claude's answers only: permission dialogs, plan approvals and other prompts of Claude Code still ask you.
-- The decider agent runs in the background; its decision reaches Claude as the next prompt when it finishes (decide waits up to 15 minutes, then tells Claude to decide itself).
+- The decider agent runs in the background; its decision reaches Claude as the next prompt when it finishes (decide waits up to 15 minutes, then tells Claude to decide itself), also when you typed a new prompt meanwhile.
 - In `claude -p` without a push transport `PushNotification` reports `no_transport` and the fallback has no surface, so no notification is shown.
 - The headless mode does not survive `/clear` or a new conversation.
 
