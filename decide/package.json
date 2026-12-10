@@ -28,8 +28,8 @@
   },
   "pluginBuild": {
     "assets": [
-      "mcp-skills/resolve-questions/SKILL.md",
-      "mcp-skills/headless/SKILL.md",
+      "skills/resolve-questions/SKILL.md",
+      "skills/headless/SKILL.md",
       "types/decide.d.ts"
     ]
   }

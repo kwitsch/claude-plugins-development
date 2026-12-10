@@ -6,7 +6,7 @@ import { fileURLToPath, URL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadCatalog, parseFrontmatter } from "./skills.ts";
 
-const ASSETS = fileURLToPath(new URL("../../assets/mcp-skills/", import.meta.url));
+const ASSETS = fileURLToPath(new URL("../../assets/skills/", import.meta.url));
 
 const temps: Array<string> = [];
 
@@ -42,7 +42,7 @@ describe("parseFrontmatter", () => {
   });
 });
 
-describe("loadCatalog over decide/assets/mcp-skills", () => {
+describe("loadCatalog over decide/assets/skills", () => {
   it("serves resolve-questions and headless, and no skill named decide", () => {
     const catalog = loadCatalog(ASSETS);
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const DECIDER = "decide/assets/agents/decider.md";
-const SKILLS = ["decide/assets/mcp-skills/resolve-questions/SKILL.md", "decide/assets/mcp-skills/headless/SKILL.md"];
+const SKILLS = ["decide/assets/skills/resolve-questions/SKILL.md", "decide/assets/skills/headless/SKILL.md"];
 const NO_NARRATION = "No narrative text between tool calls — call tools silently and speak only in\nyour final message (the report or structured output).";
 const ENGLISH = "Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered.";
 
