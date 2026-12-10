@@ -107,22 +107,30 @@ const SENTENCE_START = String.raw`(?:^|[.:!;]\s+)[*_]*`;
 /**
  * The second open-decision signal besides `?`: phrases that hand a decision, a choice or the next step back to the
  * user in a statement. Matched per prose paragraph (after `stripNonProse`), ignoring case. Deliberately conservative
- * and English only: it must not hit ordinary closers ("let me know if you want changes"), negations ("no decision
- * needed", "no open decisions") or decide's own texts and skill lines. Headless on does not depend on it: a turn end
- * without `TASK_COMPLETE` is checked by `VERIFY_HEADLESS` anyway.
+ * and English only: it must not hit ordinary closers ("let me know if you want changes"), negated phrasings (a
+ * `NEGATOR` among the `NEGATION_WINDOW` words before the match in the same sentence: "no further decisions needed",
+ * "without waiting for your approval", "this does not need your input"), "Open decisions: none" or decide's own texts
+ * and skill lines. Headless on does not depend on it: a turn end without `TASK_COMPLETE` is checked by
+ * `VERIFY_HEADLESS` anyway.
  */
 export const DECISION_SIGNALS: ReadonlyArray<RegExp> = [
-  /(?<!\b(?:no|any|without|zero) )\bopen decisions?\b(?!\s*[:-]?\s*(?:none|n\/a)\b)/i,
-  /(?<!\b(?:no|any|without) )\bdecisions? (?:is |are )?(?:needed|required|pending)\b/i,
-  /\b(?:need|needs|require|requires) your (?:decision|input|answer|choice|approval|confirmation|go-ahead)\b/i,
-  /\b(?:awaiting|await|wait for|waiting for) your (?:decision|input|answer|reply|choice|approval|confirmation|go-ahead|call)\b/i,
-  /\bplease (?:decide|choose|pick|select)\b/i,
-  new RegExp(`${SENTENCE_START}which (?:way|option|approach|path) (?:to|do you|should|would you)\\b`, "i"),
-  new RegExp(`${SENTENCE_START}how should (?:I|we)\\b`, "i"),
-  /\b(?:it is|it's|that is|that's) your call\b/i,
-  /\blet me know (?:which|whether|how)\b/i,
-  /\b(?:you|the user) (?:need|needs|have|has) to (?:decide|choose|pick)\b/i,
+  /\bopen decisions?\b(?!\s*[:-]?\s*(?:none|n\/a)\b)/gi,
+  /\bdecisions? (?:is |are )?(?:needed|required|pending)\b/gi,
+  /\b(?:need|needs|require|requires) your (?:decision|input|answer|choice|approval|confirmation|go-ahead)\b/gi,
+  /\b(?:awaiting|await|wait for|waiting for) your (?:decision|input|answer|reply|choice|approval|confirmation|go-ahead|call)\b/gi,
+  /\bplease (?:decide|choose|pick|select)\b/gi,
+  new RegExp(`${SENTENCE_START}which (?:way|option|approach|path) (?:to|do you|should|would you)\\b`, "gi"),
+  new RegExp(`${SENTENCE_START}how should (?:I|we)\\b`, "gi"),
+  /\b(?:it is|it's|that is|that's) your call\b/gi,
+  /\blet me know (?:which|whether|how)\b/gi,
+  /\b(?:you|the user) (?:need|needs|have|has) to (?:decide|choose|pick)\b/gi,
 ];
+
+/** Words that negate a `DECISION_SIGNALS` match when one stands shortly before it in the same sentence. */
+export const NEGATOR = /\b(?:no|not|never|nothing|none|without|zero|cannot)\b|n't\b/i;
+
+/** How many words before a `DECISION_SIGNALS` match are checked for a `NEGATOR`. */
+export const NEGATION_WINDOW = 3;
 
 // WARNING: matched on the raw lines, not the prose: a marker in backticks is still the marker; a sentence that only mentions it is not.
 const MARKER_LINE = new RegExp(`^\\s*[\`*_]*${TASK_COMPLETE}[.!]?[\`*_]*\\s*$`, "i");
@@ -200,7 +208,14 @@ export function findQuestions(answer: string) {
     .join(" / ");
 }
 
-const isDecision = (p: string) => DECISION_SIGNALS.some((re) => re.test(p));
+function negated(p: string, m: RegExpMatchArray) {
+  const words = (m.index ?? 0) + Math.max(0, m[0].search(/[a-z]/i));
+  const sentence = p.slice(0, words).split(/[.!?;:]\s/).at(-1) ?? "";
+
+  return NEGATOR.test(sentence.trim().split(/\s+/).slice(-NEGATION_WINDOW).join(" "));
+}
+
+const isDecision = (p: string) => DECISION_SIGNALS.some((re) => [...p.matchAll(re)].some((m) => !negated(p, m)));
 
 /**
  * The open-decision test: every prose paragraph that matches one of `DECISION_SIGNALS`, joined like `findQuestions`.
