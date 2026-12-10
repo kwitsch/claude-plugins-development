@@ -199,8 +199,9 @@ export function notice(prefix: string, body: string) {
 }
 
 /**
- * Whether a `PushNotification` call reached the user: false for a refusal (`deny`), a tool error, a result naming a
- * `disabledReason`, or one that reports both `pushSent` and `localSent` false.
+ * Whether a `PushNotification` call reached the user: true when `pushSent` or `localSent` is true; else false for a
+ * refusal (`deny`), a tool error, a result naming a `disabledReason`, or one that reports both `pushSent` and
+ * `localSent` without either being true.
  *
  * @param answer - What `$.tool.call` resolved to.
  * @returns True when the notification counts as sent.
@@ -216,11 +217,11 @@ export function pushDelivered(answer: unknown) {
     return true;
   }
 
-  if ("disabledReason" in result && result.disabledReason !== undefined) {
-    return false;
+  if (("pushSent" in result && result.pushSent === true) || ("localSent" in result && result.localSent === true)) {
+    return true;
   }
 
-  return !("pushSent" in result && result.pushSent === false && "localSent" in result && result.localSent === false);
+  return !("disabledReason" in result && result.disabledReason !== undefined) && !("pushSent" in result && "localSent" in result);
 }
 
 /**

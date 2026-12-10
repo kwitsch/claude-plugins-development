@@ -104,6 +104,7 @@ describe("pushDelivered", () => {
   const rows: Array<[string, unknown, boolean]> = [
     ["a sent push", { result: { message: "m", pushSent: true }, text: "" }, true],
     ["sent locally only", { result: { message: "m", pushSent: false, localSent: true } }, true],
+    ["sent locally with a disabledReason for the push", { result: { message: "m", pushSent: false, localSent: true, disabledReason: "config_off" } }, true],
     ["a result without send flags", { result: { message: "m" } }, true],
     ["a hook's text result", { result: "ok" }, true],
     ["disabledReason user_present", { result: { message: "m", disabledReason: "user_present" } }, false],

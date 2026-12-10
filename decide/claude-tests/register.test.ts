@@ -645,7 +645,12 @@ test("claude -p: the turn that runs headless on raises no finish notification", 
 });
 
 test("an unreadable headless flag counts as off: AskUserQuestion goes on to the tool and status reads off", async ($, on) => {
-  const w = setup(on, { stateReadFails: true });
+  const fx: Fixture = {};
+  const w = setup(on, fx);
+
+  await headless($, "on");
+
+  fx.stateReadFails = true;
 
   expect(answerOf(await $.tool.call({ tool: "AskUserQuestion", questions: [] })).result).toBe("beneath");
   expect(w.passed).toEqual(["AskUserQuestion"]);
@@ -653,7 +658,12 @@ test("an unreadable headless flag counts as off: AskUserQuestion goes on to the 
 });
 
 test("an unreadable headless flag counts as off at the turn end", async ($, on) => {
-  const w = setup(on, { stateReadFails: true });
+  const fx: Fixture = {};
+  const w = setup(on, fx);
+
+  await headless($, "on");
+
+  fx.stateReadFails = true;
 
   await userTurn($);
   await endTurn($, w, Q);
@@ -667,9 +677,13 @@ test("an unreadable headless flag counts as off at the turn end", async ($, on) 
 });
 
 test("an unreadable headless flag in claude -p: AskUserQuestion is refused", async ($, on) => {
-  const w = setup(on, { stateReadFails: true });
+  const fx: Fixture = {};
+  const w = setup(on, fx);
 
   await $.session.start(PRINT_START);
+  await headless($, "off");
+
+  fx.stateReadFails = true;
 
   expect(answerOf(await $.tool.call({ tool: "AskUserQuestion", questions: [] })).deny).toBe(ASK_DENY);
   expect(w.passed).toEqual([]);

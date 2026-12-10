@@ -181,7 +181,7 @@ async function notify($: EngineInterface, text: string) {
       return;
     }
 
-    why = typeof r.deny === "string" ? r.deny : JSON.stringify(r.result);
+    why = r.deny ?? (r.isError === true ? "tool error" : (r.result?.disabledReason ?? "unsent"));
   } catch (error) {
     why = messageOf(error);
   }
