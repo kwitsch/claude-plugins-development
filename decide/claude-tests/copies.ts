@@ -37,6 +37,18 @@ export const HEADLESS_STUCK_NOTICE = "Headless run stopped at an open question: 
 /** Copy of `MAX_FOLLOW_UPS` in src/hooks/turn-end.ts. */
 export const MAX_FOLLOW_UPS = 50;
 
+/** Copy of `SKILLS_SERVER` in src/hooks/skill-mode.ts. */
+export const SKILLS_SERVER = "decide-skills";
+
+/** Copy of `MODE_TOOL` in src/hooks/skill-mode.ts. */
+export const MODE_TOOL = "skill_mode";
+
+/** Copy of `QUESTION_SKILL` in src/hooks/skill-mode.ts. */
+export const QUESTION_SKILL = "resolve-questions";
+
+/** Copy of `VARIANT_SKILL` in src/hooks/skill-mode.ts. */
+export const VARIANT_SKILL = { interactive: "resolve-questions-interactive", headless: "resolve-questions-headless" };
+
 /** Copy of `PANE_ID` in src/hooks/inputs.ts. */
 export const PANE_ID = "decide-file";
 

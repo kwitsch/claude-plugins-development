@@ -1,5 +1,7 @@
 import type { EngineInterface, On } from "claude-code";
 import { baseName, PANE_ID, PANE_MAX_BYTES, paneMarkdown, parseHeadlessInput, parsePaneInput, utf8Bytes } from "./inputs.js";
+import { MODE_TOOL, modeOf, routeSkill, SKILLS_SERVER } from "./skill-mode.js";
+import type { SkillMode } from "./skill-mode.js";
 import { ASK_DENY, cut, HEADLESS_ON_LINE, nextStep, PANE_DESCRIPTION, PUSH_MAX, pushDelivered } from "./turn-end.js";
 
 declare module "claude-code" {
@@ -18,6 +20,8 @@ const ASK_TOOL = "AskUserQuestion";
 
 const PUSH_TOOL = "PushNotification";
 
+const SKILL_TOOL = "Skill";
+
 const NOTIFY_TITLE = "decide";
 
 const DECIDER_AGENT = "decide:decider";
@@ -29,6 +33,8 @@ const REGISTER_WAIT_MS = 1000;
 const RETRY_BASE_MS = 5000;
 
 const MAX_RETRY_MS = 300_000;
+
+const MCP_WAIT_MS = 2000;
 
 const HEADLESS_SPEC: ToolSpec = {
   name: HEADLESS_TOOL,
@@ -87,6 +93,8 @@ function resetMemory(mem: Memory) {
 }
 
 type Run = { batch: boolean };
+
+type Sync = { server: string | undefined; logged: boolean };
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -171,6 +179,35 @@ async function isHeadless($: EngineInterface, run: Run) {
   }
 }
 
+async function reportMode($: EngineInterface, sync: Sync, mode: SkillMode) {
+  try {
+    if (sync.server === undefined) {
+      const c = await within($, MCP_WAIT_MS, $.mcp.connect(SKILLS_SERVER), { isConnected: false, message: "connecting timed out" } as const);
+
+      if (!c.isConnected) {
+        throw new Error(c.message);
+      }
+
+      sync.server = c.server;
+    }
+
+    const r = await within($, MCP_WAIT_MS, $.mcp.call(sync.server, MODE_TOOL, { mode }), { isError: true, content: [{ type: "text", text: "the call timed out" }] });
+
+    if (r.isError) {
+      throw new Error(r.content.map((b) => b.text ?? "").join(" ") || "tool error");
+    }
+  } catch (error) {
+    // WARNING: forget the server name, so the next report connects again (a restarted server starts interactive).
+    sync.server = undefined;
+
+    if (!sync.logged) {
+      sync.logged = true;
+
+      log($, `reporting the mode to ${SKILLS_SERVER} failed: ${cut(messageOf(error), PUSH_MAX)}`);
+    }
+  }
+}
+
 async function notify($: EngineInterface, text: string) {
   let why: string;
 
@@ -191,7 +228,7 @@ async function notify($: EngineInterface, text: string) {
   await $.ui.notify(text, { title: NOTIFY_TITLE });
 }
 
-async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, run: Run) {
+async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, run: Run, sync: Sync) {
   const parsed = parseHeadlessInput(input);
 
   if ("error" in parsed) {
@@ -210,6 +247,8 @@ async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, r
     mem.switchedOn = value;
 
     isOn = value || run.batch;
+
+    await reportMode($, sync, modeOf(isOn));
   }
 
   return { result: isOn ? `headless: on\n${HEADLESS_ON_LINE}` : "headless: off" };
@@ -287,15 +326,22 @@ export function register(on: On) {
   const paneSt = freshState(`mcp__decide__${PANE_TOOL}`);
   const mem: Memory = { pendingOwn: false, switchedOn: false, followUps: 0, escalated: [], paneText: undefined, paneTitle: undefined };
   const run: Run = { batch: false };
+  const sync: Sync = { server: undefined, logged: false };
 
   on("session.start", async function onSessionStart($, e, next) {
     resetMemory(mem);
 
     run.batch = e.isInteractive === false;
 
+    sync.logged = false;
+
     await Promise.all([ensureTool($, headlessSt, HEADLESS_SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, paneSt, PANE_SPEC, 5 * REGISTER_WAIT_MS)]);
 
-    return next(e);
+    const r = await next(e);
+
+    await reportMode($, sync, modeOf(await isHeadless($, run)));
+
+    return r;
   });
 
   on("session.end", async function onSessionEnd($, e, next) {
@@ -330,19 +376,29 @@ export function register(on: On) {
         mem.followUps = 0;
         mem.escalated = [];
       }
+
+      // WARNING: every main turn, not only on a change: /clear, /resume and a compaction change the flag with no hook a user-tier mod sees, and a restarted server starts interactive.
+      await reportMode($, sync, modeOf(await isHeadless($, run)));
     }
 
     return next(e);
   });
 
-  on("tool.call", { tool: [ASK_TOOL, `mcp__decide__${HEADLESS_TOOL}`, `mcp__decide__${PANE_TOOL}`] }, async function onToolCall($, e, next) {
+  on("tool.call", { tool: [ASK_TOOL, SKILL_TOOL, `mcp__decide__${HEADLESS_TOOL}`, `mcp__decide__${PANE_TOOL}`] }, async function onToolCall($, e, next) {
+    if (e.tool === SKILL_TOOL) {
+      // WARNING: the mode is read at the call, never cached: the variant must follow a switch made earlier in the same turn.
+      const target = routeSkill(e.skill, modeOf(await isHeadless($, run)));
+
+      return target === undefined ? next(e) : next({ ...e, skill: target });
+    }
+
     if (headlessSt.names.has(e.tool)) {
       try {
         if (!headlessSt.registered) {
           await ensureTool($, headlessSt, HEADLESS_SPEC, REGISTER_WAIT_MS);
         }
 
-        return await answerHeadless($, e, mem, run);
+        return await answerHeadless($, e, mem, run, sync);
       } catch (error) {
         return { deny: `${HEADLESS_TOOL}: ${messageOf(error)}` };
       }

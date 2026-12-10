@@ -1,14 +1,22 @@
 import type { Skill } from "@modelcontextprotocol/server/ext/skills";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
+import { QUESTION_SKILL, SKILL_MODES, VARIANT_SKILL } from "../hooks/skill-mode.ts";
+import type { SkillMode } from "../hooks/skill-mode.ts";
 
-/** The served skills and the text of each served file, by resource URI. */
-export type Catalog = {
-  skills: Array<Skill>;
-  files: Map<string, string>;
+/** One mode's served question skill: its `skills/list` entry and the exact text `resources/read` answers. */
+export type Served = {
+  skill: Skill;
+  text: string;
 };
+
+/** The served question skill per mode; a mode whose source is missing or broken serves no skill. */
+export type Variants = Partial<Record<SkillMode, Served>>;
+
+/** The one URI the server serves the question skill under, whatever the mode. */
+export const SERVED_URI = `skill://${QUESTION_SKILL}/SKILL.md`;
 
 const FIELD = /^([A-Za-z][\w-]*):\s*(.*)$/;
 
@@ -63,54 +71,63 @@ export function parseFrontmatter(text: string) {
   return {};
 }
 
+function bodyOf(text: string) {
+  const close = /\r?\n---[ \t]*(?:\r?\n|$)/.exec(text.slice(3));
+
+  return close === null ? "" : text.slice(3 + close.index + close[0].length);
+}
+
 /**
- * Reads every `<root>/<folder>/SKILL.md` once: one skill per folder, URI `skill://<folder>/SKILL.md`, its one resource
- * with a `sha256:` digest and the byte size. A SKILL.md without `name` or `description` is skipped with one stderr line;
- * an unreadable root gives an empty catalog.
+ * Builds one mode's served skill from its plugin-skill source: the frontmatter becomes `name: resolve-questions` plus
+ * the source's `description` (the source's own name and `user-invocable` stay out), the body is the source's. Digest
+ * and size are those of the served UTF-8 bytes, so a client's check against `resources/read` holds.
+ *
+ * @param source - The variant's SKILL.md text.
+ * @returns The served skill, or undefined when the source lacks a frontmatter `description`.
+ */
+export function servedFrom(source: string) {
+  const description = parseFrontmatter(source)["description"];
+
+  if (typeof description !== "string" || description === "") {
+    return undefined;
+  }
+
+  const text = `---\nname: ${QUESTION_SKILL}\ndescription: ${JSON.stringify(description)}\n---\n${bodyOf(source)}`;
+  const bytes = Buffer.from(text, "utf8");
+  const digest = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+  const skill: Skill = { uri: SERVED_URI, frontmatter: { name: QUESTION_SKILL, description }, resources: [{ uri: SERVED_URI, digest, size: bytes.length }] };
+
+  return { skill, text } satisfies Served;
+}
+
+/**
+ * Reads both variants of the question skill once, from `<root>/resolve-questions-<mode>/SKILL.md` (the plugin skills
+ * the mod routes to). A missing or broken source leaves its mode without a skill, with one stderr line.
  *
  * @param root - The folder holding the skill folders.
- * @returns The catalog.
+ * @returns The served skill per mode.
  */
-export function loadCatalog(root: string) {
-  const catalog: Catalog = { skills: [], files: new Map() };
-  let folders: Array<string>;
+export function loadVariants(root: string) {
+  const variants: Variants = {};
 
-  try {
-    folders = readdirSync(root, { withFileTypes: true })
-      .filter((d) => d.isDirectory())
-      .map((d) => d.name)
-      .sort();
-  } catch {
-    return catalog;
-  }
-
-  for (const folder of folders) {
-    let bytes: Buffer;
+  for (const mode of SKILL_MODES) {
+    const folder = VARIANT_SKILL[mode];
+    let served: Served | undefined;
 
     try {
-      bytes = readFileSync(join(root, folder, "SKILL.md"));
+      served = servedFrom(readFileSync(join(root, folder, "SKILL.md"), "utf8"));
     } catch {
-      continue;
+      served = undefined;
     }
 
-    const text = bytes.toString("utf8");
-    const fm = parseFrontmatter(text);
-    const name = fm["name"];
-    const description = fm["description"];
-
-    if (typeof name !== "string" || name === "" || typeof description !== "string" || description === "") {
-      process.stderr.write(`[decide-skills] skipped ${folder}: SKILL.md lacks name or description\n`);
+    if (served === undefined) {
+      process.stderr.write(`[decide-skills] no ${mode} skill: ${folder}/SKILL.md is missing or lacks a description\n`);
 
       continue;
     }
 
-    const uri = `skill://${folder}/SKILL.md`;
-    const digest = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
-
-    catalog.skills.push({ uri, frontmatter: { ...fm, name, description }, resources: [{ uri, digest, size: bytes.length }] });
-
-    catalog.files.set(uri, text);
+    variants[mode] = served;
   }
 
-  return catalog;
+  return variants;
 }

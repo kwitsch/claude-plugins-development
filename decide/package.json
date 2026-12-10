@@ -29,6 +29,8 @@
   "pluginBuild": {
     "assets": [
       "skills/resolve-questions/SKILL.md",
+      "skills/resolve-questions-interactive/SKILL.md",
+      "skills/resolve-questions-headless/SKILL.md",
       "skills/headless/SKILL.md",
       "types/decide.d.ts"
     ]

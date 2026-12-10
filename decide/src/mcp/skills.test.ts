@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadCatalog, parseFrontmatter } from "./skills.ts";
+import { loadVariants, parseFrontmatter, SERVED_URI, servedFrom } from "./skills.ts";
 
 const ASSETS = fileURLToPath(new URL("../../assets/skills/", import.meta.url));
 
@@ -24,6 +24,8 @@ const tempRoot = () => {
   return dir;
 };
 
+const sha256 = (text: string) => `sha256:${createHash("sha256").update(Buffer.from(text, "utf8")).digest("hex")}`;
+
 describe("parseFrontmatter", () => {
   const rows: Array<[string, string, unknown]> = [
     ["plain values", "---\nname: demo\ndescription: plain text here\n---\nbody", { name: "demo", description: "plain text here" }],
@@ -42,50 +44,71 @@ describe("parseFrontmatter", () => {
   });
 });
 
-describe("loadCatalog over decide/assets/skills", () => {
-  it("serves resolve-questions and headless, and no skill named decide", () => {
-    const catalog = loadCatalog(ASSETS);
+describe("servedFrom", () => {
+  it("serves the body under name resolve-questions with the source's description, without its name and user-invocable lines", () => {
+    const served = servedFrom("---\nname: resolve-questions-headless\ndescription: \"Headless: a.\"\nuser-invocable: false\n---\n\n# body\n\ntext\n");
 
-    expect(catalog.skills.map((s) => s.frontmatter.name).sort()).toEqual(["headless", "resolve-questions"]);
-    expect(catalog.skills.map((s) => s.uri).sort()).toEqual(["skill://headless/SKILL.md", "skill://resolve-questions/SKILL.md"]);
+    expect(served?.text).toBe("---\nname: resolve-questions\ndescription: \"Headless: a.\"\n---\n\n# body\n\ntext\n");
+
+    expect(served?.skill).toEqual({
+      uri: SERVED_URI,
+      frontmatter: { name: "resolve-questions", description: "Headless: a." },
+      resources: [{ uri: SERVED_URI, digest: sha256(served?.text ?? ""), size: Buffer.byteLength(served?.text ?? "", "utf8") }],
+    });
   });
 
-  it("each served skill has one resource whose digest and size match the SKILL.md bytes, and its text is served", () => {
-    const catalog = loadCatalog(ASSETS);
+  it("counts the size in UTF-8 bytes, not in characters", () => {
+    const served = servedFrom("---\nname: x\ndescription: \"d\"\n---\nü…\n");
 
-    for (const folder of ["resolve-questions", "headless"]) {
-      const bytes = readFileSync(join(ASSETS, folder, "SKILL.md"));
-      const uri = `skill://${folder}/SKILL.md`;
-      const digest = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+    expect(served?.skill.resources).toEqual([{ uri: SERVED_URI, digest: sha256(served?.text ?? ""), size: (served?.text.length ?? 0) + 1 + 2 }]);
+  });
 
-      expect(digest).toMatch(/^sha256:[\da-f]{64}$/);
-      expect(catalog.skills.find((s) => s.uri === uri)?.resources).toEqual([{ uri, digest, size: bytes.length }]);
-      expect(catalog.files.get(uri)).toBe(bytes.toString("utf8"));
-    }
+  it("refuses a source without a description", () => {
+    expect(servedFrom("---\nname: x\n---\nbody\n")).toBeUndefined();
   });
 });
 
-describe("loadCatalog over a temp root", () => {
-  it("skips a skill whose SKILL.md lacks a description and a folder without SKILL.md", () => {
+describe("loadVariants over decide/assets/skills", () => {
+  const variants = loadVariants(ASSETS);
+
+  for (const mode of ["interactive", "headless"] as const) {
+    it(`serves the ${mode} variant as resolve-questions, its text the resolve-questions-${mode} body, digest and size over that text`, () => {
+      const served = variants[mode];
+      const source = readFileSync(join(ASSETS, `resolve-questions-${mode}`, "SKILL.md"), "utf8");
+
+      expect(served?.skill.uri).toBe("skill://resolve-questions/SKILL.md");
+      expect(served?.skill.frontmatter).toEqual({ name: "resolve-questions", description: parseFrontmatter(source)["description"] });
+      expect(served?.text.startsWith("---\nname: resolve-questions\ndescription: ")).toBe(true);
+      expect(source.endsWith(served?.text.slice(served.text.indexOf("\n---\n") + 5) ?? "missing")).toBe(true);
+      expect(served?.skill.resources).toEqual([{ uri: SERVED_URI, digest: sha256(served?.text ?? ""), size: Buffer.byteLength(served?.text ?? "", "utf8") }]);
+    });
+  }
+
+  it("the two variants differ in description, text and digest", () => {
+    expect(variants.interactive?.skill.frontmatter.description).not.toBe(variants.headless?.skill.frontmatter.description);
+    expect(variants.interactive?.text).not.toBe(variants.headless?.text);
+    expect(variants.interactive?.skill.resources).not.toEqual(variants.headless?.skill.resources);
+  });
+});
+
+describe("loadVariants over a temp root", () => {
+  it("a mode whose source is missing or lacks a description serves nothing, the other is served", () => {
     const root = tempRoot();
 
-    mkdirSync(join(root, "good"));
+    mkdirSync(join(root, "resolve-questions-interactive"));
 
-    writeFileSync(join(root, "good", "SKILL.md"), "---\nname: good\ndescription: \"Fine.\"\n---\n\n# good\n");
+    writeFileSync(join(root, "resolve-questions-interactive", "SKILL.md"), "---\nname: resolve-questions-interactive\ndescription: \"Fine.\"\n---\n\n# ok\n");
 
-    mkdirSync(join(root, "bad"));
+    expect(Object.keys(loadVariants(root))).toEqual(["interactive"]);
 
-    writeFileSync(join(root, "bad", "SKILL.md"), "---\nname: bad\n---\n");
+    mkdirSync(join(root, "resolve-questions-headless"));
 
-    mkdirSync(join(root, "empty"));
+    writeFileSync(join(root, "resolve-questions-headless", "SKILL.md"), "---\nname: resolve-questions-headless\n---\n");
 
-    expect(loadCatalog(root).skills.map((s) => s.frontmatter.name)).toEqual(["good"]);
+    expect(Object.keys(loadVariants(root))).toEqual(["interactive"]);
   });
 
-  it("a missing root gives an empty catalog", () => {
-    const catalog = loadCatalog(join(tempRoot(), "missing"));
-
-    expect(catalog.skills).toEqual([]);
-    expect(catalog.files.size).toBe(0);
+  it("a missing root serves no variant", () => {
+    expect(loadVariants(join(tempRoot(), "missing"))).toEqual({});
   });
 });

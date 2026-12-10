@@ -4,7 +4,7 @@
 // needs a mounted Pane whose props the kit cannot build portably; the spec's live check 10 covers it.
 import { expect, mock, test } from "claude-code/testing";
 import type { On, TestApi } from "claude-code/testing";
-import { ASK_DENY, ESCALATE_ASK, ESCALATE_HEADLESS, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, MAX_FOLLOW_UPS, OPEN_QUESTION_NOTICE, PANE_ID, PANE_MAX_BYTES, TASK_COMPLETE, TASK_DONE_NOTICE, TURN_DONE_NOTICE, VERIFY_HEADLESS } from "./copies.ts";
+import { ASK_DENY, ESCALATE_ASK, ESCALATE_HEADLESS, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, MAX_FOLLOW_UPS, MODE_TOOL, OPEN_QUESTION_NOTICE, PANE_ID, PANE_MAX_BYTES, QUESTION_SKILL, SKILLS_SERVER, TASK_COMPLETE, TASK_DONE_NOTICE, TURN_DONE_NOTICE, VARIANT_SKILL, VERIFY_HEADLESS } from "./copies.ts";
 import { INCIDENT } from "./incident.ts";
 
 const HEADLESS_TOOL = "mcp__decide__headless";
@@ -35,7 +35,13 @@ const notices = (w: World, want: Array<Notice>) => want.map((n, i) => (w.notifie
 
 type FileFixture = { text: string; size?: number; isLink?: boolean };
 
-type Fixture = { files?: Record<string, FileFixture>; placed?: boolean; openFails?: boolean; closeFails?: boolean; push?: Push; stateReadFails?: boolean };
+/** How decide's MCP server answers the mode report: `ok` (the default), `deny` (the call is refused), `offline` (not connected). */
+type Mcp = "ok" | "deny" | "offline";
+
+/** The name `$.mcp.connect` answers for decide's server, as Claude Code lists it. */
+const SERVER_NAME = `plugin:decide:${SKILLS_SERVER}`;
+
+type Fixture = { files?: Record<string, FileFixture>; placed?: boolean; openFails?: boolean; closeFails?: boolean; push?: Push; stateReadFails?: boolean; mcp?: Mcp };
 
 /**
  * Stubs every `$` op the mod uses beneath it and records what the mod did. `$.state` is the kit's own store; the
@@ -51,8 +57,27 @@ function setup(on: On, fx: Fixture = {}) {
   const writes: Array<{ value: unknown; lasts: unknown }> = [];
   const passed: Array<string> = [];
   const reads: Array<number | undefined> = [];
+  const skills: Array<string> = [];
+  const connects: Array<string> = [];
+  const modes: Array<{ server: string; tool: string; mode: unknown }> = [];
   const files = fx.files ?? {};
   const clock = mock.clock(on);
+
+  on("mcp.connect", (_$, e) => {
+    connects.push(String(e.server));
+
+    return { value: fx.mcp === "offline" ? { isConnected: false, reason: "failed", message: "the server is not connected" } : { isConnected: true, server: SERVER_NAME } };
+  });
+
+  on("mcp.call", (_$, e) => {
+    if (fx.mcp === "deny") {
+      return { deny: "the server went away" };
+    }
+
+    modes.push({ server: String(e.server), tool: String(e.tool), mode: e.args["mode"] });
+
+    return { value: { content: [{ type: "text", text: `mode: ${String(e.args["mode"])}` }], isError: false } };
+  });
 
   on("tool.register", async (_$, e) => {
     specs.push({ name: e.name, isDeferred: e.isDeferred });
@@ -72,6 +97,10 @@ function setup(on: On, fx: Fixture = {}) {
     }
 
     passed.push(String(e.tool));
+
+    if (e.tool === "Skill") {
+      skills.push(String(e.skill));
+    }
 
     return { result: "beneath" };
   });
@@ -142,7 +171,7 @@ function setup(on: On, fx: Fixture = {}) {
     return f === undefined ? { deny: "ENOENT" } : { value: f.text.slice(0, length) };
   });
 
-  return { specs, submitted, notified, pushed, opened, closed, writes, passed, reads, clock };
+  return { specs, submitted, notified, pushed, opened, closed, writes, passed, reads, skills, connects, modes, clock };
 }
 
 type World = ReturnType<typeof setup>;
@@ -803,3 +832,131 @@ test("an unreadable headless flag in claude -p: AskUserQuestion is refused", asy
   expect(answerOf(await $.tool.call({ tool: "AskUserQuestion", questions: [] })).deny).toBe(ASK_DENY);
   expect(w.passed).toEqual([]);
 });
+
+const report = (mode: string) => ({ server: SERVER_NAME, tool: MODE_TOOL, mode });
+
+/** Every name the question skill can be called by: the stub and both variants, bare and with the plugin prefix. */
+const QUESTION_NAMES = [QUESTION_SKILL, VARIANT_SKILL.interactive, VARIANT_SKILL.headless].flatMap((n) => [n, `decide:${n}`]);
+
+const SKILL_ROWS = [
+  { name: "headless off", start: START, on: false, readFails: false, want: `decide:${VARIANT_SKILL.interactive}` },
+  { name: "headless on", start: START, on: true, readFails: false, want: `decide:${VARIANT_SKILL.headless}` },
+  { name: "claude -p without a stored flag", start: PRINT_START, on: false, readFails: false, want: `decide:${VARIANT_SKILL.headless}` },
+  { name: "an unreadable headless flag", start: START, on: true, readFails: true, want: `decide:${VARIANT_SKILL.interactive}` },
+];
+
+for (const row of SKILL_ROWS) {
+  test(`${row.name}: every name of the question skill runs ${row.want}`, async ($, on) => {
+    const fx: Fixture = {};
+    const w = setup(on, fx);
+
+    await $.session.start(row.start);
+
+    if (row.on) {
+      await headless($, "on");
+    }
+
+    fx.stateReadFails = row.readFails;
+
+    for (const skill of QUESTION_NAMES) {
+      expect(answerOf(await $.tool.call({ tool: "Skill", skill })).result).toBe("beneath");
+    }
+
+    expect(w.skills).toEqual(QUESTION_NAMES.map(() => row.want));
+  });
+}
+
+test("a switch in the same turn changes the variant of the next Skill call", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+  await $.tool.call({ tool: "Skill", skill: "decide:resolve-questions" });
+  await headless($, "on");
+  await $.tool.call({ tool: "Skill", skill: "decide:resolve-questions" });
+  await headless($, "off");
+  await $.tool.call({ tool: "Skill", skill: "decide:resolve-questions" });
+
+  expect(w.skills).toEqual([`decide:${VARIANT_SKILL.interactive}`, `decide:${VARIANT_SKILL.headless}`, `decide:${VARIANT_SKILL.interactive}`]);
+});
+
+test("other skills, the MCP-served question skill among them, are left alone", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+  await headless($, "on");
+
+  const others = [`${SKILLS_SERVER}:${QUESTION_SKILL}`, "decide:headless", "taskflow:decide", "simplify"];
+
+  for (const skill of others) {
+    await $.tool.call({ tool: "Skill", skill });
+  }
+
+  expect(w.skills).toEqual(others);
+});
+
+test("session.start reports interactive to decide's MCP server, claude -p reports headless", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  expect(w.connects).toEqual([SKILLS_SERVER]);
+  expect(w.modes).toEqual([report("interactive")]);
+
+  await $.session.start(PRINT_START);
+
+  expect(w.modes).toEqual([report("interactive"), report("headless")]);
+  expect(w.connects).toEqual([SKILLS_SERVER]);
+});
+
+test("headless on and off report the new mode at once, status reports nothing", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+  await headless($, "on");
+  await headless($, "status");
+  await headless($, "off");
+
+  expect(w.modes).toEqual([report("interactive"), report("headless"), report("interactive")]);
+});
+
+test("claude -p: headless off still reports headless", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(PRINT_START);
+  await headless($, "off");
+
+  expect(w.modes).toEqual([report("headless"), report("headless")]);
+});
+
+test("every main turn.start reports the effective mode again, a subagent's turn.start reports nothing", async ($, on) => {
+  const fx: Fixture = {};
+  const w = setup(on, fx);
+
+  await $.session.start(START);
+  await headless($, "on");
+  await userTurn($);
+  await $.turn.start({ text: "", turnId: "sub", agentId: "a1" });
+
+  fx.stateReadFails = true;
+
+  await userTurn($);
+
+  expect(w.modes).toEqual([report("interactive"), report("headless"), report("headless"), report("interactive")]);
+});
+
+for (const mcp of ["deny", "offline"] as const) {
+  test(`a mode report that fails (${mcp}) changes nothing else and connects again at the next report`, async ($, on) => {
+    const w = setup(on, { mcp });
+
+    await $.session.start(START);
+
+    expect((await headless($, "on")).result).toBe(`headless: on\n${HEADLESS_ON_LINE}`);
+
+    await userTurn($);
+    await $.tool.call({ tool: "Skill", skill: "decide:resolve-questions" });
+
+    expect(w.connects).toEqual([SKILLS_SERVER, SKILLS_SERVER, SKILLS_SERVER]);
+    expect(w.modes).toEqual([]);
+    expect(w.skills).toEqual([`decide:${VARIANT_SKILL.headless}`]);
+  });
+}

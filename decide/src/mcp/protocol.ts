@@ -1,10 +1,13 @@
 // oxlint-disable landmines/max-exports-per-module -- the protocol contract: the version, the handler, the version reader and the stdio loop, which the server entry and the tests import from this one module
+import type { CallToolResult, Tool } from "@modelcontextprotocol/server";
 import type { GetSkillResult, ListSkillsResult, SkillsCapability } from "@modelcontextprotocol/server/ext/skills";
 import { readFileSync } from "node:fs";
 import process from "node:process";
 import { URL } from "node:url";
-import { loadCatalog } from "./skills.ts";
-import type { Catalog } from "./skills.ts";
+import { MODE_TOOL, SKILL_MODES } from "../hooks/skill-mode.ts";
+import type { SkillMode } from "../hooks/skill-mode.ts";
+import { loadVariants, SERVED_URI } from "./skills.ts";
+import type { Variants } from "./skills.ts";
 
 // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- JSON-RPC params and results carry open keys by design
 type Json = Record<string, unknown>;
@@ -15,13 +18,35 @@ export const PROTOCOL = "2026-07-28";
 /** Where a 2026-07-28 request names its protocol version, in `params._meta`. */
 export const VERSION_META_KEY = "io.modelcontextprotocol/protocolVersion";
 
-/** The cache hint every result carries. */
+/** Where a notification on a `subscriptions/listen` stream names that stream: the listen request's id, verbatim. */
+export const SUBSCRIPTION_META_KEY = "io.modelcontextprotocol/subscriptionId";
+
+/** The cache hint of every result that does not depend on the mode. */
 export const CACHE = { ttlMs: 3_600_000, cacheScope: "public" } as const;
+
+/** The cache hint of the mode-dependent results (`skills/list`, `skills/get`, `resources/read`): not kept, not shared. */
+export const LIVE = { ttlMs: 0, cacheScope: "private" } as const;
+
+/** The list-changed notification of the skills catalog (the SDK's Skills extension sends this one on a catalog change). */
+export const LIST_CHANGED = "notifications/resources/list_changed";
 
 const SKILLS_CAPABILITY: SkillsCapability = {};
 
-/** The server's capabilities: resources (for `resources/read`) and the MCP Skills extension. */
-export const CAPABILITIES = { resources: {}, extensions: { "io.modelcontextprotocol/skills": SKILLS_CAPABILITY } };
+/** The server's capabilities: the mode tool, resources with list-changed notifications, and the MCP Skills extension. */
+export const CAPABILITIES = { tools: {}, resources: { listChanged: true }, extensions: { "io.modelcontextprotocol/skills": SKILLS_CAPABILITY } };
+
+/** The mode tool as `tools/list` lists it; model-visible, as a tool a mod reaches through `$.mcp.call` must be. */
+export const MODE_TOOL_SPEC: Tool = {
+  name: MODE_TOOL,
+  description: "Internal to the decide plugin: its mod reports the session's decide mode here, and the server serves the matching resolve-questions skill. Changes no setting; not for direct use.",
+  inputSchema: {
+    type: "object",
+    properties: { mode: { type: "string", enum: [...SKILL_MODES], description: "interactive or headless." } },
+    required: ["mode"],
+    additionalProperties: false,
+  },
+  _meta: { ui: { visibility: ["model", "app"] } },
+};
 
 /** A JSON-RPC message as it arrives: every field checked before use. */
 export type RpcRequest = {
@@ -39,8 +64,21 @@ export type ServerInfo = {
 
 type RequestId = string | number;
 
+/**
+ * What one connection holds: the mode the mod reported last (`interactive` until the first report) and the open
+ * `subscriptions/listen` streams, each with whether it asked for `LIST_CHANGED`.
+ */
+export type Session = {
+  mode: SkillMode;
+  listens: Map<RequestId, boolean>;
+};
+
 function isRecord(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isMode(value: unknown): value is SkillMode {
+  return SKILL_MODES.some((m) => m === value);
 }
 
 function failure(id: RequestId | null, code: number, message: string, data?: unknown) {
@@ -59,73 +97,138 @@ function unsupported(id: RequestId, requested: unknown) {
   return failure(id, -32_022, "Unsupported protocol version", { supported: [PROTOCOL], requested });
 }
 
-/**
- * Answers one JSON-RPC message (pure). `initialize` and a present `_meta` protocol version other than `PROTOCOL`
- * answer -32022; a request without a version is served.
- *
- * @param msg - The parsed message.
- * @param catalog - The served skills.
- * @param info - The server's name and version.
- * @returns The JSON-RPC answer, or undefined for a notification.
- */
-export function handle(msg: RpcRequest, catalog: Catalog, info: ServerInfo) {
-  const { id, method } = msg;
+function onStream(subscription: RequestId, method: string, params: Json = {}) {
+  return { jsonrpc: "2.0", method, params: { ...params, _meta: { [SUBSCRIPTION_META_KEY]: subscription } } };
+}
 
-  if (typeof id !== "string" && typeof id !== "number") {
-    return undefined;
+function toolText(id: RequestId, text: string, isError: boolean, structured?: Json) {
+  const result: CallToolResult = structured === undefined ? { content: [{ type: "text", text }], isError } : { content: [{ type: "text", text }], structuredContent: structured, isError };
+
+  // WARNING: no cache hint on a tool call: each mode report must reach the server.
+  return { jsonrpc: "2.0", id, result: { resultType: "complete", ...result } };
+}
+
+function callTool(id: RequestId, params: Json, session: Session) {
+  if (params["name"] !== MODE_TOOL) {
+    return [failure(id, -32_602, "Unknown tool")];
   }
 
+  const args = params["arguments"];
+  const mode = isRecord(args) ? args["mode"] : undefined;
+
+  if (!isMode(mode)) {
+    return [toolText(id, `${MODE_TOOL}: mode must be one of ${SKILL_MODES.join(", ")}`, true)];
+  }
+
+  const changed = session.mode !== mode;
+
+  session.mode = mode;
+
+  const out: Array<Json> = [toolText(id, `mode: ${mode}`, false, { mode })];
+
+  // WARNING: only on a real change, and after the call's answer: a client refetches the catalog on each notification.
+  if (changed) {
+    for (const [subscription, wantsList] of session.listens) {
+      if (wantsList) {
+        out.push(onStream(subscription, LIST_CHANGED));
+      }
+    }
+  }
+
+  return out;
+}
+
+function listen(id: RequestId, params: Json, session: Session) {
+  const filter = params["notifications"];
+
+  if (!isRecord(filter)) {
+    return [failure(id, -32_602, "Invalid params: 'notifications' is required and must be a valid SubscriptionFilter")];
+  }
+
+  const wantsList = filter["resourcesListChanged"] === true;
+
+  session.listens.set(id, wantsList);
+
+  // WARNING: an open stream gets no result, only this acknowledgement: a result would close it.
+  return [onStream(id, "notifications/subscriptions/acknowledged", { notifications: wantsList ? { resourcesListChanged: true } : {} })];
+}
+
+/**
+ * Answers one JSON-RPC message. Pure but for `session`, which a mode report and a listen stream change. `initialize`
+ * and a present `_meta` protocol version other than `PROTOCOL` answer -32022; a request without a version is served.
+ *
+ * @param msg - The parsed message.
+ * @param variants - The served question skill per mode.
+ * @param info - The server's name and version.
+ * @param session - The connection's mode and listen streams.
+ * @returns The messages to write, in order: the answer and any notifications; none for a notification.
+ */
+export function handle(msg: RpcRequest, variants: Variants, info: ServerInfo, session: Session) {
+  const { id, method } = msg;
   const params = isRecord(msg.params) ? msg.params : {};
 
+  if (typeof id !== "string" && typeof id !== "number") {
+    const cancelled = params["requestId"];
+
+    if (method === "notifications/cancelled" && (typeof cancelled === "string" || typeof cancelled === "number")) {
+      session.listens.delete(cancelled);
+    }
+
+    return [];
+  }
+
   if (method === "initialize") {
-    return unsupported(id, params["protocolVersion"]);
+    return [unsupported(id, params["protocolVersion"])];
   }
 
   const meta = params["_meta"];
   const requested = isRecord(meta) ? meta[VERSION_META_KEY] : undefined;
 
   if (requested !== undefined && requested !== PROTOCOL) {
-    return unsupported(id, requested);
+    return [unsupported(id, requested)];
   }
 
+  const served = variants[session.mode];
   const uri = params["uri"];
 
   switch (method) {
     case "ping":
-      return complete(id, {});
+      return [complete(id, {})];
     case "server/discover":
-      return complete(id, { supportedVersions: [PROTOCOL], capabilities: CAPABILITIES, _meta: { "io.modelcontextprotocol/serverInfo": info } });
+      return [complete(id, { supportedVersions: [PROTOCOL], capabilities: CAPABILITIES, _meta: { "io.modelcontextprotocol/serverInfo": info } })];
+    case "subscriptions/listen":
+      return listen(id, params, session);
+    case "tools/list":
+      return [complete(id, { tools: [MODE_TOOL_SPEC] })];
+    case "tools/call":
+      return callTool(id, params, session);
     case "skills/list": {
-      const list: ListSkillsResult = { ...CACHE, skills: catalog.skills };
+      const list: ListSkillsResult = { ...LIVE, skills: served === undefined ? [] : [served.skill] };
 
-      return complete(id, list);
+      return [complete(id, list)];
     }
     case "skills/get": {
-      const skill = catalog.skills.find((s) => s.uri === uri);
-
-      if (skill === undefined) {
-        return failure(id, -32_602, "Unknown skill");
+      if (served === undefined || uri !== SERVED_URI) {
+        return [failure(id, -32_602, "Unknown skill")];
       }
 
-      const got: GetSkillResult = { ...CACHE, skill };
+      const got: GetSkillResult = { ...LIVE, skill: served.skill };
 
-      return complete(id, got);
+      return [complete(id, got)];
     }
     case "resources/read": {
-      const text = typeof uri === "string" ? catalog.files.get(uri) : undefined;
-
-      if (text === undefined) {
-        return failure(id, -32_002, "Resource not found");
+      if (served === undefined || uri !== SERVED_URI) {
+        return [failure(id, -32_002, "Resource not found")];
       }
 
-      return complete(id, { contents: [{ uri, mimeType: "text/markdown", text }] });
+      return [complete(id, { ...LIVE, contents: [{ uri, mimeType: "text/markdown", text: served.text }] })];
     }
     case "resources/list":
-      return complete(id, { resources: [] });
+      return [complete(id, { resources: [] })];
     case "resources/templates/list":
-      return complete(id, { resourceTemplates: [] });
+      return [complete(id, { resourceTemplates: [] })];
     default:
-      return failure(id, -32_601, "Method not found");
+      return [failure(id, -32_601, "Method not found")];
   }
 }
 
@@ -146,14 +249,16 @@ export function readVersion(from: string) {
 }
 
 /**
- * Starts the stdio server: the catalog read once, newline-delimited JSON on stdin split at `\n` only, JSON-RPC only on
- * stdout; a line that is not JSON answers -32700 with id null; stdin end exits 0.
+ * Starts the stdio server: both variants read once, the mode `interactive` until the mod reports one,
+ * newline-delimited JSON on stdin split at `\n` only, JSON-RPC only on stdout; a line that is not JSON answers -32700
+ * with id null; stdin end exits 0.
  *
  * @param opts - The server's name, version and skills folder.
  */
 export function serve(opts: ServerInfo & { skillsRoot: string }) {
-  const catalog = loadCatalog(opts.skillsRoot);
+  const variants = loadVariants(opts.skillsRoot);
   const info: ServerInfo = { name: opts.name, version: opts.version };
+  const session: Session = { mode: "interactive", listens: new Map() };
 
   const onLine = (line: string) => {
     const trimmed = line.trim();
@@ -178,14 +283,12 @@ export function serve(opts: ServerInfo & { skillsRoot: string }) {
       return;
     }
 
-    const answer = handle(msg, catalog, info);
-
-    if (answer !== undefined) {
-      write(answer);
+    for (const out of handle(msg, variants, info, session)) {
+      write(out);
     }
   };
 
-  process.stderr.write(`[${info.name}] running (v${info.version}, ${catalog.skills.length} skills)\n`);
+  process.stderr.write(`[${info.name}] running (v${info.version}, variants: ${Object.keys(variants).join(", ") || "none"})\n`);
 
   let buffered = "";
 
