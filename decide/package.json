@@ -24,6 +24,9 @@
     "tsdown": "catalog:"
   },
   "claudePlugin": {
+    "dependencies": [
+      "jev-api"
+    ],
     "types": "./types/decide.d.ts"
   },
   "pluginBuild": {
