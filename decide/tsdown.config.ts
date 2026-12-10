@@ -8,5 +8,6 @@ const claudePlugin: PresetOptions["manifest"] = typeof pkg === "object" && pkg !
 
 export default await pluginConfig({
   hooksTemplate: "hooks.template.json",
+  mcpTemplate: "mcp.template.json",
   manifest: claudePlugin,
 });
