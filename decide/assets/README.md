@@ -29,7 +29,7 @@ Notifications go through your own notification channel (Claude Code's `preferred
 
 ## The question test
 
-A final answer contains a question when some paragraph of it holds a `?` followed by a space, a line break or the end of the text. Ignored: `?` inside fenced code blocks, inline code, `>` quote lines, URLs and `<…://…>` autolinks, and a `?` directly followed by another character (`a?b`, `(really?)`). Only the final message of a turn is tested, not text Claude printed before its last tool call. A question without a `?` is not detected (you get the plain turn-end notification). A rhetorical question or a heading ending in `?` costs one follow-up turn: the skill then answers `decide: no open question.` and the next turn end notifies normally.
+A final answer contains a question when some paragraph of it holds a `?` followed by a space, a line break or the end of the text; closing emphasis marks (`*`, `_`, `~`) may sit between them, so `**Proceed?**` counts. Ignored: `?` inside fenced code blocks, inline code, `>` quote lines, URLs and `<…://…>` autolinks, and a `?` directly followed by another character (`a?b`, `(really?)`, `"why?"`). A URL ends before trailing `)`, `]`, `?`, `.`, `,` or `!`, so a question that ends in a link (`[the guide](https://x.dev/a)?`) counts, while a `?` inside a URL (`https://x.dev/a?b=1`) does not. Only the final message of a turn is tested, not text Claude printed before its last tool call. A question without a `?` is not detected (you get the plain turn-end notification). A rhetorical question or a heading ending in `?` costs one follow-up turn: the skill then answers `decide: no open question.` and the next turn end notifies normally.
 
 ## When decide stops asking
 

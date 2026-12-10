@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_DENY, cut, ESCALATE_ASK, ESCALATE_HEADLESS, findQuestions, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, lastParagraph, MAX_FOLLOW_UPS, nextStep, NOTICE_MAX, OPEN_QUESTION_NOTICE, SKILL_REF, stripNonProse, TASK_DONE_NOTICE, TURN_DONE_NOTICE } from "./turn-end.ts";
+import { ASK_DENY, cut, ESCALATE_ASK, ESCALATE_HEADLESS, findQuestions, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, lastParagraph, MAX_FOLLOW_UPS, nextStep, NOTICE_MAX, OPEN_QUESTION_NOTICE, PANE_DESCRIPTION, SKILL_REF, stripNonProse, TASK_DONE_NOTICE, TURN_DONE_NOTICE } from "./turn-end.ts";
 import type { Step, TurnEnd } from "./turn-end.ts";
 
 const FIND_ROWS: Array<{ name: string; answer: string; want: string }> = [
@@ -14,7 +14,13 @@ const FIND_ROWS: Array<{ name: string; answer: string; want: string }> = [
   { name: "? only in inline code → not found", answer: "Run `ls -la?` now.", want: "" },
   { name: "? only in a > quote → not found", answer: "You wrote:\n> Is this right?\nIt is.", want: "" },
   { name: "? only in a URL query → not found", answer: "See https://x.dev/a?b=1 for details.", want: "" },
-  { name: "? only at the end of a URL → not found", answer: "See https://x.dev/a? for details.", want: "" },
+  { name: "a markdown link followed by ? → found", answer: "Should I follow [the guide](https://x.dev/a)?", want: "Should I follow [the guide]( )?" },
+  { name: "a bare URL followed by ? → found", answer: "Did you read https://x.dev/a?", want: "Did you read ?" },
+  { name: "a bare URL with a query, then ? → found", answer: "Did you read https://x.dev/a?b=1?", want: "Did you read ?" },
+  { name: "** bold question → found", answer: "**Which approach do you prefer?**", want: "**Which approach do you prefer?**" },
+  { name: "_ italic question → found", answer: "_Proceed?_", want: "_Proceed?_" },
+  { name: "? before a closing bracket (why?) → not found", answer: "It is fine (why?) really.", want: "" },
+  { name: "? before a closing quote \"why?\" mid-sentence → not found", answer: "He asked \"why?\" and left.", want: "" },
   { name: "? only in an autolink → not found", answer: "See <https://x.dev/a?b=1> now.", want: "" },
   { name: "? only in code/URL/quote → not found", answer: "```\nx?\n```\n\nSee https://x.dev/?q\n\n> ok?", want: "" },
   { name: "a?b → not found", answer: "The pattern a?b matches b.", want: "" },
@@ -99,6 +105,12 @@ describe("nextStep", () => {
 
   it("MAX_FOLLOW_UPS is 50", () => {
     expect(MAX_FOLLOW_UPS).toBe(50);
+  });
+});
+
+describe("PANE_DESCRIPTION", () => {
+  it("names SKILL_REF", () => {
+    expect(PANE_DESCRIPTION).toContain(`decide's ${SKILL_REF} skill`);
   });
 });
 

@@ -29,6 +29,14 @@ describe("handle", () => {
     }));
   });
 
+  it("ping answers an empty result", () => {
+    expect(call("ping")).toEqual(ok({}));
+  });
+
+  it("ping with another _meta protocol version is refused with -32022", () => {
+    expect(call("ping", { _meta: { [VERSION_META_KEY]: "2025-11-25" } })).toEqual(fail(-32_022, "Unsupported protocol version", { supported: ["2026-07-28"], requested: "2025-11-25" }));
+  });
+
   it("initialize is refused with -32022 and the one supported version", () => {
     expect(call("initialize", { protocolVersion: "2025-11-25" })).toEqual(fail(-32_022, "Unsupported protocol version", { supported: ["2026-07-28"], requested: "2025-11-25" }));
   });

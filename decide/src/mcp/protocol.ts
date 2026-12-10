@@ -91,6 +91,8 @@ export function handle(msg: RpcRequest, catalog: Catalog, info: ServerInfo) {
   const uri = params["uri"];
 
   switch (method) {
+    case "ping":
+      return complete(id, {});
     case "server/discover":
       return complete(id, { supportedVersions: [PROTOCOL], capabilities: CAPABILITIES, _meta: { "io.modelcontextprotocol/serverInfo": info } });
     case "skills/list": {

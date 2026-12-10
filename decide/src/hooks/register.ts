@@ -1,6 +1,6 @@
 import type { EngineInterface, On } from "claude-code";
 import { baseName, PANE_ID, PANE_MAX_BYTES, paneMarkdown, parseHeadlessInput, parsePaneInput } from "./inputs.js";
-import { ASK_DENY, HEADLESS_ON_LINE, nextStep } from "./turn-end.js";
+import { ASK_DENY, HEADLESS_ON_LINE, nextStep, PANE_DESCRIPTION } from "./turn-end.js";
 
 declare module "claude-code" {
   interface PluginState {
@@ -41,7 +41,7 @@ const HEADLESS_SPEC: ToolSpec = {
 
 const PANE_SPEC: ToolSpec = {
   name: PANE_TOOL,
-  description: "Opens a markdown file in decide's side pane, or closes the pane. For decide's resolve-questions skill.",
+  description: PANE_DESCRIPTION,
   isDeferred: true,
   inputSchema: {
     type: "object",
@@ -216,7 +216,16 @@ async function answerPane($: EngineInterface, input: unknown, mem: Memory) {
   mem.paneText = paneMarkdown(text, PANE_DRAW_MAX);
   mem.paneTitle = baseName(parsed.path);
 
-  const r = await $.ui.open({ id: PANE_ID, title: mem.paneTitle });
+  let r: Awaited<ReturnType<EngineInterface["ui"]["open"]>>;
+
+  try {
+    r = await $.ui.open({ id: PANE_ID, title: mem.paneTitle });
+  } catch (error) {
+    mem.paneText = undefined;
+    mem.paneTitle = undefined;
+
+    throw error;
+  }
 
   $.ui.invalidate("ui.render");
 
@@ -277,7 +286,7 @@ export function register(on: On) {
     return next(e);
   });
 
-  on("tool.call", async function onToolCall($, e, next) {
+  on("tool.call", { tool: [ASK_TOOL, `mcp__decide__${HEADLESS_TOOL}`, `mcp__decide__${PANE_TOOL}`] }, async function onToolCall($, e, next) {
     if (headlessSt.names.has(e.tool)) {
       try {
         if (!headlessSt.registered) {
@@ -327,14 +336,18 @@ export function register(on: On) {
       return r;
     }
 
-    try {
-      if (mem.paneText !== undefined) {
-        mem.paneText = undefined;
-        mem.paneTitle = undefined;
+    if (mem.paneText !== undefined) {
+      mem.paneText = undefined;
+      mem.paneTitle = undefined;
 
+      try {
         await $.ui.close({ id: PANE_ID });
+      } catch (error) {
+        log($, `closing the pane failed: ${messageOf(error)}`);
       }
+    }
 
+    try {
       const headless = await readHeadless($);
 
       const step = nextStep({ reason: e.reason, answer: e.answer, headless, followUps: mem.followUps, lastEscalated: mem.lastEscalated });

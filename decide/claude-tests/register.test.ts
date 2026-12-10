@@ -27,7 +27,7 @@ const notices = (w: World, want: Array<Notice>) => want.map((n, i) => (w.notifie
 
 type FileFixture = { text: string; size?: number; isLink?: boolean };
 
-type Fixture = { files?: Record<string, FileFixture>; placed?: boolean };
+type Fixture = { files?: Record<string, FileFixture>; placed?: boolean; openFails?: boolean; closeFails?: boolean };
 
 /**
  * Stubs every `$` op the mod uses beneath it and records what the mod did. `$.state` is the kit's own store; the
@@ -79,12 +79,20 @@ function setup(on: On, fx: Fixture = {}) {
   });
 
   on("ui.open", (_$, e) => {
+    if (fx.openFails === true) {
+      return { deny: "open failed" };
+    }
+
     opened.push({ id: String(e.id), title: e.title });
 
     return { value: fx.placed === false ? { isPlaced: false, reason: "narrow terminal" } : { isPlaced: true } };
   });
 
   on("ui.close", (_$, e) => {
+    if (fx.closeFails === true) {
+      return { deny: "close failed" };
+    }
+
     closed.push(String(e.id));
 
     return { value: undefined };
@@ -479,4 +487,31 @@ test("a main-loop turn end closes a pane that is still open and still notifies",
 
   expect(w.closed).toEqual([PANE_ID]);
   expect(w.notified).toEqual(notices(w, [{ text: `${TURN_DONE_NOTICE}All done.`, title: "decide" }]));
+});
+
+test("a rejected pane close at turn end still notifies", async ($, on) => {
+  const w = setup(on, { files: { [DOC]: { text: DOC_TEXT } }, closeFails: true });
+
+  await pane($, { action: "open", path: DOC });
+  await endTurn($, w, "All done.");
+
+  expect(w.notified).toEqual(notices(w, [{ text: `${TURN_DONE_NOTICE}All done.`, title: "decide" }]));
+});
+
+test("a rejected pane close at turn end still escalates an open question", async ($, on) => {
+  const w = setup(on, { files: { [DOC]: { text: DOC_TEXT } }, closeFails: true });
+
+  await pane($, { action: "open", path: DOC });
+  await endTurn($, w, question(1));
+
+  expect(w.submitted).toEqual([ESCALATE_ASK]);
+});
+
+test("a rejected pane open leaves no close queued for the turn end", async ($, on) => {
+  const w = setup(on, { files: { [DOC]: { text: DOC_TEXT } }, openFails: true });
+
+  expect((await pane($, { action: "open", path: DOC })).deny).toMatch(/^pane: /);
+  await endTurn($, w, "All done.");
+
+  expect(w.closed).toEqual([]);
 });

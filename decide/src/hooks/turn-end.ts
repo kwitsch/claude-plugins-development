@@ -6,6 +6,9 @@
  */
 export const SKILL_REF = "resolve-questions";
 
+/** The pane tool's description; names the question skill through SKILL_REF. */
+export const PANE_DESCRIPTION = `Opens a markdown file in decide's side pane, or closes the pane. For decide's ${SKILL_REF} skill.`;
+
 /**
  * Runaway guard, the only count limit: after this many consecutive follow-up prompts decide submitted itself, it
  * notifies instead of escalating again. Shared by headless ON and OFF; not a decision budget.
@@ -57,11 +60,13 @@ const INLINE_CODE = /(`+).*?\1/g;
 
 const QUOTE = /^\s{0,3}>/;
 
-const URL_PATTERN = /\b[a-z][a-z0-9+.-]*:\/\/\S+/gi;
+// WARNING: ends before trailing ) ] ? . , ! like a GFM autolink, so the `)?` after a markdown link keeps its `?`; a `?` inside (a query string) stays in.
+const URL_PATTERN = /\b[a-z][a-z0-9+.-]*:\/\/\S*[^\s)\]?.,!]/gi;
 
 const AUTOLINK = /<[^<>\s]*:\/\/[^<>\s]*>/g;
 
-const QUESTION = /\?(\s|$)/;
+// WARNING: only closing emphasis (* _ ~) may sit between the `?` and the whitespace: **Proceed?** counts, (why?) and "why?" do not.
+const QUESTION = /\?[*_~]*(\s|$)/;
 
 const LONE_SURROGATE = /^[\uD800-\uDFFF]$/;
 
