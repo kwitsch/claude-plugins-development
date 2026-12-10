@@ -1,6 +1,6 @@
 # decide
 
-Makes every turn end of the main conversation visible to you. When Claude's final answer contains a question, decide puts it to you as a short bullet summary plus one structured question, with a related markdown file in a side pane; any other turn end raises a native notification. With headless mode on, the advisor (or a decider agent) answers every new question for you until the task is done, and you are notified then.
+Makes every turn end of the main conversation visible to you. When Claude's final answer contains a question, decide puts it to you as a short bullet summary plus one structured question, with a related markdown file in a side pane; any other turn end raises a notification through Claude Code's `PushNotification` tool. With headless mode on, the advisor (or a decider agent) answers every new question for you until the task is done, and you are notified then. In `claude -p` headless mode is always on.
 
 ## Install
 
@@ -13,7 +13,7 @@ Makes every turn end of the main conversation visible to you. When Claude's fina
 | Skill                      | What it does                                                                                                                                                                                                                                                                                                                                                         |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `decide:resolve-questions` | Started by decide after a turn whose final answer contains a question. Headless off: prints the open questions as bullets, opens a related `.md` file in the side pane, asks you through one `AskUserQuestion`, closes the pane and continues. Headless on: lets the `advisor` tool decide, else the `decide:decider` agent, and continues. Not taskflow's `decide`. |
-| `decide:headless`          | `/decide:headless on` or `/decide:headless off` switches headless mode for this session; without an argument it shows the mode. Survives compaction and resume; `/clear` turns it off.                                                                                                                                                                               |
+| `decide:headless`          | `/decide:headless on` or `/decide:headless off` switches headless mode for this session; without an argument it shows the mode. Survives compaction and resume; `/clear` turns it off. The turn that switches it on ends without a notification.                                                                                                                     |
 
 Both skills ship as normal plugin skills. The plugin's own MCP server (`decide-skills`, 2026-07-28 MCP protocol only) serves the same two files through the MCP Skills extension (`skills/list`, `skills/get`, `resources/read`, with digests). Claude Code 2.1.341 connects to that server but does not load MCP-served skills (the client gates them by feature flag, organisation policy and model), so the plugin skills are the ones you use today. A client that enables MCP-served skills may list both copies.
 
@@ -23,9 +23,12 @@ Both skills ship as normal plugin skills. The plugin's own MCP server (`decide-s
 - Headless off, no question: a notification "Claude finished the turn: …" with the end of the answer.
 - Headless on, a question: the follow-up prompt runs `resolve-questions`, which lets the advisor (or the `decide:decider` agent when there is no advisor) decide; Claude continues. Every new question is decided this way, with no limit on the number of decisions. `AskUserQuestion` calls are refused while headless is on, and no side pane opens. The decider agent always runs in the foreground, so its decision arrives within the same turn.
 - Headless on, no question: the task counts as done, a notification "Headless task finished: …".
+- The turn in which headless is switched on (`/decide:headless on`) raises no "Headless task finished" notification, also when it ends without a question; `/decide:headless off` ends with the normal "Claude finished the turn: …".
 - A turn you interrupt raises nothing; a turn that ends on an API error or a refusal notifies "Turn ended: error." or "Turn ended: refusal.".
+- In `claude -p` (no person at the prompt) headless mode is always on, whatever the stored mode: a question is decided by the advisor or the decider agent, `AskUserQuestion` is refused, no side pane opens, and the run ends with "Headless task finished: …". `/decide:headless` answers `headless: on` there, also after `off`.
+- When decide cannot read the stored headless mode, it counts as off (in `claude -p`: on).
 
-Notifications go through your own notification channel (Claude Code's `preferredNotifChannel`), titled `decide`.
+Notifications go through Claude Code's built-in `PushNotification` tool, at most 200 characters (the excerpt of the answer or question is cut to fit). When that tool reports the notification unsent (no push transport, push turned off, or you are at the terminal) or fails, decide shows it through your own notification channel instead (Claude Code's `preferredNotifChannel`), titled `decide`.
 
 ## The question test
 
@@ -49,7 +52,8 @@ When a question names an absolute path of a markdown file (`.md`, at most 1 MiB,
 - The mod tools `headless` and `pane` (`mcp__decide__headless`, `mcp__decide__pane`) run without Claude Code's permission check; they only switch the mode and display a file Claude can read anyway.
 - Headless mode handles questions only: permission dialogs, plan approvals and other prompts of Claude Code still ask you.
 - "Headless task finished" fires at any turn end without a question, also when the turn ends while a background task (a background agent or shell) is still running; when that task reports back, a later turn end without a question notifies again. Claude is told not to end a turn while it waits for one, which reduces but does not remove this. decide's own decider agent is kept in the foreground for this reason.
-- In `claude -p`: `AskUserQuestion` is disabled, so headless off does not work there; headless on works on a best-effort basis (at a stop the run ends after that turn). There is no notification surface, so no notification is shown.
+- In `claude -p` a stop ends the run after that turn. Without a push transport `PushNotification` reports `no_transport` there and the fallback has no surface, so no notification is shown.
+- When you switch headless on and give a task in the same message, and Claude finishes that task in the same turn, no "Headless task finished" notification follows.
 - The headless mode does not survive `/clear` or a new conversation.
 
 ## With taskflow and rc-enhancement

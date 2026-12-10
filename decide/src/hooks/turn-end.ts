@@ -15,8 +15,17 @@ export const PANE_DESCRIPTION = `Opens a markdown file in decide's side pane, or
  */
 export const MAX_FOLLOW_UPS = 50;
 
-/** Code points of the answer or question excerpt a notification carries. */
-export const NOTICE_MAX = 160;
+/**
+ * The longest message a notification sends: the `PushNotification` tool asks for under 200 characters (mobile
+ * operating systems truncate). Counted in UTF-16 units, as the tool's input string is.
+ */
+export const PUSH_MAX = 200;
+
+/**
+ * Code points of the answer or question excerpt a notification carries: the longest prefix
+ * (`HEADLESS_STUCK_NOTICE`, 42) plus this excerpt plus "…" is exactly `PUSH_MAX`.
+ */
+export const NOTICE_MAX = 157;
 
 /** Follow-up prompt while headless is off: the model puts the question to the user through the question skill. */
 export const ESCALATE_ASK = `Your last answer contains an open question for the user. Run the ${SKILL_REF} skill of the decide plugin now (not taskflow:decide) to put it to the user, then continue the task with the answer.`;
@@ -50,6 +59,8 @@ export type TurnEnd = {
   reason: string;
   answer: string;
   headless: boolean;
+  /** The headless tool turned headless on in this turn: its turn end raises no finish notification. */
+  switchedOn: boolean;
   followUps: number;
   lastEscalated: string | undefined;
 };
@@ -170,9 +181,53 @@ export function cut(text: string, max: number) {
 }
 
 /**
+ * A notification message: the prefix plus the excerpt cut to `NOTICE_MAX` code points, cut further while the whole
+ * message is longer than `PUSH_MAX` UTF-16 units (characters outside the BMP count twice there).
+ *
+ * @param prefix - The notice prefix.
+ * @param body - The answer or question excerpt.
+ * @returns At most `PUSH_MAX` UTF-16 units, no lone surrogate.
+ */
+export function notice(prefix: string, body: string) {
+  let text = prefix + cut(body, NOTICE_MAX);
+
+  for (let max = NOTICE_MAX - 1; text.length > PUSH_MAX && max >= 0; max--) {
+    text = prefix + cut(body, max);
+  }
+
+  return text;
+}
+
+/**
+ * Whether a `PushNotification` call reached the user: false for a refusal (`deny`), a tool error, a result naming a
+ * `disabledReason`, or one that reports both `pushSent` and `localSent` false.
+ *
+ * @param answer - What `$.tool.call` resolved to.
+ * @returns True when the notification counts as sent.
+ */
+export function pushDelivered(answer: unknown) {
+  if (typeof answer !== "object" || answer === null || ("deny" in answer && answer.deny !== undefined) || ("isError" in answer && answer.isError === true)) {
+    return false;
+  }
+
+  const result = "result" in answer ? answer.result : undefined;
+
+  if (typeof result !== "object" || result === null) {
+    return true;
+  }
+
+  if ("disabledReason" in result && result.disabledReason !== undefined) {
+    return false;
+  }
+
+  return !("pushSent" in result && result.pushSent === false && "localSent" in result && result.localSent === false);
+}
+
+/**
  * Decides what a main-loop turn end leads to: nothing (the user aborted), a notification, or a follow-up prompt that
  * runs the question skill. Stops escalating at an identical repeated question (repeat guard) or after
- * `MAX_FOLLOW_UPS` consecutive follow-ups (runaway guard).
+ * `MAX_FOLLOW_UPS` consecutive follow-ups (runaway guard). The turn that switched headless on ends without the
+ * finish notification.
  *
  * @param input - The turn end and the mod's follow-up memory.
  * @returns The step register.ts performs.
@@ -190,11 +245,11 @@ export function nextStep(input: TurnEnd): Step {
   const question = findQuestions(input.answer);
 
   if (question === "") {
-    return { kind: "notify", text: (input.headless ? TASK_DONE_NOTICE : TURN_DONE_NOTICE) + cut(lastParagraph(input.answer), NOTICE_MAX) };
+    return input.switchedOn ? { kind: "none" } : { kind: "notify", text: notice(input.headless ? TASK_DONE_NOTICE : TURN_DONE_NOTICE, lastParagraph(input.answer)) };
   }
 
   if (question === input.lastEscalated || input.followUps >= MAX_FOLLOW_UPS) {
-    return { kind: "notify", text: (input.headless ? HEADLESS_STUCK_NOTICE : OPEN_QUESTION_NOTICE) + cut(question, NOTICE_MAX) };
+    return { kind: "notify", text: notice(input.headless ? HEADLESS_STUCK_NOTICE : OPEN_QUESTION_NOTICE, question) };
   }
 
   return { kind: "escalate", text: input.headless ? ESCALATE_HEADLESS : ESCALATE_ASK, question };

@@ -9,11 +9,18 @@ import { ASK_DENY, ESCALATE_ASK, ESCALATE_HEADLESS, HEADLESS_ON_LINE, HEADLESS_S
 const HEADLESS_TOOL = "mcp__decide__headless";
 const PANE_TOOL = "mcp__decide__pane";
 const START = { cwd: "/proj", surface: "terminal", isInteractive: true };
+const PRINT_START = { cwd: "/proj", surface: null, isInteractive: false };
 const DOC = "/proj/docs/plan.md";
 const DOC_TEXT = "# Plan\n\nStep one.";
 const Q = "Use A or B?";
 
 type Notice = { text: string; title: unknown };
+
+/**
+ * How the `PushNotification` stub answers: `sent` (pushSent, the default), `unsent` (disabledReason `user_present`),
+ * `deny` (no such tool). The mod falls back to `ui.notify` for the last two.
+ */
+type Push = "sent" | "unsent" | "deny";
 
 /**
  * What the `ui.notify` stub records when its input arrives empty: the vitest kit (0.27.1) maps no positional
@@ -27,7 +34,7 @@ const notices = (w: World, want: Array<Notice>) => want.map((n, i) => (w.notifie
 
 type FileFixture = { text: string; size?: number; isLink?: boolean };
 
-type Fixture = { files?: Record<string, FileFixture>; placed?: boolean; openFails?: boolean; closeFails?: boolean };
+type Fixture = { files?: Record<string, FileFixture>; placed?: boolean; openFails?: boolean; closeFails?: boolean; push?: Push; stateReadFails?: boolean };
 
 /**
  * Stubs every `$` op the mod uses beneath it and records what the mod did. `$.state` is the kit's own store; the
@@ -37,6 +44,7 @@ function setup(on: On, fx: Fixture = {}) {
   const specs: Array<{ name: unknown; isDeferred: unknown }> = [];
   const submitted: Array<string> = [];
   const notified: Array<Notice> = [];
+  const pushed: Array<unknown> = [];
   const opened: Array<{ id: string; title: unknown }> = [];
   const closed: Array<string> = [];
   const writes: Array<{ value: unknown; lasts: unknown }> = [];
@@ -51,10 +59,22 @@ function setup(on: On, fx: Fixture = {}) {
   });
 
   on("tool.call", (_$, e) => {
+    if (e.tool === "PushNotification") {
+      pushed.push(e.message);
+
+      if (fx.push === "deny") {
+        return { deny: "No such tool available: PushNotification" };
+      }
+
+      return { result: fx.push === "unsent" ? { message: String(e.message), disabledReason: "user_present" } : { message: String(e.message), pushSent: true } };
+    }
+
     passed.push(String(e.tool));
 
     return { result: "beneath" };
   });
+
+  on("state.get", (_$, e, next) => (fx.stateReadFails === true ? { deny: "state store unavailable" } : next(e)));
 
   on("ui.log", () => ({ value: undefined }));
 
@@ -116,7 +136,7 @@ function setup(on: On, fx: Fixture = {}) {
     return f === undefined ? { deny: "ENOENT" } : { value: f.text };
   });
 
-  return { specs, submitted, notified, opened, closed, writes, passed, clock };
+  return { specs, submitted, notified, pushed, opened, closed, writes, passed, clock };
 }
 
 type World = ReturnType<typeof setup>;
@@ -156,7 +176,8 @@ test("a main-loop answer without a question notifies that the turn ended and sub
 
   await endTurn($, w, "All done.");
 
-  expect(w.notified).toEqual(notices(w, [{ text: `${TURN_DONE_NOTICE}All done.`, title: "decide" }]));
+  expect(w.pushed).toEqual([`${TURN_DONE_NOTICE}All done.`]);
+  expect(w.notified).toEqual([]);
   expect(w.submitted).toEqual([]);
 });
 
@@ -179,6 +200,7 @@ for (const row of ESCALATE_ROWS) {
 
     expect(w.submitted).toEqual([row.want]);
     expect(w.notified).toEqual([]);
+    expect(w.pushed).toEqual([]);
   });
 }
 
@@ -187,7 +209,8 @@ test("a ? only inside a fenced block and a URL notifies and submits nothing", as
 
   await endTurn($, w, "Run this:\n\n```\nls?\n```\n\nSee https://x.dev/a?b=1 for more.");
 
-  expect(w.notified).toEqual(notices(w, [{ text: `${TURN_DONE_NOTICE}See for more.`, title: "decide" }]));
+  expect(w.pushed).toEqual([`${TURN_DONE_NOTICE}See for more.`]);
+  expect(w.notified).toEqual([]);
   expect(w.submitted).toEqual([]);
 });
 
@@ -195,10 +218,11 @@ test("headless on, an answer without a question notifies that the headless task 
   const w = setup(on);
 
   await headless($, "on");
-
+  await userTurn($);
   await endTurn($, w, "All done.");
 
-  expect(w.notified).toEqual(notices(w, [{ text: `${TASK_DONE_NOTICE}All done.`, title: "decide" }]));
+  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}All done.`]);
+  expect(w.notified).toEqual([]);
   expect(w.submitted).toEqual([]);
 });
 
@@ -226,7 +250,8 @@ for (const row of MODE_ROWS) {
     await endTurn($, w, "Use C or D?");
 
     expect(w.submitted).toEqual([row.escalate, row.escalate]);
-    expect(w.notified).toEqual(notices(w, [{ text: `${row.notice}Use C or D?`, title: "decide" }]));
+    expect(w.pushed).toEqual([`${row.notice}Use C or D?`]);
+    expect(w.notified).toEqual([]);
 
     await userTurn($);
     await endTurn($, w, "Use C or D?");
@@ -251,6 +276,7 @@ test("headless on keeps deciding: six own follow-ups with new questions are all 
 
   expect(w.submitted).toEqual([ESCALATE_HEADLESS, ESCALATE_HEADLESS, ESCALATE_HEADLESS, ESCALATE_HEADLESS, ESCALATE_HEADLESS, ESCALATE_HEADLESS]);
   expect(w.notified).toEqual([]);
+  expect(w.pushed).toEqual([]);
 });
 
 for (const row of MODE_ROWS) {
@@ -273,6 +299,7 @@ for (const row of MODE_ROWS) {
 
     expect(w.submitted.length).toBe(MAX_FOLLOW_UPS);
     expect(w.notified).toEqual([]);
+    expect(w.pushed).toEqual([]);
 
     const writesBefore = w.writes.length;
     const submittedBefore = w.submitted.length;
@@ -281,7 +308,8 @@ for (const row of MODE_ROWS) {
     await endTurn($, w, question(MAX_FOLLOW_UPS + 1));
 
     expect(w.submitted.slice(submittedBefore)).toEqual([]);
-    expect(w.notified).toEqual(notices(w, [{ text: `${row.notice}${question(MAX_FOLLOW_UPS + 1)}`, title: "decide" }]));
+    expect(w.pushed).toEqual([`${row.notice}${question(MAX_FOLLOW_UPS + 1)}`]);
+    expect(w.notified).toEqual([]);
     expect(w.writes.slice(writesBefore)).toEqual([]);
 
     await userTurn($);
@@ -302,6 +330,7 @@ test("session.start resets the repeat guard: the same question escalates again",
 
   expect(w.submitted).toEqual([ESCALATE_ASK, ESCALATE_ASK]);
   expect(w.notified).toEqual([]);
+  expect(w.pushed).toEqual([]);
 });
 
 test("session.end resets the repeat guard and closes an open pane", async ($, on) => {
@@ -329,6 +358,7 @@ test("a subagent's turn end and an aborted turn change nothing", async ($, on) =
 
   expect(w.submitted).toEqual([]);
   expect(w.notified).toEqual([]);
+  expect(w.pushed).toEqual([]);
 });
 
 const SPAWN_ROWS = [
@@ -486,7 +516,8 @@ test("a main-loop turn end closes a pane that is still open and still notifies",
   await endTurn($, w, "All done.");
 
   expect(w.closed).toEqual([PANE_ID]);
-  expect(w.notified).toEqual(notices(w, [{ text: `${TURN_DONE_NOTICE}All done.`, title: "decide" }]));
+  expect(w.pushed).toEqual([`${TURN_DONE_NOTICE}All done.`]);
+  expect(w.notified).toEqual([]);
 });
 
 test("a rejected pane close at turn end still notifies", async ($, on) => {
@@ -495,7 +526,8 @@ test("a rejected pane close at turn end still notifies", async ($, on) => {
   await pane($, { action: "open", path: DOC });
   await endTurn($, w, "All done.");
 
-  expect(w.notified).toEqual(notices(w, [{ text: `${TURN_DONE_NOTICE}All done.`, title: "decide" }]));
+  expect(w.pushed).toEqual([`${TURN_DONE_NOTICE}All done.`]);
+  expect(w.notified).toEqual([]);
 });
 
 test("a rejected pane close at turn end still escalates an open question", async ($, on) => {
@@ -514,4 +546,131 @@ test("a rejected pane open leaves no close queued for the turn end", async ($, o
   await endTurn($, w, "All done.");
 
   expect(w.closed).toEqual([]);
+});
+
+const FALLBACK_ROWS: Array<{ name: string; push: Push }> = [
+  { name: "PushNotification reports the notice unsent", push: "unsent" },
+  { name: "PushNotification is refused", push: "deny" },
+];
+
+for (const row of FALLBACK_ROWS) {
+  test(`${row.name}: the notice goes through ui.notify instead`, async ($, on) => {
+    const w = setup(on, { push: row.push });
+
+    await endTurn($, w, "All done.");
+
+    expect(w.pushed).toEqual([`${TURN_DONE_NOTICE}All done.`]);
+    expect(w.notified).toEqual(notices(w, [{ text: `${TURN_DONE_NOTICE}All done.`, title: "decide" }]));
+  });
+}
+
+test("the turn that switches headless on raises no finish notification, the next turn's end does", async ($, on) => {
+  const w = setup(on);
+
+  await userTurn($);
+  await headless($, "on");
+  await endTurn($, w, "Headless mode is on.");
+
+  expect(w.pushed).toEqual([]);
+  expect(w.notified).toEqual([]);
+
+  await userTurn($);
+  await endTurn($, w, "All done.");
+
+  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}All done.`]);
+});
+
+test("a turn that switches headless on and then off notifies that the turn ended", async ($, on) => {
+  const w = setup(on);
+
+  await userTurn($);
+  await headless($, "on");
+  await headless($, "off");
+  await endTurn($, w, "All done.");
+
+  expect(w.pushed).toEqual([`${TURN_DONE_NOTICE}All done.`]);
+});
+
+test("claude -p without a stored flag: a question escalates with ESCALATE_HEADLESS", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(PRINT_START);
+  await endTurn($, w, `I can do it two ways.\n\n${Q}`);
+
+  expect(w.submitted).toEqual([ESCALATE_HEADLESS]);
+  expect(w.pushed).toEqual([]);
+});
+
+test("claude -p without a stored flag: a turn end without a question notifies that the headless task finished", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(PRINT_START);
+  await endTurn($, w, "All done.");
+
+  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}All done.`]);
+  expect(w.submitted).toEqual([]);
+});
+
+test("claude -p without a stored flag: status reads on, AskUserQuestion and pane open are refused", async ($, on) => {
+  const w = setup(on, { files: { [DOC]: { text: DOC_TEXT } } });
+
+  await $.session.start(PRINT_START);
+
+  expect((await headless($, "status")).result).toBe(`headless: on\n${HEADLESS_ON_LINE}`);
+  expect(answerOf(await $.tool.call({ tool: "AskUserQuestion", questions: [] })).deny).toBe(ASK_DENY);
+  expect((await pane($, { action: "open", path: DOC })).deny).toBe("pane: headless mode is on, no side pane");
+  expect(w.passed).toEqual([]);
+  expect(w.opened).toEqual([]);
+  expect(w.writes).toEqual([]);
+});
+
+test("claude -p: headless off stores false and still answers on", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(PRINT_START);
+
+  expect((await headless($, "off")).result).toBe(`headless: on\n${HEADLESS_ON_LINE}`);
+  expect(w.writes).toEqual([{ value: false, lasts: "transcript" }]);
+});
+
+test("claude -p: the turn that runs headless on raises no finish notification", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(PRINT_START);
+  await headless($, "on");
+  await endTurn($, w, "Headless mode is on.");
+
+  expect(w.pushed).toEqual([]);
+  expect(w.notified).toEqual([]);
+});
+
+test("an unreadable headless flag counts as off: AskUserQuestion goes on to the tool and status reads off", async ($, on) => {
+  const w = setup(on, { stateReadFails: true });
+
+  expect(answerOf(await $.tool.call({ tool: "AskUserQuestion", questions: [] })).result).toBe("beneath");
+  expect(w.passed).toEqual(["AskUserQuestion"]);
+  expect((await headless($, "status")).result).toBe("headless: off");
+});
+
+test("an unreadable headless flag counts as off at the turn end", async ($, on) => {
+  const w = setup(on, { stateReadFails: true });
+
+  await userTurn($);
+  await endTurn($, w, Q);
+
+  expect(w.submitted).toEqual([ESCALATE_ASK]);
+
+  await userTurn($);
+  await endTurn($, w, "All done.");
+
+  expect(w.pushed).toEqual([`${TURN_DONE_NOTICE}All done.`]);
+});
+
+test("an unreadable headless flag in claude -p: AskUserQuestion is refused", async ($, on) => {
+  const w = setup(on, { stateReadFails: true });
+
+  await $.session.start(PRINT_START);
+
+  expect(answerOf(await $.tool.call({ tool: "AskUserQuestion", questions: [] })).deny).toBe(ASK_DENY);
+  expect(w.passed).toEqual([]);
 });

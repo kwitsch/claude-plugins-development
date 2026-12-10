@@ -25,7 +25,10 @@ Arguments: $ARGUMENTS
   skill (by the advisor, else the `decide:decider` agent), never with
   AskUserQuestion or taskflow:decide.
 - The task counts as finished at the first turn end whose final answer
-  contains no question: the user is notified then. So ask nothing in a final
-  answer before the task is implemented, and do not end a turn while you
-  still wait for a background task you started.
-- Headless stays on for this session until `off`; `/clear` turns it off.
+  contains no question: the user is notified then (not at the end of the
+  turn that switched headless on). So ask nothing in a final answer before
+  the task is implemented, and do not end a turn while you still wait for a
+  background task you started.
+- Headless stays on for this session until `off`; `/clear` turns it off. In
+  `claude -p` it is always on, and the tool answers `headless: on` even after
+  `off`.

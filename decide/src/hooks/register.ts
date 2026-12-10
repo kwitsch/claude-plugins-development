@@ -1,6 +1,6 @@
 import type { EngineInterface, On } from "claude-code";
 import { baseName, PANE_ID, PANE_MAX_BYTES, paneMarkdown, parseHeadlessInput, parsePaneInput } from "./inputs.js";
-import { ASK_DENY, HEADLESS_ON_LINE, nextStep, PANE_DESCRIPTION } from "./turn-end.js";
+import { ASK_DENY, cut, HEADLESS_ON_LINE, nextStep, PANE_DESCRIPTION, PUSH_MAX, pushDelivered } from "./turn-end.js";
 
 declare module "claude-code" {
   interface PluginState {
@@ -15,6 +15,8 @@ const HEADLESS_TOOL = "headless";
 const PANE_TOOL = "pane";
 
 const ASK_TOOL = "AskUserQuestion";
+
+const PUSH_TOOL = "PushNotification";
 
 const NOTIFY_TITLE = "decide";
 
@@ -64,6 +66,7 @@ type RegState = {
 
 type Memory = {
   pendingOwn: boolean;
+  switchedOn: boolean;
   followUps: number;
   lastEscalated: string | undefined;
   paneText: string | undefined;
@@ -76,11 +79,14 @@ function freshState(full: string) {
 
 function resetMemory(mem: Memory) {
   mem.pendingOwn = false;
+  mem.switchedOn = false;
   mem.followUps = 0;
   mem.lastEscalated = undefined;
   mem.paneText = undefined;
   mem.paneTitle = undefined;
 }
+
+type Run = { batch: boolean };
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -151,11 +157,41 @@ async function ensureTool($: EngineInterface, st: RegState, spec: ToolSpec, ms: 
   } catch {}
 }
 
-async function readHeadless($: EngineInterface) {
-  return (await $.state.get({ plugin: "decide", key: "headless" })).value === true;
+async function isHeadless($: EngineInterface, run: Run) {
+  if (run.batch) {
+    return true;
+  }
+
+  try {
+    return (await $.state.get({ plugin: "decide", key: "headless" })).value === true;
+  } catch (error) {
+    log($, `reading the headless flag failed, headless counts as off: ${messageOf(error)}`);
+
+    return false;
+  }
 }
 
-async function answerHeadless($: EngineInterface, input: unknown) {
+async function notify($: EngineInterface, text: string) {
+  let why: string;
+
+  try {
+    const r = await $.tool.call({ tool: PUSH_TOOL, message: text });
+
+    if (pushDelivered(r)) {
+      return;
+    }
+
+    why = typeof r.deny === "string" ? r.deny : JSON.stringify(r.result);
+  } catch (error) {
+    why = messageOf(error);
+  }
+
+  log($, `${PUSH_TOOL} not sent (${cut(why, PUSH_MAX)}), notifying through ui.notify`);
+
+  await $.ui.notify(text, { title: NOTIFY_TITLE });
+}
+
+async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, run: Run) {
   const parsed = parseHeadlessInput(input);
 
   if ("error" in parsed) {
@@ -165,17 +201,21 @@ async function answerHeadless($: EngineInterface, input: unknown) {
   let isOn: boolean;
 
   if (parsed.mode === "status") {
-    isOn = await readHeadless($);
+    isOn = await isHeadless($, run);
   } else {
-    isOn = parsed.mode === "on";
+    const value = parsed.mode === "on";
 
-    await $.state.set({ plugin: "decide", key: "headless" }, isOn, { lasts: "transcript" });
+    await $.state.set({ plugin: "decide", key: "headless" }, value, { lasts: "transcript" });
+
+    mem.switchedOn = value;
+
+    isOn = value || run.batch;
   }
 
   return { result: isOn ? `headless: on\n${HEADLESS_ON_LINE}` : "headless: off" };
 }
 
-async function answerPane($: EngineInterface, input: unknown, mem: Memory) {
+async function answerPane($: EngineInterface, input: unknown, mem: Memory, run: Run) {
   const parsed = parsePaneInput(input);
 
   if ("error" in parsed) {
@@ -191,7 +231,7 @@ async function answerPane($: EngineInterface, input: unknown, mem: Memory) {
     return { result: "pane: closed" };
   }
 
-  if (await readHeadless($)) {
+  if (await isHeadless($, run)) {
     return { deny: "pane: headless mode is on, no side pane" };
   }
 
@@ -240,10 +280,13 @@ async function answerPane($: EngineInterface, input: unknown, mem: Memory) {
 export function register(on: On) {
   const headlessSt = freshState(`mcp__decide__${HEADLESS_TOOL}`);
   const paneSt = freshState(`mcp__decide__${PANE_TOOL}`);
-  const mem: Memory = { pendingOwn: false, followUps: 0, lastEscalated: undefined, paneText: undefined, paneTitle: undefined };
+  const mem: Memory = { pendingOwn: false, switchedOn: false, followUps: 0, lastEscalated: undefined, paneText: undefined, paneTitle: undefined };
+  const run: Run = { batch: false };
 
   on("session.start", async function onSessionStart($, e, next) {
     resetMemory(mem);
+
+    run.batch = e.isInteractive === false;
 
     await Promise.all([ensureTool($, headlessSt, HEADLESS_SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, paneSt, PANE_SPEC, 5 * REGISTER_WAIT_MS)]);
 
@@ -278,6 +321,7 @@ export function register(on: On) {
       if (mem.pendingOwn) {
         mem.pendingOwn = false;
       } else {
+        mem.switchedOn = false;
         mem.followUps = 0;
         mem.lastEscalated = undefined;
       }
@@ -293,7 +337,7 @@ export function register(on: On) {
           await ensureTool($, headlessSt, HEADLESS_SPEC, REGISTER_WAIT_MS);
         }
 
-        return await answerHeadless($, e);
+        return await answerHeadless($, e, mem, run);
       } catch (error) {
         return { deny: `${HEADLESS_TOOL}: ${messageOf(error)}` };
       }
@@ -305,20 +349,14 @@ export function register(on: On) {
           await ensureTool($, paneSt, PANE_SPEC, REGISTER_WAIT_MS);
         }
 
-        return await answerPane($, e, mem);
+        return await answerPane($, e, mem, run);
       } catch (error) {
         return { deny: `${PANE_TOOL}: ${messageOf(error)}` };
       }
     }
 
-    if (e.tool === ASK_TOOL) {
-      try {
-        if (await readHeadless($)) {
-          return { deny: ASK_DENY };
-        }
-      } catch (error) {
-        return { deny: `${ASK_TOOL}: ${messageOf(error)}` };
-      }
+    if (e.tool === ASK_TOOL && (await isHeadless($, run))) {
+      return { deny: ASK_DENY };
     }
 
     return next(e);
@@ -336,6 +374,10 @@ export function register(on: On) {
       return r;
     }
 
+    const switchedOn = mem.switchedOn;
+
+    mem.switchedOn = false;
+
     if (mem.paneText !== undefined) {
       mem.paneText = undefined;
       mem.paneTitle = undefined;
@@ -348,12 +390,12 @@ export function register(on: On) {
     }
 
     try {
-      const headless = await readHeadless($);
+      const headless = await isHeadless($, run);
 
-      const step = nextStep({ reason: e.reason, answer: e.answer, headless, followUps: mem.followUps, lastEscalated: mem.lastEscalated });
+      const step = nextStep({ reason: e.reason, answer: e.answer, headless, switchedOn, followUps: mem.followUps, lastEscalated: mem.lastEscalated });
 
       if (step.kind === "notify") {
-        await $.ui.notify(step.text, { title: NOTIFY_TITLE });
+        await notify($, step.text);
       } else if (step.kind === "escalate" && !next.signal.aborted) {
         mem.pendingOwn = true;
         mem.followUps += 1;

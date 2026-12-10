@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_DENY, cut, ESCALATE_ASK, ESCALATE_HEADLESS, findQuestions, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, lastParagraph, MAX_FOLLOW_UPS, nextStep, NOTICE_MAX, OPEN_QUESTION_NOTICE, PANE_DESCRIPTION, SKILL_REF, stripNonProse, TASK_DONE_NOTICE, TURN_DONE_NOTICE } from "./turn-end.ts";
+import { ASK_DENY, cut, ESCALATE_ASK, ESCALATE_HEADLESS, findQuestions, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, lastParagraph, MAX_FOLLOW_UPS, nextStep, notice, NOTICE_MAX, OPEN_QUESTION_NOTICE, PANE_DESCRIPTION, PUSH_MAX, pushDelivered, SKILL_REF, stripNonProse, TASK_DONE_NOTICE, TURN_DONE_NOTICE } from "./turn-end.ts";
 import type { Step, TurnEnd } from "./turn-end.ts";
 
 const FIND_ROWS: Array<{ name: string; answer: string; want: string }> = [
@@ -72,8 +72,55 @@ describe("cut", () => {
   });
 });
 
+describe("notice", () => {
+  const PREFIXES = [TURN_DONE_NOTICE, TASK_DONE_NOTICE, OPEN_QUESTION_NOTICE, HEADLESS_STUCK_NOTICE];
+
+  it("PUSH_MAX is 200 and the longest prefix plus NOTICE_MAX plus … fills it exactly", () => {
+    expect(PUSH_MAX).toBe(200);
+    expect(Math.max(...PREFIXES.map((p) => p.length)) + NOTICE_MAX + 1).toBe(PUSH_MAX);
+  });
+
+  it.each(PREFIXES)("%s: a body of NOTICE_MAX code points stays whole", (prefix) => {
+    expect(notice(prefix, "x".repeat(NOTICE_MAX))).toBe(prefix + "x".repeat(NOTICE_MAX));
+  });
+
+  it.each(PREFIXES)("%s: a body one code point over NOTICE_MAX is cut, at most PUSH_MAX long", (prefix) => {
+    const text = notice(prefix, "x".repeat(NOTICE_MAX + 1));
+
+    expect(text).toBe(`${prefix}${"x".repeat(NOTICE_MAX)}…`);
+    expect(text.length <= PUSH_MAX).toBe(true);
+  });
+
+  it.each(PREFIXES)("%s: a body of astral characters is cut to PUSH_MAX UTF-16 units without a lone surrogate", (prefix) => {
+    const text = notice(prefix, "😀".repeat(NOTICE_MAX));
+
+    expect(text.length <= PUSH_MAX).toBe(true);
+    expect(text.length > PUSH_MAX - 2).toBe(true);
+    expect(text.endsWith("😀…")).toBe(true);
+  });
+});
+
+describe("pushDelivered", () => {
+  const rows: Array<[string, unknown, boolean]> = [
+    ["a sent push", { result: { message: "m", pushSent: true }, text: "" }, true],
+    ["sent locally only", { result: { message: "m", pushSent: false, localSent: true } }, true],
+    ["a result without send flags", { result: { message: "m" } }, true],
+    ["a hook's text result", { result: "ok" }, true],
+    ["disabledReason user_present", { result: { message: "m", disabledReason: "user_present" } }, false],
+    ["disabledReason no_transport", { result: { message: "m", pushSent: false, disabledReason: "no_transport" } }, false],
+    ["pushSent and localSent both false", { result: { message: "m", pushSent: false, localSent: false } }, false],
+    ["a deny", { deny: "No such tool" }, false],
+    ["a tool error", { result: "boom", isError: true }, false],
+    ["no answer", undefined, false],
+  ];
+
+  it.each(rows)("%s → %s", (_name, answer, want) => {
+    expect(pushDelivered(answer)).toBe(want);
+  });
+});
+
 describe("nextStep", () => {
-  const base: TurnEnd = { reason: "answer", answer: "All done.", headless: false, followUps: 0, lastEscalated: undefined };
+  const base: TurnEnd = { reason: "answer", answer: "All done.", headless: false, switchedOn: false, followUps: 0, lastEscalated: undefined };
   const Q = "Use A or B?";
   const NEW_Q = "Question 7: C or D?";
   const LONG = "x".repeat(NOTICE_MAX + 40);
@@ -84,6 +131,9 @@ describe("nextStep", () => {
     { name: "refusal → notify with the reason", input: { reason: "refusal" }, want: { kind: "notify", text: "Turn ended: refusal." } },
     { name: "no question, headless OFF → turn done notice", input: {}, want: { kind: "notify", text: `${TURN_DONE_NOTICE}All done.` } },
     { name: "no question, headless ON → task done notice", input: { headless: true }, want: { kind: "notify", text: `${TASK_DONE_NOTICE}All done.` } },
+    { name: "no question in the turn that switched headless ON → none", input: { headless: true, switchedOn: true }, want: { kind: "none" } },
+    { name: "a question in the turn that switched headless ON → escalate", input: { answer: Q, headless: true, switchedOn: true }, want: { kind: "escalate", text: ESCALATE_HEADLESS, question: Q } },
+    { name: "error in the turn that switched headless ON → notify with the reason", input: { reason: "error", headless: true, switchedOn: true }, want: { kind: "notify", text: "Turn ended: error." } },
     { name: "no question, a long last paragraph is cut to NOTICE_MAX", input: { answer: LONG }, want: { kind: "notify", text: `${TURN_DONE_NOTICE}${"x".repeat(NOTICE_MAX)}…` } },
     { name: "question at the end, headless OFF → escalate with ESCALATE_ASK", input: { answer: `I can do it.\n\n${Q}` }, want: { kind: "escalate", text: ESCALATE_ASK, question: Q } },
     { name: "question at the end, headless ON → escalate with ESCALATE_HEADLESS", input: { answer: `I can do it.\n\n${Q}`, headless: true }, want: { kind: "escalate", text: ESCALATE_HEADLESS, question: Q } },
