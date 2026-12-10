@@ -1,13 +1,449 @@
-// Runs under vitest on src/hooks/register.ts and under `claude plugin test` (pnpm --filter decide test:plugin) on the
-// built plugin/hooks/register.js. Imports only the engine's own kit.
-import { expect, test } from "claude-code/testing";
+// Mod tests: run under vitest on src/hooks/register.ts and under `claude plugin test` (pnpm --filter decide
+// test:plugin) on the built plugin/hooks/register.js, with the same test names. Imports only the engine's kit and
+// ./copies.ts. Not driven here: the side pane drawing (`ui.render` for `{ component: "Pane", requestId: PANE_ID }`)
+// needs a mounted Pane whose props the kit cannot build portably; the spec's live check 10 covers it.
+import { expect, mock, test } from "claude-code/testing";
+import type { On, TestApi } from "claude-code/testing";
+import { ASK_DENY, ESCALATE_ASK, ESCALATE_HEADLESS, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, MAX_FOLLOW_UPS, OPEN_QUESTION_NOTICE, PANE_ID, PANE_MAX_BYTES, TASK_DONE_NOTICE, TURN_DONE_NOTICE } from "./copies.ts";
 
-test("the mod loads and passes a tool call through", async ($, on) => {
-  on("session.start", async () => ({ cwd: "/proj" }));
+const HEADLESS_TOOL = "mcp__decide__headless";
+const PANE_TOOL = "mcp__decide__pane";
+const START = { cwd: "/proj", surface: "terminal", isInteractive: true };
+const DOC = "/proj/docs/plan.md";
+const DOC_TEXT = "# Plan\n\nStep one.";
+const Q = "Use A or B?";
 
-  on("tool.call", () => ({ result: "ok" }));
+type Notice = { text: string; title: unknown };
 
-  await $.session.start({ source: "startup" });
+/**
+ * What the `ui.notify` stub records when its input arrives empty: the vitest kit (0.27.1) maps no positional
+ * arguments for `ui.notify`, so `$.ui.notify(text, { title })` reaches the stub as `{}` there. The engine under
+ * `claude plugin test` delivers both, and there the full notice is asserted.
+ */
+const UNREAD: Notice = { text: "(not delivered by the kit)", title: undefined };
 
-  expect(JSON.stringify(await $.tool.call({ tool: "Bash", command: "ls" }))).toContain("ok");
+/** The expected notices, each one the stub could not read replaced by UNREAD (the count is checked either way). */
+const notices = (w: World, want: Array<Notice>) => want.map((n, i) => (w.notified[i] === UNREAD ? UNREAD : n));
+
+type FileFixture = { text: string; size?: number; isLink?: boolean };
+
+type Fixture = { files?: Record<string, FileFixture>; placed?: boolean };
+
+/**
+ * Stubs every `$` op the mod uses beneath it and records what the mod did. `$.state` is the kit's own store; the
+ * `state.set` stub only records the write and passes it on. One call per test, before the first `$` call.
+ */
+function setup(on: On, fx: Fixture = {}) {
+  const specs: Array<{ name: unknown; isDeferred: unknown }> = [];
+  const submitted: Array<string> = [];
+  const notified: Array<Notice> = [];
+  const opened: Array<{ id: string; title: unknown }> = [];
+  const closed: Array<string> = [];
+  const writes: Array<{ value: unknown; lasts: unknown }> = [];
+  const passed: Array<string> = [];
+  const files = fx.files ?? {};
+  const clock = mock.clock(on);
+
+  on("tool.register", async (_$, e) => {
+    specs.push({ name: e.name, isDeferred: e.isDeferred });
+
+    return { value: { tool: `mcp__decide__${String(e.name)}` } };
+  });
+
+  on("tool.call", (_$, e) => {
+    passed.push(String(e.tool));
+
+    return { result: "beneath" };
+  });
+
+  on("ui.log", () => ({ value: undefined }));
+
+  on("session.start", async (_$, e) => ({ cwd: e.cwd }));
+
+  on("session.end", (_$, e) => ({ sessionId: String(e.sessionId) }));
+
+  on("turn.start", (_$, e) => ({ turnId: e.turnId }));
+
+  on("turn.complete", () => ({ text: "" }));
+
+  on("prompt.submit", (_$, e) => {
+    submitted.push(String(e.text));
+
+    return { text: String(e.text) };
+  });
+
+  on("ui.notify", (_$, e) => {
+    notified.push("text" in e ? { text: String(e.text), title: e.title } : UNREAD);
+
+    return { value: { isSent: true, channel: "kitty" } };
+  });
+
+  on("ui.open", (_$, e) => {
+    opened.push({ id: String(e.id), title: e.title });
+
+    return { value: fx.placed === false ? { isPlaced: false, reason: "narrow terminal" } : { isPlaced: true } };
+  });
+
+  on("ui.close", (_$, e) => {
+    closed.push(String(e.id));
+
+    return { value: undefined };
+  });
+
+  on("state.set", (_$, e, next) => {
+    writes.push({ value: e.value, lasts: e.lasts });
+
+    return next(e);
+  });
+
+  on("fs.stat", (_$, e) => {
+    const f = files[String(e.path)];
+
+    return f === undefined ? { deny: "ENOENT" } : { value: { kind: "file", size: f.size ?? new TextEncoder().encode(f.text).length, mtimeMs: 0, isLink: f.isLink === true } };
+  });
+
+  on("fs.read", (_$, e) => {
+    const f = files[String(e.path)];
+
+    return f === undefined ? { deny: "ENOENT" } : { value: f.text };
+  });
+
+  return { specs, submitted, notified, opened, closed, writes, passed, clock };
+}
+
+type World = ReturnType<typeof setup>;
+
+const answerOf = (value: unknown) => {
+  const answer: { result?: string; deny?: string } = typeof value === "object" && value !== null ? value : {};
+
+  return answer;
+};
+
+const question = (i: number) => `Question ${i}: A or B?`;
+
+async function endTurn($: TestApi, w: World, answer: string, extra: Record<string, unknown> = {}) {
+  await $.turn.complete({ turnId: "t", reason: "answer", answer, durationMs: 1, isAborted: false, ...extra });
+
+  await w.clock.settle();
+}
+
+const ownTurn = ($: TestApi) => $.turn.start({ text: "", turnId: "own" });
+
+const userTurn = ($: TestApi) => $.turn.start({ text: "Go on.", turnId: "user" });
+
+const headless = async ($: TestApi, mode: unknown) => answerOf(await $.tool.call({ tool: HEADLESS_TOOL, mode }));
+
+const pane = async ($: TestApi, input: Record<string, unknown>) => answerOf(await $.tool.call({ tool: PANE_TOOL, ...input }));
+
+test("session.start registers the headless and pane tools, both deferred", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  expect(w.specs).toEqual([{ name: "headless", isDeferred: true }, { name: "pane", isDeferred: true }]);
+});
+
+test("a main-loop answer without a question notifies that the turn ended and submits nothing", async ($, on) => {
+  const w = setup(on);
+
+  await endTurn($, w, "All done.");
+
+  expect(w.notified).toEqual(notices(w, [{ text: `${TURN_DONE_NOTICE}All done.`, title: "decide" }]));
+  expect(w.submitted).toEqual([]);
+});
+
+const ESCALATE_ROWS = [
+  { name: "headless off, an answer ending in a question", on: false, answer: `I can do it two ways.\n\n${Q}`, want: ESCALATE_ASK },
+  { name: "headless on, an answer ending in a question", on: true, answer: `I can do it two ways.\n\n${Q}`, want: ESCALATE_HEADLESS },
+  { name: "headless off, a question in the first paragraph and a statement last", on: false, answer: `${Q}\n\nI will wait for the decision.`, want: ESCALATE_ASK },
+  { name: "headless on, a question in the first paragraph and a statement last", on: true, answer: `${Q}\n\nI will wait for the decision.`, want: ESCALATE_HEADLESS },
+];
+
+for (const row of ESCALATE_ROWS) {
+  test(`${row.name}: one follow-up prompt, no notification`, async ($, on) => {
+    const w = setup(on);
+
+    if (row.on) {
+      await headless($, "on");
+    }
+
+    await endTurn($, w, row.answer);
+
+    expect(w.submitted).toEqual([row.want]);
+    expect(w.notified).toEqual([]);
+  });
+}
+
+test("a ? only inside a fenced block and a URL notifies and submits nothing", async ($, on) => {
+  const w = setup(on);
+
+  await endTurn($, w, "Run this:\n\n```\nls?\n```\n\nSee https://x.dev/a?b=1 for more.");
+
+  expect(w.notified).toEqual(notices(w, [{ text: `${TURN_DONE_NOTICE}See for more.`, title: "decide" }]));
+  expect(w.submitted).toEqual([]);
+});
+
+test("headless on, an answer without a question notifies that the headless task finished", async ($, on) => {
+  const w = setup(on);
+
+  await headless($, "on");
+
+  await endTurn($, w, "All done.");
+
+  expect(w.notified).toEqual(notices(w, [{ text: `${TASK_DONE_NOTICE}All done.`, title: "decide" }]));
+  expect(w.submitted).toEqual([]);
+});
+
+const MODE_ROWS = [
+  { mode: "off", on: false, escalate: ESCALATE_ASK, notice: OPEN_QUESTION_NOTICE },
+  { mode: "on", on: true, escalate: ESCALATE_HEADLESS, notice: HEADLESS_STUCK_NOTICE },
+];
+
+for (const row of MODE_ROWS) {
+  test(`headless ${row.mode}: an identical repeated question stops the escalation and a user turn resets it`, async ($, on) => {
+    const w = setup(on);
+
+    if (row.on) {
+      await headless($, "on");
+    }
+
+    await userTurn($);
+    await endTurn($, w, "Use A or B?");
+    await ownTurn($);
+    await endTurn($, w, "Use C or D?");
+
+    expect(w.submitted).toEqual([row.escalate, row.escalate]);
+
+    await ownTurn($);
+    await endTurn($, w, "Use C or D?");
+
+    expect(w.submitted).toEqual([row.escalate, row.escalate]);
+    expect(w.notified).toEqual(notices(w, [{ text: `${row.notice}Use C or D?`, title: "decide" }]));
+
+    await userTurn($);
+    await endTurn($, w, "Use C or D?");
+
+    expect(w.submitted).toEqual([row.escalate, row.escalate, row.escalate]);
+  });
+}
+
+test("headless on keeps deciding: six own follow-ups with new questions are all escalated", async ($, on) => {
+  const w = setup(on);
+
+  await headless($, "on");
+  await userTurn($);
+
+  for (let i = 1; i <= 6; i++) {
+    if (i > 1) {
+      await ownTurn($);
+    }
+
+    await endTurn($, w, question(i));
+  }
+
+  expect(w.submitted).toEqual([ESCALATE_HEADLESS, ESCALATE_HEADLESS, ESCALATE_HEADLESS, ESCALATE_HEADLESS, ESCALATE_HEADLESS, ESCALATE_HEADLESS]);
+  expect(w.notified).toEqual([]);
+});
+
+for (const row of MODE_ROWS) {
+  test(`headless ${row.mode}: the runaway guard stops after MAX_FOLLOW_UPS own follow-ups, keeps the flag, and a user turn resets it`, { timeoutMs: 60_000 }, async ($, on) => {
+    const w = setup(on);
+
+    if (row.on) {
+      await headless($, "on");
+    }
+
+    await userTurn($);
+
+    for (let i = 1; i <= MAX_FOLLOW_UPS; i++) {
+      if (i > 1) {
+        await ownTurn($);
+      }
+
+      await endTurn($, w, question(i));
+    }
+
+    expect(w.submitted.length).toBe(MAX_FOLLOW_UPS);
+    expect(w.notified).toEqual([]);
+
+    const writesBefore = w.writes.length;
+    const submittedBefore = w.submitted.length;
+
+    await ownTurn($);
+    await endTurn($, w, question(MAX_FOLLOW_UPS + 1));
+
+    expect(w.submitted.slice(submittedBefore)).toEqual([]);
+    expect(w.notified).toEqual(notices(w, [{ text: `${row.notice}${question(MAX_FOLLOW_UPS + 1)}`, title: "decide" }]));
+    expect(w.writes.slice(writesBefore)).toEqual([]);
+
+    await userTurn($);
+    await endTurn($, w, question(MAX_FOLLOW_UPS + 2));
+
+    expect(w.submitted.slice(submittedBefore)).toEqual([row.escalate]);
+  });
+}
+
+test("session.start resets the repeat guard: the same question escalates again", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+  await endTurn($, w, Q);
+  await ownTurn($);
+  await $.session.start(START);
+  await endTurn($, w, Q);
+
+  expect(w.submitted).toEqual([ESCALATE_ASK, ESCALATE_ASK]);
+  expect(w.notified).toEqual([]);
+});
+
+test("session.end resets the repeat guard and closes an open pane", async ($, on) => {
+  const w = setup(on, { files: { [DOC]: { text: DOC_TEXT } } });
+
+  await endTurn($, w, Q);
+  await ownTurn($);
+
+  expect((await pane($, { action: "open", path: DOC })).result).toBe("pane: opened");
+
+  await $.session.end({ reason: "clear", sessionId: "s1" });
+
+  expect(w.closed).toEqual([PANE_ID]);
+
+  await endTurn($, w, Q);
+
+  expect(w.submitted).toEqual([ESCALATE_ASK, ESCALATE_ASK]);
+});
+
+test("a subagent's turn end and an aborted turn change nothing", async ($, on) => {
+  const w = setup(on);
+
+  await endTurn($, w, Q, { agentId: "a1" });
+  await endTurn($, w, Q, { reason: "aborted", isAborted: true });
+
+  expect(w.submitted).toEqual([]);
+  expect(w.notified).toEqual([]);
+});
+
+test("headless on writes true for the transcript and answers with the on line", async ($, on) => {
+  const w = setup(on);
+
+  expect((await headless($, "on")).result).toBe(`headless: on\n${HEADLESS_ON_LINE}`);
+  expect(w.writes).toEqual([{ value: true, lasts: "transcript" }]);
+  expect((await headless($, "status")).result).toBe(`headless: on\n${HEADLESS_ON_LINE}`);
+});
+
+test("headless off writes false for the transcript and status then reads off", async ($, on) => {
+  const w = setup(on);
+
+  await headless($, "on");
+
+  expect((await headless($, "off")).result).toBe("headless: off");
+  expect(w.writes).toEqual([{ value: true, lasts: "transcript" }, { value: false, lasts: "transcript" }]);
+  expect((await headless($, "status")).result).toBe("headless: off");
+});
+
+test("headless status in a fresh session reads off and writes nothing", async ($, on) => {
+  const w = setup(on);
+
+  expect((await headless($, "status")).result).toBe("headless: off");
+  expect(w.writes).toEqual([]);
+});
+
+for (const mode of ["ON", "toggle", 1]) {
+  test(`headless with mode ${JSON.stringify(mode)} is refused and writes nothing`, async ($, on) => {
+    const w = setup(on);
+
+    expect((await headless($, mode)).deny).toBe("headless: mode must be on, off or status");
+    expect(w.writes).toEqual([]);
+  });
+}
+
+test("AskUserQuestion is refused with ASK_DENY while headless is on", async ($, on) => {
+  const w = setup(on);
+
+  await headless($, "on");
+
+  expect(answerOf(await $.tool.call({ tool: "AskUserQuestion", questions: [] })).deny).toBe(ASK_DENY);
+  expect(w.passed).toEqual([]);
+});
+
+test("AskUserQuestion goes on to the tool while headless is off", async ($, on) => {
+  const w = setup(on);
+
+  expect(answerOf(await $.tool.call({ tool: "AskUserQuestion", questions: [] })).result).toBe("beneath");
+  expect(w.passed).toEqual(["AskUserQuestion"]);
+});
+
+test("pane open of a markdown file opens decide-file titled with its base name, and close closes it", async ($, on) => {
+  const w = setup(on, { files: { [DOC]: { text: DOC_TEXT } } });
+
+  expect((await pane($, { action: "open", path: DOC })).result).toBe("pane: opened");
+  expect(w.opened).toEqual([{ id: PANE_ID, title: "plan.md" }]);
+  expect((await pane($, { action: "close" })).result).toBe("pane: closed");
+  expect(w.closed).toEqual([PANE_ID]);
+});
+
+test("pane open while headless is on is refused and opens nothing", async ($, on) => {
+  const w = setup(on, { files: { [DOC]: { text: DOC_TEXT } } });
+
+  await headless($, "on");
+
+  expect((await pane($, { action: "open", path: DOC })).deny).toBe("pane: headless mode is on, no side pane");
+  expect(w.opened).toEqual([]);
+});
+
+const PANE_DENY_ROWS = [
+  { name: "a symbolic link", file: { text: DOC_TEXT, isLink: true }, deny: `pane: ${JSON.stringify(DOC)} is a symbolic link` },
+  { name: "a file one byte over PANE_MAX_BYTES", file: { text: DOC_TEXT, size: PANE_MAX_BYTES + 1 }, deny: `pane: ${JSON.stringify(DOC)} is over the ${PANE_MAX_BYTES}-byte cap` },
+];
+
+for (const row of PANE_DENY_ROWS) {
+  test(`pane open of ${row.name} is refused and opens nothing`, async ($, on) => {
+    const w = setup(on, { files: { [DOC]: row.file } });
+
+    expect((await pane($, { action: "open", path: DOC })).deny).toBe(row.deny);
+    expect(w.opened).toEqual([]);
+  });
+}
+
+test("pane open of a file of exactly PANE_MAX_BYTES bytes opens", async ($, on) => {
+  const w = setup(on, { files: { [DOC]: { text: DOC_TEXT, size: PANE_MAX_BYTES } } });
+
+  expect((await pane($, { action: "open", path: DOC })).result).toBe("pane: opened");
+  expect(w.opened).toEqual([{ id: PANE_ID, title: "plan.md" }]);
+});
+
+test("pane open of a missing file is refused", async ($, on) => {
+  const w = setup(on);
+
+  expect((await pane($, { action: "open", path: DOC })).deny).toMatch(/^pane: /);
+  expect(w.opened).toEqual([]);
+});
+
+test("an unplaced pane answers not shown with the reason", async ($, on) => {
+  setup(on, { files: { [DOC]: { text: DOC_TEXT } }, placed: false });
+
+  expect((await pane($, { action: "open", path: DOC })).result).toBe("pane: not shown (narrow terminal)");
+});
+
+const PANE_INPUT_ROWS = [
+  { input: { action: "show" }, deny: "pane: action must be open or close" },
+  { input: { action: "open", path: "docs/plan.md" }, deny: "pane: path must be an absolute path to a .md file" },
+];
+
+for (const row of PANE_INPUT_ROWS) {
+  test(`pane input ${JSON.stringify(row.input)} is refused`, async ($, on) => {
+    setup(on);
+
+    expect((await pane($, row.input)).deny).toBe(row.deny);
+  });
+}
+
+test("a main-loop turn end closes a pane that is still open and still notifies", async ($, on) => {
+  const w = setup(on, { files: { [DOC]: { text: DOC_TEXT } } });
+
+  await pane($, { action: "open", path: DOC });
+  await endTurn($, w, "All done.");
+
+  expect(w.closed).toEqual([PANE_ID]);
+  expect(w.notified).toEqual(notices(w, [{ text: `${TURN_DONE_NOTICE}All done.`, title: "decide" }]));
 });

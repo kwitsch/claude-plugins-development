@@ -1,8 +1,362 @@
-import type { Register } from "claude-code";
+import type { EngineInterface, On } from "claude-code";
+import { baseName, PANE_ID, PANE_MAX_BYTES, paneMarkdown, parseHeadlessInput, parsePaneInput } from "./inputs.js";
+import { ASK_DENY, HEADLESS_ON_LINE, nextStep } from "./turn-end.js";
+
+declare module "claude-code" {
+  interface PluginState {
+    decide: { headless: boolean };
+  }
+}
+
+type ToolSpec = Parameters<EngineInterface["tool"]["register"]>[0];
+
+const HEADLESS_TOOL = "headless";
+
+const PANE_TOOL = "pane";
+
+const ASK_TOOL = "AskUserQuestion";
+
+const NOTIFY_TITLE = "decide";
+
+const PANE_DRAW_MAX = 100_000;
+
+const REGISTER_WAIT_MS = 1000;
+
+const RETRY_BASE_MS = 5000;
+
+const MAX_RETRY_MS = 300_000;
+
+const HEADLESS_SPEC: ToolSpec = {
+  name: HEADLESS_TOOL,
+  description: "Turns decide's headless mode on or off for this session, or reports it. Headless: open questions are decided by the advisor or a decider agent instead of the user.",
+  isDeferred: true,
+  inputSchema: {
+    type: "object",
+    properties: { mode: { type: "string", enum: ["on", "off", "status"], description: "on, off, or status to report the mode." } },
+    required: ["mode"],
+  },
+};
+
+const PANE_SPEC: ToolSpec = {
+  name: PANE_TOOL,
+  description: "Opens a markdown file in decide's side pane, or closes the pane. For decide's resolve-questions skill.",
+  isDeferred: true,
+  inputSchema: {
+    type: "object",
+    properties: {
+      action: { type: "string", enum: ["open", "close"], description: "open shows the file, close hides the pane." },
+      path: { type: "string", description: "Absolute path of a .md file; required for open." },
+    },
+    required: ["action"],
+  },
+};
+
+type RegState = {
+  names: Set<string>;
+  registered: boolean;
+  pending: Promise<void> | undefined;
+  logged: boolean;
+  failures: number;
+  retryAt: number;
+};
+
+type Memory = {
+  pendingOwn: boolean;
+  followUps: number;
+  lastEscalated: string | undefined;
+  paneText: string | undefined;
+  paneTitle: string | undefined;
+};
+
+function freshState(full: string) {
+  return { names: new Set([full]), registered: false, pending: undefined, logged: false, failures: 0, retryAt: 0 };
+}
+
+function resetMemory(mem: Memory) {
+  mem.pendingOwn = false;
+  mem.followUps = 0;
+  mem.lastEscalated = undefined;
+  mem.paneText = undefined;
+  mem.paneTitle = undefined;
+}
+
+function messageOf(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function log($: EngineInterface, text: string) {
+  try {
+    // oxlint-disable-next-line landmines/no-silent-catch -- a failed log line must not fail the hook
+    void Promise.resolve($.ui.log(text)).catch(() => undefined);
+  } catch {}
+}
+
+async function within<T, L>($: EngineInterface, ms: number, p: Promise<T>, late: L) {
+  let timer: { cancel(): void } | undefined;
+
+  try {
+    return await Promise.race([
+      p,
+      new Promise<L>((resolve) => {
+        timer = $.clock.after(ms, () => resolve(late));
+      }),
+    ]);
+  } finally {
+    timer?.cancel();
+  }
+}
+
+async function ensureTool($: EngineInterface, st: RegState, spec: ToolSpec, ms: number) {
+  try {
+    const now = Date.now();
+
+    if (st.retryAt - now > MAX_RETRY_MS) {
+      st.retryAt = 0;
+    }
+
+    if (!st.registered && st.pending === undefined && st.retryAt <= now) {
+      st.pending = $.tool
+        .register(spec)
+        .then((r) => {
+          if (typeof r?.tool === "string" && r.tool.startsWith("mcp__") && r.tool.endsWith(`__${spec.name}`)) {
+            st.names.add(r.tool);
+          }
+
+          st.registered = true;
+          st.failures = 0;
+        })
+        .catch((error: unknown) => {
+          const n = ++st.failures;
+
+          st.retryAt = Date.now() + (n === 1 ? 0 : Math.min(MAX_RETRY_MS, RETRY_BASE_MS * 2 ** (n - 2)));
+
+          if (st.logged) {
+            return;
+          }
+
+          st.logged = true;
+
+          log($, `registering ${spec.name} failed: ${messageOf(error)}`);
+        })
+        .finally(() => {
+          st.pending = undefined;
+        });
+    }
+
+    if (st.pending !== undefined) {
+      await within($, ms, st.pending, undefined);
+    }
+  } catch {}
+}
+
+async function readHeadless($: EngineInterface) {
+  return (await $.state.get({ plugin: "decide", key: "headless" })).value === true;
+}
+
+async function answerHeadless($: EngineInterface, input: unknown) {
+  const parsed = parseHeadlessInput(input);
+
+  if ("error" in parsed) {
+    return { deny: `${HEADLESS_TOOL}: ${parsed.error}` };
+  }
+
+  let isOn: boolean;
+
+  if (parsed.mode === "status") {
+    isOn = await readHeadless($);
+  } else {
+    isOn = parsed.mode === "on";
+
+    await $.state.set({ plugin: "decide", key: "headless" }, isOn, { lasts: "transcript" });
+  }
+
+  return { result: isOn ? `headless: on\n${HEADLESS_ON_LINE}` : "headless: off" };
+}
+
+async function answerPane($: EngineInterface, input: unknown, mem: Memory) {
+  const parsed = parsePaneInput(input);
+
+  if ("error" in parsed) {
+    return { deny: `${PANE_TOOL}: ${parsed.error}` };
+  }
+
+  if (parsed.action === "close") {
+    await $.ui.close({ id: PANE_ID });
+
+    mem.paneText = undefined;
+    mem.paneTitle = undefined;
+
+    return { result: "pane: closed" };
+  }
+
+  if (await readHeadless($)) {
+    return { deny: "pane: headless mode is on, no side pane" };
+  }
+
+  const shown = JSON.stringify(parsed.path);
+
+  const st = await $.fs.stat(parsed.path);
+
+  if (st.isLink) {
+    return { deny: `pane: ${shown} is a symbolic link` };
+  }
+
+  if (st.kind !== "file") {
+    return { deny: `pane: ${shown} is not a file` };
+  }
+
+  if (st.size > PANE_MAX_BYTES) {
+    return { deny: `pane: ${shown} is over the ${PANE_MAX_BYTES}-byte cap` };
+  }
+
+  const text = await $.fs.read(parsed.path);
+
+  mem.paneText = paneMarkdown(text, PANE_DRAW_MAX);
+  mem.paneTitle = baseName(parsed.path);
+
+  const r = await $.ui.open({ id: PANE_ID, title: mem.paneTitle });
+
+  return { result: r.isPlaced ? "pane: opened" : `pane: not shown (${r.reason})` };
+}
 
 /**
  * Registers the module's hooks.
  *
  * @param on - The engine's hook registrar.
  */
-export const register: Register = (_on) => {};
+export function register(on: On) {
+  const headlessSt = freshState(`mcp__decide__${HEADLESS_TOOL}`);
+  const paneSt = freshState(`mcp__decide__${PANE_TOOL}`);
+  const mem: Memory = { pendingOwn: false, followUps: 0, lastEscalated: undefined, paneText: undefined, paneTitle: undefined };
+
+  on("session.start", async function onSessionStart($, e, next) {
+    resetMemory(mem);
+
+    await Promise.all([ensureTool($, headlessSt, HEADLESS_SPEC, 5 * REGISTER_WAIT_MS), ensureTool($, paneSt, PANE_SPEC, 5 * REGISTER_WAIT_MS)]);
+
+    return next(e);
+  });
+
+  on("session.end", async function onSessionEnd($, e, next) {
+    const paneOpen = mem.paneText !== undefined;
+
+    resetMemory(mem);
+
+    if (paneOpen) {
+      try {
+        await $.ui.close({ id: PANE_ID });
+      } catch (error) {
+        log($, `closing the pane failed: ${messageOf(error)}`);
+      }
+    }
+
+    return next(e);
+  });
+
+  on("turn.start", function onTurnStart(_$, e, next) {
+    if (e.agentId === undefined) {
+      if (mem.pendingOwn) {
+        mem.pendingOwn = false;
+      } else {
+        mem.followUps = 0;
+        mem.lastEscalated = undefined;
+      }
+    }
+
+    return next(e);
+  });
+
+  on("tool.call", async function onToolCall($, e, next) {
+    if (headlessSt.names.has(e.tool)) {
+      try {
+        if (!headlessSt.registered) {
+          await ensureTool($, headlessSt, HEADLESS_SPEC, REGISTER_WAIT_MS);
+        }
+
+        return await answerHeadless($, e);
+      } catch (error) {
+        return { deny: `${HEADLESS_TOOL}: ${messageOf(error)}` };
+      }
+    }
+
+    if (paneSt.names.has(e.tool)) {
+      try {
+        if (!paneSt.registered) {
+          await ensureTool($, paneSt, PANE_SPEC, REGISTER_WAIT_MS);
+        }
+
+        return await answerPane($, e, mem);
+      } catch (error) {
+        return { deny: `${PANE_TOOL}: ${messageOf(error)}` };
+      }
+    }
+
+    if (e.tool === ASK_TOOL) {
+      try {
+        if (await readHeadless($)) {
+          return { deny: ASK_DENY };
+        }
+      } catch (error) {
+        return { deny: `${ASK_TOOL}: ${messageOf(error)}` };
+      }
+    }
+
+    return next(e);
+  });
+
+  on("turn.complete", async function onTurnComplete($, e, next) {
+    const r = await next(e);
+
+    if (e.agentId !== undefined) {
+      return r;
+    }
+
+    try {
+      if (mem.paneText !== undefined) {
+        mem.paneText = undefined;
+        mem.paneTitle = undefined;
+
+        await $.ui.close({ id: PANE_ID });
+      }
+
+      const headless = await readHeadless($);
+
+      const step = nextStep({ reason: e.reason, answer: e.answer, headless, followUps: mem.followUps, lastEscalated: mem.lastEscalated });
+
+      if (step.kind === "notify") {
+        await $.ui.notify(step.text, { title: NOTIFY_TITLE });
+      } else if (step.kind === "escalate" && !next.signal.aborted) {
+        mem.pendingOwn = true;
+        mem.followUps += 1;
+        mem.lastEscalated = step.question;
+
+        // WARNING: not awaited, a default prompt.submit resolves only once the session is idle, after this hook.
+        void $.prompt.submit({ text: step.text }).catch((error: unknown) => {
+          mem.pendingOwn = false;
+
+          log($, `the follow-up prompt failed: ${messageOf(error)}`);
+        });
+      }
+    } catch (error) {
+      log($, `turn end: ${messageOf(error)}`);
+    }
+
+    return r;
+  });
+
+  on("ui.render", { component: "Pane", requestId: PANE_ID }, function onRenderPane($, e, next) {
+    const text = mem.paneText;
+
+    if (text === undefined) {
+      return next(e);
+    }
+
+    try {
+      const { Markdown } = $.ui.resolve(e);
+
+      return Markdown({ text });
+    } catch {
+      return next(e);
+    }
+  });
+}
