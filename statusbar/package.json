@@ -1,8 +1,8 @@
 {
   "name": "statusbar",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
-  "description": "Keeps the status line's folder, git branch, context use and 5-hour and 7-day quota current, refreshed every 10 seconds.",
+  "description": "Keeps the status line's folder, git branch, context use and 5-hour and 7-day quota current, refreshed every 10 seconds; hides the mode and interrupt hint line.",
   "keywords": [
     "statusline",
     "ui",
