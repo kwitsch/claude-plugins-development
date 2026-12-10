@@ -2,7 +2,6 @@
 name: headless
 description: "decide plugin: turns headless mode on or off for this session (on: open questions are decided by the advisor or a decider agent, you are notified when the task is done), or shows it."
 argument-hint: "[on|off]"
-allowed-tools: ["ToolSearch", "mcp__decide__headless"]
 ---
 
 # headless: the decide plugin's headless switch

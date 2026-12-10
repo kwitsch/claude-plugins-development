@@ -1,7 +1,6 @@
 ---
 name: resolve-questions
 description: "decide plugin: puts the open questions of Claude's last answer to the user as a bullet summary plus one AskUserQuestion (with a related markdown file in the side pane), or, in headless mode, lets the advisor or a decider agent answer them. Not taskflow:decide."
-allowed-tools: ["AskUserQuestion", "Agent", "ToolSearch", "mcp__decide__headless", "mcp__decide__pane"]
 ---
 
 # resolve-questions: the decide plugin's question step

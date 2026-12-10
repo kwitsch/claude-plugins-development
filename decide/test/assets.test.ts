@@ -24,13 +24,17 @@ describe("decide:decider agent", () => {
   });
 });
 
-describe("served SKILL.md files", () => {
+describe("decide's SKILL.md files", () => {
   for (const rel of SKILLS) {
     it(`${rel} holds no exclamation-backtick sequence and does not call itself by the old name`, () => {
       const text = read(rel);
 
       expect(text.includes(["!", "`"].join(""))).toBe(false);
       expect(text.includes(["the", "decide", "skill"].join(" "))).toBe(false);
+    });
+
+    it(`${rel} has no allowed-tools line, which makes Claude Code ask before the skill runs`, () => {
+      expect(/^allowed-tools:/m.test(read(rel))).toBe(false);
     });
   }
 });

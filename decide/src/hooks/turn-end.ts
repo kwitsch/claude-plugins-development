@@ -1,7 +1,8 @@
 // oxlint-disable landmines/max-exports-per-module -- the turn-end contract: the texts, the question test and nextStep, which the mod and the tests import from this one module
 /**
- * The question skill's name as the session lists it: the single source of that name in every model-facing text. The
- * spec's live check (acceptance 7) records the listed name; change it here and in claude-tests/copies.ts together.
+ * The question skill's bare name, the single source of that name in every model-facing text. The session lists the
+ * plugin skill as `decide:resolve-questions`; each text names "the resolve-questions skill of the decide plugin", which
+ * the live check resolved to that skill. Change it here and in claude-tests/copies.ts together.
  */
 export const SKILL_REF = "resolve-questions";
 

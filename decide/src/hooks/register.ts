@@ -18,6 +18,8 @@ const ASK_TOOL = "AskUserQuestion";
 
 const NOTIFY_TITLE = "decide";
 
+const DECIDER_AGENT = "decide:decider";
+
 const PANE_DRAW_MAX = 100_000;
 
 const REGISTER_WAIT_MS = 1000;
@@ -302,6 +304,11 @@ export function register(on: On) {
     }
 
     return next(e);
+  });
+
+  on("agent.spawn", function onAgentSpawn(_$, e, next) {
+    // WARNING: a background decider ends the skill's turn before its decision, and that turn end notifies "task finished".
+    return e.subagentType === DECIDER_AGENT && e.background ? next({ ...e, background: false }) : next(e);
   });
 
   on("turn.complete", async function onTurnComplete($, e, next) {

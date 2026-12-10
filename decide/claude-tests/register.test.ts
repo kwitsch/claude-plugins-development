@@ -323,6 +323,39 @@ test("a subagent's turn end and an aborted turn change nothing", async ($, on) =
   expect(w.notified).toEqual([]);
 });
 
+const SPAWN_ROWS = [
+  { name: "a background decide:decider spawn runs in the foreground", subagentType: "decide:decider", background: true, want: false },
+  { name: "a foreground decide:decider spawn stays in the foreground", subagentType: "decide:decider", background: false, want: false },
+  { name: "another agent's background spawn stays in the background", subagentType: "taskflow:decider", background: true, want: true },
+];
+
+for (const row of SPAWN_ROWS) {
+  test(row.name, async ($, on) => {
+    setup(on);
+
+    const seen: Array<unknown> = [];
+
+    on("agent.spawn", (_$, e) => {
+      seen.push(e.background);
+
+      return { model: "opus", agentId: "a1" };
+    });
+
+    await $.agent.spawn({
+      tool_use_id: "toolu_1",
+      prompt: "{}",
+      description: "Headless decision",
+      subagentType: row.subagentType,
+      provider: { plugin: "decide", tier: "user" },
+      parentModel: "opus",
+      background: row.background,
+      fork: false,
+    });
+
+    expect(seen).toEqual([row.want]);
+  });
+}
+
 test("headless on writes true for the transcript and answers with the on line", async ($, on) => {
   const w = setup(on);
 

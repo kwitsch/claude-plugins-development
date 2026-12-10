@@ -1,3 +1,4 @@
+// oxlint-disable landmines/max-exports-per-module -- the tool-input contract: the pane constants and the input parsers, which the mod and the tests import from this one module
 /** The id of decide's side pane (`$.ui.open`, the `ui.render` matcher). */
 export const PANE_ID = "decide-file";
 
