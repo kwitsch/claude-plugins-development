@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, CUT_NOTE, PANE_ID, PANE_MAX_BYTES, paneMarkdown, parseHeadlessInput, parsePaneInput } from "./inputs.ts";
+import { baseName, CUT_NOTE, PANE_ID, PANE_MAX_BYTES, paneMarkdown, parseHeadlessInput, parsePaneInput, utf8Bytes } from "./inputs.ts";
 
 const MODE_ERROR = { error: "mode must be on, off or status" };
 const ACTION_ERROR = { error: "action must be open or close" };
@@ -48,6 +48,22 @@ describe("pane constants", () => {
   it("pin the pane id and the file cap", () => {
     expect(PANE_ID).toBe("decide-file");
     expect(PANE_MAX_BYTES).toBe(1_048_576);
+  });
+});
+
+describe("utf8Bytes", () => {
+  const rows: Array<[string, number]> = [
+    ["", 0],
+    ["a\u007F", 2],
+    ["\u0080߿", 4],
+    ["ࠀ�", 6],
+    ["\u{10000}\u{10FFFF}", 8],
+    ["\uD800", 3],
+  ];
+
+  it.each(rows)("%j → %i", (text, want) => {
+    expect(utf8Bytes(text)).toBe(want);
+    expect(utf8Bytes(text)).toBe(new TextEncoder().encode(text).length);
   });
 });
 

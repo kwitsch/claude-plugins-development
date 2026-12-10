@@ -34,7 +34,7 @@ This overrides `.claude/rules/mcp-dual-era.md` for decide (user decision). The s
 
 ## Side pane
 
-- Pane id `decide-file` (`PANE_ID`); `open` takes an absolute `.md` path (any case) without a `..` segment, not limited to the cwd; `$.fs.stat` must report a regular file, not a link, at most `PANE_MAX_BYTES` (1,048,576) bytes. The drawn text (`paneMarkdown`) has LF line endings, no control characters but tab and newline, and at most 100,000 code points (`PANE_DRAW_MAX`), closing with `CUT_NOTE` when cut. The title is the base name. `isPlaced: false` answers `pane: not shown (<reason>)`.
+- Pane id `decide-file` (`PANE_ID`); `open` takes an absolute `.md` path (any case) without a `..` segment, not limited to the cwd; `$.fs.stat` must report a regular file, not a link, at most `PANE_MAX_BYTES` (1,048,576) bytes. The read is bounded too (`{ length: PANE_MAX_BYTES + 1 }`), and a text over `PANE_MAX_BYTES` UTF-8 bytes (`utf8Bytes`; a character cut at the range's end reads as U+FFFD, 3 bytes) refuses the open with the same over-the-cap deny (the file grew or was replaced after the stat). The drawn text (`paneMarkdown`) has LF line endings, no control characters but tab and newline, and at most 100,000 code points (`PANE_DRAW_MAX`), closing with `CUT_NOTE` when cut. The title is the base name. `isPlaced: false` answers `pane: not shown (<reason>)`.
 - The `ui.render` hook for `{ component: "Pane", requestId: "decide-file" }` draws `Markdown` from module memory and makes no `$.state`, `$.tool` or `$.fs` call. The skill closes the pane after the answer; `turn.complete` and `session.end` close a pane still open.
 
 ## Tests

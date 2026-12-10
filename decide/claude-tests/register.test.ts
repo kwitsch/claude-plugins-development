@@ -49,6 +49,7 @@ function setup(on: On, fx: Fixture = {}) {
   const closed: Array<string> = [];
   const writes: Array<{ value: unknown; lasts: unknown }> = [];
   const passed: Array<string> = [];
+  const reads: Array<number | undefined> = [];
   const files = fx.files ?? {};
   const clock = mock.clock(on);
 
@@ -130,13 +131,17 @@ function setup(on: On, fx: Fixture = {}) {
     return f === undefined ? { deny: "ENOENT" } : { value: { kind: "file", size: f.size ?? new TextEncoder().encode(f.text).length, mtimeMs: 0, isLink: f.isLink === true } };
   });
 
+  // Fixture texts are ASCII, so a byte length is the same string length.
   on("fs.read", (_$, e) => {
     const f = files[String(e.path)];
+    const length = typeof e.length === "number" ? e.length : undefined;
 
-    return f === undefined ? { deny: "ENOENT" } : { value: f.text };
+    reads.push(length);
+
+    return f === undefined ? { deny: "ENOENT" } : { value: f.text.slice(0, length) };
   });
 
-  return { specs, submitted, notified, pushed, opened, closed, writes, passed, clock };
+  return { specs, submitted, notified, pushed, opened, closed, writes, passed, reads, clock };
 }
 
 type World = ReturnType<typeof setup>;
@@ -481,6 +486,16 @@ test("pane open of a file of exactly PANE_MAX_BYTES bytes opens", async ($, on) 
 
   expect((await pane($, { action: "open", path: DOC })).result).toBe("pane: opened");
   expect(w.opened).toEqual([{ id: PANE_ID, title: "plan.md" }]);
+});
+
+test("pane open of a file that grew past PANE_MAX_BYTES after the stat is refused, the read bounded", async ($, on) => {
+  const w = setup(on, { files: { [DOC]: { text: "x".repeat(PANE_MAX_BYTES + 2), size: 10 } } });
+
+  expect((await pane($, { action: "open", path: DOC })).deny).toBe(`pane: ${JSON.stringify(DOC)} is over the ${PANE_MAX_BYTES}-byte cap`);
+  expect(w.opened).toEqual([]);
+  // The vitest kit (0.27.1) maps only `path` for `fs.read`, so there the length arrives undefined; the engine under
+  // `claude plugin test` delivers it, and there the bound is asserted.
+  expect(w.reads).toEqual(w.reads[0] === undefined ? [undefined] : [PANE_MAX_BYTES + 1]);
 });
 
 test("pane open of a missing file is refused", async ($, on) => {

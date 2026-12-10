@@ -1,5 +1,5 @@
 import type { EngineInterface, On } from "claude-code";
-import { baseName, PANE_ID, PANE_MAX_BYTES, paneMarkdown, parseHeadlessInput, parsePaneInput } from "./inputs.js";
+import { baseName, PANE_ID, PANE_MAX_BYTES, paneMarkdown, parseHeadlessInput, parsePaneInput, utf8Bytes } from "./inputs.js";
 import { ASK_DENY, cut, HEADLESS_ON_LINE, nextStep, PANE_DESCRIPTION, PUSH_MAX, pushDelivered } from "./turn-end.js";
 
 declare module "claude-code" {
@@ -251,7 +251,12 @@ async function answerPane($: EngineInterface, input: unknown, mem: Memory, run: 
     return { deny: `pane: ${shown} is over the ${PANE_MAX_BYTES}-byte cap` };
   }
 
-  const text = await $.fs.read(parsed.path);
+  // WARNING: the file can grow or be replaced after the stat: the read itself is bounded, and a byte past the cap refuses it.
+  const text = await $.fs.read(parsed.path, { length: PANE_MAX_BYTES + 1 });
+
+  if (utf8Bytes(text) > PANE_MAX_BYTES) {
+    return { deny: `pane: ${shown} is over the ${PANE_MAX_BYTES}-byte cap` };
+  }
 
   mem.paneText = paneMarkdown(text, PANE_DRAW_MAX);
   mem.paneTitle = baseName(parsed.path);

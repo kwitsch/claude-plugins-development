@@ -104,6 +104,24 @@ export function paneMarkdown(text: string, max: number) {
 }
 
 /**
+ * The UTF-8 byte count of a text; a lone surrogate counts 3, as the U+FFFD it is written as.
+ *
+ * @param text - The text.
+ * @returns Its size in UTF-8 bytes.
+ */
+export function utf8Bytes(text: string) {
+  let n = 0;
+
+  for (const ch of text) {
+    const c = ch.codePointAt(0) ?? 0;
+
+    n += c < 128 ? 1 : c < 2048 ? 2 : c < 65_536 ? 3 : 4;
+  }
+
+  return n;
+}
+
+/**
  * The pane title: the file's last path segment without control characters (the engine refuses them in a title).
  *
  * @param path - The file path.
