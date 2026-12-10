@@ -2,7 +2,7 @@
   "name": "decide",
   "version": "0.1.0",
   "private": true,
-  "description": "Asks you about Claude's open questions and tells you when a turn ends, or lets the advisor decide them while you are away.",
+  "description": "Asks you about Claude's open questions and tells you when a turn ends, or decides them for you while you are away.",
   "keywords": [
     "decisions",
     "interaction",
@@ -30,9 +30,6 @@
   },
   "pluginBuild": {
     "assets": [
-      "skills/resolve-questions/SKILL.md",
-      "skills/resolve-questions-interactive/SKILL.md",
-      "skills/resolve-questions-headless/SKILL.md",
       "skills/headless/SKILL.md",
       "types/decide.d.ts"
     ]
