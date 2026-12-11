@@ -15,8 +15,8 @@ paths:
 Every plugin is built by `tsdown` with `@kwitsch/tsdown-preset-claude-code` (versions: `pnpm-workspace.yaml` catalog; a plugin may pin another preset version). Entries, outputs, the self-contained-file rule, bundles/files and the layout check are the preset's: see its README. Repo-specific:
 
 - `tsdown.config.ts` is `export default await pluginConfig({ ... manifest: claudePlugin ... })` with `claudePlugin` read from the plugin's own `package.json` (the preset ignores that key; forwarding it keeps `userConfig` and `dependencies`). `overrides.alias["@shared"]` only where `@shared` is imported.
-- Hand-written shipped files (`README.md`, `skills/**`, `agents/*.md`) live in `<name>/assets/` at their `plugin/` path; nothing under `plugin/` is hand-edited (the build empties it).
-- Mods import no engine types (`claude-code`): type the used `$`/`on` members structurally.
+- Hand-written shipped files (`README.md`, `skills/**`, `agents/*.md`) live in `<name>/assets/` at their `plugin/` path, except a shipped contract `.d.ts`, which is source (`src/types/`, copied by `files`; `plugin-standard.md`); nothing under `plugin/` is hand-edited (the build empties it).
+- Mods import no engine types (`claude-code`) outside `register.ts`: type the used `$`/`on` members structurally. A mod is `src/mod/register.ts` (`plugin-standard.md`).
 - A command hook is `src/hooks/<hook-name>.ts` named after the hook that calls it; one that several events call is named after what it does (`watch-paths`). Template commands are relative `.ts` paths without arguments in the string.
 - Skill scripts: `scripts.skills` output is `plugin/skills/<skill>/<name>.mjs` and `assets/skills/<skill>/SKILL.md` must name it.
 - A module another entry inlines must not start work at import (top-level `main()`, stdin loop, server start): keep the entry a separate file that only calls it.

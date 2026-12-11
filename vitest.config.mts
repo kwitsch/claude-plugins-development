@@ -7,5 +7,5 @@ export default defineConfig({
       { find: "@shared", replacement: fileURLToPath(new URL("./development/shared/src", import.meta.url)) },
     ],
   },
-  test: { exclude: [...configDefaults.exclude, "**/claude-tests/**"] },
+  test: { exclude: [...configDefaults.exclude, "**/claude-tests/**", "decide/src/mod/register.test.ts"] },
 });

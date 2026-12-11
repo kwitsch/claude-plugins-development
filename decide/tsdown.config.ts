@@ -9,4 +9,5 @@ const claudePlugin: PresetOptions["manifest"] = typeof pkg === "object" && pkg !
 export default await pluginConfig({
   hooksTemplate: "hooks.template.json",
   manifest: claudePlugin,
+  files: { "types/decide.d.ts": "src/types/decide.d.ts" },
 });

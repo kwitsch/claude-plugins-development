@@ -24,7 +24,7 @@ From the repo root, copy templates from `${CLAUDE_SKILL_DIR}/templates/` and sub
 
 ```bash
 name=<name>
-mkdir -p "$name"/{assets,src,tests}
+mkdir -p "$name"/{assets,src,test}
 T="${CLAUDE_SKILL_DIR}/templates"
 sed -e "s/__NAME__/$name/g" -e "s/__DESCRIPTION__/<description>/g" -e "s/__AUTHOR__/$(git config user.name)/g" "$T/package.json" > "$name/package.json"
 cp "$T/tsdown.config.ts" "$name/tsdown.config.ts"
@@ -38,7 +38,7 @@ Per selected component:
 
 - **skill** → `assets/skills/<skill-name>/SKILL.md` from `templates/SKILL.md` (frontmatter `name`, `description`; body = instructions). A skill script is `src/skills/<skill-name>/<script>.ts` (line 1 `#!/usr/bin/env node`), listed in `tsdown.config.ts` as `scripts: { skills: { "<skill-name>": ["src/skills/<skill-name>/<script>.ts"] } }` and built to `plugin/skills/<skill-name>/<script>.mjs`; the SKILL.md must name `<script>.mjs`.
 - **hook** → `src/hooks/<event-kebab>.ts` from `templates/hook.ts` (line 1 stays `#!/usr/bin/env node`) and `hooks.template.json` from `templates/hooks.template.json` (substitute `__EVENT__` and `__EVENT_KEBAB__`). The build writes `plugin/hooks/<event-kebab>.mjs` and a `plugin/hooks/hooks.json` that starts it as `"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/<event-kebab>.mjs"]`. Add `test/<event-kebab>.test.ts` from `templates/hook.test.ts`.
-- **mods** → `src/hooks/register.ts` exporting `register(on, options)` with structural `$`/`on` types (model: `graphmind-helper/src/hooks/register.ts`); `hooks.template.json` gets `"mod": "./src/hooks/register.ts"` (the whole file `{ "mod": "./src/hooks/register.ts" }`, or the key beside `hooks` when `hook` is also chosen). Built to `plugin/hooks/register.js`; the generated `hooks.json` lists `./register.js`. Tests run on `src/hooks/register.ts` through `@kwitsch/vitest-plugin-claude-code-mod` (`pnpm --filter <name> add -D @kwitsch/vitest-plugin-claude-code-mod`, a `vitest.config.ts` with `claudeCodeMod({ mod: "./src/hooks/register.ts", portable: "error" })`, model: `statusbar/vitest.config.ts`). Mod tests: `mkdir -p "$name/claude-tests"`, `sed "s/__NAME__/$name/g" "$T/claude-test.ts" > "$name/claude-tests/register.test.ts"`, and add `"test:plugin": "node ../development/scripts/plugin-test.ts"` to the `scripts` of `<name>/package.json` (`.claude/rules/hook-tests.md`).
+- **mods** → `src/mod/register.ts` exporting `register(on, options)` (model: `decide/src/mod/register.ts`; the standard is `.claude/rules/plugin-standard.md`); `hooks.template.json` gets `"mod": "./src/mod/register.ts"` (the whole file `{ "mod": "./src/mod/register.ts" }`, or the key beside `hooks` when `hook` is also chosen). Built to `plugin/hooks/register.js`; the generated `hooks.json` lists `./register.js`. Tests: `pnpm --filter <name> add -D @kwitsch/vitest-plugin-claude-code-mod@catalog:`, `cp "$T/vitest.config.ts" "$name/vitest.config.ts"`, `mkdir -p "$name/src/mod" && cp "$T/register.test.ts" "$name/src/mod/register.test.ts"`, set the `test` script of `<name>/package.json` to `vitest run`, and add `"<name>/src/mod/register.test.ts"` to the `exclude` of the root `vitest.config.mts`. No `claude-tests/`, no `test:plugin`.
 - **agent** → `assets/agents/<agent-name>.md` with frontmatter `name`, `description`, `tools`.
 - **mcp** → `src/bin/mcp.ts` (zero-dep stdio JSON-RPC, line 1 `#!/usr/bin/env node`) and `mcp.template.json` = `{ "mcpServers": { "<name>": { "command": "./src/bin/mcp.ts" } } }`; built to `plugin/mcp/mcp.mjs`, and the generated `.mcp.json` starts it with `node`. Dual-era from the start (answer `initialize` and `server/discover`): follow `.claude/rules/mcp-dual-era.md`. Add a test for both eras.
 
@@ -51,11 +51,10 @@ pnpm install
 pnpm --filter <name> build   # Node 26
 pnpm exec oxlint
 pnpm --filter <name> test
-pnpm --filter <name> test:plugin   # mods only (needs claude)
 claude plugin validate <name>/plugin
 ```
 
-All must pass (`test:plugin` only for mods). Fix template substitutions; never edit anything under `plugin/` (the build empties and regenerates it).
+All must pass. Fix template substitutions; never edit anything under `plugin/` (the build empties and regenerates it).
 
 ## Step 4 — Report
 
@@ -67,4 +66,4 @@ List the created files and the commands above. Do not commit unless asked.
 - Only the entries named in `hooks.template.json`, `mcp.template.json` and `scripts` of `tsdown.config.ts` are built, each into one self-contained file; every other `src/` module is inlined (`.claude/rules/tsdown-build.md`). Template commands are relative `.ts` paths without arguments.
 - Scripts used by several components (skills, hooks, MCP) go in `src/bin/<name>.ts`, listed under `scripts: { bin: [...] }` → `plugin/bin/<name>.mjs`.
 - Runtime code: `node:` builtins only.
-- New sources are `.ts`: a relative import reads `./x.js` (the build inlines it). Tests follow `.claude/rules/hook-tests.md`: a function-hooks plugin runs its `claude-tests/` on `src/hooks/register.ts` through `@kwitsch/vitest-plugin-claude-code-mod` (a shared kit in `claude-tests/` once it has several test files) and on the built plugin with `pnpm --filter <name> test:plugin`; a command hook spawns its built `.mjs`.
+- New sources are `.ts`: a relative import reads `./x.js` (the build inlines it). Tests follow `.claude/rules/hook-tests.md`: a function-hooks plugin runs `src/mod/register.test.ts` through `@kwitsch/vitest-plugin-claude-code-mod` only (shared fakes in `test/support/` once it has several test files); a command hook spawns its built `.mjs`. Lint and layout follow `.claude/rules/plugin-standard.md` (no `oxlint-disable`, split modules instead).

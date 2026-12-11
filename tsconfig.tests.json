@@ -19,6 +19,7 @@
     "*/test/**/*.ts",
     "*/test/**/*.mts",
     "*/src/**/*.test.ts",
+    "*/src/types/*.d.ts",
     "development/shared/src/**/*.test.ts",
     "*/claude-tests/**/*.ts",
     "development/shared/test/**/*.ts",
