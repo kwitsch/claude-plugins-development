@@ -1,4 +1,6 @@
 import type { EngineInterface, On } from "claude-code";
+import { dropEndedAgents, watchBackground } from "./background.js";
+import { DECIDER_WAIT_MS, JEV_PAUSE_MS, JEV_WAIT_MS, MODEL_TIMEOUT_MS, REGISTER_WAIT_MS } from "./limits.js";
 import { nextAction } from "./flow.js";
 import { loadPaneFile, PANE_ID, parseHeadlessInput } from "./inputs.js";
 import { freshMemory, resetMemory } from "./memory.js";
@@ -9,7 +11,7 @@ import type { RegState } from "./tool-specs.js";
 import { ASK_DENY, cut, HEADLESS_ON_LINE, messageOf, PUSH_MAX, pushDelivered } from "./turn-end.js";
 import { askUser, decideOpen, deciderAnswered, judge } from "./turn-flow.js";
 import type { Io } from "./turn-flow.js";
-import { JEV_TIMEOUT_S, JEV_TOOL, ownJevCheck, readJev } from "./verdict.js";
+import { JEV_TOOL, ownJevCheck, readJev } from "./verdict.js";
 import type { JevAnswer, JevInput } from "./verdict.js";
 
 declare module "claude-code" {
@@ -25,16 +27,6 @@ const PUSH_TOOL = "PushNotification";
 const NOTIFY_TITLE = "decide";
 
 const DECIDER_AGENT = "decide:decider";
-
-const REGISTER_WAIT_MS = 1000;
-
-const JEV_WAIT_MS = (JEV_TIMEOUT_S + 2) * 1000;
-
-const JEV_PAUSE_MS = 60_000;
-
-const MODEL_TIMEOUT_MS = 60_000;
-
-const DECIDER_WAIT_MS = 900_000;
 
 const TASK_MAX = 20_000;
 
@@ -92,15 +84,11 @@ async function isHeadless($: EngineInterface, run: Run) {
   }
 }
 
-async function readTask($: EngineInterface) {
-  try {
-    const v = (await $.state.get({ plugin: "decide", key: "task" })).value;
-
-    return typeof v === "string" ? v : "";
-  } catch {
-    return "";
-  }
-}
+const readTask = async ($: EngineInterface) =>
+  $.state.get({ plugin: "decide", key: "task" }).then(
+    (r) => (typeof r.value === "string" ? r.value : ""),
+    () => "",
+  );
 
 async function notify($: EngineInterface, text: string) {
   let why: string;
@@ -325,6 +313,17 @@ async function turnEnd($: EngineInterface, mem: Memory, run: Run, e: { reason: s
 
   await closePane($, mem);
 
+  // WARNING: background work (workflow, subagent, shell, monitor) running means the session waits on it and its notification starts the next turn: this turn end is no stop, so nothing is judged, notified or continued.
+  if (e.reason === "answer" && mem.background.size > 0) {
+    dropEndedAgents(mem.background, await $.agent.list().catch(() => undefined));
+
+    if (mem.background.size > 0) {
+      log($, `turn end: ${mem.background.size} background task(s) still running, waiting`);
+
+      return;
+    }
+  }
+
   const io = engineIo($, mem, signal);
 
   const headless = await isHeadless($, run);
@@ -370,6 +369,8 @@ export function register(on: On) {
   const headlessSt: RegState = freshRegState();
   const mem: Memory = freshMemory();
   const run: Run = { batch: false };
+
+  watchBackground(on, () => mem.background);
 
   on("session.start", async function onSessionStart($, e, next) {
     resetMemory(mem);
