@@ -1,4 +1,4 @@
-import { JEV_TIMEOUT_S } from "./verdict.js";
+import { JEV_TIMEOUT_S } from "./jev/request.js";
 
 /** How long `ensureTool` waits for the headless tool's registration at a hook. */
 export const REGISTER_WAIT_MS = 1000;

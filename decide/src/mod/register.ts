@@ -1,18 +1,23 @@
 import type { EngineInterface, On } from "claude-code";
-import { dropEndedAgents, watchBackground } from "./background.js";
+import { watchBackground } from "./background.js";
+import { ASK_DENY, HEADLESS_ON_LINE, HEADLESS_SPEC, HEADLESS_TOOL, parseHeadlessInput } from "./headless.js";
+import { readJev } from "./jev/answer.js";
+import type { JevAnswer } from "./jev/answer.js";
+import { JEV_TOOL, ownJevCheck } from "./jev/request.js";
+import type { JevInput } from "./jev/request.js";
 import { DECIDER_WAIT_MS, JEV_PAUSE_MS, JEV_WAIT_MS, MODEL_TIMEOUT_MS, REGISTER_WAIT_MS } from "./limits.js";
-import { nextAction } from "./flow.js";
-import { loadPaneFile, PANE_ID, parseHeadlessInput } from "./inputs.js";
 import { freshMemory, resetMemory } from "./memory.js";
-import type { Memory } from "./memory.js";
-import { CONTINUE_PROMPT } from "./questions.js";
-import { ensureRegistered, freshRegState, HEADLESS_SPEC, HEADLESS_TOOL } from "./tool-specs.js";
-import type { RegState } from "./tool-specs.js";
-import { ASK_DENY, cut, HEADLESS_ON_LINE, messageOf, PUSH_MAX, pushDelivered } from "./turn-end.js";
-import { askUser, decideOpen, deciderAnswered, judge } from "./turn-flow.js";
-import type { Io } from "./turn-flow.js";
-import { JEV_TOOL, ownJevCheck, readJev } from "./verdict.js";
-import type { JevAnswer, JevInput } from "./verdict.js";
+import type { Memory, Pending, Run } from "./memory.js";
+import { PUSH_MAX, pushDelivered } from "./notices.js";
+import { loadPaneFile, PANE_ID } from "./pane.js";
+import { CONTINUE_PROMPT } from "./prompts.js";
+import { ensureRegistered, freshRegState } from "./registration.js";
+import type { RegState } from "./registration.js";
+import { deciderAnswered } from "./steps/decide.js";
+import type { TurnIo } from "./steps/io.js";
+import { endTurn } from "./steps/turn-end.js";
+import { readSubmit } from "./submit.js";
+import { cut, messageOf } from "./text/chars.js";
 
 const ASK_TOOL = "AskUserQuestion";
 
@@ -22,18 +27,18 @@ const NOTIFY_TITLE = "decide";
 
 const DECIDER_AGENT = "decide:decider";
 
-const TASK_MAX = 20_000;
-
-const BARE_SWITCH = /^\s*(?:on|off|status)?\s*$/i;
-
-type Run = { batch: boolean };
-
-function log($: EngineInterface, text: string) {
+function log($: EngineInterface, text: string, to: "transcript" | "debug" = "transcript") {
   try {
-    // oxlint-disable-next-line landmines/no-silent-catch -- a failed log line must not fail the hook
-    void Promise.resolve($.ui.log(text)).catch(() => undefined);
-  } catch {}
+    // WARNING: a hook's refusal of the line is dropped by the engine (2.1.345, `$.ui.log dropped`); only a synchronous throw lands below.
+    $.ui.log(text, { to });
+  } catch (error) {
+    if (to === "transcript") {
+      log($, `a log line failed (${messageOf(error)}): ${text}`, "debug");
+    }
+  }
 }
+
+const debug = ($: EngineInterface, text: string) => log($, text, "debug");
 
 async function within<T, L>($: EngineInterface, ms: number, p: Promise<T>, late: L) {
   let timer: { cancel(): void } | undefined;
@@ -61,7 +66,9 @@ async function ensureTool($: EngineInterface, st: RegState, ms: number) {
       },
       log: (text) => log($, text),
     });
-  } catch {}
+  } catch (error) {
+    debug($, `registering the headless tool failed: ${messageOf(error)}`);
+  }
 }
 
 async function isHeadless($: EngineInterface, run: Run) {
@@ -81,7 +88,11 @@ async function isHeadless($: EngineInterface, run: Run) {
 const readTask = async ($: EngineInterface) =>
   $.state.get({ plugin: "decide", key: "task" }).then(
     (r) => (typeof r.value === "string" ? r.value : ""),
-    () => "",
+    (error: unknown) => {
+      debug($, `reading the task failed, judging without it: ${messageOf(error)}`);
+
+      return "";
+    },
   );
 
 async function notify($: EngineInterface, text: string) {
@@ -156,7 +167,9 @@ async function advisorModel($: EngineInterface) {
     const m = (await $.settings.read()).advisorModel;
 
     return typeof m === "string" && m.trim() !== "" ? m : undefined;
-  } catch {
+  } catch (error) {
+    debug($, `reading the advisorModel setting failed, skipping the advisor model: ${messageOf(error)}`);
+
     return undefined;
   }
 }
@@ -247,7 +260,30 @@ async function spawnDecider($: EngineInterface, mem: Memory, prompt: string) {
   return undefined;
 }
 
-function engineIo($: EngineInterface, mem: Memory, signal: AbortSignal) {
+function waitForDecider($: EngineInterface, mem: Memory, agentId: string, pending: Pending) {
+  mem.deciders.set(agentId, {
+    ...pending,
+    timer: $.clock.after(DECIDER_WAIT_MS, () => {
+      if (mem.deciders.delete(agentId)) {
+        log($, `the decider agent gave no answer within ${DECIDER_WAIT_MS / 1000} s, the model decides itself`);
+
+        submitOwn($, mem, CONTINUE_PROMPT, pending.identity);
+      }
+    }),
+  });
+}
+
+async function listAgents($: EngineInterface) {
+  try {
+    return await $.agent.list();
+  } catch (error) {
+    debug($, `listing the agents failed, keeping every tracked agent: ${messageOf(error)}`);
+
+    return undefined;
+  }
+}
+
+function engineIo($: EngineInterface, mem: Memory, run: Run, signal: AbortSignal) {
   return {
     log: (text) => log($, text),
     task: async () => readTask($),
@@ -261,10 +297,13 @@ function engineIo($: EngineInterface, mem: Memory, signal: AbortSignal) {
     openPane: async (path) => openPane($, mem, path),
     closePane: async () => closePane($, mem),
     aborted: () => signal.aborted,
-  } satisfies Io;
+    headless: async () => isHeadless($, run),
+    agents: async () => listAgents($),
+    waitForDecider: (agentId, pending) => waitForDecider($, mem, agentId, pending),
+  } satisfies TurnIo;
 }
 
-function deciderDone($: EngineInterface, mem: Memory, agentId: string, answer: string) {
+function deciderDone($: EngineInterface, mem: Memory, run: Run, agentId: string, answer: string) {
   const p = mem.deciders.get(agentId);
 
   if (p !== undefined) {
@@ -272,7 +311,7 @@ function deciderDone($: EngineInterface, mem: Memory, agentId: string, answer: s
 
     p.timer.cancel();
 
-    deciderAnswered(engineIo($, mem, new AbortController().signal), p, answer);
+    deciderAnswered(engineIo($, mem, run, new AbortController().signal), p, answer);
   }
 }
 
@@ -298,60 +337,6 @@ async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, r
   }
 
   return { result: isOn ? `headless: on\n${HEADLESS_ON_LINE}` : "headless: off" };
-}
-
-async function turnEnd($: EngineInterface, mem: Memory, run: Run, e: { reason: string; answer: string }, signal: AbortSignal) {
-  const switchedOn = mem.switchedOn;
-
-  mem.switchedOn = false;
-
-  await closePane($, mem);
-
-  // WARNING: background work (workflow, subagent, shell, monitor) running means the session waits on it and its notification starts the next turn: this turn end is no stop, so nothing is judged, notified or continued.
-  if (e.reason === "answer" && mem.background.size > 0) {
-    dropEndedAgents(mem.background, await $.agent.list().catch(() => undefined));
-
-    if (mem.background.size > 0) {
-      log($, `turn end: ${mem.background.size} background task(s) still running, waiting`);
-
-      return;
-    }
-  }
-
-  const io = engineIo($, mem, signal);
-
-  const headless = await isHeadless($, run);
-
-  const verdict = e.reason === "answer" ? await judge(io, e.answer) : undefined;
-
-  const action = nextAction({ reason: e.reason, answer: e.answer, verdict, headless, switchedOn, followUps: mem.followUps, handled: mem.handled });
-
-  if (action.kind === "notify") {
-    await notify($, action.text);
-  } else if (action.kind === "submit" && !signal.aborted) {
-    submitOwn($, mem, action.text, action.identity);
-  } else if (signal.aborted) {
-    return;
-  } else if (action.kind === "ask") {
-    await askUser(io, e.answer, action.identity, action.excerpt);
-  } else if (action.kind === "decide") {
-    const started = await decideOpen(io, e.answer, action.identity, action.excerpt);
-
-    if (started !== undefined) {
-      const { agentId, pending } = started;
-
-      mem.deciders.set(agentId, {
-        ...pending,
-        timer: $.clock.after(DECIDER_WAIT_MS, () => {
-          if (mem.deciders.delete(agentId)) {
-            log($, `the decider agent gave no answer within ${DECIDER_WAIT_MS / 1000} s, the model decides itself`);
-
-            submitOwn($, mem, CONTINUE_PROMPT, pending.identity);
-          }
-        }),
-      });
-    }
-  }
 }
 
 /**
@@ -403,25 +388,20 @@ export function register(on: On) {
   });
 
   on("prompt.submit", async function onPromptSubmit($, e, next) {
-    const own = [...mem.ownAgents].find((id) => e.text.includes(`from="${id}"`));
-    // WARNING: read defensively: a prompt raised without an origin (the test kit's own submits) must not fail the hook.
-    const origin: { kind?: string } = typeof e.origin === "object" ? e.origin : {};
+    const read = readSubmit(e, mem.ownAgents);
 
     // WARNING: the finished decider's report is queued to the main conversation as a prompt: decide already handed its decisions back.
-    if (own !== undefined && (origin.kind === "peer" || e.isMeta === true)) {
-      mem.ownAgents.delete(own);
+    if (read.ownAgent !== undefined) {
+      mem.ownAgents.delete(read.ownAgent);
 
       return { drop: "decide: the decider agent's answer was handled by decide" };
     }
 
-    const switchOnly = e.command?.name === "decide:headless" && BARE_SWITCH.test(e.command.args ?? "");
-    const typed = ["composer", "sdk", "bridge", "slack-ping"].includes(origin.kind ?? "") && e.isMeta !== true;
+    mem.bareSwitch = read.bareSwitch;
 
-    mem.bareSwitch = switchOnly;
-
-    if (typed && !switchOnly && e.command?.args.trim() !== "" && e.text.trim() !== "") {
+    if (read.task !== undefined) {
       try {
-        await $.state.set({ plugin: "decide", key: "task" }, cut(e.text, TASK_MAX), { lasts: "transcript" });
+        await $.state.set({ plugin: "decide", key: "task" }, read.task, { lasts: "transcript" });
       } catch (error) {
         log($, `storing the task failed: ${messageOf(error)}`);
       }
@@ -461,9 +441,9 @@ export function register(on: On) {
 
     try {
       if (e.agentId === undefined) {
-        await turnEnd($, mem, run, { reason: e.reason, answer: e.reason === "answer" ? e.answer : "" }, next.signal);
+        await endTurn(engineIo($, mem, run, next.signal), mem, { reason: e.reason, answer: e.reason === "answer" ? e.answer : "" });
       } else if (mem.deciders.has(e.agentId)) {
-        deciderDone($, mem, e.agentId, e.reason === "answer" ? e.answer : "");
+        deciderDone($, mem, run, e.agentId, e.reason === "answer" ? e.answer : "");
       }
     } catch (error) {
       log($, `turn end: ${messageOf(error)}`);
@@ -483,7 +463,9 @@ export function register(on: On) {
       const { Markdown } = $.ui.resolve(e);
 
       return Markdown({ text });
-    } catch {
+    } catch (error) {
+      debug($, `drawing the side pane failed: ${messageOf(error)}`);
+
       return next(e);
     }
   });

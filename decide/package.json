@@ -14,8 +14,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run",
-    "test:plugin": "node ../development/scripts/plugin-test.ts"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",

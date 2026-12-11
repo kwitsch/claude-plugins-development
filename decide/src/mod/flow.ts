@@ -1,6 +1,13 @@
-import { CONTINUE_PROMPT } from "./questions.js";
-import { HEADLESS_STUCK_NOTICE, identityOf, MAX_FOLLOW_UPS, notice, noticeParagraph, OPEN_QUESTION_NOTICE, STOPPED_NOTICE, TASK_DONE_NOTICE, TURN_DONE_NOTICE, UNCONFIRMED_NOTICE } from "./turn-end.js";
-import type { Verdict } from "./verdict.js";
+import type { Verdict } from "./judge/verdict.js";
+import { notice, NOTICE } from "./notices.js";
+import { CONTINUE_PROMPT } from "./prompts.js";
+import { identityOf, noticeParagraph } from "./text/prose.js";
+
+/**
+ * Runaway guard, the only count limit: after this many consecutive prompts decide submitted itself, it notifies
+ * instead of going on. Shared by headless ON and OFF; not a decision budget.
+ */
+export const MAX_FOLLOW_UPS = 50;
 
 type Action = { kind: "none" } | { kind: "notify"; text: string } | { kind: "ask" | "decide"; identity: string; excerpt: string } | { kind: "submit"; text: string; identity: string };
 
@@ -52,7 +59,7 @@ export function nextAction(input: TurnEnd) {
     const identity = identityOf(v.excerpt) || v.excerpt;
 
     if (stopped(identity)) {
-      return { kind: "notify", text: notice(input.headless ? HEADLESS_STUCK_NOTICE : OPEN_QUESTION_NOTICE, identity) } satisfies Action;
+      return { kind: "notify", text: notice(input.headless ? NOTICE.headlessStuck : NOTICE.openQuestion, identity) } satisfies Action;
     }
 
     return { kind: input.headless ? "decide" : "ask", identity, excerpt: v.excerpt } satisfies Action;
@@ -66,21 +73,21 @@ export function nextAction(input: TurnEnd) {
 
   if (v.state === "stopped_early" || v.state === "blocked") {
     if (!input.headless) {
-      return { kind: "notify", text: notice(STOPPED_NOTICE, last) } satisfies Action;
+      return { kind: "notify", text: notice(NOTICE.stopped, last) } satisfies Action;
     }
 
     const identity = identityOf(input.answer);
 
     if (stopped(identity)) {
-      return { kind: "notify", text: notice(HEADLESS_STUCK_NOTICE, last) } satisfies Action;
+      return { kind: "notify", text: notice(NOTICE.headlessStuck, last) } satisfies Action;
     }
 
     return { kind: "submit", text: CONTINUE_PROMPT, identity } satisfies Action;
   }
 
   if (!input.headless) {
-    return { kind: "notify", text: notice(TURN_DONE_NOTICE, last) } satisfies Action;
+    return { kind: "notify", text: notice(NOTICE.turnDone, last) } satisfies Action;
   }
 
-  return { kind: "notify", text: notice(v.source === "fallback" ? UNCONFIRMED_NOTICE : TASK_DONE_NOTICE, last) } satisfies Action;
+  return { kind: "notify", text: notice(v.source === "fallback" ? NOTICE.unconfirmed : NOTICE.taskDone, last) } satisfies Action;
 }

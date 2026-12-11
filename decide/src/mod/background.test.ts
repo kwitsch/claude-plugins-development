@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { dropEndedAgents, MAX_BACKGROUND, trackBackground } from "./background.js";
-import type { Background } from "./background.js";
+import { dropEndedAgents, MAX_BACKGROUND, trackBackground } from "./background.ts";
+import type { Background } from "./background.ts";
 
 const tool = (name: string) => ({ kind: "tool", tool: name });
 
