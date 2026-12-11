@@ -13,7 +13,7 @@ allowed-tools: ["Read", "Bash", "Workflow", "ToolSearch", "Skill", "Agent", "mcp
 
 Explores the repository for a task prompt, sizes the task and writes a
 reviewed design draft with the workflow script `taskflow:build-task-design`,
-routes every block of that script through `taskflow:decide`, has the design
+routes every block of that script through the decision step below, has the design
 accepted and ends with its hand-over values (step 8). Contract:
 `[--headless] <task prompt>`. build-task calls it as its step 2. This skill
 runs inline: it calls the Workflow, Skill and Agent tools and must keep their
@@ -27,23 +27,24 @@ The `Plugin root:` value above is a plain text substitution, used only by the
 args fallback of step 4. Empty or unresolved → that fallback is unavailable;
 report the args error instead.
 
-> **Every decision goes through the `taskflow:decide` skill:**
-> `Skill(skill: "taskflow:decide", args: "[--headless] <JSON>")`, with
-> `--headless` exactly when this run got it (`HEADLESS`, step 1), where
-> `<JSON>` is one object
-> `{"content": [<strings>], "questions": [{"id", "question", "options", "context"}]}`
-> (1-4 questions, 2-4 options each, `context` optional);
-> never ask in plain prose and never call `AskUserQuestion` directly.
-> Use the answers from its final `DECISIONS:` line (`[{id, answer}]`). A
-> decide output starting `decide:` → print `design-task: <that output>` as the
-> last line and stop.
-> A decide return is never the end of the turn: the same message carries the
-> next step (a tool call, or the last line of this skill).
-
-Every stop below ends with one last line starting `design-task: ` and no
-hand-over values. A stop after at least one workflow return appends
-` (explore: <EXPLORE_PATH>, size: <SIZE>, draft: <DRAFT_PATH>)` to that line.
-The exploration and draft files stay on disk.
+> **Every decision is asked with `AskUserQuestion`:** first print the
+> `content` strings as one plain-text bullet list (skip it when empty), then
+> make one `AskUserQuestion` call with 1-4 questions, 2-4 options each: the
+> question text, the `options` verbatim as choices, `context` (optional) as
+> the question context and a header of at most 12 characters from the `id`;
+> free text arrives via "Other". `DECISIONS` = `[{id, answer}]`, the picked
+> option text or the "Other" text per question. Never ask in plain prose.
+> With `--headless` the decide plugin's headless mode is on and denies
+> `AskUserQuestion`: write the same bullet list and, per question, its `id`,
+> text, numbered options and `context` into the final answer and end the turn
+> there; decide decides and sends the decisions back as the next prompt, which
+> gives `DECISIONS`. Apart from that, a decision is never the end of the turn:
+> the same message carries the next step (a tool call, or the skill's last
+> line).
+> Every stop below ends with one last line starting `design-task: ` and no
+> hand-over values. A stop after at least one workflow return appends
+> ` (explore: <EXPLORE_PATH>, size: <SIZE>, draft: <DRAFT_PATH>)` to that line.
+> The exploration and draft files stay on disk.
 
 ## 1. Parse
 
@@ -194,7 +195,7 @@ Then:
 
 ## 6. Decide
 
-One decide call: `content` = [`<stage>: <reason>`], followed by the
+One decision: `content` = [`<stage>: <reason>`], followed by the
 `keypoints` bullets, one item per bullet, verbatim, when present; `questions`
 = the questions, each mapped to `{id, question, options, context: whyItMatters}`
 (options verbatim). Then, from `DECISIONS`, the first matching rule wins:
@@ -215,8 +216,8 @@ One decide call: `content` = [`<stage>: <reason>`], followed by the
 
 ## 7. Acceptance
 
-One decide call with `content` = the `KEYPOINTS` bullets, one item per bullet,
-verbatim (the user has never seen the temp files; decide shows them as a
+One decision with `content` = the `KEYPOINTS` bullets, one item per bullet,
+verbatim (the user has never seen the temp files; they are printed as a
 bullet list), and the one question
 `{"id": "intent", "question": "Does this match the intended design? Proceed to implementation? Picking No requires describing the change.", "options": ["Yes — proceed", "No — needs changes"]}`.
 
@@ -228,7 +229,7 @@ bullet list), and the one question
   revision input), handle its result as there; a decision-complete draft
   comes back to this step.
 - `No — needs changes` without corrections:
-  - Interactive: one clarifying decide call with
+  - Interactive: one clarifying decision with
     `{"id": "changes", "question": "What should change in the design?", "options": ["Proceed as designed after all", "Describe the change (via Other)"]}`.
     `Proceed as designed after all` counts as `Yes — proceed`. The option
     `Describe the change (via Other)` itself → ask that call once more; never
@@ -240,8 +241,7 @@ checkpoint on the design.
 
 ## 8. Result
 
-With `HEADLESS`, first repeat every `Decided ...` line that decide printed in
-this invocation. Print no `RESULT:` line and no JSON: the values below stay in this skill's state and the caller reads them from this conversation. Close with one plain sentence (`design-task done: ...`) and continue straight into the caller's next step in the same turn; this sentence is not the end of the turn.
+Print no `RESULT:` line and no JSON: the values below stay in this skill's state and the caller reads them from this conversation. Close with one plain sentence (`design-task done: ...`) and continue straight into the caller's next step in the same turn; this sentence is not the end of the turn.
 
 Hand-over values: `explorePath` = `EXPLORE_PATH`, `size` = `SIZE`, `designPath` =
 `DRAFT_PATH`, `findings` = `FINDINGS` (the last `complete` workflow return's

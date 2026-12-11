@@ -144,8 +144,8 @@ describe("texts the model reads from decide", () => {
     expect(text.includes("task complete")).toBe(false);
   });
 
-  it("ASK_DENY and HEADLESS_ON_LINE keep the model off AskUserQuestion and taskflow:decide", () => {
-    expect(ASK_DENY).toContain("Do not call AskUserQuestion and do not run taskflow:decide");
+  it("ASK_DENY and HEADLESS_ON_LINE keep the model off AskUserQuestion", () => {
+    expect(ASK_DENY).toContain("Do not call AskUserQuestion. Write");
     expect(HEADLESS_ON_LINE).toContain("Never call AskUserQuestion");
   });
 });

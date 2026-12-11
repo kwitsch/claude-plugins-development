@@ -36,7 +36,7 @@ export const OPEN_QUESTION_NOTICE = "Claude is waiting for your answer: ";
 export const HEADLESS_STUCK_NOTICE = "Headless run stopped at an open question: ";
 
 /** The refusal of an AskUserQuestion call while headless is on. */
-export const ASK_DENY = "decide: headless mode is on, the user is not available. Do not call AskUserQuestion and do not run taskflow:decide (it asks the user). Write the open questions with their options into your final answer and end the turn: decide decides them and sends the decisions back.";
+export const ASK_DENY = "decide: headless mode is on, the user is not available. Do not call AskUserQuestion. Write the open questions with their options into your final answer and end the turn: decide decides them and sends the decisions back.";
 
 /** The second line of the headless tool's answer while headless is on. */
 export const HEADLESS_ON_LINE = "At every turn end decide judges your final answer: open questions are decided for the user and sent back, an early stop gets a prompt to continue, and the user is notified once the task is done. Never call AskUserQuestion; end the turn with the open questions in your final answer instead.";
