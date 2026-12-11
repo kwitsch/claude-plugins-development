@@ -56,7 +56,7 @@ function main() {
     const init = spawnSync(bin, ["init", "--skip-build"], { cwd: root, stdio: ["ignore", "ignore", "inherit"], timeout: 30_000 });
 
     if (init.status === 0) {
-      spawn(bin, ["build"], { cwd: root, detached: true, stdio: "ignore" }).on("error", () => {}).unref();
+      spawn(bin, ["build"], { cwd: root, detached: true, stdio: "ignore" }).on("error", (error) => process.stderr.write(`graphmind-helper: could not start the graphmind build: ${error.message}\n`)).unref();
     }
   }
 

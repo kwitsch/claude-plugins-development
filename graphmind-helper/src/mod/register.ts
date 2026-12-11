@@ -30,9 +30,8 @@ type State = {
 
 let state: State = fresh();
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-function fresh(): State {
-  return { ready: new Map(), briefed: false, nudged: false, turns: 0, shown: new Set(), searched: new Map() };
+function fresh() {
+  return { ready: new Map<string, { status?: string; at: number }>(), briefed: false, nudged: false, turns: 0, shown: new Set<string>(), searched: new Map<string, number>() };
 }
 
 function textOf(r: EventResult<"tool.call">) {
@@ -55,6 +54,18 @@ function textOf(r: EventResult<"tool.call">) {
   const parts = r.result.map((p: unknown) => (typeof p === "object" && p !== null && "text" in p && typeof p.text === "string" ? p.text : "")).filter((t) => t !== "");
 
   return parts.length ? parts.join("\n") : undefined;
+}
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+function debug($: EngineInterface, text: string) {
+  try {
+    $.ui.log(text, { to: "debug" });
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function callText(
@@ -115,7 +126,9 @@ async function setupWired($: EngineInterface) {
 
       wired = SETUP_SCRIPTS.some((s) => text.includes(s));
     }
-  } catch {}
+  } catch (error) {
+    debug($, `reading the user settings for graphmind setup's hooks failed: ${messageOf(error)}`);
+  }
 
   state.wired = wired;
 
@@ -139,16 +152,7 @@ async function graphmindTools($: EngineInterface, now: number) {
   return tools;
 }
 
-type Usable = {
-  bin: string;
-  tools: GmTools;
-  cwd: string;
-  now: number;
-  status: string;
-};
-
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-async function usable($: EngineInterface): Promise<Usable | undefined> {
+async function usable($: EngineInterface) {
   if (await setupWired($)) {
     return undefined;
   }
@@ -272,12 +276,13 @@ async function onSessionStart($: EngineInterface, e: Args<"session.start">, next
 
   const r = await next(e);
 
-  // oxlint-disable-next-line landmines/no-silent-catch -- fail open: this background step is best effort
   void $.clock.now().then((now) => graphmindBin($, now)).then((bin) => {
     if (!bin) {
       $.ui.toast("graphmind-helper: the graphmind binary was not found (PATH, ~/.graphmind/bin, ~/.local/bin, /usr/local/bin); the plugin's recall, nudge and MCP server stay off until it is installed (https://github.com/aouicher/graphmind)", { timeoutMs: TOAST_MS });
     }
-  }).catch(() => {});
+  }).catch((error: unknown) => {
+    debug($, `looking up the graphmind binary failed: ${messageOf(error)}`);
+  });
 
   return r;
 }
