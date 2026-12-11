@@ -1,6 +1,6 @@
 {
   "name": "statusbar",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Keeps the status line's folder, git branch, context use and 5-hour and 7-day quota current, refreshed every 10 seconds; hides the mode and interrupt hint line.",
   "keywords": [
@@ -14,8 +14,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run",
-    "test:plugin": "node ../development/scripts/plugin-test.ts"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",

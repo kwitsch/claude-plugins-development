@@ -1,7 +1,8 @@
 import type { EngineInterface, Register } from "claude-code";
 import { binaryCandidates, reviewsRemaining } from "./coderabbit.js";
-import { boxesWidth, gitBranch, statusFields, statusLine } from "./line.js";
-import type { Field, FieldColor } from "./line.js";
+import { boxesWidth, statusFields, statusLine } from "./line/fields.js";
+import { gitBranch } from "./line/git.js";
+import type { Field, FieldColor } from "./line/types.js";
 
 type RunResult = Awaited<ReturnType<EngineInterface["process"]["run"]>>;
 
@@ -55,6 +56,18 @@ function reset() {
   polledKey = undefined;
 }
 
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+function debug($: EngineInterface, text: string) {
+  try {
+    $.ui.log(text, { to: "debug" });
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function armTimer($: EngineInterface) {
   if (timer !== undefined) {
     return;
@@ -66,7 +79,8 @@ function armTimer($: EngineInterface) {
 
       void refresh($);
     });
-  } catch {
+  } catch (error) {
+    debug($, `arming the refresh timer failed: ${messageOf(error)}`);
   }
 }
 
@@ -124,7 +138,8 @@ async function refresh($: EngineInterface) {
 
       $.ui.invalidate("ui.render");
     }
-  } catch {
+  } catch (error) {
+    debug($, `refreshing the status line failed: ${messageOf(error)}`);
   } finally {
     if (gen === generation) {
       busy = false;
