@@ -1,22 +1,37 @@
 {
   "name": "decide",
-  "version": "0.0.3",
+  "version": "0.1.0",
   "private": true,
-  "description": "Adds no functionality yet.",
-  "keywords": [],
+  "description": "Asks you about Claude's open questions and tells you when a turn ends, or decides them for you while you are away.",
+  "keywords": [
+    "decisions",
+    "interaction",
+    "notifications"
+  ],
   "author": {
     "name": "Kwitsch"
   },
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run",
+    "test:plugin": "node ../development/scripts/plugin-test.ts"
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",
     "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
     "tsdown": "catalog:"
   },
-  "claudePlugin": {},
-  "pluginBuild": {}
+  "claudePlugin": {
+    "dependencies": [
+      "jev-api"
+    ],
+    "types": "./types/decide.d.ts"
+  },
+  "pluginBuild": {
+    "assets": [
+      "skills/headless/SKILL.md",
+      "types/decide.d.ts"
+    ]
+  }
 }
