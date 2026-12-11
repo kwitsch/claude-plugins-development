@@ -14,12 +14,6 @@ import type { Io } from "./turn-flow.js";
 import { JEV_TOOL, ownJevCheck, readJev } from "./verdict.js";
 import type { JevAnswer, JevInput } from "./verdict.js";
 
-declare module "claude-code" {
-  interface PluginState {
-    decide: { headless: boolean; task: string };
-  }
-}
-
 const ASK_TOOL = "AskUserQuestion";
 
 const PUSH_TOOL = "PushNotification";
