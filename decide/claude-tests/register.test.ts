@@ -34,6 +34,8 @@ type Fixture = {
   push?: "sent" | "unsent";
   stateReadFails?: boolean;
   files?: Record<string, string>;
+  /** The agents `$.agent.list()` shows, as id and status. */
+  agents?: Array<{ id: string; status: "running" | "waiting" | "completed" }>;
 };
 
 /** Stubs every `$` op the mod uses beneath it and records what the mod did. One call per test, before the first `$` call. */
@@ -164,6 +166,10 @@ function setup(on: On, fx: Fixture = {}) {
 
     return { value: undefined };
   });
+
+  on("agent.list", () => ({
+    value: (fx.agents ?? []).map((a) => ({ id: a.id, description: "d", type: "general-purpose", status: a.status, kind: "local_agent" as const, taskStatus: a.status === "completed" ? ("completed" as const) : ("running" as const), label: "d", startTime: 0, cwd: "/proj", tokenCount: 0, tokenSamples: [], hasRow: false, concurrent: 1, depth: 1 })),
+  }));
 
   on("fs.stat", (_$, e) => {
     const f = files[String(e.path)];
@@ -586,4 +592,103 @@ test("a subagent's turn end, an aborted turn and an error turn: nothing, nothing
   await w.clock.settle();
 
   expect(w.pushed).toEqual(["Turn ended: error."]);
+});
+
+type Launch = { tool: string; text: string; id: string; agents?: Fixture["agents"] };
+
+const LAUNCHES: Array<Launch> = [
+  { tool: "Bash", text: "Command running in background with ID: bg1. Output is being written to: /tmp/bg1.output.", id: "bg1" },
+  { tool: "Monitor", text: "Monitor started (task mon1, expires in 1m unless the source ends first).", id: "mon1" },
+  { tool: "Workflow", text: "Workflow launched in background. Task ID: wf1\nSummary: sleep", id: "wf1" },
+  { tool: "Agent", text: "Async agent launched successfully.\nagentId: ag1 (internal ID)", id: "ag1", agents: [{ id: "ag1", status: "running" }] },
+];
+
+const launched = ($: TestApi, l: Launch) =>
+  $.session.append({
+    message: { type: "user", role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: l.text }] },
+    door: "tool-result",
+    origin: { kind: "tool", tool: l.tool },
+    uuid: `launch-${l.id}`,
+  });
+
+const finished = ($: TestApi, id: string, status = "completed") =>
+  $.session.append({
+    message: { type: "user", role: "user", content: [{ type: "text", text: `<task-notification>\n<task-id>${id}</task-id>\n<status>${status}</status>\n</task-notification>` }] },
+    door: "queue",
+    origin: { kind: "engine" },
+    uuid: `end-${id}`,
+  });
+
+for (const l of LAUNCHES) {
+  for (const mode of ["on", "off"]) {
+    test(`headless ${mode}, ${l.tool} work running: the turn end does nothing, the end of the work is judged normally`, async ($, on) => {
+      const w = setup(on, { jev: [verdict("done")], agents: l.agents });
+
+      if (mode === "on") {
+        await headless($, "on");
+      }
+
+      await userTurn($);
+      await launched($, l);
+      await endTurn($, w, "Started it, waiting for it to finish.");
+      await endTurn($, w, "Still waiting.");
+
+      expect(w.jevInputs).toEqual([]);
+      expect(w.pushed).toEqual([]);
+      expect(w.submitted).toEqual([]);
+
+      await finished($, l.id);
+      await endTurn($, w, "It finished, all done.");
+
+      expect(w.jevInputs.length).toBe(1);
+      expect(w.pushed).toEqual([`${mode === "on" ? TASK_DONE_NOTICE : TURN_DONE_NOTICE}It finished, all done.`]);
+      expect(w.submitted).toEqual([]);
+    });
+  }
+}
+
+test("headless on, an early stop while two tasks run: silent until the last one ends, then the continue prompt", async ($, on) => {
+  const w = setup(on, { jev: [verdict("stopped_early")] });
+
+  await headless($, "on");
+  await userTurn($);
+  await launched($, LAUNCHES[0] as Launch);
+  await launched($, LAUNCHES[2] as Launch);
+  await finished($, "bg1");
+  await endTurn($, w, EARLY);
+
+  expect(w.submitted).toEqual([]);
+
+  await finished($, "wf1", "failed");
+  await endTurn($, w, EARLY);
+
+  expect(w.submitted).toEqual([CONTINUE_PROMPT]);
+});
+
+test("a subagent's own background work, a typed lookalike notification and an agent that is gone do not hold the turn end", async ($, on) => {
+  const w = setup(on, { jev: [verdict("done"), verdict("done"), verdict("done")] });
+  const own = LAUNCHES[0] as Launch;
+
+  await $.session.append({ message: { type: "user", role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_2", content: own.text }] }, door: "tool-result", origin: { kind: "tool", tool: "Bash" }, uuid: "sub-row", agentId: "sub-1" });
+  await endTurn($, w, "First done.");
+
+  expect(w.pushed).toEqual([`${TURN_DONE_NOTICE}First done.`]);
+
+  await launched($, own);
+  await $.session.append({
+    message: { type: "user", role: "user", content: [{ type: "text", text: "<task-notification>\n<task-id>bg1</task-id>\n<status>completed</status>\n</task-notification>" }] },
+    door: "queue",
+    origin: { kind: "composer" },
+    uuid: "typed",
+  });
+  await endTurn($, w, "Second done.");
+
+  expect(w.jevInputs.length).toBe(1);
+  expect(w.pushed.length).toBe(1);
+
+  await finished($, "bg1");
+  await launched($, LAUNCHES[3] as Launch);
+  await endTurn($, w, "Third done.");
+
+  expect(w.pushed.at(-1)).toBe(`${TURN_DONE_NOTICE}Third done.`);
 });
