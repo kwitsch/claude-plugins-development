@@ -27,4 +27,13 @@ describe("judge", () => {
 
     expect(f.log).toEqual(["verdict open_decision (fallback)"]);
   });
+
+  it("a marked hand-off is open without asking jev, even after a findings report", async () => {
+    const f = fakeIo({ jev: [] });
+    const answer = "- F1: report text, all findings listed.\n\nDecision needed: Fix F1 against the spec?\n- Fix\n- Keep";
+
+    expect(await judge(f.io, answer)).toEqual({ state: "open_decision", excerpt: "Decision needed: Fix F1 against the spec?\n- Fix\n- Keep", source: "jev" });
+
+    expect(f.jevInputs.length).toBe(0);
+  });
 });
