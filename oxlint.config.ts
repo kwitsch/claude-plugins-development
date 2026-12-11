@@ -31,7 +31,7 @@ export default defineConfig({
     "**/plugin/**",
     "**/*.workflow.js",
     "**/hook-inputs.d.ts",
-    "jevfort/src/hooks/own-call-check.test.ts",
+    "jevfort/src/mod/own-call-check.test.ts",
     "taskflow/src/mod/abandoned.test.ts",
     "taskflow/src/mod/own-call-check.test.ts",
     "**/claude-tests/**",
@@ -81,10 +81,6 @@ export default defineConfig({
     {
       files: ["development/scripts/test/ships.test.ts", "*/vitest.config.ts"],
       rules: { "landmines/declared-test-inputs": "off" },
-    },
-    {
-      files: ["jevfort/src/hooks/register.ts"],
-      rules: { "landmines/max-file-lines": "off" },
     },
     {
       files: [

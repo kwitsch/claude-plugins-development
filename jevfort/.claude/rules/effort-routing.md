@@ -1,23 +1,18 @@
 ---
 paths:
-  - "src/hooks/policy.ts"
-  - "src/hooks/candidates.ts"
-  - "src/hooks/actions.ts"
-  - "src/hooks/effort.ts"
-  - "src/hooks/effort-questions.ts"
-  - "src/hooks/estimate.ts"
-  - "src/hooks/safety.ts"
-  - "src/hooks/mentions.ts"
-  - "src/hooks/skills.ts"
-  - "claude-tests/policy.test.ts"
-  - "claude-tests/candidates.test.ts"
-  - "claude-tests/effort-fixture.test.ts"
+  - "src/mod/policy.ts"
+  - "src/mod/candidates/**"
+  - "src/mod/effort/**"
+  - "src/mod/steps/**"
+  - "src/mod/policy.test.ts"
+  - "src/mod/candidates.test.ts"
+  - "src/mod/effort-fixture.test.ts"
 ---
 
 # Effort estimate
 
-- `estimateEffort` (`policy.ts`) is the single effort rule of step 0 and step effort; its two questions go out with the other step-0 questions in the same request call.
-- Rule, calibrated on `claude-tests/fixtures/effort-scores.ts` (numbers in the `MECHANICAL_FROM`/`EFFORT_CUTS` comments): p >= `MECHANICAL_FROM` gives `minEffort`; a missing or non-finite score gives the unclamped `defaultEffort`; otherwise `effortLevel(score)`, rounded and clamped.
+- `estimateEffort` (`effort/estimate.ts`) is the single effort rule of step 0 and step effort; its two questions go out with the other step-0 questions in the same request call.
+- Rule, calibrated on `test/fixtures/effort-scores.ts` (numbers in the `MECHANICAL_FROM`/`EFFORT_CUTS` comments): p >= `MECHANICAL_FROM` gives `minEffort`; a missing or non-finite score gives the unclamped `defaultEffort`; otherwise `effortLevel(score)`, rounded and clamped.
 - The score's confidence is NOT checked: the discarded scores were as accurate as the kept ones, and a threshold dropped every `high`/`xhigh` prompt.
 - No model bias (it shifted the calibrated cuts per model): the same score gives every model the same level, and `estimateEffort` never reads `EstimateBounds.model`. The cuts are for `d1-3b` and were not re-measured for jev-api's Haiku fallback, which jev-api calibrates toward Jev on its side (`jev-api/.claude/rules/haiku-fallback.md`).
 - Opus/Sonnet sessions are estimated every turn; Haiku/Fable sessions only on each loop's first turn, whose estimate is then held while the session effort is unchanged. A model switch starts a new first turn.

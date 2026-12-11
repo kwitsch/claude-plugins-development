@@ -1,6 +1,6 @@
 {
   "name": "jevfort",
-  "version": "0.16.3",
+  "version": "0.16.4",
   "private": true,
   "description": "Lets Jev answer simple prompts itself, pick each turn's effort and compact an idle chat before its cache expires.",
   "keywords": [
@@ -16,8 +16,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run",
-    "test:plugin": "node ../development/scripts/plugin-test.ts"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",

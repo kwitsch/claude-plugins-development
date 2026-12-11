@@ -8,5 +8,5 @@ const userConfig = typeof manifest === "object" && manifest !== null && "userCon
 const defaults = Object.fromEntries(Object.entries(typeof userConfig === "object" && userConfig !== null ? userConfig : {}).map(([k, v]: [string, unknown]) => [k, typeof v === "object" && v !== null && "default" in v ? v.default : undefined]));
 
 export default defineConfig({
-  plugins: [claudeCodeMod({ mod: "./src/hooks/register.ts", portable: "error", strictSandbox: { size: false }, userConfig: defaults })],
+  plugins: [claudeCodeMod({ mod: "./src/mod/register.ts", portable: "error", strictSandbox: { size: false }, userConfig: defaults })],
 });
