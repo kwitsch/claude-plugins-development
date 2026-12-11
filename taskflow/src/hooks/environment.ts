@@ -69,7 +69,7 @@ export function pluginEnabled(settingsTexts: Array<string | undefined>, plugin: 
 /**
  * Whether an advisor model is configured: the first settings text (most specific first) that parses and has a
  * non-empty string `advisorModel` enables. `$.tool.list()` never lists the model-side `advisor` tool, so the setting
- * stands in; a wrong `true` is harmless because decide falls back to the decider agent when the advisor call fails.
+ * stands in.
  *
  * @param settingsTexts - The settings files' texts, most specific first; `undefined` for a missing file.
  * @returns True when an advisor model is set.

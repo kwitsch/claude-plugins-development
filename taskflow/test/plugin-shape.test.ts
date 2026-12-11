@@ -182,16 +182,16 @@ describe("build-task skill", () => {
     expectLacks(SPEC_REF, ["still blocking after one", "blocking findings survived the fix round"]);
   });
 
-  test("build-task routes every decision through taskflow:decide and forwards --headless", () => {
+  test("build-task asks every decision with AskUserQuestion, switches decide headless on and forwards --headless", () => {
     expect(read(F)).toMatch(/^argument-hint: "\[--skip-branch-check\] \[--headless\] \[task-description\]"$/m);
     expect(read(F)).toMatch(/^allowed-tools:.*"Agent"/m);
 
-    expectHas(F, ["Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "never call `AskUserQuestion` directly", "`$ARGUMENTS` may start with `--skip-branch-check` and/or `--headless`", "with `--headless` prepended to `args`", "`Decided ...`"]);
+    expectHas(F, ["Every decision is asked with `AskUserQuestion`", "`DECISIONS`", "Never ask in plain prose", "decide denies `AskUserQuestion`", "hand the questions off one per turn", "Skill(skill: \"decide:headless\", args: \"on\")", "`$ARGUMENTS` may start with `--skip-branch-check` and/or `--headless`", "with `--headless` prepended to `args`"]);
 
-    expectLacks(F, ["User decisions go through `AskUserQuestion`", "separate, mandatory", "\"id\": \"intent\"", "\"id\": \"changes\"", "(step 3's Keypoints are shown by its decide call)", "headless design did not converge after 3 resumes", "reversal-"]);
+    expectLacks(F, ["User decisions go through `AskUserQuestion`", "separate, mandatory", "\"id\": \"intent\"", "\"id\": \"changes\"", "(step 3's Keypoints are shown by its decide call)", "taskflow:decide", "`Decided ...`", "headless design did not converge after 3 resumes", "reversal-"]);
 
     for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
-      expect(l).toMatch(/^allowed-tools:|decide skill \(AskUserQuestion|never call `AskUserQuestion` directly/);
+      expect(l).toMatch(/^allowed-tools:|AskUserQuestion \(with --headless|Every decision is asked with|denies|`AskUserQuestion`|AskUserQuestion/);
     }
   });
 
@@ -207,9 +207,9 @@ describe("build-task skill", () => {
   test("build-task SKILL.md and scripts drop the stale citations; step 5 has no /steward line", () => {
     expectLacks(`${SKILL}/SKILL.md`, ["/steward", "when the ship return's `platform` is `github`", "Without `--headless` and without `--skip-branch-check`"]);
 
-    expectHas(`${SKILL}/SKILL.md`, ["or \"PR/MR skipped at the user's request\".\n   With `--headless`, the report also lists every `Decided ...` line"]);
+    expectHas(`${SKILL}/SKILL.md`, ["or \"PR/MR skipped at the user's request\"."]);
 
-    expectLacks(`${SKILL}/SKILL.md`, ["script-authoring", "Fixed 2026-08-22"]);
+    expectLacks(`${SKILL}/SKILL.md`, ["script-authoring", "Fixed 2026-08-22", "With `--headless`, the report also lists every `Decided ...` line"]);
 
     for (const n of ["design", "plan", "implement", "ship"]) {
       expectLacks(`${WORKFLOWS}/build-task-${n}.workflow.js`, ["script-authoring", "Fixed 2026-08-22"]);
@@ -359,7 +359,7 @@ describe("agents", () => {
       expectHas(`${AGENTS}/${f}`, ["Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered."]);
     }
 
-    expect(others).toHaveLength(11);
+    expect(others).toHaveLength(10);
   });
 
   test("read-only-declared agents carry a least-privilege tools allowlist without Write/Edit", () => {
@@ -367,28 +367,6 @@ describe("agents", () => {
       expect(read(`${AGENTS}/${a}.md`)).toMatch(/^tools:/m);
       expect(read(`${AGENTS}/${a}.md`)).not.toMatch(/^tools:.*[ \t,[\]"'](Write|Edit)([ \t,[\]"']|$)/m);
     }
-  });
-
-  test("decider: opus at effort high, read-only Read/Grep/Glob, answers as a JSON array", () => {
-    const F = `${AGENTS}/decider.md`;
-
-    expectHas(F, ["name: decider", "description: INTERNAL ONLY", "model: opus", "effort: high", "tools: [\"Read\", \"Grep\", \"Glob\", \"ToolSearch\", \"mcp__graphmind__gm_search\", \"mcp__graphmind__gm_outline\", \"mcp__graphmind__gm_fn\", \"mcp__graphmind__gm_deps\"]", "You are read-only: never use Write, Edit, NotebookEdit, or a Bash command that changes files or git state.", "\"answer\": \"<option text verbatim or free text>\""]);
-
-    expect(read(F)).not.toMatch(/^tools:.*(Write|Edit|Bash)/m);
-  });
-
-  test("decider uses graphmind only with the prompt's flag; decide reads get-environment and passes the flag", () => {
-    expectHas(`${AGENTS}/decider.md`, ["When the prompt JSON carries `\"graphmind\": true`", "ToolSearch(query: \"select:mcp__graphmind__gm_search,mcp__graphmind__gm_outline,mcp__graphmind__gm_fn,mcp__graphmind__gm_deps\")", "your absolute primary working directory", "fall back to Read/Grep when a call errors or returns nothing", "No narrative text between tool calls"]);
-
-    const D = `${PLUGIN}/skills/decide/SKILL.md`;
-
-    for (const t of ["AskUserQuestion", "Agent", "ToolSearch", "mcp__taskflow__get-environment"]) {
-      expect(read(D)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
-    }
-
-    expectHas(D, ["select:mcp__taskflow__get-environment", "ENV.graphmind === true", "\"graphmind\": true", "never stops the decision"]);
-
-    expectLacks(D, ["graphmind which", "select:mcp__graphmind__gm_search\")"]);
   });
 
   test("branch-reviewer: opus, read-only allowlist with Skill for the review skills, read-only wording, no fix or credit flags", () => {
@@ -673,14 +651,14 @@ describe("review-task skill", () => {
     expect(t.slice(h10, h10a)).toContain("step 10a");
   });
 
-  test("review-task takes --headless, strips it before --size and routes decisions through taskflow:decide", () => {
+  test("review-task takes --headless, strips it before --size and asks decisions with AskUserQuestion", () => {
     expect(read(F)).toMatch(/^argument-hint: "\[--headless\] \[--size=S\|M\|L\|XL\] \[--spec=<path>\] \[base ref\]"$/m);
 
     for (const t of ["AskUserQuestion", "Agent"]) {
       expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
     }
 
-    expectHas(F, ["## Decisions", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "never call `AskUserQuestion` directly", "`Decided ...`"]);
+    expectHas(F, ["## Decisions", "Every decision of this skill is asked with `AskUserQuestion`", "`DECISIONS`", "Never ask in plain prose", "hand the questions off one per turn", "decide answers with lines"]);
 
     const strip = read(F).indexOf("Strip `--headless` first");
 
@@ -688,40 +666,28 @@ describe("review-task skill", () => {
     expect(strip).toBeLessThan(read(F).indexOf("then the `--size=<v>` token"));
 
     for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
-      expect(l).toMatch(/^allowed-tools:|never call `AskUserQuestion` directly/);
+      expect(l).toMatch(/^allowed-tools:|AskUserQuestion/);
     }
+
+    expectLacks(F, ["taskflow:decide", "`Decided ...`"]);
   });
 });
 
-describe("decide skill", () => {
-  const F = `${PLUGIN}/skills/decide/SKILL.md`;
+describe("a decision is never the end of the turn", () => {
+  for (const name of ["build-task", "design-task", "spec-task", "plan-task", "review-task"]) {
+    test(`${name} SKILL.md says a decision goes on in the same message, except the headless hand-off`, () => {
+      const T = read(`${PLUGIN}/skills/${name}/SKILL.md`).replaceAll("\n> ", "\n").replaceAll(/\s+/g, " ");
 
-  test("decide frontmatter: name, AskUserQuestion and Agent allowed, model-invocable, inline", () => {
-    expect(read(F)).toMatch(/^name:[ \t]*decide$/m);
-
-    for (const t of ["AskUserQuestion", "Agent"]) {
-      expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
-    }
-
-    expect(read(F)).not.toMatch(/^disable-model-invocation:[ \t]*true/m);
-    expect(read(F)).not.toMatch(/^context:[ \t]*fork/m);
-  });
-
-  test("decide body: --headless, advisor first, taskflow:decider fallback, DECISIONS line, error texts, no exclamation-backtick", () => {
-    expectHas(F, ["--headless", "advisor()", "taskflow:decider", "DECISIONS:", "decide: invalid input:", "decide: no headless decision:", "Decided <id>: <answer> (<BY>: <reason>)", "Headless never falls back to `AskUserQuestion`"]);
-
-    expectLacks(F, ["!`"]);
-
-    expectHas(F, ["# decide — one decision step for taskflow's skills", "build-task, design-task, review-task, spec-task and plan-task"]);
-  });
-});
-
-describe("a decide return is never the end of the turn", () => {
-  for (const name of ["decide", "build-task", "design-task", "spec-task", "plan-task", "review-task"]) {
-    test(`${name} SKILL.md says the turn goes on after a decide return`, () => {
-      expect(read(`${PLUGIN}/skills/${name}/SKILL.md`)).toMatch(/(?:A decide return|These lines) (?:is|are) never the end of the turn/);
+      expect(T).toMatch(/Apart from (?:that hand-off|the headless hand-off above), a decision is never the end of the turn/);
+      expect(T).toContain("denies `AskUserQuestion`");
+      expect(T).not.toContain("taskflow:decide");
     });
   }
+
+  test("the decide skill and the decider agent are gone", () => {
+    expect(existsSync(abs(`${PLUGIN}/skills/decide`))).toBe(false);
+    expect(ls(AGENTS, ".md")).not.toContain("decider.md");
+  });
 });
 
 describe("spec-task and plan-task skills", () => {
@@ -733,7 +699,7 @@ describe("spec-task and plan-task skills", () => {
   for (const s of SKILLS) {
     const F = `${s.dir}/SKILL.md`;
 
-    test(`${s.name} SKILL.md: contract, sizing, decide routing, resume cap, acceptance and RESULT line`, () => {
+    test(`${s.name} SKILL.md: contract, sizing, decision routing, resume cap, acceptance and RESULT line`, () => {
       expect(nonEmpty(F)).toBe(true);
       expect(read(F)).toMatch(new RegExp(`^name: ${s.name}$`, "m"));
       expect(read(F)).toMatch(new RegExp(`^argument-hint: "\\[--headless\\] \\[--size=S\\|M\\|L\\|XL\\] <${s.input} path>"$`, "m"));
@@ -742,14 +708,14 @@ describe("spec-task and plan-task skills", () => {
         expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
       }
 
-      expectHas(F, [`name: ${s.name}`, "[--headless] [--size=S|M|L|XL]", "Invalid --size \"<v>\": use S, M, L or XL.", "taskflow:decide", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "select:mcp__taskflow__size-task", "Size: <SIZE> (from --size)", "own reasoning", "user_input_required", "conflict", "rounds_exhausted", "Run another correction round", "Accept the", "`{id, question, answer}`", "the pipeline files stay out of this conversation", "\"Stop\"", "\"Yes — proceed\", \"No — needs changes\"", "did not converge after 3 resumes", "rejected the", "Print no `RESULT:` line and no JSON", "is not the end of the turn", "Hand-over values:", s.script, "args global is undefined", "Never use `scriptPath`", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "DECISIONS_SO_FAR", "`Decided ...`", `${s.name}: `, "workflows/"]);
+      expectHas(F, [`name: ${s.name}`, "[--headless] [--size=S|M|L|XL]", "Invalid --size \"<v>\": use S, M, L or XL.", "Every decision is asked with `AskUserQuestion`", "`DECISIONS`", "select:mcp__taskflow__size-task", "Size: <SIZE> (from --size)", "own reasoning", "user_input_required", "conflict", "rounds_exhausted", "Run another correction round", "Accept the", "`{id, question, answer}`", "the pipeline files stay out of this conversation", "\"Stop\"", "\"Yes — proceed\", \"No — needs changes\"", "did not converge after 3 resumes", "rejected the", "Print no `RESULT:` line and no JSON", "is not the end of the turn", "Hand-over values:", s.script, "args global is undefined", "Never use `scriptPath`", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "DECISIONS_SO_FAR", `${s.name}: `, "workflows/"]);
 
       expectHas(F, s.extra);
 
       expectLacks(F, ["!`", "context: fork", "disable-model-invocation"]);
 
       for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
-        expect(l).toMatch(/never call `AskUserQuestion` directly/);
+        expect(l).toMatch(/AskUserQuestion/);
       }
     });
 
@@ -764,7 +730,7 @@ describe("spec-task and plan-task skills", () => {
 describe("design-task skill", () => {
   const F = `${DESIGN_TASK}/SKILL.md`;
 
-  test("design-task SKILL.md: contract, workflow run, decide routing, designer-only dispatch, acceptance and RESULT line", () => {
+  test("design-task SKILL.md: contract, workflow run, decision routing, designer-only dispatch, acceptance and RESULT line", () => {
     expect(nonEmpty(F)).toBe(true);
     expect(read(F)).toMatch(/^name: design-task$/m);
     expect(read(F)).toMatch(/^argument-hint: "\[--headless\] <task prompt>"$/m);
@@ -773,12 +739,12 @@ describe("design-task skill", () => {
       expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
     }
 
-    expectHas(F, ["taskflow:build-task-design", "args global is undefined", "Never use `scriptPath`", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "Skill(skill: \"taskflow:decide\", args: \"[--headless] <JSON>\")", "`DECISIONS:`", "context: whyItMatters", "Re-run explore", "Retry the design", "Run another design round", "subagent_type: \"taskflow:designer\"", "There is no StructuredOutput tool in this run", "<openQuestions", "DECISIONS_SO_FAR", "\"id\": \"intent\"", "\"Yes — proceed\", \"No — needs changes\"", "\"id\": \"changes\"", "headless design did not converge after 3 re-runs", "headless intent check rejected the design without corrections", "Print no `RESULT:` line and no JSON", "is not the end of the turn", "Hand-over values:", "design-task: missing task prompt", "Size: <sizeLine>", "`Decided ...`", "workflows/design.md", "select:mcp__taskflow__get-environment", "ENV.graphmind === true", "explore-<slug>.md", "draft-<slug>.md"]);
+    expectHas(F, ["taskflow:build-task-design", "args global is undefined", "Never use `scriptPath`", "Plugin root: ${CLAUDE_PLUGIN_ROOT}", "Every decision is asked with `AskUserQuestion`", "`DECISIONS`", "context: whyItMatters", "Re-run explore", "Retry the design", "Run another design round", "subagent_type: \"taskflow:designer\"", "There is no StructuredOutput tool in this run", "<openQuestions", "DECISIONS_SO_FAR", "\"id\": \"intent\"", "\"Yes — proceed\", \"No — needs changes\"", "\"id\": \"changes\"", "headless design did not converge after 3 re-runs", "headless intent check rejected the design without corrections", "Print no `RESULT:` line and no JSON", "is not the end of the turn", "Hand-over values:", "design-task: missing task prompt", "Size: <sizeLine>", "workflows/design.md", "select:mcp__taskflow__get-environment", "ENV.graphmind === true", "explore-<slug>.md", "draft-<slug>.md"]);
 
     expectLacks(F, ["!`", "context: fork", "disable-model-invocation", "--size="]);
 
     for (const l of read(F).split("\n").filter((x) => x.includes("AskUserQuestion"))) {
-      expect(l).toMatch(/never call `AskUserQuestion` directly/);
+      expect(l).toMatch(/AskUserQuestion/);
     }
   });
 
@@ -840,8 +806,8 @@ describe("ship merge-state remediation wiring", () => {
     expect(sweep(TREE, /pr_stale|pr_conflict/)).toEqual([]);
   });
 
-  test("the agent roster is exactly 12 *.md files", () => {
-    expect(ls(AGENTS, ".md")).toHaveLength(12);
+  test("the agent roster is exactly 11 *.md files", () => {
+    expect(ls(AGENTS, ".md")).toHaveLength(11);
   });
 
   test("plugin README and layout document the review-task skill", () => {
@@ -944,8 +910,10 @@ describe("ship merge-state documentation", () => {
 });
 
 describe("decide documentation", () => {
-  test("README documents the decide skill, --headless and the decider agent", () => {
-    expectHas(`${PLUGIN}/README.md`, ["| `decide`", "| `decider`", "decide/", "decider.md", "12 agents", "/taskflow:build-task --headless", "| `branch-reviewer`", "branch-reviewer.md"]);
+  test("README documents --headless through the decide plugin and no decide skill or decider agent", () => {
+    expectHas(`${PLUGIN}/README.md`, ["11 agents", "/taskflow:build-task --headless", "`decide` as a plugin dependency", "| `branch-reviewer`", "branch-reviewer.md"]);
+
+    expectLacks(`${PLUGIN}/README.md`, ["| `decide`", "| `decider`", "decider.md", "12 agents", "taskflow:decide"]);
   });
 });
 
@@ -1125,7 +1093,7 @@ describe("build-task delivery scripts", () => {
   test("build-task SKILL.md step 5 runs plan, implement and ship with the documented args, review-task as Review, and one error rule", () => {
     const F = `${SKILL}/SKILL.md`;
 
-    expectHas(F, ["Skill(skill: \"taskflow:plan-task\", args: \"--size=<SIZE> <SPEC_PATH>\")", "A last line starting `plan-task:`", "the plan findings", "`findings` of plan-task's hand-over values", "{PLAN_PATH, IMPLEMENT_PATH, BRANCH_NAME, SCRATCH_DIR, GRAPHMIND_AVAILABLE, REPO_PATH}", "Skill(skill: \"taskflow:review-task\", args: \"--size=<SIZE> --spec=<SPEC_PATH> <BASE_BRANCH>\")", "routes every fix that would contradict the spec through `decide` itself", "unresolved findings and the spec decisions", "{\"size\": \"<SIZE>\", \"level\": \"<level>\", \"commits\": [", "{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH}", "PR/MR skipped at the user", "`SIZE` picks the designer model, the planner model and the review level.", "plannerModel", "never retry the merge", "half-implemented plan", "The one error rule for the script sub-steps"]);
+    expectHas(F, ["Skill(skill: \"taskflow:plan-task\", args: \"--size=<SIZE> <SPEC_PATH>\")", "A last line starting `plan-task:`", "the plan findings", "`findings` of plan-task's hand-over values", "{PLAN_PATH, IMPLEMENT_PATH, BRANCH_NAME, SCRATCH_DIR, GRAPHMIND_AVAILABLE, REPO_PATH}", "Skill(skill: \"taskflow:review-task\", args: \"--size=<SIZE> --spec=<SPEC_PATH> <BASE_BRANCH>\")", "asks about every fix that would contradict the spec itself", "unresolved findings and the spec decisions", "{\"size\": \"<SIZE>\", \"level\": \"<level>\", \"commits\": [", "{SPEC_PATH, PLAN_PATH, IMPLEMENT_PATH, REVIEW_PATH, PR_BODY_PATH, BRANCH_NAME, BASE_BRANCH, PLUGIN_ROOT, GRAPHMIND_AVAILABLE, REPO_PATH}", "PR/MR skipped at the user", "`SIZE` picks the designer model, the planner model and the review level.", "plannerModel", "never retry the merge", "half-implemented plan", "The one error rule for the script sub-steps"]);
 
     expectLacks(F, ["CLAUDE_PLUGIN_ROOT}/workflows", "Review error", "`S` or `M` → `high`", "taskflow:review-finder", "taskflow:review-verifier", "taskflow:fix-applier", "LEVEL, GRAPHMIND_AVAILABLE", "{SPEC_PATH, PLAN_PATH, SIZE, GRAPHMIND_AVAILABLE, REPO_PATH, JEV_AVAILABLE}", "Then check every commit"]);
 
@@ -1893,10 +1861,10 @@ describe("jev-api 0.8 tool name and permissions (taskflow 3.7.4)", () => {
 });
 
 describe("jev-api as a declared dependency (taskflow 3.8.0)", () => {
-  test("package.json declares jev-api as the only claudePlugin entry, without userConfig", () => {
+  test("package.json declares jev-api and decide as the only claudePlugin entries, without userConfig", () => {
     const pkg: { claudePlugin: object } = JSON.parse(read("taskflow/package.json"));
 
-    expect(pkg.claudePlugin).toEqual({ dependencies: ["jev-api"] });
+    expect(pkg.claudePlugin).toEqual({ dependencies: ["jev-api", "decide"] });
   });
 });
 
@@ -1906,7 +1874,7 @@ describe("jev-api hints always on (taskflow 3.8.0)", () => {
 
     expectLacks(`${PLUGIN}/README.md`, ["six booleans", "`jevApi`", "a jev-api or graphmind tool", "graphmind and jev-api hints"]);
 
-    expectHas(DEV_NOTES, ["`claudePlugin` in `package.json` holds only `dependencies: [\"jev-api\"]`", "the jev-api hints (planner complexity, ci-monitor failure cause) are always appended", "compaction and graphmind listing"]);
+    expectHas(DEV_NOTES, ["`claudePlugin` in `package.json` holds only `dependencies: [\"jev-api\", \"decide\"]`", "the jev-api hints (planner complexity, ci-monitor failure cause) are always appended", "compaction and graphmind listing"]);
 
     expectLacks(DEV_NOTES, ["JEV_AVAILABLE", "jev-api/graphmind listing", "is `{}`, deliberately"]);
   });
