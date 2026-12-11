@@ -1,6 +1,7 @@
+import type { PromptSubmitInput, SessionCompactInput, SessionEndInput, SessionStartInput } from "claude-code";
 import { mock } from "claude-code/testing";
-import type { TestApi } from "claude-code/testing";
-import { BIN, envValue, mcpText, OWN, processOut } from "./world.js";
+import type { Engine } from "claude-code/testing";
+import { BIN, envValue, mcpText, OWN, processOut } from "./world.ts";
 
 type On = Parameters<typeof mock.clock>[0];
 
@@ -8,6 +9,12 @@ type MockKit = typeof mock;
 
 /** The session's working directory. */
 export const CWD = "/proj";
+/** A session start in {@link CWD}. */
+export const START: SessionStartInput = { cwd: CWD, surface: "terminal", isInteractive: true };
+/** A `/clear`. */
+export const CLEAR: SessionEndInput = { reason: "clear", sessionId: "s", resume: { id: "s" } };
+/** What a compaction's summary holds. */
+export const SUMMARY: SessionCompactInput["messages"] = [{ role: "user", text: "summary", toolUses: [] }];
 const SETTINGS = "/home/u/.claude/settings.json";
 /** A `graphmind setup` server's tools. */
 export const SETUP = ["status", "map", "memory_list", "search"].map((t) => ({ name: `mcp__graphmind__gm_${t}`, description: "", mcp: true }));
@@ -23,7 +30,7 @@ export function setup(on: On, w?: World) {
   return setupWith(mock, on, w);
 }
 
-type Runner = TestApi;
+type Runner = Engine;
 
 type World = {
   /** Tools `$.tool.list()` reports. */
@@ -54,31 +61,39 @@ type World = {
   priority?: string;
   /** Text of `gm_map`. */
   map?: string;
+  /** `fs.read` of settings.json is refused although the file exists. */
+  unreadableSettings?: boolean;
+  /** `env.get` is refused. */
+  envRefused?: boolean;
   /** `session.compact` answers a skip instead of messages. */
   compactSkip?: boolean;
 };
 
-// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- the engine's open event data
-type EventData = Record<string, unknown>;
+export type ToolInput = Parameters<Runner["tool"]["call"]>[0];
+
+type PromptExtra = Partial<Omit<PromptSubmitInput, "text">>;
+
+type Call = { tool: string; project?: unknown; query?: unknown; limit?: unknown; code_only?: unknown };
 
 function setupWith(mock: MockKit, on: On, w: World = {}) {
   const prompts: Array<{ context?: ReadonlyArray<string> }> = [];
   const toasts: Array<string> = [];
-  const calls: Array<{ tool: string } & EventData> = [];
+  const logs: Array<string> = [];
+  const calls: Array<Call> = [];
   const runs: Array<Array<string>> = [];
   const clock = mock.clock(on);
   const files = w.files ?? [BIN];
   const settings = w.settingsPath ?? SETTINGS;
 
-  on("env.get", (_$, e) => ({ value: envValue(String(e.name), w) }));
+  on("env.get", (_$, e) => (w.envRefused ? { deny: "refused" } : { value: envValue(String(e.name), w) }));
 
   on("session.cwd", () => ({ value: CWD }));
 
-  on("fs.exists", (_$, e) => ({ value: files.includes(String(e.path)) || w.dirs?.includes(String(e.path)) || (w.settings !== undefined && e.path === settings) }));
+  on("fs.exists", (_$, e) => ({ value: files.includes(String(e.path)) || w.dirs?.includes(String(e.path)) || ((w.settings !== undefined || w.unreadableSettings === true) && e.path === settings) }));
 
-  on("fs.stat", (_$, e) => (files.includes(String(e.path)) ? { value: { kind: "file", size: 1, mtimeMs: 0 } } : w.dirs?.includes(String(e.path)) ? { value: { kind: "dir", size: 0, mtimeMs: 0 } } : { deny: "ENOENT" }));
+  on("fs.stat", (_$, e) => (files.includes(String(e.path)) ? { value: { kind: "file", size: 1, mtimeMs: 0, isLink: false } } : w.dirs?.includes(String(e.path)) ? { value: { kind: "dir", size: 0, mtimeMs: 0, isLink: false } } : { deny: "ENOENT" }));
 
-  on("fs.read", (_$, e) => (e.path === settings && w.settings !== undefined ? { value: w.settings } : { deny: "ENOENT" }));
+  on("fs.read", (_$, e) => (w.unreadableSettings ? { deny: "EACCES" } : e.path === settings && w.settings !== undefined ? { value: w.settings } : { deny: "ENOENT" }));
 
   on("tool.list", () => ({ value: w.tools ?? OWN }));
 
@@ -87,7 +102,13 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
 
     runs.push(argv);
 
-    return { value: { exitCode: 0, stdout: processOut(argv, w), stderr: "" } };
+    return { value: { exitCode: 0, stdout: processOut(argv, w), stderr: "", isStdoutTruncated: false, isStderrTruncated: false } };
+  });
+
+  on("ui.log", (_$, e) => {
+    logs.push(String(e.text));
+
+    return { value: undefined };
   });
 
   on("ui.toast", (_$, e) => {
@@ -115,7 +136,13 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
       return { result: "tool output" };
     }
 
-    calls.push({ ...e, tool });
+    calls.push({
+      tool,
+      project: "project" in e ? e.project : undefined,
+      query: "query" in e ? e.query : undefined,
+      limit: "limit" in e ? e.limit : undefined,
+      code_only: "code_only" in e ? e.code_only : undefined,
+    });
 
     if (tool.endsWith("__gm_status") && w.unregistered) {
       return { deny: "Project is not registered" };
@@ -130,7 +157,7 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
     return tool.includes("graphmind") ? { result: [{ type: "text", text }], text } : next(e);
   });
 
-  return { prompts, toasts, calls, runs, clock };
+  return { prompts, toasts, logs, calls, runs, clock };
 }
 
 /**
@@ -140,10 +167,10 @@ function setupWith(mock: MockKit, on: On, w: World = {}) {
  * @param input - The tool call event.
  * @returns The result with the context the module added.
  */
-export async function toolCall($: Runner, input: EventData) {
+export async function toolCall($: Runner, input: ToolInput) {
   const result = await $.tool.call(input);
 
-  const out: { context?: Array<string> } = typeof result === "object" && result !== null ? result : {};
+  const out: { context?: ReadonlyArray<string> } = typeof result === "object" && result !== null ? result : {};
 
   return out;
 }
@@ -155,6 +182,6 @@ export async function toolCall($: Runner, input: EventData) {
  * @param text - The prompt.
  * @param extra - Event fields to override.
  */
-export async function prompt($: Runner, text: string, extra: EventData = {}) {
-  await $.prompt.submit({ text, origin: { kind: "composer" }, ...extra });
+export async function prompt($: Runner, text: string, extra: PromptExtra = {}) {
+  await $.prompt.submit({ text, origin: { kind: "composer" }, wait: true, ...extra });
 }

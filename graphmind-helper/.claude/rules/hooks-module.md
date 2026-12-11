@@ -1,13 +1,10 @@
 ---
 paths:
-  - "src/hooks/**"
-  - "test/register.test.ts"
-  - "test/terms.test.ts"
+  - "src/mod/**"
   - "test/support/**"
-  - "claude-tests/**"
 ---
 
-# Rule: the hooks module (`src/hooks/register.ts` and its helper modules)
+# Rule: the mod (`src/mod/register.ts` and its helper modules)
 
 - Tool names differ per server: the plugin's own is `mcp__plugin_graphmind-helper_graphmind__gm_*`, a `graphmind setup` server `mcp__graphmind__gm_*`. `resolveTools` matches the `__gm_*` suffix on a server whose name holds `graphmind`, the plugin's own first, so both work.
 - Readiness = `gm_status` with `project: <session cwd>` answers (it errors "not registered" otherwise); positive answers are cached for the conversation, negative ones 30 s (the wrapper may register the project a moment later). Tool listing cached 30 s once found (no engine event reports a changed list).

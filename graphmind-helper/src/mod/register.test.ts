@@ -1,11 +1,11 @@
 import { expect, test } from "claude-code/testing";
-import { CWD, prompt, SETUP, setup, toolCall } from "./kit.js";
-import { BIN } from "./world.js";
+import { CLEAR, CWD, prompt, START, SUMMARY, SETUP, setup, toolCall } from "../../test/support/kit.ts";
+import { BIN } from "../../test/support/world.ts";
 
 test("the first prompt gets the briefing and the recall, a later one only recall and new priority entries", async ($, on) => {
   const { prompts, calls, runs } = setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -36,11 +36,11 @@ test("the first prompt gets the briefing and the recall, a later one only recall
 test("a compaction of the main conversation brings the briefing and priority entries back", async ($, on) => {
   const { prompts } = setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
-  await $.session.compact({ trigger: "auto", messages: [{ role: "user", text: "summary", toolUses: [] }] });
+  await $.session.compact({ trigger: "auto", messages: SUMMARY });
 
   await prompt($, "something else entirely about parseConfig here");
 
@@ -53,11 +53,11 @@ test("a compaction of the main conversation brings the briefing and priority ent
 test("/clear (session.end) briefs the next conversation again", async ($, on) => {
   const { prompts } = setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
-  await $.session.end({ reason: "clear" });
+  await $.session.end(CLEAR);
 
   await prompt($, "something else entirely about parseConfig here");
 
@@ -70,13 +70,13 @@ test("/clear (session.end) briefs the next conversation again", async ($, on) =>
 test("a precompute or a subagent's compaction does not brief again", async ($, on) => {
   const { prompts } = setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
-  await $.session.compact({ trigger: "precompute", messages: [{ role: "user", text: "summary", toolUses: [] }] });
+  await $.session.compact({ trigger: "precompute", messages: SUMMARY });
 
-  await $.session.compact({ trigger: "auto", agentId: "a1" });
+  await $.session.compact({ trigger: "auto", agentId: "a1", messages: SUMMARY });
 
   await prompt($, "something else entirely about parseConfig here");
 
@@ -89,11 +89,11 @@ test("a precompute or a subagent's compaction does not brief again", async ($, o
 test("a skipped compaction does not brief again", async ($, on) => {
   const { prompts } = setup(on, { compactSkip: true });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
-  await $.session.compact({ trigger: "auto", messages: [{ role: "user", text: "summary", toolUses: [] }] });
+  await $.session.compact({ trigger: "auto", messages: SUMMARY });
 
   await prompt($, "something else entirely about parseConfig here");
 
@@ -124,7 +124,7 @@ test("an abandoned first prompt does not cost the conversation its briefing", {
 }, async ($, on) => {
   const { prompts, clock } = setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -146,7 +146,7 @@ test("a full briefing does not starve the first prompt's recall", async ($, on) 
   const map = Array.from({ length: 20 }, (_, i) => `  src/file${i}.ts ${"y".repeat(150)}`).join("\n");
   const { prompts } = setup(on, { priority, map });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -162,7 +162,7 @@ test("a priority entry cut from the briefing is offered on the next prompt", asy
   const map = Array.from({ length: 20 }, (_, i) => `  src/file${i}.ts ${"y".repeat(150)}`).join("\n");
   const { prompts } = setup(on, { priority, map });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -176,7 +176,7 @@ test("a priority entry cut from the briefing is offered on the next prompt", asy
 test("a memory search hit that is a priority entry is not shown again", async ($, on) => {
   const { prompts } = setup(on, { search: ">> 2 result(s):\n\n  aaaaaaaa [decision] always use X (tags: x)\n  bbbbbbbb [pattern] about foo_bar\n" });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "please explain the always rule");
 
@@ -196,7 +196,7 @@ test("a memory search hit that is a priority entry is not shown again", async ($
 test("the same terms are not searched again within three minutes", async ($, on) => {
   const { runs, calls, clock } = setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -215,7 +215,7 @@ test("the same terms are not searched again within three minutes", async ($, on)
 test("an empty priority store adds no priority block", async ($, on) => {
   const { prompts } = setup(on, { priority: "No priority memories found.\n" });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -230,7 +230,7 @@ test("a recent memory that is a priority entry is left out of the briefing", asy
   const recent = ">> 3\n  [decision] always use X (id: aaaaaaaa-1111-2222-3333-444444444444)\n  [pattern] see aaaaaaaa notes (id: cccccccc-1111-2222-3333-444444444444)\n  [bug] recent one (id: dddddddd-1111-2222-3333-444444444444)";
   const { prompts, calls } = setup(on, { recent });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "please explain the recent decisions");
 
@@ -245,7 +245,7 @@ test("a recent memory that is a priority entry is left out of the briefing", asy
 test("every tenth prompt carries the save reminder", async ($, on) => {
   const { prompts } = setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   for (let i = 1; i <= 10; i++) {
     await prompt($, `prompt number ${i} with enough characters`);
@@ -258,7 +258,7 @@ test("every tenth prompt carries the save reminder", async ($, on) => {
 test("a setup user's server (mcp__graphmind__*) works the same", async ($, on) => {
   const { prompts } = setup(on, { tools: SETUP });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -268,7 +268,7 @@ test("a setup user's server (mcp__graphmind__*) works the same", async ($, on) =
 test("nothing is added when the project is not registered", async ($, on) => {
   const a = setup(on, { unregistered: true });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -279,7 +279,7 @@ test("nothing is added when the project is not registered", async ($, on) => {
 test("a status without any text part does not make the project look registered", async ($, on) => {
   const a = setup(on, { emptyStatus: true });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -290,7 +290,7 @@ test("a status without any text part does not make the project look registered",
 test("a short, plugin, meta or command prompt passes untouched in a registered project", async ($, on) => {
   const { prompts } = setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code", { origin: { kind: "plugin", name: "jevfort" } });
 
@@ -298,7 +298,7 @@ test("a short, plugin, meta or command prompt passes untouched in a registered p
 
   await prompt($, "where is foo_bar defined in the code", { isMeta: true });
 
-  await prompt($, "where is foo_bar defined in the code", { command: "x" });
+  await prompt($, "where is foo_bar defined in the code", { command: { name: "x", args: "" } });
 
   expect(prompts.map((p) => p.context)).toEqual([undefined, undefined, undefined, undefined]);
 });
@@ -306,7 +306,7 @@ test("a short, plugin, meta or command prompt passes untouched in a registered p
 test("without the server's tools in the list nothing is added", async ($, on) => {
   const { prompts } = setup(on, { tools: [] });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -316,7 +316,7 @@ test("without the server's tools in the list nothing is added", async ($, on) =>
 test("when graphmind setup's own hooks are in settings.json the module adds nothing", async ($, on) => {
   const { prompts } = setup(on, { settings: "{\"hooks\":{\"x\":\"/h/graphmind-session.sh\"}}" });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -328,7 +328,7 @@ test("when graphmind setup's own hooks are in settings.json the module adds noth
 test("with CLAUDE_CONFIG_DIR set, setup's hooks in $CLAUDE_CONFIG_DIR/settings.json turn the module off", async ($, on) => {
   const { prompts } = setup(on, { configDir: "/cfg", settingsPath: "/cfg/settings.json", settings: "{\"hooks\":{\"x\":\"/h/graphmind-session.sh\"}}" });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
@@ -338,19 +338,42 @@ test("with CLAUDE_CONFIG_DIR set, setup's hooks in $CLAUDE_CONFIG_DIR/settings.j
 test("with CLAUDE_CONFIG_DIR set, setup's hooks only in ~/.claude/settings.json do not turn the module off", async ($, on) => {
   const { prompts } = setup(on, { configDir: "/cfg", settings: "{\"hooks\":{\"x\":\"/h/graphmind-session.sh\"}}" });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, "where is foo_bar defined in the code");
 
   expect((prompts[0].context?.length ?? 0) > 0).toBe(true);
 });
 
+test("an unreadable settings.json leaves a debug line and the module stays on", async ($, on) => {
+  const { prompts, logs } = setup(on, { unreadableSettings: true });
+
+  await $.session.start(START);
+
+  await prompt($, "where is foo_bar defined in the code");
+
+  expect(logs.length).toBe(1);
+  expect(logs[0]).toMatch(/^reading the user settings for graphmind setup's hooks failed: /);
+  expect((prompts[0].context?.length ?? 0) > 0).toBe(true);
+});
+
+test("a refused binary lookup at session start leaves a debug line", async ($, on) => {
+  const { logs, clock } = setup(on, { envRefused: true });
+
+  await $.session.start(START);
+
+  await clock.settle();
+
+  expect(logs.length).toBe(1);
+  expect(logs[0]).toMatch(/^looking up the graphmind binary failed: /);
+});
+
 test("a code search gets the nudge once; other tools and graphmind itself get none", async ($, on) => {
   setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
-  expect((await toolCall($, { tool: "Read" })).context).toBeUndefined();
+  expect((await toolCall($, { tool: "Read", file_path: "a.ts" })).context).toBeUndefined();
 
   expect((await toolCall($, { tool: "Bash", command: "graphmind search foo" })).context).toBeUndefined();
 
@@ -364,7 +387,7 @@ test("a code search gets the nudge once; other tools and graphmind itself get no
 test("parallel code searches get one nudge between them", async ($, on) => {
   setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   const results = await Promise.all([toolCall($, { tool: "Grep" }), toolCall($, { tool: "Grep" }), toolCall($, { tool: "Glob" })]);
 
@@ -392,7 +415,7 @@ test("an abandoned first search does not cost the conversation its nudge", {
 }, async ($, on) => {
   const { clock } = setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   expect((await toolCall($, { tool: "Grep" })).context).toBeUndefined();
 
@@ -404,7 +427,7 @@ test("an abandoned first search does not cost the conversation its nudge", {
 test("no nudge while the project is not registered", async ($, on) => {
   setup(on, { unregistered: true });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   expect((await toolCall($, { tool: "Grep" })).context).toBeUndefined();
 });
@@ -412,7 +435,7 @@ test("no nudge while the project is not registered", async ($, on) => {
 test("session start toasts when no graphmind binary exists", async ($, on) => {
   const { toasts, clock } = setup(on, { files: [] });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await clock.settle();
 
@@ -424,7 +447,7 @@ test("session start toasts when no graphmind binary exists", async ($, on) => {
 test("a directory named graphmind is not the binary", async ($, on) => {
   const { toasts, clock } = setup(on, { files: [], dirs: [BIN] });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await clock.settle();
 
@@ -434,7 +457,7 @@ test("a directory named graphmind is not the binary", async ($, on) => {
 test("session start stays quiet with the binary in place", async ($, on) => {
   const { toasts, clock } = setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await clock.settle();
 
@@ -453,7 +476,7 @@ for (const c of binRows) {
   test(`the graphmind binary is looked for in PATH entries, then ~/.graphmind/bin, ~/.local/bin, /usr/local/bin (${c.name})`, async ($, on) => {
     const { runs } = setup(on, { path: c.path, home: c.home, files: c.files });
 
-    await $.session.start({ source: "startup", cwd: CWD });
+    await $.session.start(START);
 
     await prompt($, "where is foo_bar defined in the code");
 

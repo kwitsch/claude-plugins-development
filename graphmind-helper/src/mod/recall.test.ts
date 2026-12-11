@@ -1,6 +1,7 @@
 import { expect, test } from "claude-code/testing";
-import { CWD, prompt, SETUP, setup, toolCall } from "./kit.js";
-import { OWN } from "./world.js";
+import { prompt, SETUP, setup, START, toolCall } from "../../test/support/kit.ts";
+import type { ToolInput } from "../../test/support/kit.ts";
+import { OWN } from "../../test/support/world.ts";
 
 const ASK = "where is foo_bar defined in the code";
 const AUTO_MEMORY = "Auto-memory is ON: save decisions/patterns/conventions via gm_memory_add. Use --priority for always-injected facts. Recall via gm_memory_search.";
@@ -17,7 +18,7 @@ for (const c of entryRows) {
   test(`entry ids: only a line's leading id counts (${c.name})`, async ($, on) => {
     const { prompts } = setup(on, { priority: `>> p\n${c.line}\n`, search: `>> 1 result(s):\n\n${c.hit}\n` });
 
-    await $.session.start({ source: "startup", cwd: CWD });
+    await $.session.start(START);
 
     await prompt($, ASK);
 
@@ -35,7 +36,7 @@ for (const c of termRows) {
   test(`search terms: ${c.name}`, async ($, on) => {
     const { runs } = setup(on);
 
-    await $.session.start({ source: "startup", cwd: CWD });
+    await $.session.start(START);
 
     await prompt($, c.text);
 
@@ -55,7 +56,7 @@ for (const c of recallRows) {
   test(`recall: ${c.name}`, async ($, on) => {
     const { prompts, runs } = setup(on);
 
-    await $.session.start({ source: "startup", cwd: CWD });
+    await $.session.start(START);
 
     await prompt($, c.text);
 
@@ -78,7 +79,7 @@ for (const c of codeRows) {
   test(`code pre-fetch: ${JSON.stringify(c.text.slice(0, 40))}`, async ($, on) => {
     const { calls, runs } = setup(on);
 
-    await $.session.start({ source: "startup", cwd: CWD });
+    await $.session.start(START);
 
     await prompt($, c.text);
 
@@ -87,30 +88,26 @@ for (const c of codeRows) {
   });
 }
 
-type NudgeInput = { command?: string; description?: string; subagent_type?: string; prompt?: string };
-
-const asEvent = (tool: string, input: NudgeInput = {}) => ({ tool, tool_use_id: "test", ...input });
-
-const nudgeRows = [
-  { name: "Grep", call: asEvent("Grep"), nudge: true },
-  { name: "rg after cd &&", call: asEvent("Bash", { command: "cd src && rg foo" }), nudge: true },
-  { name: "rg on a later line", call: asEvent("Bash", { command: "cd src\nrg foo" }), nudge: true },
-  { name: "graphmind itself", call: asEvent("Bash", { command: "graphmind search foo" }), nudge: false },
-  { name: "graphmind on any line", call: asEvent("Bash", { command: "cd src\ngraphmind search foo\nrg bar" }), nudge: false },
-  { name: "grep after a pipe", call: asEvent("Bash", { command: "cat x | grep foo" }), nudge: false },
-  { name: "an exhaustive search", call: asEvent("Bash", { command: "grep -rn foo src", description: "find all usages of foo" }), nudge: false },
-  { name: "a count", call: asEvent("Bash", { command: "grep -rc foo src" }), nudge: false },
-  { name: "an Explore agent", call: asEvent("Agent", { subagent_type: "Explore" }), nudge: true },
-  { name: "an exhaustive Agent search", call: asEvent("Agent", { subagent_type: "Explore", description: "find all usages of foo" }), nudge: false },
-  { name: "an agent that does not search", call: asEvent("Agent", { prompt: "write the docs" }), nudge: false },
-  { name: "Read", call: asEvent("Read"), nudge: false },
+const nudgeRows: Array<{ name: string; call: ToolInput; nudge: boolean }> = [
+  { name: "Grep", call: { tool: "Grep" }, nudge: true },
+  { name: "rg after cd &&", call: { tool: "Bash", command: "cd src && rg foo" }, nudge: true },
+  { name: "rg on a later line", call: { tool: "Bash", command: "cd src\nrg foo" }, nudge: true },
+  { name: "graphmind itself", call: { tool: "Bash", command: "graphmind search foo" }, nudge: false },
+  { name: "graphmind on any line", call: { tool: "Bash", command: "cd src\ngraphmind search foo\nrg bar" }, nudge: false },
+  { name: "grep after a pipe", call: { tool: "Bash", command: "cat x | grep foo" }, nudge: false },
+  { name: "an exhaustive search", call: { tool: "Bash", command: "grep -rn foo src", description: "find all usages of foo" }, nudge: false },
+  { name: "a count", call: { tool: "Bash", command: "grep -rc foo src" }, nudge: false },
+  { name: "an Explore agent", call: { tool: "Agent", description: "task", prompt: "task", subagent_type: "Explore" }, nudge: true },
+  { name: "an exhaustive Agent search", call: { tool: "Agent", prompt: "task", subagent_type: "Explore", description: "find all usages of foo" }, nudge: false },
+  { name: "an agent that does not search", call: { tool: "Agent", description: "task", prompt: "write the docs" }, nudge: false },
+  { name: "Read", call: { tool: "Read", file_path: "a.ts" }, nudge: false },
 ];
 
 for (const c of nudgeRows) {
   test(`nudge: ${c.name}`, async ($, on) => {
     setup(on);
 
-    await $.session.start({ source: "startup", cwd: CWD });
+    await $.session.start(START);
 
     const r = await toolCall($, c.call);
 
@@ -125,7 +122,7 @@ const BIG_MAP = Array.from({ length: 20 }, (_, i) => `  src/file${i}.ts ${"y".re
 test("output budget: a briefing over 9000 characters is cut, marked and stays within the budget", async ($, on) => {
   const { prompts } = setup(on, { priority: BIG_PRIORITY, map: BIG_MAP });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, ASK);
 
@@ -138,7 +135,7 @@ test("output budget: a briefing over 9000 characters is cut, marked and stays wi
 test("output budget: the priority entries not shown whole in the briefing, and only those, are offered on the next prompt", async ($, on) => {
   const { prompts } = setup(on, { priority: BIG_PRIORITY, map: BIG_MAP });
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, ASK);
 
@@ -161,7 +158,7 @@ for (const map of [">> map\n  top file", ">> map\n  top files"]) {
     const priority = `>> 20\n${Array.from({ length: 20 }, (_, i) => `★ ${String(i).padStart(8, "c")} [pattern] note ${"🚀".repeat(230)}`).join("\n")}\n`;
     const { prompts } = setup(on, { priority, map });
 
-    await $.session.start({ source: "startup", cwd: CWD });
+    await $.session.start(START);
 
     await prompt($, ASK);
 
@@ -175,7 +172,7 @@ for (const map of [">> map\n  top file", ">> map\n  top files"]) {
 test("output budget: the closing line goes in as plain text, without a title line", async ($, on) => {
   const { prompts } = setup(on);
 
-  await $.session.start({ source: "startup", cwd: CWD });
+  await $.session.start(START);
 
   await prompt($, ASK);
 
@@ -194,7 +191,7 @@ for (const c of toolRows) {
   test(`tool names: ${c.name}`, async ($, on) => {
     const { prompts, calls } = setup(on, { tools: c.tools });
 
-    await $.session.start({ source: "startup", cwd: CWD });
+    await $.session.start(START);
 
     await prompt($, ASK);
 
