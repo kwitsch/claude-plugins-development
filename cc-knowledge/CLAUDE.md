@@ -1,6 +1,6 @@
 # cc-knowledge
 
-Answers questions about authoring and configuring Claude Code from bundled reference files, and reviews, creates, compresses and audits Claude Code components against them. One function-hooks module reroutes the built-in `claude-code-guide` agent to the plugin's expert.
+Answers questions about authoring and configuring Claude Code from bundled reference files, and reviews, creates, compresses and audits Claude Code components against them. One function-hooks module (`src/mod/`, the plugin standard layout) reroutes the built-in `claude-code-guide` agent to the plugin's expert; skill scripts live in `src/skills/<skill>/`.
 
 Path-scoped rules in `.claude/rules/` load with matching files and hold the per-component constraints.
 
