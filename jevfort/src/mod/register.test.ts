@@ -1,6 +1,6 @@
 import type { CommandInfo, EventResult } from "claude-code";
 import { expect, test } from "claude-code/testing";
-import { COMMAND_RAN, completion, offered, usageAt, ZERO_USAGE } from "../../test/support/engine.ts";
+import { completion, offered, usageAt, ZERO_USAGE } from "../../test/support/engine.ts";
 import { byId, easy, ids, inOrder, mech, scored } from "../../test/support/answers.ts";
 import { criteriaOf, stateOf } from "../../test/support/asked.ts";
 import { below, beneathCheck, claudeBeneath, followUps } from "../../test/support/behaviors.ts";
@@ -2767,7 +2767,7 @@ function compactStubs(on: On, percent: number, pending = false) {
 
     state.compacts++;
 
-    return pending ? new Promise<never>(() => {}) : COMMAND_RAN;
+    return pending ? new Promise<never>(() => {}) : { text: "" };
   });
 
   return state;

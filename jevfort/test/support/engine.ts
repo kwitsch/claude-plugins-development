@@ -33,5 +33,3 @@ export const ZERO_USAGE = { input_tokens: 0, output_tokens: 0, cache_read_input_
  */
 export const completion = (text: string) => ({ isAnswered: true, text, usage: ZERO_USAGE }) satisfies { isAnswered: true; text: string; usage: ModelUsage };
 
-// WARNING: https://github.com/kwitsch/claude-code-plugin-tooling/issues/266 the kit rejects a plain CommandRunResult and the types reject { value }; this variable carries both
-export const COMMAND_RAN = { text: "", value: undefined };
