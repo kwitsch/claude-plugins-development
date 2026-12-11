@@ -15,9 +15,9 @@ export const NOUL_OPEN = 0.5;
 /**
  * What the judge says about a main-loop final answer. `excerpt` is the paragraph that holds the open question or
  * decision (open_decision only, else ""). `source` is `fallback` when jev gave no usable verdict and `findQuestions`
- * decided.
+ * decided, `marker` for a decision hand-off (`handoffVerdict`, no model asked).
  */
-export type Verdict = { state: TaskState; excerpt: string; source: "jev" | "fallback" };
+export type Verdict = { state: TaskState; excerpt: string; source: "jev" | "fallback" | "marker" };
 
 /**
  * The paragraph the verdict request located, when its choice is one of the offered `pN`.

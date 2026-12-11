@@ -23,7 +23,11 @@ function jsonValues(stdout: string) {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "")
-    .flatMap((line) => parseJson(line)?.value ?? []);
+    .flatMap((line) => {
+      const parsed = parseJson(line);
+
+      return parsed === undefined ? [] : [parsed.value];
+    });
 }
 
 /**

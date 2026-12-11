@@ -32,7 +32,7 @@ describe("judge", () => {
     const f = fakeIo({ jev: [] });
     const answer = "- F1: report text, all findings listed.\n\nDecision needed: Fix F1 against the spec?\n- Fix\n- Keep";
 
-    expect(await judge(f.io, answer)).toEqual({ state: "open_decision", excerpt: "Decision needed: Fix F1 against the spec?\n- Fix\n- Keep", source: "jev" });
+    expect(await judge(f.io, answer)).toEqual({ state: "open_decision", excerpt: "Decision needed: Fix F1 against the spec?\n- Fix\n- Keep", source: "marker" });
 
     expect(f.jevInputs.length).toBe(0);
   });
