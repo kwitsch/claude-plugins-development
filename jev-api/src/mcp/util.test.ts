@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { json, messageOf as message } from "../shared/basics.ts";
+import { decodedOrSame, parsedUrl } from "../shared/url-parse.ts";
 import { isOptionalString, isOverflow, isRecord, isText, isType } from "./guards.ts";
 import { questionId, questionsBody } from "./questions.ts";
 import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S, seconds } from "./timeout.ts";
-import { fail, MAX_BODY_BYTES } from "./util.ts";
+import { fail, MAX_BODY_BYTES, ok } from "./util.ts";
 
 describe("guards", () => {
   it("isOverflow takes exactly the three overflow modes", () => {
@@ -97,5 +98,24 @@ describe("question keys", () => {
     expect(body["q0"]).toBe(a);
     expect(body["q1"]).toBe(b);
     expect(questionId(12)).toBe("q12");
+  });
+});
+
+describe("answers", () => {
+  it("fail prefixes the tool name as a deny, ok carries the answers text as the result", () => {
+    expect(fail("boom")).toEqual({ deny: "request: boom" });
+    expect(ok("[]")).toEqual({ result: "[]" });
+  });
+});
+
+describe("url text helpers", () => {
+  it("parsedUrl parses a URL and gives undefined for text that is none", () => {
+    expect(parsedUrl("https://example.test/a?b=c")?.pathname).toBe("/a");
+    expect(parsedUrl("not a url")).toBeUndefined();
+  });
+
+  it("decodedOrSame decodes percent escapes and keeps a text that is no valid encoding", () => {
+    expect(decodedOrSame("a%20b")).toBe("a b");
+    expect(decodedOrSame("100%")).toBe("100%");
   });
 });

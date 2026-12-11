@@ -1,6 +1,7 @@
 import type { Experimental_DecisionQuestion } from "ai";
 import { contextRefusal } from "../shared/answers.js";
 import { isRecord, messageOf } from "../shared/basics.js";
+import type { Deps } from "./deps.js";
 import { isUnit } from "./guards.js";
 import { askHaiku, hasAnswerShape } from "./haiku.js";
 import { HAIKU_MAX_CHARS } from "./options.js";
@@ -15,15 +16,15 @@ import { DEFAULT_CONTEXT_TOKENS, DEFAULT_DENSITY, MAX_DENSITY } from "./size/lim
 import { isTooBig, preflightError, refusedDensity, tooBigError } from "./size/refusal.js";
 import type { TooBig } from "./size/refusal.js";
 import { TOOL } from "./types.js";
-import type { Deps, HttpEnv, Question, ToolResult } from "./types.js";
-import { fail, stopped } from "./util.js";
+import type { HttpEnv, Question, ToolResult } from "./types.js";
+import { fail, ok, stopped } from "./util.js";
 import { loadAi, loadTypeSafe } from "./vendor.js";
 
 const NETWORK_CODE = /^[A-Z0-9_]{1,64}$/;
 const DEFAULT_MODEL = "jev-latest";
 
 /** A request that System One answered with an HTTP error status (4xx or 5xx) that is not a context refusal: Haiku takes the call over. */
-type Failed = {
+export type Failed = {
   /** What the tool reports when Haiku cannot answer either: `HTTP <status>` and the API's reason. */
   failed: string;
 };
@@ -133,8 +134,7 @@ function networkMessage(error: unknown) {
  * @param onSample - Told the characters of the prompt and the tokens the server counted for it (an answer's `usage.inputTokens`, or a context refusal's `n_prompt_tokens`), whatever the outcome of the call.
  * @returns The answers as a JSON array in question order, an error answer prefixed with the tool name, the server's refusal of a prompt over its context window ({@link TooBig}), or an HTTP error status ({@link Failed}).
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export async function ask(deps: Deps, state: string, questions: Array<Question>, env: HttpEnv, timeoutMs: number, signal: AbortSignal, questionsChars: number, onSample: (chars: number, tokens: unknown) => void): Promise<ToolResult | TooBig | Failed> {
+export async function ask(deps: Deps, state: string, questions: Array<Question>, env: HttpEnv, timeoutMs: number, signal: AbortSignal, questionsChars: number, onSample: (chars: number, tokens: unknown) => void) {
   const target = endpoint(env.jevUrl, env.base);
 
   if (!target.ok) {
@@ -205,7 +205,7 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
       list.push(answer);
     }
 
-    return { result: JSON.stringify(list) };
+    return ok(JSON.stringify(list));
   } catch (error) {
     const stop = stopped(signal, timeout, timeoutMs);
 
@@ -229,12 +229,16 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
       if (refusal) {
         onSample(chars, refusal.tokens);
 
-        return { tooBig: { tokens: refusal.tokens, limit: refusal.nctx - 1, chars, questionsChars } };
+        const refused: TooBig = { tooBig: { tokens: refusal.tokens, limit: refusal.nctx - 1, chars, questionsChars } };
+
+        return refused;
       }
 
       const reason = body === undefined ? undefined : apiErrorReason(env, target.url, body);
 
-      return { failed: `HTTP ${status}${reason === undefined ? "" : `: ${reason}`}` };
+      const failure: Failed = { failed: `HTTP ${status}${reason === undefined ? "" : `: ${reason}`}` };
+
+      return failure;
     }
 
     return fail(apiErrorRedactor(env, target.url).redact(networkMessage(error)));

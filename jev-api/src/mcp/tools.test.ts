@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { parseInput } from "./input.ts";
 import { DEFAULT_OVERFLOW, OVERFLOWS } from "./options.ts";
 import { DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S } from "./timeout.ts";
 import { MAX_LEVELS, MAX_OPTIONS, MIN_LEVELS, SPEC } from "./tools.ts";
 import { TOOL, TYPES } from "./types.ts";
 
-type Schema = { enum?: Array<string>; description?: string; items?: { properties: Record<string, Schema>; required: Array<string> } };
-
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the MCP Tool type keeps its properties loose; the test reads them through its own Schema shape
-const props = SPEC.inputSchema.properties as Record<string, Schema>;
+const leaf = z.object({ enum: z.array(z.string()).optional(), description: z.string().optional() });
+const schemas = z.record(z.string(), leaf.extend({ items: z.object({ properties: z.record(z.string(), leaf), required: z.array(z.string()) }).optional() }));
+const props = schemas.parse(SPEC.inputSchema.properties);
 const question = props["questions"]?.items;
 
 describe("SPEC", () => {

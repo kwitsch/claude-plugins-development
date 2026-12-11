@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ZodType } from "zod";
 import type { Json } from "../shared/basics.ts";
 import { answerRequest } from "./answer.ts";
+import type { Deps, HaikuOutput, RunHaiku, SignalFetch } from "./deps.ts";
 import { haikuSchema } from "./haiku.ts";
 import { newKnowledge } from "./size/knowledge.ts";
-import type { Deps, HaikuOutput, HttpEnv, Question, RunHaiku, SignalFetch } from "./types.ts";
+import type { HttpEnv, Question } from "./types.ts";
 
 type Reply = { status: number; text: string } | "hang" | Error;
 

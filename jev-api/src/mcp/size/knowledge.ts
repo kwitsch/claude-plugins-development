@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import process from "node:process";
+import { messageOf } from "../../shared/basics.js";
 import { isRecord } from "../guards.js";
+import { debug } from "../util.js";
 import { DEFAULT_CONTEXT_TOKENS, DEFAULT_DENSITY, MAX_DENSITY, MIN_DENSITY, MIN_SAMPLE_TOKENS, PROMPT_OVERHEAD_TOKENS } from "./limits.js";
 
 const DENSITY_ALPHA = 0.2;
@@ -115,6 +117,5 @@ export function learn(k: Knowledge, chars: number, tokens: unknown, file: string
   const value = JSON.stringify({ v: k.density, n: k.samples });
   const tmp = `${file}.${process.pid}.tmp`;
 
-  // oxlint-disable-next-line landmines/no-silent-catch -- best-effort persistence: a failing density file never fails a call
-  void mkdir(dirname(file), { recursive: true }).then(() => writeFile(tmp, value)).then(() => rename(tmp, file)).catch(() => undefined);
+  void mkdir(dirname(file), { recursive: true }).then(() => writeFile(tmp, value)).then(() => rename(tmp, file)).catch((error: unknown) => debug(`density not saved: ${messageOf(error)}`));
 }

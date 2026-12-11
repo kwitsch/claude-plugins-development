@@ -1,4 +1,5 @@
 import { detail } from "../shared/answers.js";
+import { decodedOrSame, parsedUrl } from "../shared/url-parse.js";
 import { escapeRe, hide, hideHost, hostOf, pathForms } from "../shared/url-text.js";
 import { cutHead } from "./size/cut.js";
 import type { HttpEnv } from "./types.js";
@@ -42,8 +43,9 @@ export function apiErrorRedactor(env: HttpEnv, targetUrl: string) {
   const custom = env.jevUrl || env.base;
 
   if (custom) {
-    try {
-      const u = new URL(targetUrl);
+    const u = parsedUrl(targetUrl);
+
+    if (u) {
       const segs = u.pathname.split("/");
 
       if (!env.jevUrl) {
@@ -53,20 +55,12 @@ export function apiErrorRedactor(env: HttpEnv, targetUrl: string) {
       const raw = [...segs, ...u.search.slice(1).split("&").flatMap((kv) => kv.split("=")), ...u.searchParams.keys(), ...u.searchParams.values()];
 
       for (const r of raw) {
-        let d = r;
-
-        try {
-          d = decodeURIComponent(r);
-        } catch {
-        }
-
-        for (const v of [r, d]) {
+        for (const v of [r, decodedOrSame(r)]) {
           if (v.length >= MIN_REDACT_KEY) {
             pieces.add(v);
           }
         }
       }
-    } catch {
     }
   }
 

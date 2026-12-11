@@ -7,11 +7,12 @@ import process from "node:process";
 import { messageOf } from "../shared/basics.js";
 import type { Json } from "../shared/basics.js";
 import { findClaude } from "./claude-path.js";
+import type { RunHaiku } from "./deps.js";
 import { isRecord, isUnit } from "./guards.js";
 import { questionId, questionsBody } from "./questions.js";
 import { cutHead } from "./size/cut.js";
-import type { Question, RunHaiku, ToolResult } from "./types.js";
-import { fail, stopped } from "./util.js";
+import type { Question } from "./types.js";
+import { debug, fail, ok, stopped } from "./util.js";
 import { loadAi, loadClaudeCode, z } from "./vendor.js";
 
 const HAIKU_MODEL = "claude-haiku-5-5";
@@ -175,7 +176,8 @@ function removeDir(dir: string) {
     rmSync(dir, { recursive: true, force: true });
 
     haikuDirs.delete(dir);
-  } catch {
+  } catch (error) {
+    debug(`could not remove ${dir}: ${messageOf(error)}`);
   }
 }
 
@@ -281,8 +283,7 @@ function abortion(signal: AbortSignal) {
  * @param signal - Aborts when the call is abandoned.
  * @returns The answers as a JSON array in question order, or an error answer.
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export async function askHaiku(runHaiku: RunHaiku, state: string, questions: Array<Question>, timeoutMs: number, signal: AbortSignal): Promise<ToolResult> {
+export async function askHaiku(runHaiku: RunHaiku, state: string, questions: Array<Question>, timeoutMs: number, signal: AbortSignal) {
   if (process.env["JEV_API_HAIKU_CHILD"]) {
     return fail("fallback: refusing to start Haiku inside a jev-api Haiku child");
   }
@@ -314,7 +315,7 @@ export async function askHaiku(runHaiku: RunHaiku, state: string, questions: Arr
       list.push(answer);
     }
 
-    return { result: JSON.stringify(list) };
+    return ok(JSON.stringify(list));
   } catch (error) {
     return stopped(signal, timeout, timeoutMs, "fallback: ") ?? fail(`fallback: ${cutHead(messageOf(error), REASON_MAX_CHARS)}`);
   }

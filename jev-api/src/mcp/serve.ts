@@ -5,13 +5,14 @@ import process from "node:process";
 import { URL } from "node:url";
 import { isRecord, messageOf } from "../shared/basics.js";
 import { answerRequest } from "./answer.js";
+import type { Deps, SignalFetch } from "./deps.js";
 import { generateClaude, stopHaiku } from "./haiku.js";
 import { newKnowledge } from "./size/knowledge.js";
 import type { Knowledge } from "./size/knowledge.js";
 import { SPEC } from "./tools.js";
 import { TOOL } from "./types.js";
-import type { Deps, HttpEnv, SignalFetch, ToolResult } from "./types.js";
-import { MAX_BODY_BYTES } from "./util.js";
+import type { HttpEnv, ToolResult } from "./types.js";
+import { debug, MAX_BODY_BYTES } from "./util.js";
 
 const SERVER_NAME = "jev-api";
 const DEFAULT_PROTOCOL = "2025-11-25";
@@ -93,7 +94,7 @@ async function readBody(res: Response) {
     total += value.length;
 
     if (total > MAX_BODY_BYTES) {
-      await reader.cancel().catch(() => undefined);
+      await reader.cancel().catch((error: unknown) => debug(`could not cancel an oversized body: ${messageOf(error)}`));
 
       if (res.ok) {
         throw new Error("response too large");
@@ -139,17 +140,16 @@ export function densityFileOf(dataDir: string | undefined) {
   return dir ? join(dir, "density.json") : undefined;
 }
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-function toCallResult(r: ToolResult): CallToolResult {
+function toCallResult(r: ToolResult) {
   if (typeof r.deny === "string") {
-    return { content: [{ type: "text", text: r.deny }], isError: true };
+    return { content: [{ type: "text", text: r.deny }], isError: true } satisfies CallToolResult;
   }
 
   if (typeof r.result === "string") {
-    return { content: [{ type: "text", text: r.result }] };
+    return { content: [{ type: "text", text: r.result }] } satisfies CallToolResult;
   }
 
-  return { content: [{ type: "text", text: `${TOOL}: no result` }], isError: true };
+  return { content: [{ type: "text", text: `${TOOL}: no result` }], isError: true } satisfies CallToolResult;
 }
 
 /**
