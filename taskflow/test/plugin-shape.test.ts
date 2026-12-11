@@ -186,7 +186,7 @@ describe("build-task skill", () => {
     expect(read(F)).toMatch(/^argument-hint: "\[--skip-branch-check\] \[--headless\] \[task-description\]"$/m);
     expect(read(F)).toMatch(/^allowed-tools:.*"Agent"/m);
 
-    expectHas(F, ["Every decision is asked with `AskUserQuestion`", "`DECISIONS`", "Never ask in plain prose", "denies\n> `AskUserQuestion`", "Skill(skill: \"decide:headless\", args: \"on\")", "`$ARGUMENTS` may start with `--skip-branch-check` and/or `--headless`", "with `--headless` prepended to `args`"]);
+    expectHas(F, ["Every decision is asked with `AskUserQuestion`", "`DECISIONS`", "Never ask in plain prose", "decide denies `AskUserQuestion`", "hand the questions off one per turn", "Skill(skill: \"decide:headless\", args: \"on\")", "`$ARGUMENTS` may start with `--skip-branch-check` and/or `--headless`", "with `--headless` prepended to `args`"]);
 
     expectLacks(F, ["User decisions go through `AskUserQuestion`", "separate, mandatory", "\"id\": \"intent\"", "\"id\": \"changes\"", "(step 3's Keypoints are shown by its decide call)", "taskflow:decide", "`Decided ...`", "headless design did not converge after 3 resumes", "reversal-"]);
 
@@ -658,7 +658,7 @@ describe("review-task skill", () => {
       expect(read(F)).toMatch(new RegExp(`^allowed-tools:.*"${t}"`, "m"));
     }
 
-    expectHas(F, ["## Decisions", "Every decision of this skill is asked with `AskUserQuestion`", "`DECISIONS`", "Never ask in plain prose", "decide decides and sends the decisions back"]);
+    expectHas(F, ["## Decisions", "Every decision of this skill is asked with `AskUserQuestion`", "`DECISIONS`", "Never ask in plain prose", "hand the questions off one per turn", "decide answers with lines"]);
 
     const strip = read(F).indexOf("Strip `--headless` first");
 
@@ -678,7 +678,7 @@ describe("a decision is never the end of the turn", () => {
     test(`${name} SKILL.md says a decision goes on in the same message, except the headless hand-off`, () => {
       const T = read(`${PLUGIN}/skills/${name}/SKILL.md`).replaceAll("\n> ", "\n").replaceAll(/\s+/g, " ");
 
-      expect(T).toMatch(/Apart from (?:that|the headless hand-off above), a decision is never the end of the turn/);
+      expect(T).toMatch(/Apart from (?:that hand-off|the headless hand-off above), a decision is never the end of the turn/);
       expect(T).toContain("denies `AskUserQuestion`");
       expect(T).not.toContain("taskflow:decide");
     });

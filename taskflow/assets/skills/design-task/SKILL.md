@@ -6,7 +6,7 @@ description: >-
   task prompt; returns the explore path, the size and the design path.
   Invoked by build-task; not for direct use.
 argument-hint: "[--headless] <task prompt>"
-allowed-tools: ["Read", "Bash", "Workflow", "ToolSearch", "Skill", "Agent", "mcp__taskflow__get-environment"]
+allowed-tools: ["AskUserQuestion", "Read", "Bash", "Workflow", "ToolSearch", "Skill", "Agent", "mcp__taskflow__get-environment"]
 ---
 
 # design-task — task prompt to approved design
@@ -34,13 +34,8 @@ report the args error instead.
 > the question context and a header of at most 12 characters from the `id`;
 > free text arrives via "Other". `DECISIONS` = `[{id, answer}]`, the picked
 > option text or the "Other" text per question. Never ask in plain prose.
-> With `--headless` the decide plugin's headless mode is on and denies
-> `AskUserQuestion`: write the same bullet list and, per question, its `id`,
-> text, numbered options and `context` into the final answer and end the turn
-> there; decide decides and sends the decisions back as the next prompt, which
-> gives `DECISIONS`. Apart from that, a decision is never the end of the turn:
-> the same message carries the next step (a tool call, or the skill's last
-> line).
+> When decide's headless mode is on (`--headless`, `claude -p` or `/decide:headless on`), decide denies `AskUserQuestion`: hand the questions off one per turn. Write the `content` bullets, then the question as its own last paragraph (the question text with its `context`, so that no two questions of a run read the same), directly followed by its options as a bullet list and nothing after it, and end the turn there. decide answers with lines `- <question>` and `  -> <answer> (decided by ...)`: match each to its `id` by the question text; the answer is an option text or free text. Any other next prompt (decide's continue prompt: nothing was decided) → take the option that best fits the task, the safe and reversible one, and go on. The call's remaining questions are handed off the same way in the following turns.
+> Apart from that hand-off, a decision is never the end of the turn: the same message carries the next step (a tool call, or the skill's last line).
 > Every stop below ends with one last line starting `design-task: ` and no
 > hand-over values. A stop after at least one workflow return appends
 > ` (explore: <EXPLORE_PATH>, size: <SIZE>, draft: <DRAFT_PATH>)` to that line.

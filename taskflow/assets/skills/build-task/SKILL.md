@@ -56,19 +56,15 @@ required output.
 > the question context and a header of at most 12 characters from the `id`;
 > free text arrives via "Other". `DECISIONS` = `[{id, answer}]`, the picked
 > option text or the "Other" text per question. Never ask in plain prose.
-> With `--headless` the decide plugin's headless mode is on and denies
-> `AskUserQuestion`: write the same bullet list and, per question, its `id`,
-> text, numbered options and `context` into the final answer and end the turn
-> there; decide decides and sends the decisions back as the next prompt, which
-> gives `DECISIONS`. Apart from that, a decision is never the end of the turn:
-> the same message carries the next step (a tool call, or the skill's last
-> line).
+> When decide's headless mode is on (`--headless`, `claude -p` or `/decide:headless on`), decide denies `AskUserQuestion`: hand the questions off one per turn. Write the `content` bullets, then the question as its own last paragraph (the question text with its `context`, so that no two questions of a run read the same), directly followed by its options as a bullet list and nothing after it, and end the turn there. decide answers with lines `- <question>` and `  -> <answer> (decided by ...)`: match each to its `id` by the question text; the answer is an option text or free text. Any other next prompt (decide's continue prompt: nothing was decided) → take the option that best fits the task, the safe and reversible one, and go on. The call's remaining questions are handed off the same way in the following turns.
+> Apart from that hand-off, a decision is never the end of the turn: the same message carries the next step (a tool call, or the skill's last line).
 > **A sub-skill's return is never the end of the turn.** design-task,
 > spec-task, plan-task and review-task finish inside this running
 > skill: the same message that follows their last line carries the next
 > step's tool call. Ending the turn there stalls a `--headless` run, because
-> no user message wakes it. The only turn endings are step 5's report and a
-> stop line.
+> no user message wakes it. The only turn endings are step 5's report, a stop
+> line and a headless decision hand-off (a decision's last paragraph, which
+> decide answers).
 
 `$ARGUMENTS` may start with `--skip-branch-check` and/or `--headless` (bare
 boolean flags, no value, either order) — parse and strip both before
