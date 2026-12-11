@@ -70,6 +70,12 @@ describe("matching the excerpt to its block", () => {
     expect(deterministicQuestion(answer, "Should I use or ?")?.options.map((o) => o.label)).toEqual(["A", "B"]);
   });
 
+  it("a located paragraph that is mostly inline code picks its own block, not an earlier one holding its prose", () => {
+    const answer = "There is more to do.\n\n`foo` or `bar`\n\n- **A** keep foo\n- **B** switch to bar";
+
+    expect(deterministicQuestion(answer, "`foo` or `bar`")?.options.map((o) => o.label)).toEqual(["A", "B"]);
+  });
+
   it("an empty excerpt (no prose located) gives nothing instead of the first block", () => {
     expect(deterministicQuestion("```\ncode\n```\n\n- **A** one\n- **B** two", "")).toBeUndefined();
   });

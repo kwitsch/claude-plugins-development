@@ -31,14 +31,16 @@ const listItems = (block: string) => block.split("\n").flatMap((line) => LIST_IT
  */
 export function deterministicQuestion(answer: string, excerpt: string) {
   const all = blocks(answer);
-  const ex = prose(excerpt);
+  const raw = collapse(excerpt);
 
-  if (ex === "") {
+  if (raw === "") {
     return undefined;
   }
 
-  // WARNING: compared as prose: a fallback excerpt (`findQuestions`) has no inline code or URLs, the raw block does.
-  const at = all.findIndex((b) => prose(b).includes(ex));
+  const ex = prose(excerpt);
+  const exact = all.findIndex((b) => collapse(b).includes(raw));
+  // WARNING: the prose match is only a fallback: a fallback excerpt (`findQuestions`) has no inline code or URLs, the raw block does, but a mostly-code paragraph strips to a few words that other blocks hold too.
+  const at = exact !== -1 || ex === "" ? exact : all.findIndex((b) => prose(b).includes(ex));
   const own = at === -1 ? excerpt : (all[at] ?? excerpt);
   const ownProse = own.split("\n").filter((line) => !LIST_ITEM.test(line)).join(" ");
   const next = at === -1 ? undefined : all[at + 1];
