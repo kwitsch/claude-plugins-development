@@ -49,5 +49,5 @@ Spec-driven design and delivery pipeline. `build-task` is the inline orchestrato
 ## Tests
 
 - `test/*.test.ts` pin literal strings of this file, the rules and the assets (`plugin-shape.test.ts`): grep `taskflow/test/` before renaming or moving a section.
-- `src/hooks/own-call-check.test.ts` is a second, vitest-only test file on `register.ts` that drives `tool.check` by hand (the kit cannot yet raise a check with a plugin origin); it does not run on the built `register.js`.
-- `claude-tests/copies.ts` holds literal copies of a few `src/` constants (no `src/` import), kept in sync by `src/hooks/world-drift.test.ts`. Constraints: `.claude/rules/hook-tests.md`.
+- `src/mod/own-call-check.test.ts` is a second, vitest-only test file on `register.ts` that drives `tool.check` by hand (the kit cannot yet raise a check with a plugin origin); it does not run on the built `register.js`.
+- The mod tests are `src/mod/register.test.ts` on `claude-code/testing` (support in `test/support/`), run by `@kwitsch/vitest-plugin-claude-code-mod` with `portable: "error"`; they import the asserted constants from `src/`. No `claude-tests/`, no `test:plugin`. Constraints: `.claude/rules/hook-tests.md`.

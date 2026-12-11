@@ -1,16 +1,13 @@
 import type { EngineInterface, On } from "claude-code";
 import { lensLines, MAX_READ_BYTES, parseCheckInput } from "./check-file.js";
-import type { FileCheck } from "./check-file.js";
 import { coderabbitAllowanceLeft, coderabbitAuthenticated } from "./coderabbit.js";
 import { compactionMark } from "./compaction.js";
 import { advisorConfigured, binaryCandidates, listedTools, pluginEnabled, TOOL_NAMES } from "./environment.js";
 import type { Environment } from "./environment.js";
-import type { Pick } from "./size/answer.js";
 import { readAnswer, readModelSize, textOf } from "./size/answer.js";
 import { parseInput } from "./size/input.js";
 import { FALLBACK_MODEL, MODEL_SYSTEM, modelPrompt } from "./size/model.js";
 import { MIN_PROBABILITY, QUESTION } from "./size/question.js";
-import type { Size } from "./size/question.js";
 
 type ToolSpec = Parameters<EngineInterface["tool"]["register"]>[0];
 
@@ -135,8 +132,7 @@ async function ensureTool($: EngineInterface, st: RegState, spec: ToolSpec, ms: 
 
           st.logged = true;
 
-          // oxlint-disable-next-line landmines/no-silent-catch -- a failed log line must not fail the hook
-          void Promise.resolve($.ui.log(`registering ${spec.name} failed: ${error instanceof Error ? error.message : String(error)}`)).catch(() => undefined);
+          $.ui.log(`registering ${spec.name} failed: ${error instanceof Error ? error.message : String(error)}`);
         })
         .finally(() => {
           st.pending = undefined;
@@ -146,12 +142,12 @@ async function ensureTool($: EngineInterface, st: RegState, spec: ToolSpec, ms: 
     if (st.pending !== undefined) {
       await within($, ms, st.pending, undefined);
     }
-  } catch {
+  } catch (error) {
+    $.ui.log(`ensuring ${spec.name} failed: ${error instanceof Error ? error.message : String(error)}`, { to: "debug" });
   }
 }
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-async function askJev($: EngineInterface, state: string): Promise<Pick | undefined> {
+async function askJev($: EngineInterface, state: string) {
   try {
     const call = $.tool.call({ tool: JEV_REQUEST, state, questions: [QUESTION], timeout: JEV_TIMEOUT_S }).catch(() => undefined);
 
@@ -165,8 +161,7 @@ async function askJev($: EngineInterface, state: string): Promise<Pick | undefin
   }
 }
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-async function askModel($: EngineInterface, state: string, signal: AbortSignal): Promise<Size | undefined> {
+async function askModel($: EngineInterface, state: string, signal: AbortSignal) {
   try {
     const r = await $.model.complete({ model: FALLBACK_MODEL, system: MODEL_SYSTEM, prompt: modelPrompt(state), maxTokens: 16, timeoutMs: MODEL_TIMEOUT_MS }, { signal });
 
@@ -242,15 +237,8 @@ async function graphmindRegistered($: EngineInterface, live: () => boolean, know
 
 type Listed = ReturnType<typeof listedTools>;
 
-type KeyRead = {
-  key: string;
-  listed: Listed;
-  cwd: string;
-};
-
 async function cacheKey($: EngineInterface) {
-  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  const read = (async (): Promise<KeyRead | undefined> => {
+  const read = (async () => {
     const [id, cwd, rows, tools] = await Promise.all([$.session.id(), $.session.cwd(), $.session.messages({}), $.tool.list()]);
 
     if (!Array.isArray(rows)) {
@@ -336,8 +324,7 @@ async function answerCheckFile($: EngineInterface, input: unknown, next: { reado
   const { path, lenses } = parsed;
   const none = { lensHeaders: [], lensFooters: [] };
 
-  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  const probe = (async (): Promise<FileCheck | { error: string }> => {
+  const probe = (async () => {
     if (!(await $.fs.exists(path))) {
       return { exists: false, bytes: 0, ...none };
     }

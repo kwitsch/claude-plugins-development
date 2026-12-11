@@ -1,9 +1,10 @@
-import { readVerdict, locatedParagraph } from "../judge/verdict.js";
+import { handoffVerdict } from "../judge/handoff.js";
 import { checkRequest, verdictRequest } from "../judge/request.js";
+import { locatedParagraph, readVerdict } from "../judge/verdict.js";
 import type { Io } from "./io.js";
 
 /**
- * Judges a final answer: the verdict request, the paragraph check when a paragraph was located, the regex fallback
+ * Judges a final answer: a marked decision hand-off is open without a model; else the verdict request, the paragraph check when a paragraph was located, the regex fallback
  * when jev gives nothing usable.
  *
  * @param io - The engine access.
@@ -11,6 +12,14 @@ import type { Io } from "./io.js";
  * @returns The verdict.
  */
 export async function judge(io: Io, answer: string) {
+  const handoff = handoffVerdict(answer);
+
+  if (handoff !== undefined) {
+    io.log("verdict open_decision (hand-off marker)");
+
+    return handoff;
+  }
+
   const req = verdictRequest(await io.task(), answer);
 
   const answers = await io.jev(req.input, ["choice", "choice"]);

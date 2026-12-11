@@ -1,12 +1,14 @@
 import { expect, mock, test } from "claude-code/testing";
-import type { On } from "claude-code/testing";
-import { bytesOf, check, environment, fileAnswer, flags, size } from "./calls.ts";
-import { COMPACTION_PREFIX, FALLBACK_MODEL, MAX_READ_BYTES } from "./copies.ts";
-import { BIN, GM_BIN, PROJECT_SETTINGS, START } from "./paths.ts";
-import { GM_SEARCH, JEV_REQUEST } from "./tools.ts";
-import type { Runner, SessionMessage, World } from "./types.ts";
-import { ALL_FALSE, AUTH_OK, failed, jevAnswer, said, WHICH_OK } from "./world.fixture.ts";
-import { setup } from "./world.ts";
+import type { On } from "claude-code";
+import { bytesOf, check, environment, fileAnswer, flags, size } from "../../test/support/calls.ts";
+import { MAX_READ_BYTES } from "./check-file.ts";
+import { COMPACTION_PREFIX } from "./compaction.ts";
+import { FALLBACK_MODEL } from "./size/model.ts";
+import { BIN, GM_BIN, PROJECT_SETTINGS, START } from "../../test/support/paths.ts";
+import { GM_SEARCH, JEV_REQUEST } from "../../test/support/tools.ts";
+import type { Runner, SessionMessage, World } from "../../test/support/types.ts";
+import { ALL_FALSE, AUTH_OK, failed, jevAnswer, said, WHICH_OK } from "../../test/support/world.fixture.ts";
+import { setup } from "../../test/support/world.ts";
 
 test("session.start registers size-task, then get-environment, then check-file, all deferred", async ($, on) => {
   const { specs } = setup(on);
@@ -124,7 +126,7 @@ test("a refused registration is retried once at once, then backs off instead of 
 
   on("tool.check", () => ({ decision: "allow" }));
 
-  on("model.complete", () => ({ value: { isAnswered: false, reason: "boom" } }));
+  on("model.complete", () => failed);
 
   on("ui.log", () => ({ value: undefined }));
 
