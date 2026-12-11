@@ -1,11 +1,10 @@
 ---
 paths:
-  - "src/hooks/cache.ts"
-  - "src/hooks/compact-due.ts"
-  - "src/hooks/register.ts"
-  - "src/hooks/pure.test.ts"
-  - "claude-tests/cache.test.ts"
-  - "claude-tests/phase3.test.ts"
+  - "src/mod/cache/**"
+  - "src/mod/compact/**"
+  - "src/mod/state/**"
+  - "src/mod/register.ts"
+  - "src/mod/phase3.test.ts"
 ---
 
 # Cache countdown, auto-compact and compaction
@@ -14,14 +13,14 @@ None needs jev-api: the work runs before the readiness guard of `turn.step`/`tur
 
 ## Countdown
 
-- `cacheWatch` wraps `next` in `turn.step`: a main-loop response with `usage` (the step always runs on the chat's own model) sets `cacheExpires = now + TTL`, in a try/catch (a cosmetic feature never fails the step).
+- `cacheWatch` (`src/mod/cache/countdown.ts`) wraps `next` in `turn.step`: a main-loop response with `usage` (the step always runs on the chat's own model) sets `cacheExpires = now + TTL`, in a try/catch (a cosmetic feature never fails the step).
 - TTL is the assumed 1 hour: Claude Code reports a step's usage without `cache_creation`, so `cacheTtlOf` stays dormant and a 5-minute cache (API key, Bedrock/Vertex/Foundry, a subscription past its limit) is not detected: its countdown runs 55 minutes long and its auto-compact waits 45 minutes long. Do not infer 5m from a cold re-write: a prefix change on a 1-hour account looks the same and would compact a warm chat.
 - A 15 s `$.clock.every` (started in `session.start`, cancelled and restarted there; a reload re-raises `session.start`) runs `cacheTick`, which redraws the band when the minute changed.
 - `resetCache` resets the countdown from `session.start` and `session.end` (`session.end` also resets the first-turn estimates, the band and `autoOff`).
 
 ## Auto-compact before the cache goes cold
 
-- With `autoCompactPercent > 0` (default 20), `cacheTick` runs `$.command.run({ command: "compact" })` once per cache period when `compactDue(expires, now, cacheTtl)` holds (`compact-due.ts`: on the assumed `1h` lifetime at most `CACHE_COMPACT_WINDOW_MS` (10 minutes) left, edge inclusive; on `5m` only once cold; cold also counts on `1h` as the fallback for a window a running turn or a late timer missed; `expires <= 0` is never due), no main-loop turn runs (`turnRunning`), `$.session.usage().context.percent` is at or above the option and `cacheCompacted` is unset (read again after the await: ticks overlap, and `cacheExpires !== expires` is re-checked too). The engine queues it until the session is idle and keeps the promise pending until it ran; a refusal is not retried. The next main-loop response resets `cacheCompacted`. When the command resolves (it also resolves when nothing was compacted, and a refusal can resolve too: the built engine does not tell them apart, so a refused auto-compact also hides the countdown until the next response; a rejection changes nothing) and no turn started and no response landed meanwhile (`cacheExpires` is still the snapshot), `cacheTick` sets `cacheExpires = 0` and hides the countdown at once (`showMinutes($, null)`): the old window never compacts the new chat. A `/compact` the user runs or Claude Code starts leaves the countdown running until the next response.
+- With `autoCompactPercent > 0` (default 20), `cacheTick` runs `$.command.run({ command: "compact" })` once per cache period when `compactDue(expires, now, cacheTtl)` holds (`compact-due.ts`: on the assumed `1h` lifetime at most `CACHE_COMPACT_WINDOW_MS` (10 minutes) left, edge inclusive; on `5m` only once cold; cold also counts on `1h` as the fallback for a window a running turn or a late timer missed; `expires <= 0` is never due), no main-loop turn runs (`turnRunning`), `$.session.usage().context.percent` is at or above the option and `cacheCompacted` is unset (read again after the await: ticks overlap, and `cacheExpires !== expires` is re-checked too). The engine queues it until the session is idle and keeps the promise pending until it ran; a refusal is not retried. The next main-loop response resets `cacheCompacted`. When the command resolves (it also resolves when nothing was compacted, and a refusal can resolve too: the built engine does not tell them apart, so a refused auto-compact also hides the countdown until the next response; a rejection changes nothing) and no turn started and no response landed meanwhile (`cacheExpires` is still the snapshot), `cacheTick` sets `cacheExpires = 0` and hides the countdown at once (`showMinutes(io, null)`): the old window never compacts the new chat. A `/compact` the user runs or Claude Code starts leaves the countdown running until the next response.
 - `turnRunning` is set at the first `turn.step` and cleared in `turn.complete`; the prompt-submit phase before it is not covered, so a due tick there queues `/compact` behind the user's prompt.
 - It does not consult Claude Code's own Auto-compact setting (`plugin/README.md` says so). Author decisions, do not re-flag: this, the assumed 1-hour TTL and the uncovered prompt-submit phase.
 - Not verified live: `$.command.run` from a timer callback (read from the binary: queued as a plugin-origin prompt entry); the mod tests cover it.

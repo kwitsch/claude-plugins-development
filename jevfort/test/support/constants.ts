@@ -1,3 +1,4 @@
+import type { SessionStartInput } from "claude-code";
 import type { On } from "./types.ts";
 import { REQUEST_TOOL, TOOL_PREFIX } from "./world.ts";
 
@@ -12,7 +13,7 @@ export const JEV_TOOLS = [{ name: REQUEST_TOOL, description: "Ask Jev several qu
 export const SINGLE_TOOLS = ["noul", "choice", "score"].map((t) => ({ name: TOOL_PREFIX + t, description: `Ask Jev a ${t} question`, mcp: true }));
 
 /** The `session.start` input of every test that starts a session. */
-export const START = { source: "startup", cwd: CWD, surface: "terminal", isInteractive: true };
+export const START = { cwd: CWD, surface: "terminal", isInteractive: true } satisfies SessionStartInput;
 
 /**
  * The stub `session.start` needs beneath jevfort: the event's end.

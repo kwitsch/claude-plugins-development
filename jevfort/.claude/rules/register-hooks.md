@@ -1,22 +1,25 @@
 ---
 paths:
-  - "src/hooks/register.ts"
-  - "claude-tests/register.test.ts"
-  - "claude-tests/phase3.test.ts"
-  - "claude-tests/setup.ts"
-  - "claude-tests/behaviors.ts"
+  - "src/mod/register.ts"
+  - "src/mod/jev/**"
+  - "src/mod/steps/**"
+  - "src/mod/state/**"
+  - "src/mod/engine/**"
+  - "src/mod/register.test.ts"
+  - "src/mod/phase3.test.ts"
+  - "test/support/**"
   - "hooks.template.json"
 ---
 
 # `register.ts`: hooks, `$` use and engine pitfalls
 
-`src/hooks/register.ts` holds every hook and every `$` use; the other `src/hooks/*.ts` modules are pure and inlined by the build.
+`src/mod/register.ts` holds every hook and every `$` use. It builds an `Io` (`engine/io.ts`: `$` calls as closures, one per hook call, `ioOf($)`) and the other `src/mod/**` modules take that `Io`, so they never see `$`: `jev/` (`ask.ts` askJev, `readiness.ts` jevMissing/jevApply, `pause.ts`, `result.ts`), `steps/` (the `turn.step` body over `StepEnv`, `check.ts` for `tool.check`), `cache/` (`countdown.ts` cacheTick/cacheWatch), `compact/` (context-fill compaction), `candidates/` (candidate build, project commands, offerable skills), `agents/` (agent-type routing), `context/` (transcript reads, summary). Module-level state sits in `state/` (`turn.ts` per-turn reads, `ui.ts` band, `cache.ts` countdown, `session.ts` the conversation state one `register` call owns, `config.ts` the options). `$.env.get` takes a literal name, so `Io` has `jevEnv()` and `tmpEnv()` instead of a generic `env(name)`.
 
 ## Engine pitfalls (change how the code must be written)
 
 - The general rules (no `any`/`import()`, `$` only in `register.ts`, no bare `$.<noun>`, one matcher-less hook per
-  event): root `.claude/rules/claude-code-hook-facts.md`. Same-file helpers take the whole `$` typed `Engine`
-  (`askJev($, …)`, `debugEffort($, …)`, `buildCandidates($, …)`).
+  event): root `.claude/rules/claude-code-hook-facts.md`. Only `register.ts` takes `$`; every other module takes the `Io`
+  (`askJev(io, …)`, `debugEffort(io, …)`, `buildCandidates(io, …)`).
 - Hooks per event:
   `tool.call` has one unmatched hook (outcome of Jev's own calls, skill
   blocklist) plus one with the matcher `{ tool: "Agent" }`; `turn.step`, `tool.check`, `turn.complete`,
@@ -78,5 +81,5 @@ request tool) and `$.fs`; every `askJev` is awaited in-frame.
 
 ## Tests: the jev-api fake
 
-`claude-tests/setup.ts` `setup` stubs `tool.list` (jev-api's request tool) and `tool.call`: a request call answers jev-api 0.8's MCP shapes (`{ result: [{ type: "text", text }], text }`; an `{ __error }` answer or an HTTP status `{ isError: true, result: [...], text: "request: <reason>" }`; an `{ __deny }` answer `{ deny }`), an unlisted tool makes the call throw, any other tool answers `{ result: "tool output" }`. The engine takes one stub per event, so a test that needs its own answer for an event `setup` stubs hooks ahead of it with `over(event, fn)` (`below(fn)` for a tool call that is not the request tool's; `next(e)` runs the stub), and a `tool.check` stub beneath the mod is `beneathCheck(answer)` (the engine checks the mod's own request call too; `bareAsk` answers a bare `ask` for every call, so the own-call allow is exercised under `test:plugin`). The own-origin `tool.check` rows are unit tests in `src/hooks/own-call-check.test.ts`: the vitest kit dispatches no `tool.check` for a mod's `$.tool.call` and gives test-fired events origin `engine`. It records each request question on its own (with its `type`), so assertions read per
+`test/support/setup.ts` `setup` stubs `tool.list` (jev-api's request tool) and `tool.call`: a request call answers jev-api 0.8's MCP shapes (`{ result: [{ type: "text", text }], text }`; an `{ __error }` answer or an HTTP status `{ isError: true, result: [...], text: "request: <reason>" }`; an `{ __deny }` answer `{ deny }`), an unlisted tool makes the call throw, any other tool answers `{ result: "tool output" }`. The engine takes one stub per event, so a test that needs its own answer for an event `setup` stubs hooks ahead of it with `over(event, fn)` (`below(fn)` for a tool call that is not the request tool's; `next(e)` runs the stub), and a `tool.check` stub beneath the mod is `beneathCheck(answer)` (the engine checks the mod's own request call too; `bareAsk` answers a bare `ask` for every call, so the own-call allow is exercised). The own-origin `tool.check` rows are unit tests in `src/mod/own-call-check.test.ts`: the vitest kit dispatches no `tool.check` for a mod's `$.tool.call` and gives test-fired events origin `engine`. It records each request question on its own (with its `type`), so assertions read per
 question. Request questions carry no id: the fake finds it by the `instructions` text (`questionId` in the kit).

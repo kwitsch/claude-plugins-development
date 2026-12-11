@@ -84,8 +84,7 @@ function typedCommand(text: string) {
  * @param messages - The transcript.
  * @returns The request and the steps after it, or `undefined` without a request.
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function splitTurn(messages: ReadonlyArray<SessionMessage>): TurnContext | undefined {
+export function splitTurn(messages: ReadonlyArray<SessionMessage>) {
   let summary: number | undefined;
 
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -110,15 +109,15 @@ export function splitTurn(messages: ReadonlyArray<SessionMessage>): TurnContext 
     const typed = typedCommand(m.text);
 
     if (typed) {
-      return { request: typed, command: true, steps: messages.slice(i + 1) };
+      return { request: typed, command: true, steps: messages.slice(i + 1) } satisfies TurnContext;
     }
 
     if (!isTranscriptOnly(m.text)) {
-      return { request: m.text, steps: messages.slice(i + 1) };
+      return { request: m.text, steps: messages.slice(i + 1) } satisfies TurnContext;
     }
   }
 
-  return summary === undefined ? undefined : { request: messages[summary].text, steps: messages.slice(summary + 1) };
+  return summary === undefined ? undefined : ({ request: messages[summary].text, steps: messages.slice(summary + 1) } satisfies TurnContext);
 }
 
 /**

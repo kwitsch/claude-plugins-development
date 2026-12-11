@@ -59,13 +59,12 @@ export function sameCall(a: Call, b: Call) {
  * @param description - What it shows.
  * @returns The candidate.
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export const bash = (command: string, description: string): Candidate => ({
+export const bash = (command: string, description: string) => ({
   key: `run ${command}`,
   description,
   tool: "Bash",
   input: { command, description },
-});
+}) satisfies Candidate;
 
 /**
  * A script or description cut to 80 characters for an option description.

@@ -1,9 +1,11 @@
+import type { RenderElement } from "claude-code";
+import type { MountTarget } from "claude-code/testing";
 import type { Dict } from "./world.ts";
 
 /** The band above the prompt as the terminal raises it (`ui.render`, component `AbovePrompt`). */
-export const BAND = { plugin: "jevfort", component: "AbovePrompt", props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80 }, surface: "terminal" };
+export const BAND: MountTarget<"terminal", "AbovePrompt"> = { plugin: "jevfort", component: "AbovePrompt", props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} }, surface: "terminal" };
 /** What a hook beneath jevfort draws in the band: seen when jevfort passes. */
-export const BENEATH = { type: "Text", props: {}, children: ["beneath"] };
+export const BENEATH = { type: "Text", props: {}, children: ["beneath"] } satisfies RenderElement;
 
 /** The part of a mounted site the band helpers read. */
 export type Site = { find(q: { type?: string; text?: string | RegExp; key?: string }): Promise<{ props: Dict } | undefined> };

@@ -1,20 +1,24 @@
 import { expect, mock, test } from "claude-code/testing";
-import { overridable } from "../../test/support/behaviors.ts";
-import { START } from "../../test/support/constants.ts";
-import { BAND, BENEATH } from "../../test/support/ui.ts";
-import type { Dict } from "../../test/support/world.ts";
+import { overridable } from "../../../test/support/behaviors.ts";
+import { CACHE_TTL } from "./cache.ts";
+import { CACHE_COMPACT_WINDOW_MS as WINDOW_MS } from "./compact-due.ts";
+import { START } from "../../../test/support/constants.ts";
+import { usageAt } from "../../../test/support/engine.ts";
+import type { Usage } from "../../../test/support/engine.ts";
+import { answered } from "../../../test/support/turns.ts";
+import { BAND, BENEATH } from "../../../test/support/ui.ts";
+import type { Runner } from "../../../test/support/types.ts";
+import type { Dict } from "../../../test/support/world.ts";
 
-const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;
-const WINDOW_MS = 10 * 60_000;
 const EDGE = CACHE_TTL["1h"] - WINDOW_MS;
 
-const usage1h = { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 900, cache_creation: { ephemeral_1h_input_tokens: 900 } };
+const usage1h: Usage = { model: "claude-opus-5-5", input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 900, cache_creation: { ephemeral_1h_input_tokens: 900 } };
 
 const label = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ children: Array<unknown> } | undefined> }) => (await ui.find({ type: "Text", text: /cache/ }))?.children[0];
 
-const usage5m = { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 900, cache_creation: { ephemeral_5m_input_tokens: 900 } };
-const warmRead = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 900, cache_creation_input_tokens: 0 };
-const cold = { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 90_000, model: "claude-opus-5-5" };
+const usage5m: Usage = { model: "claude-opus-5-5", input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 900, cache_creation: { ephemeral_5m_input_tokens: 900 } };
+const warmRead: Usage = { model: "claude-opus-5-5", input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 900, cache_creation_input_tokens: 0 };
+const cold: Usage = { input_tokens: 5, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 90_000, model: "claude-opus-5-5" };
 
 test("a 1-hour cache write starts a 59-minute countdown", async ($, on) => {
   on("ui.render", () => BENEATH);
@@ -104,7 +108,7 @@ test("a 5-minute write over a warm 1-hour read keeps the 1-hour lifetime", async
   await ui.unmount();
 });
 
-const readShare = (read: number, input: number) => ({ input_tokens: input, output_tokens: 5, cache_read_input_tokens: read, cache_creation_input_tokens: 0 });
+const readShare = (read: number, input: number): Usage => ({ model: "claude-opus-5-5", input_tokens: input, output_tokens: 5, cache_read_input_tokens: read, cache_creation_input_tokens: 0 });
 
 for (const [gap, expected] of [[4, /^ cache [45]m$/], [6, /^ cache 59m$/]] as const) {
   test(`a warm read ${gap} minutes after a 5-minute write keeps a countdown of ${expected.source.includes("59") ? "1 hour" : "5 minutes"}`, async ($, on) => {
@@ -220,7 +224,7 @@ test("usage that names no lifetime keeps the assumed 1-hour countdown", async ($
   await ui.unmount();
 });
 
-async function respond($: Parameters<Parameters<typeof test>[2]>[0]) {
+async function respond($: Runner) {
   const stream = $.turn.step({ turnId: "t1", index: 0, model: "claude-opus-5-5", effort: "high", messageCount: 1 });
 
   let chunk = await stream.next();
@@ -238,7 +242,7 @@ function chatSetup(testOn: Parameters<typeof mock.clock>[0], percent: number, ru
   mock.store(mockOn, {});
 
   const clock = mock.clock(mockOn);
-  const state = { compacts: 0, hold: false, held: [] as Array<() => void>, usage: usage1h as Dict };
+  const state = { compacts: 0, hold: false, held: [] as Array<() => void>, usage: usage1h };
 
   on("session.cwd", () => ({ value: "/proj" }));
 
@@ -259,7 +263,7 @@ function chatSetup(testOn: Parameters<typeof mock.clock>[0], percent: number, ru
   });
 
   on("session.usage", () => {
-    const answer = { value: { context: { tokens: 1, window: 100, percent } } };
+    const answer = { value: usageAt(percent) };
 
     return state.hold
       ? new Promise((resolve) => {
@@ -609,7 +613,7 @@ test("a subagent's turn end leaves a running main-loop turn running: no auto-com
 
   await $.turn.step({ turnId: "t2", index: 0, model: "claude-opus-5-5", effort: "high", messageCount: 1 }).next();
 
-  await $.turn.complete({ turnId: "a-t1", agentId: "a1", reason: "answer", answer: "ok", durationMs: 1 });
+  await $.turn.complete(answered("a-t1", "ok", { agentId: "a1" }));
 
   await clock.advance(5 * 60_000);
 

@@ -1,3 +1,4 @@
+import type { CommandInfo } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import { criteriaOf, recentOf, stateOf } from "../../test/support/asked.ts";
 import { claudeBeneath } from "../../test/support/behaviors.ts";
@@ -188,7 +189,7 @@ test("Claude's transcripts and tasks are never offered inside a project, in any 
   expect(reads(keys)).toEqual([]);
 });
 
-const SKILLS = [
+const SKILLS: Array<CommandInfo> = [
   { name: "youtube-metadata", description: "Generate optimized YouTube video metadata including titles, tags, and descriptions", source: "user" },
   { name: "youtube-plugin:youtube-metadata", description: "Generate optimized YouTube video metadata including titles, tags, and descriptions", source: "plugin" },
   { name: "anthropic-skills:pdf", description: "Use this skill whenever the user wants to do anything with PDF files", source: "plugin" },
@@ -424,7 +425,7 @@ test("MCP sign-in tools are never offered, a related tool of the same server is"
 });
 
 test("relevant stays fast on a pasted log with many skills", async ($, on) => {
-  const many = Array.from({ length: 300 }, (_, i) => ({ name: `tool-${i}`, description: `does thing ${i} with files`, source: "user" }));
+  const many = Array.from({ length: 300 }, (_, i): CommandInfo => ({ name: `tool-${i}`, description: `does thing ${i} with files`, source: "user" }));
   const log = `look at this log ${Array.from({ length: 50_000 }, (_, i) => `req${i.toString(36)}x`).join(" ")}`;
   let skillsList: typeof many = [];
 

@@ -1,21 +1,20 @@
+import type { ToolCallResult } from "claude-code";
 import { expect, mock, test } from "claude-code/testing";
+import { offered } from "../../test/support/engine.ts";
 import { questionsOf } from "../../test/support/asked.ts";
 import { CWD, JEV_TOOLS } from "../../test/support/constants.ts";
 import { keysOf } from "../../test/support/records.ts";
 import { REQUEST_TOOL } from "../../test/support/world.ts";
+import type { Msg, On } from "../../test/support/types.ts";
 import type { Dict } from "../../test/support/world.ts";
-
-type On = Parameters<typeof mock.clock>[0];
-
-type Msg = { role: "user" | "assistant"; text: string; toolUses: Array<Dict> };
 
 type Asked = { type: string; instructions: string; state: string; criteria?: unknown };
 
-const noResult = (_e: Dict): Dict => ({ result: undefined });
+const noResult = (_e: Dict): ToolCallResult => ({ result: undefined });
 
 function base(on: On, jev: (q: Asked) => Dict, messages: Array<Msg> = []) {
   const sent: Array<Asked> = [];
-  let beneath = noResult;
+  let beneath: (e: Dict) => ToolCallResult = noResult;
 
   mock.store(on, {});
 
@@ -58,9 +57,9 @@ test("A general-purpose subagent is switched only when Jev is confident; an expl
     return { result: undefined };
   });
 
-  await $.agent.offer({ agent: "general-purpose", description: "General tasks", source: "built-in" });
+  await $.agent.offer(offered("general-purpose", "General tasks"));
 
-  await $.agent.offer({ agent: "Explore", description: "Read-only codebase search", source: "built-in" });
+  await $.agent.offer(offered("Explore", "Read-only codebase search"));
 
   await $.tool.call({ tool: "Agent", description: "find usages", prompt: "Find every caller of addTodo", tool_use_id: "a1" });
 
@@ -90,9 +89,9 @@ test("An Agent call with a specific type makes no Jev request", async ($, on) =>
     return { result: undefined };
   });
 
-  await $.agent.offer({ agent: "general-purpose", description: "General tasks", source: "built-in" });
+  await $.agent.offer(offered("general-purpose", "General tasks"));
 
-  await $.agent.offer({ agent: "Explore", description: "Read-only codebase search", source: "built-in" });
+  await $.agent.offer(offered("Explore", "Read-only codebase search"));
 
   await $.tool.call({ tool: "Agent", description: "plan", prompt: "Plan it", subagent_type: "Plan", tool_use_id: "a1" });
 
@@ -113,9 +112,9 @@ test("agentTypes: false never asks Jev about an Agent call and keeps its type", 
     return { result: undefined };
   });
 
-  await $.agent.offer({ agent: "general-purpose", description: "General tasks", source: "built-in" });
+  await $.agent.offer(offered("general-purpose", "General tasks"));
 
-  await $.agent.offer({ agent: "Explore", description: "Read-only codebase search", source: "built-in" });
+  await $.agent.offer(offered("Explore", "Read-only codebase search"));
 
   await $.tool.call({ tool: "Agent", description: "find usages", prompt: "Find every caller of addTodo", tool_use_id: "a1" });
 
@@ -128,11 +127,11 @@ test("An agent type a hook beneath withholds is not one of Jev's options", async
 
   on("agent.offer", (_$, e) => ({ isOffered: e.agent !== "lab:runner" }));
 
-  await $.agent.offer({ agent: "general-purpose", description: "General tasks", source: "built-in" });
+  await $.agent.offer(offered("general-purpose", "General tasks"));
 
-  await $.agent.offer({ agent: "Explore", description: "Read-only codebase search", source: "built-in" });
+  await $.agent.offer(offered("Explore", "Read-only codebase search"));
 
-  await $.agent.offer({ agent: "lab:runner", description: "Runner only", source: "plugin" });
+  await $.agent.offer(offered("lab:runner", "Runner only", "plugin"));
 
   await $.tool.call({ tool: "Agent", description: "find usages", prompt: "Find every caller of addTodo", tool_use_id: "a1" });
 
@@ -154,17 +153,17 @@ test("An agent type no longer offered in a later turn is not a switch target", a
 
   on("turn.complete", () => ({ text: "" }));
 
-  await $.agent.offer({ agent: "general-purpose", description: "General tasks", source: "built-in" });
+  await $.agent.offer(offered("general-purpose", "General tasks"));
 
-  await $.agent.offer({ agent: "Explore", description: "Read-only codebase search", source: "built-in" });
+  await $.agent.offer(offered("Explore", "Read-only codebase search"));
 
-  await $.agent.offer({ agent: "lab:runner", description: "Runs a spec", source: "plugin" });
+  await $.agent.offer(offered("lab:runner", "Runs a spec", "plugin"));
 
   await $.turn.complete({ turnId: "t1", reason: "aborted", answer: "", durationMs: 1, isAborted: true });
 
-  await $.agent.offer({ agent: "general-purpose", description: "General tasks", source: "built-in" });
+  await $.agent.offer(offered("general-purpose", "General tasks"));
 
-  await $.agent.offer({ agent: "Explore", description: "Read-only codebase search", source: "built-in" });
+  await $.agent.offer(offered("Explore", "Read-only codebase search"));
 
   await $.tool.call({ tool: "Agent", description: "run", prompt: "Run the spec", subagent_type: "general-purpose", tool_use_id: "a1" });
 

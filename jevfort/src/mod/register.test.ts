@@ -1,14 +1,18 @@
+import type { CommandInfo, EventResult } from "claude-code";
 import { expect, test } from "claude-code/testing";
+import { COMMAND_RAN, completion, offered, usageAt, ZERO_USAGE } from "../../test/support/engine.ts";
 import { byId, easy, ids, inOrder, mech, scored } from "../../test/support/answers.ts";
 import { criteriaOf, stateOf } from "../../test/support/asked.ts";
 import { below, beneathCheck, claudeBeneath, followUps } from "../../test/support/behaviors.ts";
 import { CWD, JEV_TOOLS, sessionStubs, SID, SINGLE_TOOLS, START } from "../../test/support/constants.ts";
 import { keysOf } from "../../test/support/records.ts";
 import { setup } from "../../test/support/setup.ts";
-import { answered, decision, drain, step, toolId, user } from "../../test/support/turns.ts";
+import { aborted, answered, stepAt, turnStep, decision, drain, step, toolId, user } from "../../test/support/turns.ts";
 import type { Asked, Msg, On, Runner } from "../../test/support/types.ts";
 import { autoLabel, BAND, BENEATH, levelProps } from "../../test/support/ui.ts";
 import { REQUEST_TOOL } from "../../test/support/world.ts";
+
+type Verdict = EventResult<"tool.check">;
 
 test("Jev takes a confident Read step without asking Claude", async ($, on) => {
   const seen: Array<unknown> = [];
@@ -608,7 +612,7 @@ test("A call Jev made itself keeps a settings allow verdict untouched", async ($
 
   claudeBeneath(on, []);
 
-  const base = { decision: "allow", rule: "Read(/proj/**)", reason: "settings rule" };
+  const base = { decision: "allow", rule: "Read(/proj/**)", reason: "settings rule" } satisfies Verdict;
 
   on("tool.check", beneathCheck(base));
 
@@ -668,7 +672,9 @@ test("Bash commands and edits are not gated", async ($, on) => {
 
 const SP = "/tmp/claude-1000/-proj/sid-1/scratchpad";
 
-const scratch: Array<{ name: string; tool: string; key: string; path: string; beneath: string; expected: string; env?: Record<string, string> }> = [
+type Decision = "allow" | "ask" | "deny";
+
+const scratch: Array<{ name: string; tool: string; key: string; path: string; beneath: Decision; expected: Decision; env?: Record<string, string> }> = [
   { name: "Write into the scratchpad", tool: "Write", key: "file_path", path: `${SP}/notes.md`, beneath: "ask", expected: "allow" },
   { name: "Edit over a settings deny", tool: "Edit", key: "file_path", path: `${SP}/notes.md`, beneath: "deny", expected: "deny" },
   { name: "NotebookEdit into the scratchpad", tool: "NotebookEdit", key: "notebook_path", path: `${SP}/a.ipynb`, beneath: "ask", expected: "allow" },
@@ -747,48 +753,38 @@ test("After /clear (session.end and a new session id) the new scratchpad is allo
   expect(await decision($, { tool: "Write", input: { file_path: `${SP}/x` }, tool_use_id: "toolu_sp7" })).toBe("ask");
 });
 
-for (const [single, expectBypass] of [[0.95, true], [0.8, true], [0.79, false], [0.3, false]] as const) {
-  test(`Whole-turn bypass ${expectBypass ? "answers" : "does not answer"} when single_action=${single}`, async ($, on) => {
-    const messages: Array<Msg> = [user("run the tests")];
-    const seen: Array<unknown> = [];
+function wholeTurn(on: On, single: number) {
+  const messages: Array<Msg> = [user("run the tests")];
+  const seen: Array<unknown> = [];
+  const asked: Array<string> = [];
 
-    setup(on, {
-      messages,
-      packageJson: { scripts: { test: "node --test" } },
-      jev: byId({
-        next_action: { type: "choice", choice: "run npm test", probabilities: { "run npm test": 0.95, claude: 0.05 }, confidence: 0.9 },
-        single_action: { type: "noul", noul: single },
-      }),
-    });
+  setup(on, {
+    messages,
+    packageJson: { scripts: { test: "node --test" } },
+    jev: byId({
+      next_action: { type: "choice", choice: "run npm test", probabilities: { "run npm test": 0.95, claude: 0.05 }, confidence: 0.9 },
+      single_action: { type: "noul", noul: single },
+    }),
+  });
 
-    const asked: Array<string> = [];
+  on("model.complete", (_$, e) => {
+    asked.push(String(e.prompt));
 
-    on("model.complete", (_$, e) => {
-      asked.push(String(e.prompt));
+    return { value: { ...completion("All 3 tests passed."), usage: { input_tokens: 120, output_tokens: 8, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } };
+  });
 
-      return {
-        value: {
-          isAnswered: true,
-          text: "All 3 tests passed.",
-          usage: { input_tokens: 120, output_tokens: 8, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
-        },
-      };
-    });
+  claudeBeneath(on, seen);
 
-    claudeBeneath(on, seen);
+  return { messages, seen, asked };
+}
+
+for (const single of [0.95, 0.8]) {
+  test(`Whole-turn bypass answers when single_action=${single}`, async ($, on) => {
+    const { messages, seen, asked } = wholeTurn(on, single);
 
     const first = await drain($.turn.step(step));
 
     const id = toolId(first.chunks);
-
-    if (!expectBypass) {
-      // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
-      expect(id).toBe("");
-      // oxlint-disable-next-line landmines/no-conditional-expect -- table-driven: the row selects the branch and every row runs
-      expect(seen.length).toBe(1);
-
-      return;
-    }
 
     expect(id === "").toBe(false);
 
@@ -799,6 +795,17 @@ for (const [single, expectBypass] of [[0.95, true], [0.8, true], [0.79, false], 
     expect(seen.length).toBe(0);
     expect(second.chunks.find((c) => c.kind === "text" && c.index === 0)).toEqual({ kind: "text", index: 0, text: "All 3 tests passed." });
     expect(asked[0]).toContain("# pass 3");
+  });
+}
+
+for (const single of [0.79, 0.3]) {
+  test(`Whole-turn bypass does not answer when single_action=${single}`, async ($, on) => {
+    const { seen } = wholeTurn(on, single);
+
+    const first = await drain($.turn.step(step));
+
+    expect(toolId(first.chunks)).toBe("");
+    expect(seen.length).toBe(1);
   });
 }
 
@@ -940,7 +947,7 @@ for (
     on("model.complete", (_$, e) => {
       asked.push(String(e.prompt));
 
-      return { value: { isAnswered: true, text: "The test run was rejected.", usage: { input_tokens: 1, output_tokens: 1 } } };
+      return { value: completion("The test run was rejected.") };
     });
 
     claudeBeneath(on, seen);
@@ -972,7 +979,7 @@ test("A skill listed only after turn 1 is offered at turn 2's step 0 (the skill 
     },
   });
 
-  let skills: Array<{ name: string; description: string; source: string }> = [];
+  let skills: Array<CommandInfo> = [];
 
   on("command.list", () => ({ value: skills }));
 
@@ -1422,8 +1429,6 @@ test("An inverted minEffort/maxEffort config falls back to low..xhigh", { option
   expect(seen.map((s) => s.effort)).toEqual(["xhigh"]);
 });
 
-const turnStep = (turnId: string, model: string, effort: string) => ({ turnId, index: 0, model, effort, messageCount: 1 });
-
 for (const model of ["claude-opus-5-5", "claude-sonnet-5-5"]) {
   test(`On ${model} every turn is estimated`, async ($, on) => {
     const seen: Array<{ effort?: string }> = [];
@@ -1556,7 +1561,6 @@ test("A /clear (session.end) starts a new Haiku first turn with its own estimate
 });
 
 const assistantSays = (text: string): Msg => ({ role: "assistant", text, toolUses: [] });
-const stepAt = (index: number, model = "claude-opus-5-5", effort = "high") => ({ ...turnStep("t1", model, effort), index });
 
 test("Without stepEffort later steps ask Jev nothing about effort", async ($, on) => {
   const seen: Array<{ effort?: string }> = [];
@@ -1667,7 +1671,7 @@ test("stepEffort asks no step_effort at a step 0 Jev takes, and the next model s
     jev: (q: Asked) => (q.id === "effort" ? scored(2.2) : q.id === "step_effort" ? scored(0.2) : q.id === "next_action" ? take : q.id === "single_action" ? mech(0.95) : undefined),
   });
 
-  on("model.complete", () => ({ value: { isAnswered: false, reason: "down" } }));
+  on("model.complete", () => ({ value: { isAnswered: false, reason: "aborted", usage: ZERO_USAGE } }));
 
   claudeBeneath(on, seen);
 
@@ -1984,9 +1988,9 @@ test("Without a jev-api tool jevfort is inactive: every hook passes through", as
 
   expect(submitted).toEqual(["rewrite the storage layer to use IndexedDB"]);
 
-  await $.agent.offer({ agent: "general-purpose", description: "General tasks", source: "built-in" });
+  await $.agent.offer(offered("general-purpose", "General tasks"));
 
-  await $.agent.offer({ agent: "Explore", description: "Read-only codebase search", source: "built-in" });
+  await $.agent.offer(offered("Explore", "Read-only codebase search"));
 
   expect(await $.tool.call({ tool: "Agent", description: "find usages", prompt: "Find every caller of addTodo", tool_use_id: "a1" })).toMatchObject({ result: "beneath" });
 
@@ -2610,7 +2614,7 @@ test("There is no done check: an unfinished-looking answer asks Jev nothing and 
   const { sent, calls } = setup(on, { messages: [user("rename foo to bar in all files")], jev: byId({ done: { type: "noul", noul: 0.01 } }) });
   const submitted = followUps(on);
 
-  on("session.usage", () => ({ value: { context: { percent: 10 } } }));
+  on("session.usage", () => ({ value: usageAt(10) }));
 
   await $.turn.complete(answered("t1", "I renamed it in one file. Want me to do the rest?"));
 
@@ -2637,7 +2641,7 @@ test("a settings env change between turns counts from the next turn, also after 
 
   on("command.list", () => ({ value: [] }));
 
-  on("session.usage", () => ({ value: { context: { percent: 85 } } }));
+  on("session.usage", () => ({ value: usageAt(85) }));
 
   on("turn.complete", () => ({ text: "" }));
 
@@ -2691,7 +2695,7 @@ test("the task-end check's tool listing is dropped too: the next turn lists agai
 
   on("command.list", () => ({ value: [] }));
 
-  on("session.usage", () => ({ value: { context: { percent: 85 } } }));
+  on("session.usage", () => ({ value: usageAt(85) }));
 
   on("turn.complete", () => ({ text: "" }));
 
@@ -2754,7 +2758,7 @@ const intermediate = byId({ end: { type: "noul", noul: 0.1 } });
 function compactStubs(on: On, percent: number, pending = false) {
   const state = { compacts: 0, percent };
 
-  on("session.usage", () => ({ value: { context: { tokens: 1, window: 100, percent: state.percent } } }));
+  on("session.usage", () => ({ value: usageAt(state.percent) }));
 
   on("command.run", (_$, e, next) => {
     if (e.command !== "compact") {
@@ -2763,7 +2767,7 @@ function compactStubs(on: On, percent: number, pending = false) {
 
     state.compacts++;
 
-    return pending ? new Promise<never>(() => {}) : { value: undefined };
+    return pending ? new Promise<never>(() => {}) : COMMAND_RAN;
   });
 
   return state;
@@ -2865,7 +2869,7 @@ test("An aborted main-loop turn at 85% fill asks no end question and runs no /co
 
   const state = compactStubs(on, 85);
 
-  await $.turn.complete(answered("t1", "Done.", { reason: "aborted", isAborted: true }));
+  await $.turn.complete(aborted("t1", "Done."));
 
   expect(sent.map((q) => q.id).includes("end")).toBe(false);
   expect(state.compacts).toBe(0);
@@ -2978,7 +2982,7 @@ test("A refused /compact lets a later high fill compact again", async ($, on) =>
 
   let compacts = 0;
 
-  on("session.usage", () => ({ value: { context: { tokens: 1, window: 100, percent: 96 } } }));
+  on("session.usage", () => ({ value: usageAt(96) }));
 
   on("command.run", (_$, e, next) => {
     if (e.command !== "compact") {

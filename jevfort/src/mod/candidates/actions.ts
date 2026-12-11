@@ -13,8 +13,7 @@ const CLAUDE = "claude";
  * @param candidates - The actions Jev may take.
  * @returns The question.
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function nextActionQuestion(candidates: ReadonlyArray<Candidate>): Question {
+export function nextActionQuestion(candidates: ReadonlyArray<Candidate>) {
   const criteria: Criteria = {
     [CLAUDE]: "Something not listed: writing or editing code, composing a different command, answering or explaining to the user, planning, or any step that needs judgment.",
   };
@@ -31,7 +30,7 @@ export function nextActionQuestion(candidates: ReadonlyArray<Candidate>): Questi
       "Pick a listed action (read, run, skill, load) only when that exact action is clearly the right next step now. Pick a skill only when the request is squarely what that skill is for, and load a tool only when the request needs that tool. If the needed information is already in `recent`, or the assistant should now write code or reply, pick claude.",
     ].join(" "),
     criteria,
-  };
+  } satisfies Question;
 }
 
 /** Whether one read-only action plus a short report fully answers the request (whole-turn bypass). */
