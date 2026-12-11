@@ -26,8 +26,6 @@ const [DECISIONS_HEAD, , DECISIONS_TAIL] = decisionsPrompt([]).split("\n\n");
 
 type Notice = { text: string; title: unknown };
 
-// WARNING: the kit (0.27.1) raises `$.ui.notify(text, { title })` as `{}` (kwitsch/claude-code-plugin-tooling#263).
-const UNREAD: Notice = { text: "(not delivered by the kit)", title: undefined };
 
 
 type Fixture = {
@@ -112,10 +110,7 @@ function setup(on: On, fx: Fixture = {}) {
       return { deny: "no such agent" };
     }
 
-    const started = { model: "claude-opus", agentId: fx.spawn };
-
-    // WARNING: the vitest kit (0.27.1) reads the spawned agent from `value` (kwitsch/claude-code-plugin-tooling#262); the typed AgentSpawnResult is top level.
-    return { ...started, value: started };
+    return { model: "claude-opus", result: { agentId: fx.spawn } };
   });
 
   const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
@@ -161,7 +156,7 @@ function setup(on: On, fx: Fixture = {}) {
   });
 
   on("ui.notify", (_$, e) => {
-    notified.push("text" in e ? { text: String(e.text), title: e.title } : UNREAD);
+    notified.push({ text: String(e.text), title: e.title });
 
     return { value: { isSent: true, channel: "kitty" } };
   });
@@ -635,8 +630,7 @@ test("a PushNotification that was not sent falls back to ui.notify", async ($, o
   await endTurn($, w, "All done.");
 
   expect(w.pushed).toEqual([`${NOTICE.turnDone}All done.`]);
-  expect(w.notified.length).toBe(1);
-  expect([UNREAD.text, `${NOTICE.turnDone}All done.`]).toContain(w.notified[0]?.text);
+  expect(w.notified).toEqual([{ text: `${NOTICE.turnDone}All done.`, title: "decide" }]);
 });
 
 test("a subagent's turn end, an aborted turn and an error turn: nothing, nothing, a notice", async ($, on) => {
