@@ -12,7 +12,6 @@ const START = { cwd: "/proj", surface: "terminal", isInteractive: true };
 const PRINT_START = { cwd: "/proj", surface: null, isInteractive: false };
 const PLAN = "/proj/docs/plan.md";
 const INCIDENT_WITH_FILE = `${INCIDENT}\n\nThe plan is at ${PLAN}.`;
-const INCIDENT_OPEN = "**Open decision for you:** the server must ship the skills, but 2.1.341 does not list them. Which way to go:";
 const INCIDENT_QUESTION = "Open decision for you: the server must ship the skills, but 2.1.341 does not list them. Which way to go:";
 const OPTION_B = "Ship the two skills as";
 const EARLY = "Migrated 5 of 12 plugins.\n\nI stopped here.";

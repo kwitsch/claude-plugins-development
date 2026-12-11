@@ -55,7 +55,7 @@ A headless `build-task` run ended with "build-task stopped at step 4.2 …", a t
 
 ## Live checks (Claude Code 2.1.345, 2026-12-11)
 
-The client auto-updated from 2.1.341 (the spikes and the owner mandate) to 2.1.345 at 23:33 on 2026-12-10; every run below is on 2.1.345. The verdict code of the final HEAD equals the code of these runs except the `OPEN_ALONE` threshold, which was present only in the second `-p` batch and two c2 re-runs and is removed again (see the false-open bullet).
+The client auto-updated from 2.1.341 (the spikes and the owner mandate) to 2.1.345 at 23:33 on 2026-12-10; every run below is on 2.1.345. The table records the runs before the review fixes; "Re-proof on the final code" below repeats the main paths on the build of the final HEAD.
 
 `claude -p` runs: a throwaway git repo per case, `--plugin-dir decide/plugin --plugin-dir jev-api/plugin --setting-sources project` (jev-api on its Haiku backend, no `advisorModel`), stream-json, `--debug-file`; runs marked "user settings" drop `--setting-sources` and the jev-api `--plugin-dir` (installed jev-api on Jev System One, `advisorModel: fable`). Interactive: tmux, 200 columns, the user's settings, trust dialog accepted, `--plugin-dir decide/plugin --debug-file`. The scripted first answers are forced by the prompt. Debug-log lines quoted are decide's `$.ui.log` lines (`verdict …`, `decided by …`).
 
@@ -75,7 +75,16 @@ The client auto-updated from 2.1.341 (the spikes and the owner mandate) to 2.1.3
 | jev missing             | `-p` with only `--plugin-dir decide/plugin --setting-sources project`                                     | `Plugin not available for MCP: decide@inline - error type: dependency-unsatisfied`, no `[decide]` line at all, the run answered `OK` without decide. The mod tests cover a missing tool (deny) and a hang (cut at 10 s, 60 s pause).                                                                                                                                                                                                                                                                                                                                                        |
 
 - False open verdicts traced to the harness: with the user's Jev backend, the model's final "Chose option A … DONE" after the decision was judged `open_decision` at 0.47, 0.63 and 0.59 with no paragraph located (decide found no options and sent `CONTINUE_PROMPT`, one extra turn, then done). In those runs the stored task was the scripted prompt, which quotes the "Open decision" text. With the real task first, 1,500 characters of neutral context and the script after it (outside the judge's task excerpt), three `-p` runs judged the same kind of answer `done` (0.60, 0.63, 0.57) and finished in two turns with one notification. Hence no extra threshold.
-- Not exercised live: a delivered push (no transport), tier 0 deciding (jev never reached 0.8 with margin 0.5 on these two-option names; unit and mod tests), the decider's 15-minute deadline.
+- Not exercised live: a delivered push (no transport), the decider's 15-minute deadline.
+
+### Re-proof on the final code (after the review fixes and the simplification)
+
+Same harness; the decision answers are "Open decision for you: A or B. Which way to go:", two bold-labelled bullets, the `.md` path of `docs/plan.md`, no `?`, with the task first and 1,500 characters of neutral context before the script.
+
+- Interactive, headless off: `verdict open_decision (jev): state open_decision 0.85, paragraph located, check 0.99`, one `$.agent.call (decide): AskUserQuestion`, the dialog "Ask · Decision" with `A`/`B` and "Type something else", `plan.md` in the side pane beside it; picked B (`answered in 11036ms`), the pane gone, the answers prompt, "Chose B, deadline, … DONE", `verdict done (jev) … 0.48`, one `$.ui.notify (decide): 78 chars` (push `user_present`).
+- Same session, `/decide:headless on`: `headless: on` plus `HEADLESS_ON_LINE`, `verdict stopped_early` 0.82, nothing submitted, no notification. Then the decision answer: verdict open (0.85, located, 0.99), `decided by advisor model: A …`, no further `$.agent.call`, the decisions prompt, "Chose A … DONE", `verdict done (jev) … 0.47`, one notification (84 chars).
+- `-p`, user settings: the decision answer was decided by tier 0 (`decided by jev: A …`, open 0.82, check 0.99), the next turn `done` 0.59, one notification (140 chars); in a second run `decided by advisor model`, then done, one notification. An early stop: `stopped_early` 0.93, `CONTINUE_PROMPT`, "Steps one, two and three are done.", `done` 0.54, one notification (58 chars). "Reply with the single word OK.": `done` 0.87, one notification (26 chars).
+- `-p`, `JEV_URL=http://127.0.0.1:9`, decide and jev-api from `--plugin-dir`, `--setting-sources project`: `jev-api gave no usable answer: request: fetch failed`, `verdict done (fallback)`, one `$.ui.notify (decide): 42 chars` (the not-confirmed notice on "OK"); the decision answer without `?` also falls back to done and gets the not-confirmed notice (124 chars), nothing is decided. With the user's settings `JEV_URL` does not reach the installed jev-api server (the judge still answered).
 
 ## Known limitations
 
