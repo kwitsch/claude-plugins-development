@@ -1,5 +1,5 @@
 import { mock } from "claude-code/testing";
-import type { On } from "claude-code/testing";
+import type { On } from "claude-code";
 import { JEV_REQUEST } from "./tools.ts";
 import type { Jev, Model, World } from "./types.ts";
 import { failed } from "./world.fixture.ts";
@@ -13,7 +13,7 @@ import { failed } from "./world.fixture.ts";
  * @param opts - What jev-api, the model, the machine and the permission check answer.
  * @returns What the module did: the registered specs, jev-api and model calls, CLI runs, `fs` calls and the fake clock.
  */
-export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World; check?: { decision: string; rule?: string } } = {}) {
+export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World; check?: { decision: "allow" | "ask" | "deny"; rule?: string } } = {}) {
   // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- records the engine's own open event data
   const specs: Array<Record<string, unknown>> = [];
   // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- records the engine's own open event data
@@ -104,15 +104,15 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World; c
     if ((w.bins ?? []).includes(p)) {
       await w.binGate;
 
-      return { value: { kind: "file", size: 1 } };
+      return { value: { kind: "file", size: 1, mtimeMs: 0, isLink: false } };
     }
 
     if (dirs.includes(p)) {
-      return { value: { kind: "dir", size: 0 } };
+      return { value: { kind: "dir", size: 0, mtimeMs: 0, isLink: false } };
     }
 
     if (Object.hasOwn(files, p)) {
-      return { value: { kind: "file", size: w.sizes?.[p] ?? new TextEncoder().encode(files[p]).length } };
+      return { value: { kind: "file", size: w.sizes?.[p] ?? new TextEncoder().encode(files[p]).length, mtimeMs: 0, isLink: false } };
     }
 
     return { deny: "ENOENT" };
@@ -130,14 +130,14 @@ export function setup(on: On, opts: { jev?: Jev; model?: Model; world?: World; c
     }
 
     if (argv[1] === "which") {
-      return w.which === "hang" ? new Promise(() => {}) : { value: { ...(w.which ?? { exitCode: 1, stdout: "" }), stderr: "" } };
+      return w.which === "hang" ? new Promise(() => {}) : { value: { ...(w.which ?? { exitCode: 1, stdout: "" }), stderr: "", isStdoutTruncated: false, isStderrTruncated: false } };
     }
 
     if (argv[1] === "auth") {
-      return w.auth === "hang" ? new Promise(() => {}) : { value: { ...(w.auth ?? { exitCode: 1, stdout: "" }), stderr: "" } };
+      return w.auth === "hang" ? new Promise(() => {}) : { value: { ...(w.auth ?? { exitCode: 1, stdout: "" }), stderr: "", isStdoutTruncated: false, isStderrTruncated: false } };
     }
 
-    return { value: { ...(w.usage ?? { exitCode: 0, stdout: "{}" }), stderr: "" } };
+    return { value: { ...(w.usage ?? { exitCode: 0, stdout: "{}" }), stderr: "", isStdoutTruncated: false, isStderrTruncated: false } };
   });
 
   return { specs, jevCalls, asked, runs, inits, fsCalls, clock };

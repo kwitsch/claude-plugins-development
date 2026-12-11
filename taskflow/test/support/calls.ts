@@ -1,4 +1,4 @@
-import type { Environment } from "../src/hooks/environment.js";
+import type { Environment } from "../../src/mod/environment.js";
 import { CHECK_FILE, GET_ENVIRONMENT, SIZE_TASK } from "./tools.ts";
 import type { Runner } from "./types.ts";
 

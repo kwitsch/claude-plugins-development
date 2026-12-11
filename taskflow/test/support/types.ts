@@ -1,14 +1,16 @@
-import type { TestApi } from "claude-code/testing";
-import type { compactionMark } from "../src/hooks/compaction.ts";
+import type { Engine } from "claude-code/testing";
+import type { compactionMark } from "../../src/mod/compaction.ts";
 
 /** The test's `$`. */
-export type Runner = TestApi;
+export type Runner = Engine;
 
 /** What jev-api's tool answers: a result text or a refusal. */
 export type Jev = { result: string } | { deny: string };
 
 /** What the plain model answers. */
-export type Model = { value: { isAnswered: true; text: string; usage: Record<string, number> } } | { value: { isAnswered: false; reason: string } };
+type Usage = { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number };
+
+export type Model = { value: { isAnswered: true; text: string; usage: Usage } } | { value: { isAnswered: false; reason: "aborted"; usage: Usage } };
 
 /** What one CLI run answers. */
 export type Run = { exitCode: number; stdout: string };

@@ -4,28 +4,26 @@ function isRecord(v: unknown): v is Record<string, JsonValue> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-function jsonValues(stdout: string): Array<unknown> {
+function parseJson(text: string) {
   try {
-    return [JSON.parse(stdout.trim())];
+    return { value: JSON.parse(text) as unknown };
   } catch {
-    const out: Array<unknown> = [];
-
-    for (const line of stdout.split("\n")) {
-      const t = line.trim();
-
-      if (t === "") {
-        continue;
-      }
-
-      try {
-        out.push(JSON.parse(t));
-      } catch {
-      }
-    }
-
-    return out;
+    return undefined;
   }
+}
+
+function jsonValues(stdout: string) {
+  const whole = parseJson(stdout.trim());
+
+  if (whole !== undefined) {
+    return [whole.value];
+  }
+
+  return stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "")
+    .flatMap((line) => parseJson(line)?.value ?? []);
 }
 
 /**
