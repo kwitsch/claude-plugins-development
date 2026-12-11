@@ -1,6 +1,6 @@
-import { asRecord, isRecord } from "./records.js";
-import type { Chunk, Msg, Runner } from "./types.js";
-import type { Dict } from "./world.js";
+import { asRecord, isRecord } from "./records.ts";
+import type { Chunk, Msg, Runner } from "./types.ts";
+import type { Dict } from "./world.ts";
 
 export const user = (text: string): Msg => ({ role: "user", text, toolUses: [] });
 

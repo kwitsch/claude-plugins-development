@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { URL } from "node:url";
-import { stepEffortQuestion } from "../src/hooks/effort-questions.ts";
-import { EFFORT_CUTS, effortLevel } from "../src/hooks/effort.ts";
+import { stepEffortQuestion } from "../src/mod/effort/effort-questions.ts";
+import { EFFORT_CUTS, effortLevel } from "../src/mod/effort/effort.ts";
 
 type Delta = { id: number; label: number; request: string; delta: Array<unknown> };
 

@@ -1,4 +1,4 @@
-import type { EstimateModel } from "./estimate.js";
+import type { EstimateModel } from "./effort/estimate.js";
 
 /**
  * Session models whose effort is estimated on every turn. On the others the effort is estimated on the loop's first

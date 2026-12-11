@@ -1,4 +1,4 @@
-import { isRecord } from "./jev/answers.js";
+import { isRecord } from "../jev/answers.js";
 
 /** How long the prompt cache stays warm after the last request, by write lifetime. */
 export const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;

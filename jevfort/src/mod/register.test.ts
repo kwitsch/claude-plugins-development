@@ -1,14 +1,14 @@
 import { expect, test } from "claude-code/testing";
-import { byId, easy, ids, inOrder, mech, scored } from "./answers.js";
-import { criteriaOf, stateOf } from "./asked.js";
-import { below, beneathCheck, claudeBeneath, followUps } from "./behaviors.js";
-import { CWD, JEV_TOOLS, sessionStubs, SID, SINGLE_TOOLS, START } from "./constants.js";
-import { keysOf } from "./records.js";
-import { setup } from "./setup.js";
-import { answered, decision, drain, step, toolId, user } from "./turns.js";
-import type { Asked, Msg, On, Runner } from "./types.js";
-import { autoLabel, BAND, BENEATH, levelProps } from "./ui.js";
-import { REQUEST_TOOL } from "./world.js";
+import { byId, easy, ids, inOrder, mech, scored } from "../../test/support/answers.ts";
+import { criteriaOf, stateOf } from "../../test/support/asked.ts";
+import { below, beneathCheck, claudeBeneath, followUps } from "../../test/support/behaviors.ts";
+import { CWD, JEV_TOOLS, sessionStubs, SID, SINGLE_TOOLS, START } from "../../test/support/constants.ts";
+import { keysOf } from "../../test/support/records.ts";
+import { setup } from "../../test/support/setup.ts";
+import { answered, decision, drain, step, toolId, user } from "../../test/support/turns.ts";
+import type { Asked, Msg, On, Runner } from "../../test/support/types.ts";
+import { autoLabel, BAND, BENEATH, levelProps } from "../../test/support/ui.ts";
+import { REQUEST_TOOL } from "../../test/support/world.ts";
 
 test("Jev takes a confident Read step without asking Claude", async ($, on) => {
   const seen: Array<unknown> = [];

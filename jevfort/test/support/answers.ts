@@ -1,5 +1,5 @@
-import type { Asked, Jev } from "./types.js";
-import type { Dict } from "./world.js";
+import type { Asked, Jev } from "./types.ts";
+import type { Dict } from "./world.ts";
 
 export const easy = { type: "score", score: 0.2, probabilities: { "0": 0.85, "1": 0.1, "2": 0.05, "3": 0 }, confidence: 0.8 };
 

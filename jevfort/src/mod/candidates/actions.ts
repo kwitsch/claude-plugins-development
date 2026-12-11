@@ -1,5 +1,5 @@
 import type { Candidate } from "./candidates.js";
-import type { ChoiceAnswer, Question } from "./jev/types.js";
+import type { ChoiceAnswer, Question } from "../jev/types.js";
 
 interface Criteria {
   [key: string]: string;

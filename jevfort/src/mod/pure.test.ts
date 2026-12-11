@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
-import { REQUEST_TOOL, TOOL_PREFIX } from "../../claude-tests/world.js";
-import { pickCandidate } from "./actions.ts";
-import { SWITCH_AT } from "./agents.ts";
-import { cacheLabel } from "./cache.ts";
-import type { Candidate } from "./candidates.ts";
-import { CACHE_COMPACT_WINDOW_MS, compactDue } from "./compact-due.ts";
+import { REQUEST_TOOL, TOOL_PREFIX } from "../../test/support/world.ts";
+import { pickCandidate } from "./candidates/actions.ts";
+import { SWITCH_AT } from "./agents/agents.ts";
+import { cacheLabel } from "./cache/cache.ts";
+import type { Candidate } from "./candidates/candidates.ts";
+import { CACHE_COMPACT_WINDOW_MS, compactDue } from "./cache/compact-due.ts";
 import { JEV_REQUEST, JEV_TOOL_PREFIX } from "./jev/tools.ts";
 import type { ChoiceAnswer } from "./jev/types.ts";
-import { mentionedPaths } from "./mentions.ts";
+import { mentionedPaths } from "./candidates/mentions.ts";
 import { summarizeResult } from "./register.ts";
 
 test("summarizeResult preserves a rejected model completion's reason", async () => {

@@ -1,5 +1,5 @@
-import type { On } from "./types.js";
-import { REQUEST_TOOL, TOOL_PREFIX } from "./world.js";
+import type { On } from "./types.ts";
+import { REQUEST_TOOL, TOOL_PREFIX } from "./world.ts";
 
 /** The session's working directory. */
 export const CWD = "/proj";

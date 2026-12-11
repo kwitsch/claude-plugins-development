@@ -1,5 +1,5 @@
 import type { JsonValue, ToolUseSummary } from "claude-code";
-import { head, text } from "./context.js";
+import { head, text } from "../context/context.js";
 
 /** One action Jev may take. */
 export type Candidate = {

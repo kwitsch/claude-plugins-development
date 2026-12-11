@@ -1,12 +1,12 @@
 import { expect, test } from "claude-code/testing";
-import { byId, ids, mech, scored } from "./answers.js";
-import { beneathCheck, claudeBeneath } from "./behaviors.js";
-import { SINGLE_TOOLS } from "./constants.js";
-import { asRecord } from "./records.js";
-import { setup } from "./setup.js";
-import { drain, step, user } from "./turns.js";
-import type { Runner } from "./types.js";
-import { REQUEST_TOOL } from "./world.js";
+import { byId, ids, mech, scored } from "../../test/support/answers.ts";
+import { beneathCheck, claudeBeneath } from "../../test/support/behaviors.ts";
+import { SINGLE_TOOLS } from "../../test/support/constants.ts";
+import { asRecord } from "../../test/support/records.ts";
+import { setup } from "../../test/support/setup.ts";
+import { drain, step, user } from "../../test/support/turns.ts";
+import type { Runner } from "../../test/support/types.ts";
+import { REQUEST_TOOL } from "../../test/support/world.ts";
 
 const jev = (name: string) => ({ name, description: name, mcp: true });
 

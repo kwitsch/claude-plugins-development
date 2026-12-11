@@ -1,11 +1,11 @@
 import { expect, test } from "claude-code/testing";
-import { byId, mech, scored } from "./answers.js";
-import { effortOf } from "./behaviors.js";
-import { ROWS } from "./fixtures/effort-scores.js";
-import type { Row } from "./fixtures/effort-scores.js";
-import { setup } from "./setup.js";
-import { user } from "./turns.js";
-import type { On, Runner } from "./types.js";
+import { byId, mech, scored } from "../../test/support/answers.ts";
+import { effortOf } from "../../test/support/behaviors.ts";
+import { ROWS } from "../../test/fixtures/effort-scores.ts";
+import type { Row } from "../../test/fixtures/effort-scores.ts";
+import { setup } from "../../test/support/setup.ts";
+import { user } from "../../test/support/turns.ts";
+import type { On, Runner } from "../../test/support/types.ts";
 
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 

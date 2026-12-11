@@ -1,4 +1,4 @@
-import type { Dict } from "./world.js";
+import type { Dict } from "./world.ts";
 
 /** The band above the prompt as the terminal raises it (`ui.render`, component `AbovePrompt`). */
 export const BAND = { plugin: "jevfort", component: "AbovePrompt", props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80 }, surface: "terminal" };

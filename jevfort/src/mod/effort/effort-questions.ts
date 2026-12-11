@@ -1,4 +1,4 @@
-import type { Question } from "./jev/types.js";
+import type { Question } from "../jev/types.js";
 
 const EFFORT_LEVELS = [
   "Low: a lookup, running a known command, or a short factual answer",

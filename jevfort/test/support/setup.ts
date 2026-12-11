@@ -1,11 +1,11 @@
 import { mock } from "claude-code/testing";
-import { questionsOf } from "./asked.js";
-import { overridable } from "./behaviors.js";
-import { CWD, JEV_TOOLS, SID } from "./constants.js";
-import { isRecord } from "./records.js";
-import type { Asked, Jev, Msg, On } from "./types.js";
-import { NEUTRAL, questionId, REQUEST_TOOL } from "./world.js";
-import type { Dict } from "./world.js";
+import { questionsOf } from "./asked.ts";
+import { overridable } from "./behaviors.ts";
+import { CWD, JEV_TOOLS, SID } from "./constants.ts";
+import { isRecord } from "./records.ts";
+import type { Asked, Jev, Msg, On } from "./types.ts";
+import { NEUTRAL, questionId, REQUEST_TOOL } from "./world.ts";
+import type { Dict } from "./world.ts";
 
 /** The options of `setup`: the messages, Jev's answers and what the environment holds; `wrapMocks` lets `over` reach the clock and store stubs (see {@link overridable}). */
 export type SetupOpts = { messages: Array<Msg>; jev: Jev; cwd?: () => string; files?: Array<string>; links?: Array<string>; packageJson?: object | string; makefile?: string; env?: Record<string, string>; store?: Dict; existsDenied?: boolean; statHangs?: boolean; locks?: Array<string>; sizes?: Record<string, number>; tools?: Array<{ name: string; description: string; mcp: boolean }> | null; wrapMocks?: boolean };

@@ -1,6 +1,6 @@
 import type { mock } from "claude-code/testing";
 import type { TestApi } from "claude-code/testing";
-import type { Dict } from "./world.js";
+import type { Dict } from "./world.ts";
 
 /** The test's `on`, taken from the kit's own types. */
 export type On = Parameters<typeof mock.clock>[0];

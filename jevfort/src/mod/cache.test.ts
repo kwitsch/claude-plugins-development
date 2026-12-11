@@ -1,8 +1,8 @@
 import { expect, mock, test } from "claude-code/testing";
-import { overridable } from "./behaviors.js";
-import { START } from "./constants.js";
-import { BAND, BENEATH } from "./ui.js";
-import type { Dict } from "./world.js";
+import { overridable } from "../../test/support/behaviors.ts";
+import { START } from "../../test/support/constants.ts";
+import { BAND, BENEATH } from "../../test/support/ui.ts";
+import type { Dict } from "../../test/support/world.ts";
 
 const CACHE_TTL = { "5m": 5 * 60_000, "1h": 60 * 60_000 } as const;
 const WINDOW_MS = 10 * 60_000;

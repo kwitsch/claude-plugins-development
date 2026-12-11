@@ -1,5 +1,5 @@
-import { asRecord, isRecord } from "./records.js";
-import type { Asked } from "./types.js";
+import { asRecord, isRecord } from "./records.ts";
+import type { Asked } from "./types.ts";
 
 const asText = (v: unknown) => (typeof v === "string" ? v : undefined);
 
