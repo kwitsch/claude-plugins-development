@@ -238,7 +238,8 @@ function compressFile(filepath: string, backupRoot: string, confirmed: boolean) 
 
     try {
       unlinkSync(backupPath);
-    } catch {
+    } catch (error) {
+      console.log(`Could not remove the backup ${backupPath}: ${errorMessage(error)}`);
     }
 
     return 1;

@@ -1,6 +1,6 @@
 {
   "name": "cc-knowledge",
-  "version": "2.2.7",
+  "version": "2.2.8",
   "private": true,
   "description": "Answers questions about Claude Code plugins and helps audit, create, compress, and review them.",
   "keywords": [
@@ -16,8 +16,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run",
-    "test:plugin": "node ../development/scripts/plugin-test.ts"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",

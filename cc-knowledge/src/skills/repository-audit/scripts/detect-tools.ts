@@ -27,21 +27,13 @@ const isJsonObject = (value: unknown): value is JsonObject => typeof value === "
 
 const isStringArray = (value: unknown): value is Array<string> => Array.isArray(value) && value.every((v: unknown) => typeof v === "string");
 
-type Catalog = {
-  fileIndex: Map<string, string>;
-  commandIndex: Map<string, string>;
-  rootFiles: Array<[string, string]>;
-  ids: Array<string>;
-};
-
 type ToolHit = { id: string; evidence: Array<string> };
 
 type ManualHit = { command: string; evidence: Array<string> };
 
 type Detection = { tools: Array<ToolHit>; manual: Array<ManualHit>; ids: Array<string> };
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-function loadCatalog(): Catalog {
+function loadCatalog() {
   try {
     const catalog: unknown = JSON.parse(readFileSync(new URL("./tool-map.json", import.meta.url), "utf8"));
 
@@ -303,7 +295,8 @@ function writeSkill(root: string, ids: Array<string>, manual: Array<{ command: s
     if (skillsDirCreated) {
       try {
         rmdirSync(skillsDir);
-      } catch {
+      } catch (cleanupError) {
+        console.error(`Could not remove the empty ${skillsDir}: ${errorMessage(cleanupError)}`);
       }
     }
 

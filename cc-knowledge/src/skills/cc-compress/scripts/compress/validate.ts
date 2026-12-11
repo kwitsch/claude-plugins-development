@@ -10,15 +10,8 @@ const PATH_REGEX = /(?:\.\/|\.\.\/|\/|[A-Za-z]:\\)[\w\-/\\.]+|[\w\-.]+[/\\][\w\-
 
 type Heading = [string, string];
 
-type Validation = {
-  isValid: boolean;
-  errors: Array<string>;
-  warnings: Array<string>;
-};
-
 function extractHeadings(text: string) {
-  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  return [...text.matchAll(HEADING_REGEX)].map((m): Heading => [m[1], m[2].trim()]);
+  return [...text.matchAll(HEADING_REGEX)].map((m) => [m[1], m[2].trim()] satisfies Heading);
 }
 
 function extractCodeBlocks(text: string) {
@@ -99,8 +92,7 @@ function arraysEqual(a: Array<string>, b: Array<string>) {
   return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function validate(origText: string, compText: string): Validation {
+export function validate(origText: string, compText: string) {
   const errors: Array<string> = [];
   const warnings: Array<string> = [];
 
