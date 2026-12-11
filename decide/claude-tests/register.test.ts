@@ -647,6 +647,23 @@ for (const l of LAUNCHES) {
   }
 }
 
+test("a monitor that expired (its notice has no status) no longer holds the turn end", async ($, on) => {
+  const w = setup(on, { jev: [verdict("done")] });
+
+  await headless($, "on");
+  await userTurn($);
+  await launched($, LAUNCHES[1] as Launch);
+  await $.session.append({
+    message: { type: "user", role: "user", content: [{ type: "text", text: "<task-notification>\n<task-id>mon1</task-id>\n<event>[Monitor expired after 10s with 3 events delivered. Re-arm it if you still need the watch.]</event>\n</task-notification>" }] },
+    door: "queue",
+    origin: { kind: "engine" },
+    uuid: "expired",
+  });
+  await endTurn($, w, "The monitor expired, all done.");
+
+  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}The monitor expired, all done.`]);
+});
+
 test("headless on, an early stop while two tasks run: silent until the last one ends, then the continue prompt", async ($, on) => {
   const w = setup(on, { jev: [verdict("stopped_early")] });
 

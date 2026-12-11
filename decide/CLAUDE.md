@@ -91,12 +91,15 @@ Same harness; the decision answers are "Open decision for you: A or B. Which way
 
 ### Background work (Claude Code 2.1.345, 2026-12-11, `claude -p` with decide and jev-api from `--plugin-dir`)
 
-A Workflow that sleeps 40 s, the main turn ending with "Waiting for the workflow to finish.": one log line `turn end: 1 background task(s) still running, waiting`, no verdict, no prompt, then after the workflow's notification the final answer `verdict done (jev)` and one notification. An Agent (15 s), a Bash (10 s) and a Monitor (3 ticks) in one turn: five skipped turn ends (3, 3, 2, 2, 1 tasks left: each monitor tick and each completion starts a turn), then one verdict and one notification.
+A Workflow that sleeps 40 s, the main turn ending with "Waiting for the workflow to finish.": one log line `turn end: 1 background task(s) still running, waiting`, no verdict, no prompt, then after the workflow's notification the final answer `verdict done (jev)` and one notification. An Agent (15 s), a Bash (10 s) and a Monitor (3 ticks) in one turn: five skipped turn ends (3, 3, 2, 2, 1 tasks left: each monitor tick and each completion starts a turn), then one verdict and one notification. Interactive (tmux, `/decide:headless on`, the same Workflow): the skip line, "Dynamic workflow completed", the final answer, one verdict and one notification.
+
+Without the skip (guard disabled, the same Workflow prompt in `-p`): four `verdict stopped_early (jev)` lines (0.97, 0.93, 0.94, 0.95), i.e. four continue prompts, the model starting wait commands of its own, then two `verdict done` with two finish notifications.
 
 ## Known limitations
 
 - Background work is recognised by the launch texts the engine gives the model (Claude Code 2.1.345, probed in `claude -p`): a changed text means the work is not tracked and the turn end acts as before. A transcript read is no substitute: a completion delivered into a running turn is no row of `$.session.messages`, only `session.append` sees it. `$.session.info().state` is `busy` for the whole `-p` run and `$.agent.list()` shows no shell, monitor or workflow, so neither helps.
-- A persistent monitor (or any task that never ends) keeps decide silent for good: no judgement, no finish notification, until it ends or `TaskStop` stops it.
+- A persistent monitor (or any task that never ends, a dev server left running with `run_in_background`) keeps decide silent for good: no judgement, no finish notification, until it ends or `TaskStop` stops it. The skip applies with headless off too, and to open questions of that turn end; the owner named workflow, subagent and monitor, background shells are the same class and are included.
+- A missed end leaves the id tracked for good. Only agents are cross-checked (`$.agent.list()`); a shell, monitor or workflow whose end notification is never seen (a task killed from outside, an expiry notice in a shape not seen yet) keeps decide silent for the rest of the session. The ends known: `<status>` on any task notification, a monitor's expiry notice `<event>[Monitor expired after …` (no status, measured with a 10 s `timeout_ms`), `TaskStop`. The log line `turn end: N background task(s) still running, waiting` names the count.
 
 - A prompt the user types while the decider agent still runs starts a new turn; the decider's decisions are still submitted when it finishes, into that newer conversation state.
 - The judge reads the task the user typed last; a scripted or quoted decision in the task can bias it (see the false opens above).

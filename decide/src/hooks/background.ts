@@ -25,8 +25,8 @@ const NOTIFICATION = /<task-notification>([^]*?)<\/task-notification>/g;
 
 const NOTIFIED_ID = /<task-id>\s*(\w+)\s*<\/task-id>/;
 
-// WARNING: only a notification that ends its task carries a status; a monitor's event notice does not.
-const NOTIFIED_END = /<status>\s*\w+\s*<\/status>/;
+// WARNING: a notification that ends its task carries a status, except a monitor's expiry notice (Claude Code 2.1.345: `<event>[Monitor expired after 10s with 3 events delivered. …]</event>`, no status). A monitor's ordinary event notice ends nothing.
+const NOTIFIED_END = /<status>\s*\w+\s*<\/status>|<event>\s*\[Monitor expired/;
 
 type Block = { type?: unknown; text?: unknown; content?: unknown };
 

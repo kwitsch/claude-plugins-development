@@ -58,6 +58,15 @@ describe("trackBackground", () => {
     expect(tasks.size).toBe(0);
   });
 
+  test("a monitor's expiry notice, which carries no status, ends the task", () => {
+    const tasks: Background = new Map([["m1", "task"]]);
+    const expired = [{ type: "text", text: "<task-notification>\n<task-id>m1</task-id>\n<summary>Monitor event: \"endless\"</summary>\n<event>[Monitor expired after 10s with 3 events delivered. Re-arm it if you still need the watch.]</event>\n</task-notification>" }];
+
+    trackBackground(tasks, { kind: "engine" }, expired);
+
+    expect(tasks.size).toBe(0);
+  });
+
   test("a notification-looking prompt from the user or a tool result does not end a task", () => {
     const tasks: Background = new Map([["m1", "task"]]);
 
