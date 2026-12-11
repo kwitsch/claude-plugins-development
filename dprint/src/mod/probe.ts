@@ -1,5 +1,4 @@
-import type { Args, EngineInterface, EventResult, Next } from "claude-code";
-import type { NoticeState, Probe, Problem } from "./types.js";
+import type { NoticeIo, NoticeState, Probe, Problem } from "./types.js";
 
 /**
  * dprint's config file names. A copy of `CONFIG_NAMES` (`skills/dprint/config-names.ts`): a hooks module
@@ -24,9 +23,11 @@ const MIN_VERSION = "0.50.0";
 
 const NOT_INSTALLED = "no dprint is installed (none on PATH, in $DPRINT_INSTALL/bin (default ~/.dprint/bin) or in the npx cache)";
 
-async function clockNow($: EngineInterface) {
-  return $.clock.now().catch(() => Date.now());
+async function clockNow(io: NoticeIo) {
+  return io.now().catch(() => Date.now());
 }
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function withinMs(since: number, ms: number, now: number) {
   const age = now - since;
@@ -44,24 +45,23 @@ function parentOf(dir: string) {
   return i === 0 && dir.length > 1 ? dir.slice(0, 1) : "";
 }
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-async function judge($: EngineInterface, argv: Array<string>, cwd: string, name: string): Promise<Problem | null> {
-  let r: Awaited<ReturnType<EngineInterface["process"]["run"]>>;
+async function judge(io: NoticeIo, argv: Array<string>, cwd: string, name: string) {
+  let r: Awaited<ReturnType<NoticeIo["run"]>>;
 
   try {
-    r = await $.process.run(argv, { cwd, timeoutMs: PROBE_TIMEOUT_MS });
+    r = await io.run(argv, { cwd, timeoutMs: PROBE_TIMEOUT_MS });
   } catch {
-    return { kind: "start", text: `${name} could not start or took over ${PROBE_TIMEOUT_MS / 1000} s to answer --version` };
+    return { kind: "start", text: `${name} could not start or took over ${PROBE_TIMEOUT_MS / 1000} s to answer --version` } satisfies Problem;
   }
 
   if (r.exitCode !== 0) {
-    return { kind: "exit", text: `${name} --version exited ${r.exitCode}` };
+    return { kind: "exit", text: `${name} --version exited ${r.exitCode}` } satisfies Problem;
   }
 
   const m = /^dprint (\d+)\.(\d+)\.(\d+)(-\S+)?/.exec(r.stdout.trim());
 
   if (!m) {
-    return { kind: "output", text: `${name} --version printed no dprint version` };
+    return { kind: "output", text: `${name} --version printed no dprint version` } satisfies Problem;
   }
 
   const min = MIN_VERSION.split(".").map(Number);
@@ -79,11 +79,11 @@ async function judge($: EngineInterface, argv: Array<string>, cwd: string, name:
     return null;
   }
 
-  return { kind: "old", text: `${name} is dprint ${m[1]}.${m[2]}.${m[3]}${m[4] ?? ""}, the plugin needs >= ${MIN_VERSION}` };
+  return { kind: "old", text: `${name} is dprint ${m[1]}.${m[2]}.${m[3]}${m[4] ?? ""}, the plugin needs >= ${MIN_VERSION}` } satisfies Problem;
 }
 
-async function dprintProblem($: EngineInterface, st: NoticeState) {
-  const now = await clockNow($);
+async function dprintProblem(io: NoticeIo, st: NoticeState) {
+  const now = await clockNow(io);
 
   const prev = st.probe;
 
@@ -93,36 +93,40 @@ async function dprintProblem($: EngineInterface, st: NoticeState) {
 
   const entry: Probe = {
     problem: (async () => {
-      const [home, pathVar, install] = await Promise.all([$.env.get("HOME"), $.env.get("PATH"), $.env.get("DPRINT_INSTALL")]);
+      const [home, pathVar, install] = await Promise.all([io.home(), io.pathVar(), io.install()]);
 
-      const cwd = home && (await $.fs.exists(home)) ? home : "/";
+      const cwd = home && (await io.exists(home)) ? home : "/";
 
       const candidates = (pathVar ?? "")
         .split(":")
         .filter((d) => d.startsWith("/"))
         .map((d) => `${d.replace(/\/+$/, "")}/dprint`);
 
-      const found = await Promise.all(candidates.map((p) => $.fs.exists(p)));
+      const found = await Promise.all(candidates.map((p) => io.exists(p)));
 
       let pick = candidates.find((_, i) => found[i]);
       const fallback = install ? `${install.replace(/\/+$/, "")}/bin/dprint` : home ? `${home}/.dprint/bin/dprint` : "";
 
-      if (!pick && fallback && (await $.fs.exists(fallback))) {
+      if (!pick && fallback && (await io.exists(fallback))) {
         pick = fallback;
       }
 
       if (pick) {
-        return (await judge($, [pick, "--version"], cwd, pick))?.text ?? null;
+        return (await judge(io, [pick, "--version"], cwd, pick))?.text ?? null;
       }
 
-      const npx = await judge($, ["npx", "--no", "--prefer-offline", "--", "dprint", "--version"], cwd, "npx");
+      const npx = await judge(io, ["npx", "--no", "--prefer-offline", "--", "dprint", "--version"], cwd, "npx");
 
       return npx?.kind === "exit" ? NOT_INSTALLED : (npx?.text ?? null);
     })(),
   };
 
-  const fail = async () => {
-    entry.failedAt = await clockNow($);
+  const fail = async (error?: unknown) => {
+    if (error !== undefined) {
+      io.debug(`the dprint probe failed: ${messageOf(error)}`);
+    }
+
+    entry.failedAt = await clockNow(io);
   };
 
   entry.problem.then((problem) => {
@@ -138,14 +142,14 @@ async function dprintProblem($: EngineInterface, st: NoticeState) {
   return entry.problem;
 }
 
-async function warnIfNoDprint($: EngineInterface, st: NoticeState, dir: string) {
+async function warnIfNoDprint(io: NoticeIo, st: NoticeState, dir: string) {
   const recentlyShown = (now: number) => st.shownAt !== undefined && withinMs(st.shownAt, TOAST_MS, now);
 
   if (dir) {
     st.lastDir = dir;
   }
 
-  if (!dir || st.dprintRuns || recentlyShown(await clockNow($))) {
+  if (!dir || st.dprintRuns || recentlyShown(await clockNow(io))) {
     return;
   }
 
@@ -155,7 +159,7 @@ async function warnIfNoDprint($: EngineInterface, st: NoticeState, dir: string) 
   for (let d = dir; d && !found; d = parentOf(d)) {
     const base = d.endsWith(sep) ? d : d + sep;
 
-    const [git, ...configs] = await Promise.all([".git", ...CONFIG_NAMES].map((n) => $.fs.exists(base + n)));
+    const [git, ...configs] = await Promise.all([".git", ...CONFIG_NAMES].map((n) => io.exists(base + n)));
 
     found = configs.some(Boolean);
 
@@ -168,13 +172,13 @@ async function warnIfNoDprint($: EngineInterface, st: NoticeState, dir: string) 
     return;
   }
 
-  const problem = await dprintProblem($, st);
+  const problem = await dprintProblem(io, st);
 
   if (problem === null) {
     return;
   }
 
-  const now = await clockNow($);
+  const now = await clockNow(io);
 
   if (recentlyShown(now)) {
     return;
@@ -182,14 +186,10 @@ async function warnIfNoDprint($: EngineInterface, st: NoticeState, dir: string) 
 
   st.shownAt = now;
 
-  $.ui.toast(`dprint: ${dir} (or a parent up to the git root) has a dprint config but ${problem}; run /dprint:dprint init`, { timeoutMs: TOAST_MS });
+  io.toast(`dprint: ${dir} (or a parent up to the git root) has a dprint config but ${problem}; run /dprint:dprint init`, { timeoutMs: TOAST_MS });
 }
 
-async function resultingCwd(
-  $: EngineInterface,
-  e: Args<"session.start" | "tool.call">,
-  r: EventResult<"session.start" | "tool.call">,
-) {
+async function resultingCwd(io: NoticeIo, e: unknown, r: unknown) {
   const ev = loose(e);
   const key = ev.tool === "ExitWorktree" ? "restoredCwd" : ev.tool === "EnterWorktree" ? "worktreePath" : null;
 
@@ -203,7 +203,7 @@ async function resultingCwd(
     }
   }
 
-  return $.session.cwd();
+  return io.cwd();
 }
 
 type Loose = { tool?: unknown; tool_response?: unknown; result?: unknown; restoredCwd?: unknown; worktreePath?: unknown };
@@ -214,26 +214,24 @@ const loose = (value: unknown) => {
   return out;
 };
 
+const failedOpen = (io: NoticeIo) => (error: unknown) => {
+  io.debug(`the dprint notice failed open: ${messageOf(error)}`);
+};
+
 /**
  * `session.start` and `EnterWorktree`/`ExitWorktree` hook body: run the event, then check the resulting cwd detached
  * (always, also when it equals the last checked dir).
  *
- * @param $ - Engine interface.
+ * @param io - The engine calls the notice makes.
  * @param st - The entry's state.
  * @param e - Event, passed on unchanged.
  * @param next - Continues the hook chain.
  * @returns `next`'s result, unchanged.
  */
-export async function afterSessionCwd<N extends "session.start" | "tool.call", E extends Args<N>>(
-  $: EngineInterface,
-  st: NoticeState,
-  e: E,
-  next: Next<N, E>,
-) {
+export async function afterSessionCwd<E, R>(io: NoticeIo, st: NoticeState, e: E, next: (e: E) => Promise<R>) {
   const r = await next(e);
 
-  // oxlint-disable-next-line landmines/no-silent-catch -- fail open: this background step is best effort
-  void resultingCwd($, e, r).then((dir) => warnIfNoDprint($, st, dir)).catch(() => {});
+  void resultingCwd(io, e, r).then((dir) => warnIfNoDprint(io, st, dir)).catch(failedOpen(io));
 
   return r;
 }
@@ -242,23 +240,17 @@ export async function afterSessionCwd<N extends "session.start" | "tool.call", E
  * `tool.call` hook body for `Bash`: run the call, then, unless dprint is known to run, check the session cwd detached
  * when it differs from the last checked dir (a `cd` in the call moved it).
  *
- * @param $ - Engine interface.
+ * @param io - The engine calls the notice makes.
  * @param st - The entry's state.
  * @param e - Bash tool-call event, passed on unchanged.
  * @param next - Continues the hook chain.
  * @returns `next`'s result, unchanged.
  */
-export async function afterBash<E extends Args<"tool.call">>(
-  $: EngineInterface,
-  st: NoticeState,
-  e: E,
-  next: Next<"tool.call", E>,
-) {
+export async function afterBash<E, R>(io: NoticeIo, st: NoticeState, e: E, next: (e: E) => Promise<R>) {
   const r = await next(e);
 
   if (!st.dprintRuns) {
-    // oxlint-disable-next-line landmines/no-silent-catch -- fail open: this background step is best effort
-    void resultingCwd($, e, r).then((dir) => (dir === st.lastDir ? undefined : warnIfNoDprint($, st, dir))).catch(() => {});
+    void resultingCwd(io, e, r).then((dir) => (dir === st.lastDir ? undefined : warnIfNoDprint(io, st, dir))).catch(failedOpen(io));
   }
 
   return r;

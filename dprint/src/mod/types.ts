@@ -28,3 +28,25 @@ export type NoticeState = {
    */
   lastDir: string | undefined;
 };
+
+/** What the notice needs of the engine, handed over by `register.ts` as closures (only the entry touches `$`). */
+export type NoticeIo = {
+  /** `$.clock.now()`. */
+  now: () => Promise<number>;
+  /** `$.session.cwd()`. */
+  cwd: () => Promise<string>;
+  /** `$.env.get("HOME")`. */
+  home: () => Promise<string | null | undefined>;
+  /** `$.env.get("PATH")`. */
+  pathVar: () => Promise<string | null | undefined>;
+  /** `$.env.get("DPRINT_INSTALL")`. */
+  install: () => Promise<string | null | undefined>;
+  /** `$.fs.exists(path)`. */
+  exists: (path: string) => Promise<boolean>;
+  /** `$.process.run(argv, init)`, reduced to what the probe reads. */
+  run: (argv: Array<string>, init: { cwd: string; timeoutMs: number }) => Promise<{ exitCode: number; stdout: string }>;
+  /** `$.ui.toast(text, init)`. */
+  toast: (text: string, init: { timeoutMs: number }) => void;
+  /** A `$.ui.log(text, { to: "debug" })` line. */
+  debug: (text: string) => void;
+};
