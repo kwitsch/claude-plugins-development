@@ -1,5 +1,5 @@
 // oxlint-disable landmines/max-exports-per-module -- the judge contract: the jev request, its thresholds, the answer parser and the verdict, which the mod and the tests import from this one module
-import { findQuestions, lastParagraph } from "./turn-end.js";
+import { blocks, findQuestions, lastParagraph } from "./turn-end.js";
 
 /** jev-api's request tool as the session lists it (plugin `jev-api`, server `jev`). */
 export const JEV_TOOL = "mcp__plugin_jev-api_jev__request";
@@ -58,7 +58,8 @@ const CHECK_CRITERIA = {
   false: "a report, a result, optional next steps, a rhetorical question, or a polite closer such as 'let me know if you want changes'",
 };
 
-const TASK_MAX = 1500;
+/** Code points of the stored task the judge and the deciders see. */
+export const TASK_MAX = 1500;
 
 const ANSWER_MAX = 6000;
 
@@ -77,12 +78,6 @@ const points = (text: string) => Array.from(text);
 const head = (text: string, n: number) => points(text).slice(0, Math.max(0, Math.floor(n))).join("");
 
 const tail = (text: string, n: number) => (n < 1 ? "" : points(text).slice(-Math.floor(n)).join(""));
-
-const blocks = (text: string) =>
-  text
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter((p) => p !== "");
 
 /**
  * Clips a final answer for the judge: every paragraph over `PARAGRAPH_CAP` code points keeps its first 60 % and last
@@ -137,18 +132,22 @@ export function verdictRequest(task: string, answer: string) {
   const criteria = Object.fromEntries([[NONE, "no paragraph asks the user anything or leaves a decision to the user"] as const, ...options]);
   const state = `USER TASK:\n${head(task === "" ? "(unknown)" : task, TASK_MAX)}\n\nASSISTANT'S FINAL ANSWER (the last message of its turn):\n${clipAnswer(answer)}`;
 
-  const input = {
-    state,
-    timeout: JEV_TIMEOUT_S,
-    overflow: "error",
-    questions: [
-      { type: "choice", instructions: STATE_QUESTION, criteria: STATES },
-      { type: "choice", instructions: PARAGRAPH_QUESTION, criteria },
-    ],
-  } satisfies JevInput;
+  const input = jevInput(state, [
+    { type: "choice", instructions: STATE_QUESTION, criteria: STATES },
+    { type: "choice", instructions: PARAGRAPH_QUESTION, criteria },
+  ]);
 
   return { input, paragraphs };
 }
+
+/**
+ * A jev-api request input with decide's deadline and overflow mode.
+ *
+ * @param state - The text the questions are about.
+ * @param questions - The questions.
+ * @returns The tool input (without `tool`).
+ */
+export const jevInput = (state: string, questions: JevInput["questions"]) => ({ state, timeout: JEV_TIMEOUT_S, overflow: "error", questions }) satisfies JevInput;
 
 /**
  * The paragraph check: one `noul` question on the located paragraph alone.
@@ -157,7 +156,7 @@ export function verdictRequest(task: string, answer: string) {
  * @returns The tool input (without `tool`).
  */
 export function checkRequest(paragraph: string) {
-  return { state: head(paragraph, CHECK_MAX), timeout: JEV_TIMEOUT_S, overflow: "error", questions: [{ type: "noul", instructions: CHECK_QUESTION, criteria: CHECK_CRITERIA }] } satisfies JevInput;
+  return jevInput(head(paragraph, CHECK_MAX), [{ type: "noul", instructions: CHECK_QUESTION, criteria: CHECK_CRITERIA }]);
 }
 
 /** A parsed JSON value. */
@@ -170,6 +169,23 @@ export type Json = string | number | boolean | null | ReadonlyArray<Json> | { re
  * @returns True for a non-null, non-array object.
  */
 export const isRecord = (v: unknown): v is { readonly [k: string]: Json } => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/**
+ * Parses the first match of `shape` (a JSON object or array) in a model reply.
+ *
+ * @param text - The reply.
+ * @param shape - The pattern of the JSON text.
+ * @returns The parsed value, or undefined.
+ */
+export function parseJson(text: string, shape: RegExp) {
+  try {
+    const raw: unknown = JSON.parse(shape.exec(text)?.[0] ?? "");
+
+    return raw;
+  } catch {
+    return undefined;
+  }
+}
 
 const isProbability = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 
@@ -233,19 +249,6 @@ export function parseAnswers(text: string, types: ReadonlyArray<JevAnswer["type"
 }
 
 /**
- * The top probability and its margin over the runner-up of a choice answer.
- *
- * @param a - A choice answer.
- * @returns `{ top, margin }`.
- */
-export function topOf(a: { probabilities: Record<string, number> }) {
-  const sorted = Object.values(a.probabilities).sort((x, y) => y - x);
-  const top = sorted[0] ?? 0;
-
-  return { top, margin: top - (sorted[1] ?? 0) };
-}
-
-/**
  * The paragraph the verdict request located, when its choice is one of the offered `pN`.
  *
  * @param answers - The parsed verdict answers (state, paragraph).
@@ -267,9 +270,8 @@ export function locatedParagraph(answers: ReadonlyArray<JevAnswer>, paragraphs: 
  */
 export function fallbackVerdict(answer: string) {
   const open = findQuestions(answer);
-  const v: Verdict = open === "" ? { state: "done", excerpt: "", source: "fallback" } : { state: "open_decision", excerpt: open, source: "fallback" };
 
-  return v;
+  return { state: open === "" ? "done" : "open_decision", excerpt: open, source: "fallback" } satisfies Verdict;
 }
 
 const STATE_NAMES = new Set<string>(Object.keys(STATES));

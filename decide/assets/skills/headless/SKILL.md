@@ -15,18 +15,6 @@ Arguments: $ARGUMENTS
 2. Call `ToolSearch(query: "select:mcp__decide__headless")`, then
    `mcp__decide__headless` with `{"mode": "<mode>"}`.
 3. Print its answer verbatim: one line, plus a second line while headless is
-   on.
+   on (follow that line). In `claude -p` headless is always on.
 4. When the user's message holds a task besides the switch, continue with it
    in the same turn.
-
-## While headless is on
-
-- Never call AskUserQuestion or taskflow:decide. When a question or a choice
-  is open, write it with its options into your final answer and end the turn:
-  decide decides it at the turn end and sends the decision back as the next
-  prompt.
-- At every turn end decide judges the final answer. An early stop or a block
-  gets a prompt to continue; the user is notified once, when the task is done.
-- Headless stays on for this session until `off`; `/clear` turns it off. In
-  `claude -p` it is always on, and the tool answers `headless: on` even after
-  `off`.

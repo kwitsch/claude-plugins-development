@@ -110,12 +110,35 @@ function stripBlocks(answer: string) {
   return out;
 }
 
-function paragraphs(text: string) {
-  return text
+/**
+ * The blank-line separated blocks of a text, trimmed, empty ones dropped.
+ *
+ * @param text - The text.
+ * @returns The blocks.
+ */
+export const blocks = (text: string) =>
+  text
     .split(/\n\s*\n/)
-    .map((p) => p.replaceAll(/\s+/g, " ").trim())
+    .map((p) => p.trim())
     .filter((p) => p !== "");
-}
+
+/**
+ * Whitespace runs collapsed to one space, trimmed.
+ *
+ * @param text - The text.
+ * @returns The collapsed text.
+ */
+export const collapse = (text: string) => text.replaceAll(/\s+/g, " ").trim();
+
+const paragraphs = (text: string) => blocks(text).map(collapse);
+
+/**
+ * The message of a thrown value.
+ *
+ * @param error - What was thrown.
+ * @returns Its message, or its string form.
+ */
+export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * The question test of both modes: every prose paragraph holding a `?` followed by whitespace or the end, whitespace
@@ -170,6 +193,10 @@ export function identityOf(text: string) {
  * @returns The text, or its first `max` code points plus "…".
  */
 export function cut(text: string, max: number) {
+  if (text.length <= max) {
+    return text;
+  }
+
   const points = Array.from(text);
 
   if (points.length <= max) {

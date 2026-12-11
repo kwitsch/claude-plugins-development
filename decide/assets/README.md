@@ -47,7 +47,6 @@ When the answer names an absolute path of a markdown file (`.md`, at most 1 MiB,
 
 ## Limitations
 
-- decide needs `jev-api`; without it Claude Code does not load decide at all.
 - The judge sees the task you typed last (up to 1,500 characters) and the final answer (long answers are clipped), nothing else; the advisor model sees the task and the open paragraph only. The decider agent can read the repository.
 - The mod tool `headless` (`mcp__decide__headless`) runs without Claude Code's permission check; it only switches the mode. decide's own `jev-api` requests are allowed where Claude Code would only ask, never over your own rules.
 - Headless mode handles questions in Claude's answers only: permission dialogs, plan approvals and other prompts of Claude Code still ask you.

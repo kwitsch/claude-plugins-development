@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { INCIDENT } from "../../claude-tests/incident.ts";
 import { JUDGE_CASES } from "../../test/fixtures/judge-cases.ts";
 import type { JudgeCase } from "../../test/fixtures/judge-cases.ts";
-import { checkRequest, clipAnswer, fallbackVerdict, JEV_TIMEOUT_S, judgeParagraphs, locatedParagraph, MIN_TOP, NOUL_OPEN, parseAnswers, readVerdict, toolText, topOf, verdictRequest } from "./verdict.ts";
+import { checkRequest, clipAnswer, fallbackVerdict, JEV_TIMEOUT_S, judgeParagraphs, locatedParagraph, MIN_TOP, NOUL_OPEN, parseAnswers, readVerdict, toolText, verdictRequest } from "./verdict.ts";
 
 const STATE_NAMES = ["done", "stopped_early", "open_decision", "blocked", "info"];
 
@@ -152,13 +152,6 @@ describe("the requests", () => {
 });
 
 describe("helpers", () => {
-  it("topOf gives the top probability and its margin", () => {
-    const t = topOf({ probabilities: { a: 0.7, b: 0.2, c: 0.1 } });
-
-    expect(t.top).toBe(0.7);
-    expect(t.margin).toBeCloseTo(0.5);
-  });
-
   it("fallbackVerdict: the incident (no ?) is done, a question paragraph open", () => {
     expect(fallbackVerdict(INCIDENT)).toEqual({ state: "done", excerpt: "", source: "fallback" });
     expect(fallbackVerdict("Use A?")).toEqual({ state: "open_decision", excerpt: "Use A?", source: "fallback" });

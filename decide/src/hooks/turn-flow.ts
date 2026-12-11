@@ -3,7 +3,7 @@ import { advisorDecisions, advisorPrompt, choiceRequest, deciderDecisions, decid
 import type { Decision } from "./decisions.js";
 import { answersPrompt, askInput, CONTINUE_PROMPT, decisionsPrompt, deterministicQuestion, extractionPrompt, mdPaths, parseExtraction, readAnswers } from "./questions.js";
 import type { OpenQuestion } from "./questions.js";
-import { cut, notice, OPEN_QUESTION_NOTICE } from "./turn-end.js";
+import { cut, messageOf, notice, OPEN_QUESTION_NOTICE } from "./turn-end.js";
 import { checkRequest, clipAnswer, locatedParagraph, readVerdict, verdictRequest } from "./verdict.js";
 import type { JevAnswer, JevInput } from "./verdict.js";
 
@@ -58,16 +58,7 @@ export async function judge(io: Io, answer: string) {
   return v;
 }
 
-/**
- * The open questions of a located paragraph: read without a model when it lists its options, else one extraction
- * by `EXTRACT_MODEL`, tried twice.
- *
- * @param io - The engine access.
- * @param answer - The assistant's final message.
- * @param excerpt - The located paragraph.
- * @returns 1 to 4 questions, or undefined.
- */
-export async function questionsFor(io: Io, answer: string, excerpt: string) {
+async function questionsFor(io: Io, answer: string, excerpt: string) {
   const own = deterministicQuestion(answer, excerpt);
 
   if (own !== undefined) {
@@ -119,13 +110,13 @@ export async function askUser(io: Io, answer: string, identity: string, excerpt:
   try {
     const r = await io.ask(askInput(questions));
 
-    rows = r.deny === undefined ? readAnswers(questions, r.result) : undefined;
-
-    if (r.deny !== undefined) {
+    if (r.deny === undefined) {
+      rows = readAnswers(questions, r.result);
+    } else {
       io.log(`the question was not asked: ${cut(r.deny, 200)}`);
     }
   } catch (error) {
-    io.log(`the question was not answered: ${error instanceof Error ? error.message : String(error)}`);
+    io.log(`the question was not answered: ${messageOf(error)}`);
   } finally {
     await io.closePane();
   }
@@ -137,14 +128,7 @@ export async function askUser(io: Io, answer: string, identity: string, excerpt:
   }
 }
 
-/**
- * Hands decisions back: the decisions prompt, or the continue prompt when nothing was decided.
- *
- * @param io - The engine access.
- * @param decided - The decisions.
- * @param identity - The repeat guard's identity of the open point.
- */
-export function finishDecisions(io: Io, decided: ReadonlyArray<Decision>, identity: string) {
+function finishDecisions(io: Io, decided: ReadonlyArray<Decision>, identity: string) {
   for (const d of decided) {
     io.log(`decided by ${d.by}: ${cut(d.answer, 80)}`);
   }

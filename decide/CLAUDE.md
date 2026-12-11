@@ -16,7 +16,7 @@ Mod-only plugin (`src/hooks/register.ts`), plus the skill `decide:headless` and 
 - `questions.ts` (pure): `deterministicQuestion` (the located paragraph's prose is the question; options are its list items, else the list right after it, else an inline "either X or Y"; bold `**A**` or `A)` labels lead an option, else the first five words), `extractionPrompt`/`parseExtraction` (Haiku fallback, strict JSON, 1-4 questions with 2-4 distinct options), `askInput`, `readAnswers`, `mdPaths`, the answer/decision prompt templates and `CONTINUE_PROMPT`.
 - `decisions.ts` (pure): tier 0 `choiceRequest`/`jevDecisions` (accept only an offered option whose own probability is >= `DECIDE_TOP` 0.8 and the highest), tier 1 `advisorPrompt`/`advisorDecisions` (asked id and offered option key only), tier 2 `deciderPrompt`/`deciderDecisions` (option text or free text).
 - `turn-flow.ts`: the steps over `Io` (`judge`, `questionsFor`, `askUser`, `decideOpen`, `deciderAnswered`), unit-tested with a fake `Io`.
-- `turn-end.ts`: notices, `ASK_DENY`, `HEADLESS_ON_LINE`, `findQuestions` (the regex fallback), `cut`, `notice`, `pushDelivered`. `inputs.ts`: the headless tool input, the pane file loader. `tool-specs.ts`: the headless tool and its registration with back-off.
+- `turn-end.ts`: notices, `ASK_DENY`, `HEADLESS_ON_LINE`, `findQuestions` (the regex fallback), the shared text helpers (`cut`, `blocks`, `collapse`, `messageOf`), `notice`, `pushDelivered`. `inputs.ts`: the headless tool input, the pane file loader. `tool-specs.ts`: the headless tool and its registration with back-off.
 
 ## Turn end (`turn.complete`, `agentId` undefined)
 
@@ -30,7 +30,7 @@ Mod-only plugin (`src/hooks/register.ts`), plus the skill `decide:headless` and 
 ## State and task
 
 - `$.state` keys (declared in `assets/types/decide.d.ts` and in `register.ts`): `headless` (boolean) and `task` (string, <= 20,000 code points), both `{ lasts: "transcript" }`.
-- `task` is written in `prompt.submit` for origin `composer` (interactive) and `sdk` (`claude -p`), not for `plugin` (decide's own prompts), `peer` or `isMeta` (agent hand-backs), and not for a bare `/decide:headless [on|off|status]`. Owner rule "the first real user prompt; each user-typed prompt replaces it": every prompt the user types replaces it.
+- `task` is written in `prompt.submit` for origin `composer` (interactive), `sdk` (`claude -p`), `bridge` and `slack-ping`, not for `plugin` (decide's own prompts), `peer` or `isMeta` (agent hand-backs), and not for a bare `/decide:headless [on|off|status]`. Owner rule "the first real user prompt; each user-typed prompt replaces it": every prompt the user types replaces it.
 - Effective mode: `claude -p` (`session.start` `isInteractive === false`) is always headless; else the stored flag; an unreadable flag counts as off. While on, `AskUserQuestion` from the model is denied with `ASK_DENY` (decide's own `$.agent.call` is not, origin `decide`).
 - Notifications: `PushNotification` through `$.tool.call`, falling back to `$.ui.notify` when `pushDelivered` says unsent; at most `PUSH_MAX` 200 UTF-16 units (`notice`).
 

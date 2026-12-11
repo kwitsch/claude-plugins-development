@@ -1,12 +1,12 @@
 import type { EngineInterface, On } from "claude-code";
 import { nextAction } from "./flow.js";
+import { loadPaneFile, PANE_ID, parseHeadlessInput } from "./inputs.js";
 import { freshMemory, resetMemory } from "./memory.js";
 import type { Memory } from "./memory.js";
-import { loadPaneFile, PANE_ID, parseHeadlessInput } from "./inputs.js";
 import { CONTINUE_PROMPT } from "./questions.js";
 import { ensureRegistered, freshRegState, HEADLESS_SPEC, HEADLESS_TOOL } from "./tool-specs.js";
 import type { RegState } from "./tool-specs.js";
-import { ASK_DENY, cut, HEADLESS_ON_LINE, PUSH_MAX, pushDelivered } from "./turn-end.js";
+import { ASK_DENY, cut, HEADLESS_ON_LINE, messageOf, PUSH_MAX, pushDelivered } from "./turn-end.js";
 import { askUser, decideOpen, deciderAnswered, judge } from "./turn-flow.js";
 import type { Io } from "./turn-flow.js";
 import { JEV_TIMEOUT_S, JEV_TOOL, ownJevCheck, readJev } from "./verdict.js";
@@ -42,10 +42,6 @@ const BARE_SWITCH = /^\s*(?:on|off|status)?\s*$/i;
 
 type Run = { batch: boolean };
 
-function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function log($: EngineInterface, text: string) {
   try {
     // oxlint-disable-next-line landmines/no-silent-catch -- a failed log line must not fail the hook
@@ -71,7 +67,9 @@ async function within<T, L>($: EngineInterface, ms: number, p: Promise<T>, late:
 async function ensureTool($: EngineInterface, st: RegState, ms: number) {
   try {
     await ensureRegistered(st, {
-      register: async () => $.tool.register(HEADLESS_SPEC),
+      register: async () => {
+        await $.tool.register(HEADLESS_SPEC);
+      },
       wait: async (p) => {
         await within($, ms, p, undefined);
       },
@@ -341,10 +339,10 @@ async function turnEnd($: EngineInterface, mem: Memory, run: Run, e: { reason: s
     submitOwn($, mem, action.text, action.identity);
   } else if (signal.aborted) {
     return;
-  } else if (action.kind === "ask" && verdict !== undefined) {
-    await askUser(io, e.answer, action.identity, verdict.excerpt);
-  } else if (action.kind === "decide" && verdict !== undefined) {
-    const started = await decideOpen(io, e.answer, action.identity, verdict.excerpt);
+  } else if (action.kind === "ask") {
+    await askUser(io, e.answer, action.identity, action.excerpt);
+  } else if (action.kind === "decide") {
+    const started = await decideOpen(io, e.answer, action.identity, action.excerpt);
 
     if (started !== undefined) {
       const { agentId, pending } = started;
@@ -444,7 +442,7 @@ export function register(on: On) {
   });
 
   on("tool.call", { tool: [ASK_TOOL, `mcp__decide__${HEADLESS_TOOL}`] }, async function onToolCall($, e, next) {
-    if (headlessSt.names.has(e.tool)) {
+    if (e.tool !== ASK_TOOL) {
       try {
         if (!headlessSt.registered) {
           await ensureTool($, headlessSt, REGISTER_WAIT_MS);
@@ -456,7 +454,7 @@ export function register(on: On) {
       }
     }
 
-    if (e.tool === ASK_TOOL && next.origin?.plugin !== "decide" && (await isHeadless($, run))) {
+    if (next.origin?.plugin !== "decide" && (await isHeadless($, run))) {
       return { deny: ASK_DENY };
     }
 

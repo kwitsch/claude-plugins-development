@@ -2,12 +2,7 @@ import { CONTINUE_PROMPT } from "./questions.js";
 import { HEADLESS_STUCK_NOTICE, identityOf, MAX_FOLLOW_UPS, notice, noticeParagraph, OPEN_QUESTION_NOTICE, STOPPED_NOTICE, TASK_DONE_NOTICE, TURN_DONE_NOTICE, UNCONFIRMED_NOTICE } from "./turn-end.js";
 import type { Verdict } from "./verdict.js";
 
-/**
- * What a main-loop turn end leads to. `ask` puts the open question to the user (headless off), `decide` lets the
- * tiers decide it (headless on), `submit` sends `text` as the next prompt; `identity` is what the repeat guard
- * records for each of the three.
- */
-export type Action = { kind: "none" } | { kind: "notify"; text: string } | { kind: "ask" | "decide"; identity: string } | { kind: "submit"; text: string; identity: string };
+type Action = { kind: "none" } | { kind: "notify"; text: string } | { kind: "ask" | "decide"; identity: string; excerpt: string } | { kind: "submit"; text: string; identity: string };
 
 /** What `nextAction` decides on: the turn end, the judge's verdict and the mod's follow-up memory. */
 export type TurnEnd = {
@@ -60,7 +55,7 @@ export function nextAction(input: TurnEnd) {
       return { kind: "notify", text: notice(input.headless ? HEADLESS_STUCK_NOTICE : OPEN_QUESTION_NOTICE, identity) } satisfies Action;
     }
 
-    return { kind: input.headless ? "decide" : "ask", identity } satisfies Action;
+    return { kind: input.headless ? "decide" : "ask", identity, excerpt: v.excerpt } satisfies Action;
   }
 
   if (input.switchedOn) {

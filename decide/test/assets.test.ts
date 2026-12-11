@@ -22,7 +22,7 @@ describe("decide:decider agent", () => {
   it("reads the prompt decide's mod sends (content and questions) and answers only the JSON array of decisions", () => {
     const text = read(DECIDER);
 
-    expect(text).toContain("`content` (strings, the context of the decision) and `questions` (each\n`{id, question, options, context?}`)");
+    expect(text).toContain("`content` (strings, the context of the decision) and `questions` (each\n`{id, question, options}`)");
     expect(text).toContain("`[{\"id\": \"<id>\", \"answer\": \"<option text verbatim or free text>\", \"reason\": \"<one sentence>\"}]`");
     expect(text.includes("resolve-questions")).toBe(false);
   });

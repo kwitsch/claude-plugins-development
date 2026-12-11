@@ -1,8 +1,9 @@
 // oxlint-disable landmines/max-exports-per-module -- the three decision tiers of headless mode (jev, the advisor model, the decider agent): their requests, thresholds and strict parsers, which the mod and the tests import from this one module
+import { JSON_OBJECT, optionText } from "./questions.js";
 import type { OpenQuestion } from "./questions.js";
 import { cut } from "./turn-end.js";
-import { isRecord, JEV_TIMEOUT_S } from "./verdict.js";
-import type { JevAnswer, JevInput } from "./verdict.js";
+import { isRecord, jevInput, parseJson, TASK_MAX } from "./verdict.js";
+import type { JevAnswer } from "./verdict.js";
 
 /** Tier 0 takes jev's pick only at or above this top probability. */
 export const DECIDE_TOP = 0.8;
@@ -10,16 +11,14 @@ export const DECIDE_TOP = 0.8;
 /** One decision: the question, the answer handed back, and who decided. */
 export type Decision = { question: string; answer: string; by: string };
 
-const TASK_MAX = 1500;
-
 const EXCERPT_MAX = 3000;
 
 const optionKey = (i: number) => `o${i + 1}`;
 
-const answerOf = (q: OpenQuestion, i: number) => {
-  const o = q.options[i];
+const answerByKey = (q: OpenQuestion, key: string | undefined) => {
+  const o = q.options.find((_, i) => optionKey(i) === key);
 
-  return o === undefined ? undefined : `${o.label}: ${o.text}`;
+  return o === undefined ? undefined : optionText(o);
 };
 
 const context = (task: string, excerpt: string) => `USER TASK:\n${cut(task === "" ? "(unknown)" : task, TASK_MAX)}\n\nTHE OPEN POINT IN THE ASSISTANT'S LAST ANSWER:\n${cut(excerpt, EXCERPT_MAX)}`;
@@ -33,16 +32,14 @@ const context = (task: string, excerpt: string) => `USER TASK:\n${cut(task === "
  * @returns The tool input (without `tool`).
  */
 export function choiceRequest(task: string, excerpt: string, questions: ReadonlyArray<OpenQuestion>) {
-  return {
-    state: context(task, excerpt),
-    timeout: JEV_TIMEOUT_S,
-    overflow: "error",
-    questions: questions.map((q) => ({
+  return jevInput(
+    context(task, excerpt),
+    questions.map((q) => ({
       type: "choice" as const,
       instructions: `${q.question} Pick the option that best fits the user's task; prefer the safe, reversible option when the context names a risk.`,
-      criteria: Object.fromEntries(q.options.map((o, i) => [optionKey(i), `${o.label}: ${o.text}`] as const)),
+      criteria: Object.fromEntries(q.options.map((o, i) => [optionKey(i), optionText(o)] as const)),
     })),
-  } satisfies JevInput;
+  );
 }
 
 /**
@@ -63,14 +60,13 @@ export function jevDecisions(answers: ReadonlyArray<JevAnswer> | undefined, ques
 
     const chosen = a.probabilities[a.choice] ?? 0;
     const others = Object.entries(a.probabilities).flatMap(([k, p]) => (k === a.choice ? [] : p));
-    const idx = q.options.findIndex((_, k) => optionKey(k) === a.choice);
-    const answer = idx === -1 ? undefined : answerOf(q, idx);
+    const answer = answerByKey(q, a.choice);
 
     return answer === undefined || chosen < DECIDE_TOP || others.some((p) => p >= chosen) ? undefined : ({ question: q.question, answer, by: "jev" } satisfies Decision);
   });
 }
 
-const listing = (questions: ReadonlyArray<OpenQuestion>) => questions.map((q) => `${q.id}: ${q.question}\n${q.options.map((o, i) => `  ${optionKey(i)}: ${o.label}: ${o.text}`).join("\n")}`).join("\n\n");
+const listing = (questions: ReadonlyArray<OpenQuestion>) => questions.map((q) => `${q.id}: ${q.question}\n${q.options.map((o, i) => `  ${optionKey(i)}: ${optionText(o)}`).join("\n")}`).join("\n\n");
 
 /**
  * Tier 1: the prompt for the advisor model (`$.model.complete`), which sees only what decide passes.
@@ -89,19 +85,7 @@ export function advisorPrompt(task: string, excerpt: string, questions: Readonly
   ].join("\n\n");
 }
 
-const JSON_OBJECT = /\{[\s\S]*\}/;
-
 const JSON_ARRAY = /\[[\s\S]*\]/;
-
-function parseJson(text: string, shape: RegExp) {
-  try {
-    const raw: unknown = JSON.parse(shape.exec(text)?.[0] ?? "");
-
-    return raw;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Tier 1's decisions: the advisor model's JSON reply; an entry counts only for an asked id and an offered option key.
@@ -116,9 +100,7 @@ export function advisorDecisions(text: string, questions: ReadonlyArray<OpenQues
   const picked = new Map(list.flatMap((a) => (isRecord(a) && typeof a["id"] === "string" && typeof a["option"] === "string" ? [[a["id"], a["option"]] as const] : [])));
 
   return questions.map((q) => {
-    const key = picked.get(q.id);
-    const idx = q.options.findIndex((_, k) => optionKey(k) === key);
-    const answer = idx === -1 ? undefined : answerOf(q, idx);
+    const answer = answerByKey(q, picked.get(q.id));
 
     return answer === undefined ? undefined : ({ question: q.question, answer, by: "advisor model" } satisfies Decision);
   });
@@ -135,7 +117,7 @@ export function advisorDecisions(text: string, questions: ReadonlyArray<OpenQues
 export function deciderPrompt(task: string, excerpt: string, questions: ReadonlyArray<OpenQuestion>) {
   return JSON.stringify({
     content: [`User task: ${cut(task === "" ? "(unknown)" : task, TASK_MAX)}`, `Open point in the assistant's last answer: ${cut(excerpt, EXCERPT_MAX)}`],
-    questions: questions.map((q) => ({ id: q.id, question: q.question, options: q.options.map((o) => `${o.label}: ${o.text}`) })),
+    questions: questions.map((q) => ({ id: q.id, question: q.question, options: q.options.map(optionText) })),
   });
 }
 

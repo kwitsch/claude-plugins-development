@@ -1,9 +1,17 @@
 // oxlint-disable landmines/max-exports-per-module -- the question contract: extraction, the AskUserQuestion input and the prompts that carry answers and decisions back, which the mod and the tests import from this one module
-import { cut } from "./turn-end.js";
-import { isRecord } from "./verdict.js";
+import { blocks, collapse, cut } from "./turn-end.js";
+import { isRecord, parseJson } from "./verdict.js";
 
 /** One option of an open question: a short label (AskUserQuestion's chip) and the full text. */
-export type Option = { label: string; text: string };
+type Option = { label: string; text: string };
+
+/**
+ * An option as the prompts and the deciders read it.
+ *
+ * @param o - The option.
+ * @returns `label: text`.
+ */
+export const optionText = (o: Option) => `${o.label}: ${o.text}`;
 
 /** One open question of a final answer, with 2 to 4 options. */
 export type OpenQuestion = { id: string; question: string; options: ReadonlyArray<Option> };
@@ -26,14 +34,6 @@ const LEADING_LABEL = /^(?:\*\*|__)([^*_]{1,24}?)(?:\*\*|__)[\s:.)-]*(.*)$|^([A-
 const EITHER_OR = /\beither\s+(?!way\b|of\b)([^.!?]{2,160}?),?\s+or\s+([^.!?]{2,160}?)(?:[.:;!?](?:\s|$)|$)/i;
 
 const MD_PATH = /(?:^|[\s`'"(<[])(\/[^\s`'"()<>[\]]+?\.md)(?=$|[\s`'"),.:;!?>\]])/gim;
-
-const blocks = (text: string) =>
-  text
-    .split(/\n\s*\n/)
-    .map((p) => p.trim())
-    .filter((p) => p !== "");
-
-const collapse = (text: string) => text.replaceAll(/\s+/g, " ").trim();
 
 const plain = (text: string) => collapse(text.replaceAll(/[*_`]/g, ""));
 
@@ -95,7 +95,8 @@ function unique(options: ReadonlyArray<Option>) {
  */
 export function deterministicQuestion(answer: string, excerpt: string) {
   const all = blocks(answer);
-  const at = all.findIndex((b) => collapse(b) === collapse(excerpt) || collapse(b).includes(collapse(excerpt)));
+  const ex = collapse(excerpt);
+  const at = all.findIndex((b) => collapse(b).includes(ex));
   const own = at === -1 ? excerpt : (all[at] ?? excerpt);
   const prose = own.split("\n").filter((line) => !LIST_ITEM.test(line)).join(" ");
   const next = at === -1 ? undefined : all[at + 1];
@@ -138,7 +139,8 @@ export function extractionPrompt(excerpt: string, answer: string) {
   ].join("\n\n");
 }
 
-const JSON_OBJECT = /\{[\s\S]*\}/;
+/** The first `{` to the last `}` of a model reply. */
+export const JSON_OBJECT = /\{[\s\S]*\}/;
 
 /**
  * Parses the extraction model's reply strictly: a JSON object `{ questions }` with 1 to 4 questions of a non-empty
@@ -148,14 +150,7 @@ const JSON_OBJECT = /\{[\s\S]*\}/;
  * @returns The questions, or undefined.
  */
 export function parseExtraction(text: string) {
-  let raw: unknown;
-
-  try {
-    raw = JSON.parse(JSON_OBJECT.exec(text)?.[0] ?? "");
-  } catch {
-    return undefined;
-  }
-
+  const raw = parseJson(text, JSON_OBJECT);
   const list = isRecord(raw) ? raw["questions"] : undefined;
 
   if (!Array.isArray(list) || list.length < 1 || list.length > 4) {
@@ -216,7 +211,7 @@ export function readAnswers(questions: ReadonlyArray<OpenQuestion>, result: unkn
 
     const picked = q.options.find((o) => o.label === a.trim());
 
-    return [{ question: q.question, answer: picked === undefined ? a.trim() : `${picked.label}: ${picked.text}` }];
+    return [{ question: q.question, answer: picked === undefined ? a.trim() : optionText(picked) }];
   });
 
   return out.length === 0 ? undefined : out;

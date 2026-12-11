@@ -1,4 +1,6 @@
 // oxlint-disable landmines/max-exports-per-module -- the tool-input contract: the pane constants and the input parsers, which the mod and the tests import from this one module
+import { isRecord } from "./verdict.js";
+
 /** The id of decide's side pane (`$.ui.open`, the `ui.render` matcher). */
 export const PANE_ID = "decide-file";
 
@@ -10,12 +12,6 @@ export const CUT_NOTE = "… (cut, open the file for the rest)";
 
 const SEPARATOR = /[\\/]/;
 
-type Fields = { readonly mode?: unknown };
-
-function isFields(value: unknown): value is Fields {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /**
  * Reads the `headless` tool's input (the `tool.call` event, whose input fields sit at top level).
  *
@@ -23,7 +19,7 @@ function isFields(value: unknown): value is Fields {
  * @returns `{ mode }`, or `{ error }`.
  */
 export function parseHeadlessInput(input: unknown) {
-  const mode = isFields(input) ? input.mode : undefined;
+  const mode = isRecord(input) ? input["mode"] : undefined;
 
   if (mode === "on" || mode === "off" || mode === "status") {
     return { mode };
@@ -67,8 +63,7 @@ export function paneMarkdown(text: string, max: number) {
   return `${points.slice(0, keep).join("")}\n\n${CUT_NOTE}`;
 }
 
-/** The largest number of code points the pane draws. */
-export const PANE_DRAW_MAX = 100_000;
+const PANE_DRAW_MAX = 100_000;
 
 /** The file access `loadPaneFile` needs (`$.fs.stat`, `$.fs.read`). */
 export type PaneFs = {
