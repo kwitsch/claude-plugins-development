@@ -33,6 +33,20 @@ type Answer = {
 
 type ToolOutput = { content?: unknown; structuredPatch?: unknown; originalFile?: unknown };
 
+function debug($: EngineInterface, text: string) {
+  try {
+    $.ui.log(text, { to: "debug" });
+  } catch {
+    return false;
+  }
+
+  return true;
+}
+
+function reason(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function isToolOutput(value: unknown): value is ToolOutput {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -100,7 +114,9 @@ async function callKeyed($: EngineInterface, st: State, tool: string, args: Call
     }
 
     return undefined;
-  } catch {
+  } catch (error) {
+    debug($, `universal-lint: the server call ${tool} failed: ${reason(error)}`);
+
     st.server = undefined;
 
     return undefined;
@@ -148,12 +164,14 @@ export const register: Register = (on) => {
       if (typeof ep === "string") {
         st.headless = ep.startsWith("sdk");
       }
-    } catch {
+    } catch (error) {
+      debug($, `universal-lint: reading CLAUDE_CODE_ENTRYPOINT failed: ${reason(error)}`);
     }
 
     try {
       await call($, st, "next_report", { session_id: await $.session.id(), wait_ms: 0 });
-    } catch {
+    } catch (error) {
+      debug($, `universal-lint: the session-start key call failed: ${reason(error)}`);
     }
 
     return r;
@@ -201,7 +219,8 @@ export const register: Register = (on) => {
       if (typeof a?.context === "string" && a.context !== "" && !next.signal?.aborted) {
         return { ...r, context: [...(r.context ?? []), a.context] };
       }
-    } catch {
+    } catch (error) {
+      debug($, `universal-lint: the edit report failed: ${reason(error)}`);
     }
 
     return r;
@@ -239,7 +258,8 @@ export const register: Register = (on) => {
                 return;
               }
             }
-          } catch {
+          } catch (error) {
+            debug($, `universal-lint: the idle wake failed: ${reason(error)}`);
           } finally {
             if (gen === st.gen) {
               st.waiting = false;

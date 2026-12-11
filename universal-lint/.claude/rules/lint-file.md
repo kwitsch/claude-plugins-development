@@ -1,6 +1,8 @@
 ---
 paths:
   - "src/hooks/**"
+  - "src/mod/**"
+  - "src/shared/**"
   - "src/mcp/**"
   - "hooks.template.json"
   - "mcp.template.json"
@@ -8,7 +10,7 @@ paths:
   - "scripts/perf.ts"
 ---
 
-# the lint modules under `src/hooks/` and the lint server: what must hold
+# the lint core under `src/shared/`, the mod and the lint server: what must hold
 
 Constraints of the lint hook, one section per area. Most of what looks odd here is deliberate.
 
@@ -16,7 +18,7 @@ Constraints of the lint hook, one section per area. Most of what looks odd here 
 
 - One stdio MCP server per session owns every lint run and all cross-event state, in memory; the mod sends `file_edited` and the idle wake, `mcp_tool` hooks call the other events, `watch-paths.ts` alone serves SessionStart and CwdChanged.
 - Six tools: `file_edited` and `next_report` are model-visible (`modelVisible`, `_meta` `["model", "app"]`); `stop`, `file_changed`, `prompt_submitted` and `subagent_started` are hook-only (`["app"]`). The tool table is `buildTools` in `src/mcp/tools.ts` (importable and unit-tested); `server.ts` only serves it. No tasks capability; every handler answers an object, never `isError`.
-- The server issues one session key per session id to the mod's first call for it (`/clear` gives the same server process a new session id); `file_edited` and `next_report` act only for that key, anything else gets a neutral answer and changes no state. The mod keeps one key per session id and overlapping first calls of a session wait for the one that fetches it (`call` in `register.ts`).
+- The server issues one session key per session id to the mod's first call for it (`/clear` gives the same server process a new session id); `file_edited` and `next_report` act only for that key, anything else gets a neutral answer and changes no state. The mod keeps one key per session id and overlapping first calls of a session wait for the one that fetches it (`call` in `src/mod/register.ts`).
 - A call its client cancelled (`notifications/cancelled`, abort reason `CANCELLED`) drops its work and keeps every journal record it claimed (`callCancelled`); a call that ended at its own 90 s deadline does not (a hanging file is not linted again for another full deadline at every stop).
 - The mod's `prompt.submit` hook (typed and queued prompts, not the mod's own wake) bumps the idle-window generation: a wake loop of an older window stops before its next poll. No rotation.
 - `next_report` answers one word (`ready`, `timeout`, `busy`) or a key issue, never finding text. Finding text leaves the server only through the keyed `file_edited` answer (`context`), the `stop` block and the `prompt_submitted` context.
@@ -26,13 +28,13 @@ Constraints of the lint hook, one section per area. Most of what looks odd here 
 - Read-only: never pass `--fix`, `--format` or `--write` to a tool, never modify the linted file, never write into the project tree (state lives in the server process; the only files are the fallback under `CLAUDE_PLUGIN_DATA` or the OS temp dir: npx stamp, watch-list output; the PATH probe memo is in server memory).
 - Linter children run through `spawnGroup` (detached process group, killed as a whole on timeout, on cancel and when the server exits; its promise settles `SETTLE_GRACE_MS` after the SIGKILL even when a pipe holder outside the group keeps `close` from firing). Every inner timeout ends before the 90 s budget: re-derive the budget when a timeout changes.
 - A linter's stdout and stderr are both captured and never ignored. Success is decided by each tool's exit-code contract (`classifyExit`), checkstyle by its output; a new tool needs its contract checked against the live tool, not only its docs.
-- the lint modules under `src/hooks/` start no work at import; each entry is a separate file (`CLAUDE.md`).
+- the lint modules under `src/shared/` start no work at import; each entry is a separate file (`CLAUDE.md`).
 
 ## Who gets a finding, and when
 
 - A Write/Edit lints at once in the server. Its findings go to the agent that made the edit: a main-conversation edit gets its findings as `context` of its own tool result when they are ready, else through the outbox (`next_report` `ready`, the idle wake, or the next `prompt_submitted`), and the turn's last edits through the `stop` block.
 - A subagent's edit (`agent_id` in the event) is journaled and not linted at once. Its `SubagentStop` lints its files once and blocks the subagent with the findings.
-- A FileChanged event names no agent. While a subagent of the session is active (`subagent_started`, from the SubagentStart hook; renewed by the agent's own Write/Edit, which never creates an entry; dropped after `SUBAGENT_STALE_MS`, 1 h, without a sign of life; `src/hooks/edits/subagents.ts`) the server journals it under the session's subagent pool (`POOL_AGENT`, owner `poolOwnerOf(session)`, `src/hooks/edits/pool.ts`) after the git skips and does not lint it: nothing is held, delivered or woken, so main Stop, `prompt_submitted` and the idle wake never claim it while a subagent runs.
+- A FileChanged event names no agent. While a subagent of the session is active (`subagent_started`, from the SubagentStart hook; renewed by the agent's own Write/Edit, which never creates an entry; dropped after `SUBAGENT_STALE_MS`, 1 h, without a sign of life; `src/shared/edits/subagents.ts`) the server journals it under the session's subagent pool (`POOL_AGENT`, owner `poolOwnerOf(session)`, `src/shared/edits/pool.ts`) after the git skips and does not lint it: nothing is held, delivered or woken, so main Stop, `prompt_submitted` and the idle wake never claim it while a subagent runs.
 - The SubagentStop of the only known active agent sweeps its own records and the pool together (`sweepHandler(args, true)`, one lint per file) and blocks that agent once; a blocking SubagentStop keeps the agent active, every other exit (pass-through, abort, no findings, error) ends it. An unknown agent's stop never claims the pool. The main Stop claims the pool when no subagent is live: an active agent without a sign of life (SubagentStart, its own Write/Edit) for `SUBAGENT_IDLE_MS` (5 min) no longer holds it, so a subagent stopped by TaskStop or Esc (no SubagentStop) delays the main conversation's own FileChanged findings by at most that window, not for the 1 h stale bound. The same live set decides which agents the last-stop rule counts. A SubagentStop after a block (`stop_hook_active`) sweeps again when the agent has new journal records (edits made while it continued) and blocks it again with their findings; with none it passes and ends the agent. With two active agents the last stop receives the findings of files the other changed (a FileChanged event cannot be attributed to one agent). The same holds for the main conversation: while any subagent is active, changes the main conversation makes outside Write/Edit (for example through Bash) go to the pool too, and their findings reach the subagent's SubagentStop, not the main conversation.
 - Verified with Claude Code 2.1.337 (background Agent-tool subagent, main turn ends while it runs): in 3 runs each of an Edit in a watched file (a), a Write then Edit of a new file (b), a Bash rewrite of a watched file with the main turn ending at once (c) and after a `sleep 20` (c2), no finding reached the main session while the subagent's SubagentStop blocked with it. Workflow agents: verified in 7 runs (Edit, Write then Edit, Bash), same result. Live runs were headless `-p` only, so the 20 s hold and the idle wake are covered by unit tests only.
 - A carrier (`context`, `stop` block, `prompt_submitted`) takes whole reports from the outbox while they fit `MAX_CONTEXT_CHARS`, the rest stays queued; a report is never cut out of a joined text (its records were claimed, nothing lints it again). Journal records sort by their sequence number, never by the wall clock.

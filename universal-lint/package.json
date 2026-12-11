@@ -1,6 +1,6 @@
 {
   "name": "universal-lint",
-  "version": "0.20.1",
+  "version": "0.20.2",
   "private": true,
   "description": "Runs each language's standard linter, read-only, on the files Claude writes or that change in the project, and hands the findings to Claude to fix.",
   "keywords": [
@@ -14,8 +14,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run",
-    "test:plugin": "node ../development/scripts/plugin-test.ts"
+    "test": "vitest run"
   },
   "devDependencies": {
     "@kwitsch/tsdown-preset-claude-code": "catalog:",

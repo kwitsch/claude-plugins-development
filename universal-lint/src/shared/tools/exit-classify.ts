@@ -89,8 +89,7 @@ interface CheckstyleVerdict {
  * @param stdout - checkstyle's stdout.
  * @returns The verdict and the violation text.
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function classifyCheckstyleOutput(stdout: string): CheckstyleVerdict {
+export function classifyCheckstyleOutput(stdout: string) {
   const lines = String(stdout ?? "").split(/\r?\n/);
   let lastIdx = lines.length - 1;
 
@@ -99,7 +98,7 @@ export function classifyCheckstyleOutput(stdout: string): CheckstyleVerdict {
   }
 
   if (lastIdx < 0 || lines[lastIdx].trim() !== "Audit done.") {
-    return { status: "skip", text: "" };
+    return { status: "skip", text: "" } satisfies CheckstyleVerdict;
   }
 
   let firstIdx = 0;
@@ -115,5 +114,5 @@ export function classifyCheckstyleOutput(stdout: string): CheckstyleVerdict {
     .join("\n")
     .trim();
 
-  return body ? { status: "issues", text: body } : { status: "clean", text: "" };
+  return body ? ({ status: "issues", text: body } satisfies CheckstyleVerdict) : ({ status: "clean", text: "" } satisfies CheckstyleVerdict);
 }

@@ -40,8 +40,7 @@ function slotRelease(): () => void {
  * @returns The slot's release function (call it once the lint ended; a second call does nothing), or null when none
  *   came free in time.
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export async function acquireSlot(untilMs: number): Promise<(() => void) | null> {
+export async function acquireSlot(untilMs: number) {
   if (slotsHeld < FILE_CHANGED_SLOTS) {
     slotsHeld++;
 
@@ -54,7 +53,7 @@ export async function acquireSlot(untilMs: number): Promise<(() => void) | null>
     return null;
   }
 
-  return new Promise((resolve) => {
+  return new Promise<(() => void) | null>((resolve) => {
     const waiter = (release: () => void) => {
       clearTimeout(timer);
 

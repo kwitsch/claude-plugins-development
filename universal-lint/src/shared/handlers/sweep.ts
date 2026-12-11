@@ -17,6 +17,7 @@ import { hasForeignLineBreak } from "../edits/written.js";
 import { lintResolved } from "../tools/lint-pipeline.js";
 import { projectLast } from "./coalesce.js";
 import { slotDeadlineMs } from "./slots.js";
+import { debugLine } from "../core/debug.js";
 
 /**
  * Stop / SubagentStop: lint every file whose edits by this owner (the main conversation, or the stopping subagent)
@@ -76,7 +77,8 @@ export async function sweepHandler(args: PostToolUseHookInput, withPool = false)
 
         try {
           found[i] = await sweepFile(files[i], args, claims, coverage);
-        } catch {
+        } catch (error) {
+          debugLine("a swept file", error);
         }
       }
     };
@@ -116,7 +118,8 @@ async function sweepFile(names: ReadonlyArray<string>, args: PostToolUseHookInpu
 
   try {
     recs = readRecords(names);
-  } catch {
+  } catch (error) {
+    debugLine("reading the journal records", error);
   }
 
   const last = recs?.at(-1);
@@ -152,7 +155,8 @@ async function sweepFile(names: ReadonlyArray<string>, args: PostToolUseHookInpu
     if (!hasForeignLineBreak(s.fp)) {
       ranges = pendingRanges(recs, digestOrNull(s.fp));
     }
-  } catch {
+  } catch (error) {
+    debugLine("computing the pending edit ranges", error);
   }
 
   return lintResolved(s.fp, last.cwd, ranges, "FileChanged", coverage);

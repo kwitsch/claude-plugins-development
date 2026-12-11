@@ -40,13 +40,15 @@ function toolOf(payload: Payload | null) {
     return null;
   }
 
-  const ev = (payload as { hook_event_name?: unknown }).hook_event_name;
+  const ev = payload.hook_event_name;
 
   if (ev === "SessionStart") {
     return null;
   }
 
-  return ev === "FileChanged" ? "file_changed" : "file_edited";
+  const tool: Case["tool"] = ev === "FileChanged" ? "file_changed" : "file_edited";
+
+  return tool;
 }
 
 const start = (cwd: string) => ({ hook_event_name: "SessionStart", source: "startup", cwd });
@@ -55,8 +57,7 @@ interface FileMap {
   [name: string]: string;
 }
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-function makeFixtures(dir: string): Array<Case> {
+function makeFixtures(dir: string) {
   const sh = "#!/bin/sh\necho ok\n";
   const fns = Array.from({ length: 28 }, (_, k) => `export function f${k + 1}(a: number): number { return a + ${k + 1}; }`);
 
@@ -113,6 +114,24 @@ function makeFixtures(dir: string): Array<Case> {
   return rows.map((c) => ({ tool: toolOf(c.payload), ...c }));
 }
 
+function stylelintFileIn(dir: string) {
+  try {
+    return readdirSync(dir).find((n) => /^\.?stylelint(rc|\.config)(\.\w+)?$/.test(n));
+  } catch {
+    return undefined;
+  }
+}
+
+function manifestHasStylelint(dir: string) {
+  try {
+    const manifest: unknown = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+
+    return typeof manifest === "object" && manifest !== null && "stylelint" in manifest && (manifest.stylelint ?? null) !== null;
+  } catch {
+    return false;
+  }
+}
+
 function stylelintConfigVisible(dir: string) {
   const home = homedir();
   const user = [process.env.XDG_CONFIG_HOME || join(home, ".config"), join(home, "Library", "Preferences")].map((d) => join(d, "stylelint")).find((p) => existsSync(p));
@@ -123,22 +142,16 @@ function stylelintConfigVisible(dir: string) {
 
   for (let d = dir;; d = dirname(d)) {
     for (const x of [d, join(d, ".config")]) {
-      try {
-        const hit = readdirSync(x).find((n) => /^\.?stylelint(rc|\.config)(\.\w+)?$/.test(n));
+      const hit = stylelintFileIn(x);
 
-        if (hit) {
-          return join(x, hit);
-        }
-      } catch {}
+      if (hit) {
+        return join(x, hit);
+      }
     }
 
-    try {
-      const manifest: unknown = JSON.parse(readFileSync(join(d, "package.json"), "utf8"));
-
-      if ((typeof manifest === "object" && manifest !== null && "stylelint" in manifest ? manifest.stylelint ?? null : null) !== null) {
-        return join(d, "package.json");
-      }
-    } catch {}
+    if (manifestHasStylelint(d)) {
+      return join(d, "package.json");
+    }
 
     if (dirname(d) === d) {
       return null;
@@ -172,9 +185,8 @@ function onPath(tool: string, path: string) {
   return path.split(":").some((d) => d !== "" && existsSync(join(d, tool)));
 }
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-function runOnce(c: Case, payloadFile: string, env: NodeJS.ProcessEnv): Promise<Run> {
-  return new Promise((done, fail) => {
+function runOnce(c: Case, payloadFile: string, env: NodeJS.ProcessEnv) {
+  return new Promise<Run>((done, fail) => {
     const fd = openSync(payloadFile, "r");
     const t0 = process.hrtime.bigint();
 
@@ -297,11 +309,9 @@ async function main() {
       servers.push(await startServer(SERVER, SESSION, env, dir));
     }
 
-    // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-    const times = cases.map(() => envs.map((): Array<number> => []));
+    const times = cases.map(() => envs.map(() => Array.from<number>({ length: 0 })));
     const fails = cases.map(() => new Map<string, number>());
-    // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-    const firstErr = cases.map((): string | null => null);
+    const firstErr = cases.map(() => null as string | null);
     const load0 = loadavg()[0].toFixed(2);
 
     for (let round = 0; round <= runs; round++) {

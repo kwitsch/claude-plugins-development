@@ -2,19 +2,20 @@ import { randomUUID } from "node:crypto";
 import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { CANCELLED, runInCall } from "../hooks/core/call-context.js";
-import type { HookResult, Json, PostToolUseHookInput } from "../hooks/core/hook-types.js";
-import { capSet, MAX_CONTEXT_CHARS } from "../hooks/core/limits.js";
-import { truncate } from "../hooks/core/report-text.js";
-import { HOOK_TIMEOUT_MS } from "../hooks/core/timeouts.js";
-import { POOL_AGENT } from "../hooks/edits/pool.js";
-import { journal, ownerOf } from "../hooks/edits/records.js";
-import { isHeadless, settleWaitMs } from "../hooks/edits/settle-wait.js";
-import { blocked, markBlocked, stopAlreadyBlocked } from "../hooks/edits/stop-gate.js";
-import { activeAgents, endSubagent, markActive, refreshActive, SUBAGENT_IDLE_MS } from "../hooks/edits/subagents.js";
-import { editedHandler } from "../hooks/handlers/edit-handlers.js";
-import { fileChangedHandler } from "../hooks/handlers/file-changed.js";
-import { sweepHandler } from "../hooks/handlers/sweep.js";
+import { CANCELLED, runInCall } from "../shared/core/call-context.js";
+import { debugLine } from "../shared/core/debug.js";
+import type { HookResult, Json, PostToolUseHookInput } from "../shared/core/hook-types.js";
+import { capSet, MAX_CONTEXT_CHARS } from "../shared/core/limits.js";
+import { truncate } from "../shared/core/report-text.js";
+import { HOOK_TIMEOUT_MS } from "../shared/core/timeouts.js";
+import { POOL_AGENT } from "../shared/edits/pool.js";
+import { journal, ownerOf } from "../shared/edits/records.js";
+import { isHeadless, settleWaitMs } from "../shared/edits/settle-wait.js";
+import { blocked, markBlocked, stopAlreadyBlocked } from "../shared/edits/stop-gate.js";
+import { activeAgents, endSubagent, markActive, refreshActive, SUBAGENT_IDLE_MS } from "../shared/edits/subagents.js";
+import { editedHandler } from "../shared/handlers/edit-handlers.js";
+import { fileChangedHandler } from "../shared/handlers/file-changed.js";
+import { sweepHandler } from "../shared/handlers/sweep.js";
 
 /** Longest hold of a keyed `next_report` (the mod's wake poll), in ms; a larger or missing `wait_ms` is clamped to it. */
 export const WAKE_WAIT_MS = 25_000;
@@ -25,7 +26,7 @@ export type ToolArgs = PostToolUseHookInput & { key?: unknown; wait_ms?: unknown
 /** A tool's answer object (the call's `structuredContent`). */
 export type Answer = Record<string, Json | undefined>;
 
-const EMPTY_AS_ABSENT = ["agent_id", "scratchpad_dir", "file_path", "event", "key"];
+const EMPTY_AS_ABSENT = ["agent_id", "scratchpad_dir", "file_path", "event", "key"] as const satisfies ReadonlyArray<keyof ToolArgs>;
 
 const mainOwner = (session: unknown) => ownerOf({ cwd: "", session_id: session });
 const inline = () => settleWaitMs(0, 0) === 0;
@@ -47,7 +48,8 @@ function subagent_started(raw: ToolArgs) {
 
   try {
     a = normalise(raw);
-  } catch {
+  } catch (error) {
+    debugLine("reading the SubagentStart input", error);
   }
 
   const ids = a && agentIds(a);
@@ -215,8 +217,9 @@ export function createHandlers() {
     if (inline()) {
       deliver(owner, await run(fn, signal));
     } else {
-      // oxlint-disable-next-line landmines/no-silent-catch -- fail open: this background step is best effort
-      void run(fn).then((t) => deliver(owner, t), () => {});
+      void run(fn).then((t) => deliver(owner, t), (error: unknown) => {
+        debugLine("a background lint", error);
+      });
     }
   }
 
@@ -378,7 +381,8 @@ export function createHandlers() {
       }
 
       await lintInto(ownerOf(a), () => fileChangedHandler(a), signal);
-    } catch {
+    } catch (error) {
+      debugLine("the FileChanged lint", error);
     }
 
     return {};
@@ -405,8 +409,7 @@ export function createHandlers() {
       c.abort(CANCELLED);
     }
 
-    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: a called waiter deletes its own map entry
-    for (const w of [...waiters.values()]) {
+    for (const w of waiters.values()) {
       w({ state: "busy" });
     }
   }

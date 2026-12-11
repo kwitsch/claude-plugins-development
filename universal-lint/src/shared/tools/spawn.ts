@@ -98,14 +98,13 @@ function installSignalHandler() {
  * @returns The spawnSync-shaped result: `pid`, `output: [null, stdout, stderr]`, `stdout`, `stderr`, `status`,
  *   `signal`, `error` (undefined when none).
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function spawnGroup(cmd: string, argv: ReadonlyArray<string>, opts: SpawnSyncOptionsWithStringEncoding): Promise<SpawnSyncReturns<string>> {
+export function spawnGroup(cmd: string, argv: ReadonlyArray<string>, opts: SpawnSyncOptionsWithStringEncoding) {
   installSignalHandler();
 
   const maxBuffer = opts.maxBuffer ?? MAX_BUFFER_BYTES;
   const timeout = opts.timeout ?? SPAWN_TIMEOUT_MS;
 
-  return new Promise((resolve) => {
+  return new Promise<SpawnSyncReturns<string>>((resolve) => {
     const sig = callCtx.getStore()?.signal;
 
     if (sig?.aborted) {
@@ -169,11 +168,10 @@ export function spawnGroup(cmd: string, argv: ReadonlyArray<string>, opts: Spawn
     const out: Array<Buffer> = [];
     const err: Array<Buffer> = [];
 
-    // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-    const collect = (chunks: Array<Buffer>): (chunk: Buffer) => void => {
+    const collect = (chunks: Array<Buffer>) => {
       let total = 0;
 
-      return (chunk) => {
+      return (chunk: Buffer) => {
         if (total > maxBuffer) {
           return;
         }
@@ -299,13 +297,12 @@ export async function runLintTool(tool: LintTool, argv: Array<string>, spawnOpts
   return spawnGroup(spawnName, spawnArgv, spawnOpts);
 }
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function buildSpawnOpts(cwd: string, timeout: number): SpawnSyncOptionsWithStringEncoding {
+export function buildSpawnOpts(cwd: string, timeout: number) {
   return {
     cwd,
     timeout,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: MAX_BUFFER_BYTES,
-  };
+  } satisfies SpawnSyncOptionsWithStringEncoding;
 }

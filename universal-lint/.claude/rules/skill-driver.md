@@ -7,7 +7,7 @@ paths:
 # Skill design (`universal-lint`)
 
 - User-only `/universal-lint:universal-lint` command: a free-text file selector, then the colocated `lint-files.mjs` driver. `disable-model-invocation: true`; no `userConfig`; the skill dir is self-contained, no references to other plugins.
-- The driver imports `lintFilesHandler` from `src/hooks/handlers/lint-files.ts` (inlined by the build) and passes it the whole resolved list. It prints the returned blocks joined by a blank line, then `universal-lint: N block(s) with findings.` (or `universal-lint: no findings.`). It has its own empty state: no server, no shared probe file.
+- The driver imports `lintFilesHandler` from `src/shared/handlers/lint-files.ts` (inlined by the build) and passes it the whole resolved list. It prints the returned blocks joined by a blank line, then `universal-lint: N block(s) with findings.` (or `universal-lint: no findings.`). It has its own empty state: no server, no shared probe file.
 - `lintFilesHandler` plans each file with the hook's own helpers (`chainEntryFor`, `planChainLint`) and groups files by tool, local bin, spawn cwd and argv minus the file target (go/cargo: full argv, one run per package dir / crate). One `runLintTool` spawn per group chunk of at most `BATCH_MAX_FILES` (100) files; tsc once per resolved tsconfig. No `coalesceProjectCheck`, no edit-range gate (whole-file). One spawn at a time, each in its own process group killed as a whole on timeout.
 - Block text is `truncate(text, MAX_CONTEXT_CHARS * files)`; tsc blocks keep `MAX_CONTEXT_CHARS`.
 - Report: one block per tool run, `universal-lint: <tool> found issues in <targets>:` naming every file of the run, also those the tool found clean; batched output is the tool's own, not split per file.
