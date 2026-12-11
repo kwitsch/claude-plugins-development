@@ -108,17 +108,17 @@ describe("trackBackground", () => {
   });
 });
 
-describe("dropEndedAgents", () => {
-  const tasks = (): Background =>
-    new Map([
-      ["a1", "agent"],
-      ["a2", "agent"],
-      ["a3", "agent"],
-      ["w1", "task"],
-    ]);
+const fourTasks = (): Background =>
+  new Map([
+    ["a1", "agent"],
+    ["a2", "agent"],
+    ["a3", "agent"],
+    ["w1", "task"],
+  ]);
 
+describe("dropEndedAgents", () => {
   test("keeps live agents (running, pending, waiting), drops the ones gone or ended, never touches other tasks", () => {
-    const t = tasks();
+    const t = fourTasks();
 
     dropEndedAgents(t, [
       { id: "a1", status: "running" },
@@ -133,7 +133,7 @@ describe("dropEndedAgents", () => {
   });
 
   test("a failed listing drops nothing", () => {
-    const t = tasks();
+    const t = fourTasks();
 
     dropEndedAgents(t, undefined);
 
