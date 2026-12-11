@@ -12,15 +12,15 @@ catalog:
   "@kwitsch/claude-code-plugin-cli": 0.12.1
   "@kwitsch/tsdown-preset-claude-code": 0.14.0
   "@kwitsch/vitest-plugin-claude-code-mod": 0.27.2
-  "@modelcontextprotocol/server": 2.4.0
-  "@prettier/plugin-php": 0.25.0
+  "@modelcontextprotocol/server": 2.5.0
+  "@prettier/plugin-php": 0.26.0
   "@types/node": 26.6.11
   oxlint: 1.96.0
   oxlint-tsgolint: 7.0.2009
-  prettier: 3.9.10
-  prettier-plugin-java: 2.11.0
-  prettier-plugin-sh: 0.16.1
-  sh-syntax: 0.4.2
+  prettier: 3.10.2
+  prettier-plugin-java: 2.12.0
+  prettier-plugin-sh: 0.20.2
+  sh-syntax: 0.7.0
   tsdown: 0.23.8
   vitest: 5.1.2
   zod: 4.6.7

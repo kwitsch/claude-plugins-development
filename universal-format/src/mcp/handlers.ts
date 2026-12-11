@@ -9,6 +9,7 @@ import { isPrettierIgnored, primePrettierIgnoreCache } from "./prettier-ignore.j
 import { clearPrettierConfigCaches, formatInProcess, PRETTIER_CONFIG_FILENAMES } from "./prettier.js";
 import { EXT_MAP, PRETTIER_LANGS, REGISTRY, selectFormatter } from "./registry.js";
 import type { FormatTool } from "./registry.js";
+import { debug, parseJsonObject, readTextIfReadable } from "./util.js";
 
 /**
  * Input of `format_pre` as the `input` template of `plugin/hooks/hooks.json` builds it. Trust boundary: every field
@@ -104,20 +105,17 @@ function isDprintPluginEnabled(cwd: string) {
   ];
 
   for (const file of files) {
-    try {
-      const settings: unknown = JSON.parse(readFileSync(file, "utf8"));
-      const enabled = typeof settings === "object" && settings !== null && "enabledPlugins" in settings ? settings.enabledPlugins : undefined;
+    const settings = parseJsonObject(readTextIfReadable(file));
+    const enabled = settings !== undefined && "enabledPlugins" in settings ? settings.enabledPlugins : undefined;
 
-      if (typeof enabled !== "object" || enabled === null) {
-        continue;
-      }
+    if (typeof enabled !== "object" || enabled === null) {
+      continue;
+    }
 
-      const entries = Object.entries(enabled).filter(([k]) => k.startsWith("dprint@"));
+    const entries = Object.entries(enabled).filter(([k]) => k.startsWith("dprint@"));
 
-      if (entries.length > 0) {
-        return entries.some(([, v]) => v === true);
-      }
-    } catch {
+    if (entries.length > 0) {
+      return entries.some(([, v]) => v === true);
     }
   }
 
@@ -127,7 +125,9 @@ function isDprintPluginEnabled(cwd: string) {
 function dprintGoverns(cwd: string) {
   try {
     return hasDprintConfig(cwd) && isDprintPluginEnabled(cwd);
-  } catch {
+  } catch (error) {
+    debug(`the dprint check failed, treating dprint as not governing: ${error instanceof Error ? error.message : String(error)}`);
+
     return false;
   }
 }
@@ -160,17 +160,7 @@ export function resolveBase(cwd: string, resolved: string) {
   return resolveBaseAndRel(cwd, resolved).base;
 }
 
-type Target = {
-  cwd: string;
-  base: string;
-  resolved: string;
-  rel: string;
-  fp: string;
-  dprint: boolean;
-};
-
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-function resolveTarget(args: FormatPreInput): Target | null {
+function resolveTarget(args: FormatPreInput) {
   const cwd = typeof args.cwd === "string" && args.cwd ? path.resolve(args.cwd) : "";
   const fp = args.tool_input?.file_path;
 
@@ -234,9 +224,8 @@ function refreshLandedConfigWrites() {
   }
 }
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-function runStdinFormatter(tool: FormatTool, argv: Array<string>, cwd: string, src: string, signal?: AbortSignal): Promise<string | null> {
-  return new Promise((resolve) => {
+function runStdinFormatter(tool: FormatTool, argv: Array<string>, cwd: string, src: string, signal?: AbortSignal) {
+  return new Promise<string | null>((resolve) => {
     if (signal?.aborted) {
       resolve(null);
 
@@ -314,8 +303,7 @@ async function formatContent(src: string, resolved: string, base: string, lang: 
  * @param signal - Aborts when the client cancelled the call.
  * @returns The hook output; `{}` on every guard failure and error.
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export async function formatPre(args: FormatPreInput, signal?: AbortSignal): Promise<HookResult> {
+export const formatPre: (args: FormatPreInput, signal?: AbortSignal) => Promise<HookResult> = async (args, signal) => {
   try {
     refreshLandedConfigWrites();
 
@@ -418,7 +406,9 @@ export async function formatPre(args: FormatPreInput, signal?: AbortSignal): Pro
     }
 
     return {};
-  } catch {
+  } catch (error) {
+    debug(`format_pre failed open: ${error instanceof Error ? error.message : String(error)}`);
+
     return {};
   }
-}
+};

@@ -26,9 +26,6 @@ export const BUNDLED_PLUGIN_LOADERS = {
   shell: () => loadShell().then(asPlugin),
 };
 
-/** Name of a bundled plugin. */
-type BundledPluginName = (typeof BUNDLED_PLUGIN_NAMES)[number];
-
 const MARKDOWN_HOSTS: ReadonlySet<string> = new Set(["jsts", "html", "vue"]);
 
 const MARKDOWN_TOKEN = /\b(?:md|markdown)\b/i;
@@ -41,9 +38,8 @@ const MARKDOWN_TOKEN = /\b(?:md|markdown)\b/i;
  * @param src - The source text; only read for a Markdown host.
  * @returns The plugin names.
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function bundledPluginsFor(lang: string, src = ""): Array<BundledPluginName> {
-  const all: Array<BundledPluginName> = [...BUNDLED_PLUGIN_NAMES];
+export function bundledPluginsFor(lang: string, src = "") {
+  const all = [...BUNDLED_PLUGIN_NAMES];
 
   if (lang === "markdown" || (MARKDOWN_HOSTS.has(lang) && MARKDOWN_TOKEN.test(src))) {
     return all;

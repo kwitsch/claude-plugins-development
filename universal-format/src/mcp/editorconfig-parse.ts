@@ -25,8 +25,7 @@ export type ParsedEditorconfig = {
  * @param text - The file content.
  * @returns `root` and the sections with their raw properties (keys lower case).
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function parseEditorconfig(text: string): ParsedEditorconfig {
+export function parseEditorconfig(text: string) {
   let root = false;
   const sections: ParsedEditorconfig["sections"] = [];
   let current: ParsedEditorconfig["sections"][number] | null = null;

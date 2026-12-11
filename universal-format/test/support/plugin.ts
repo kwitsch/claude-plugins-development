@@ -1,66 +1,46 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { formatPre as sourceFormatPre } from "../../src/mcp/handlers.ts";
+import { formatPre } from "../../src/mcp/handlers.ts";
+import type { HookResult } from "../../src/mcp/handlers.ts";
 
 process.env.HOME = mkdtempSync(path.join(tmpdir(), "uf-home-"));
 
 delete process.env.CLAUDE_CONFIG_DIR;
 
-/** A hook result with every field present: a test that reads one on a `{}` result fails its assertion. */
-export interface HookOut {
-  /** The hook output Claude Code reads. */
-  hookSpecificOutput: {
-    /** The hook event. */
-    hookEventName: string;
-    /** The notice for the model. */
-    additionalContext: string;
-    /** The rewritten tool input, Write and Edit fields together. */
-    updatedInput: { file_path: string; content: string; old_string: string; new_string: string; replace_all: boolean };
-  };
-}
+export { formatPre };
 
-/** The hook input fields the handler reads. */
-export interface HookIn {
-  /** The session's working directory. */
-  cwd: string;
-  /** The session's scratchpad directory, as the hook's `input` template passes it. */
-  scratchpad_dir?: string;
-  /** `Write` or `Edit`. */
-  tool_name: string;
-  /** The tool's input. */
-  tool_input: { file_path?: string; content?: string; old_string?: string; new_string?: string; replace_all?: boolean };
+/**
+ * The rewritten Write input of a result; a `{}` answer or an Edit rewrite fails the assertion that reads it.
+ *
+ * @param res - The `formatPre` result.
+ * @returns The hook output with `updatedInput` narrowed to `{ file_path, content }`.
+ */
+export function expectWrite(res: HookResult) {
+  const out = res.hookSpecificOutput;
+
+  if (out === undefined || !("content" in out.updatedInput)) {
+    throw new Error(`expected a rewritten Write, got ${JSON.stringify(res)}`);
+  }
+
+  return { ...out, updatedInput: out.updatedInput };
 }
 
 /**
- * Calls the built `formatPre`.
+ * The rewritten Edit input of a result; a `{}` answer or a Write rewrite fails the assertion that reads it.
  *
- * @param args - The hook input.
- * @returns The hook result.
+ * @param res - The `formatPre` result.
+ * @returns The hook output with `updatedInput` narrowed to `{ file_path, old_string, new_string, replace_all }`.
  */
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- HookOut is the deliberately narrowed test view of HookResult: a `{}` answer must fail the reading assertion
-export const formatPre = (args: HookIn): Promise<HookOut> => sourceFormatPre(args) as Promise<HookOut>;
+export function expectEdit(res: HookResult) {
+  const out = res.hookSpecificOutput;
 
-/**
- * `formatPre` for a Write.
- *
- * @param cwd - The session's working directory.
- * @param file - The target file.
- * @param content - The content to write.
- * @returns The hook result.
- */
-export const preWrite = (cwd: string, file: string, content: string): Promise<HookOut> => formatPre({ cwd, tool_name: "Write", tool_input: { file_path: file, content } });
+  if (out === undefined || !("old_string" in out.updatedInput)) {
+    throw new Error(`expected a rewritten Edit, got ${JSON.stringify(res)}`);
+  }
 
-/**
- * `formatPre` for an Edit.
- *
- * @param cwd - The session's working directory.
- * @param file - The target file.
- * @param old_string - The text to replace.
- * @param new_string - Its replacement.
- * @returns The hook result.
- */
-export const preEdit = (cwd: string, file: string, old_string: string, new_string: string): Promise<HookOut> => formatPre({ cwd, tool_name: "Edit", tool_input: { file_path: file, old_string, new_string } });
+  return { ...out, updatedInput: out.updatedInput };
+}
 
 /**
  * A fresh temporary directory.

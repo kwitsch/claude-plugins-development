@@ -1,8 +1,9 @@
 import { walkToRoot } from "@shared/scope.js";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { resolveEditorconfig } from "./editorconfig.js";
 import { BUNDLED_PLUGIN_LOADERS, bundledPluginsFor, isPluginEntry, resolveConfigPlugins } from "./prettier-plugins.js";
+import { debug, parseJsonObject, readTextIfReadable } from "./util.js";
 import { prettier } from "./vendor/index.js";
 
 /** The config file names prettier searches for, from a file's directory up to the filesystem root. */
@@ -49,20 +50,14 @@ export function hasPrettierProjectConfig(fileDir: string) {
       return true;
     }
 
-    try {
-      const pkg: unknown = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
+    const pkg = parseJsonObject(readTextIfReadable(path.join(dir, "package.json")));
 
-      if (typeof pkg === "object" && pkg !== null && Object.hasOwn(pkg, "prettier")) {
-        return true;
-      }
-    } catch {
+    if (pkg !== undefined && Object.hasOwn(pkg, "prettier")) {
+      return true;
     }
 
-    try {
-      if (/^prettier\s*:/m.test(readFileSync(path.join(dir, "package.yaml"), "utf8"))) {
-        return true;
-      }
-    } catch {
+    if (/^prettier\s*:/m.test(readTextIfReadable(path.join(dir, "package.yaml")) ?? "")) {
+      return true;
     }
 
     return false;
@@ -134,8 +129,7 @@ export async function formatInProcess(src: string, filePath: string, cwd: string
 export function clearPrettierConfigCaches() {
   projectConfigCache.clear();
 
-  try {
-    void prettier.clearConfigCache();
-  } catch {
-  }
+  prettier.clearConfigCache().catch((error: unknown) => {
+    debug(`prettier.clearConfigCache failed: ${error instanceof Error ? error.message : String(error)}`);
+  });
 }
