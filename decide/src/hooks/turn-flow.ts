@@ -169,7 +169,9 @@ export async function decideOpen(io: Io, answer: string, identity: string, excer
   const questions = await questionsFor(io, answer, excerpt);
 
   if (questions === undefined) {
-    io.submit(CONTINUE_PROMPT, identity);
+    if (!io.aborted()) {
+      io.submit(CONTINUE_PROMPT, identity);
+    }
 
     return undefined;
   }

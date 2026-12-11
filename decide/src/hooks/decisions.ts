@@ -1,14 +1,11 @@
 // oxlint-disable landmines/max-exports-per-module -- the three decision tiers of headless mode (jev, the advisor model, the decider agent): their requests, thresholds and strict parsers, which the mod and the tests import from this one module
 import type { OpenQuestion } from "./questions.js";
 import { cut } from "./turn-end.js";
-import { isRecord, JEV_TIMEOUT_S, topOf } from "./verdict.js";
+import { isRecord, JEV_TIMEOUT_S } from "./verdict.js";
 import type { JevAnswer, JevInput } from "./verdict.js";
 
 /** Tier 0 takes jev's pick only at or above this top probability. */
 export const DECIDE_TOP = 0.8;
-
-/** Tier 0 takes jev's pick only when its lead over the runner-up is at least this. */
-export const DECIDE_MARGIN = 0.5;
 
 /** One decision: the question, the answer handed back, and who decided. */
 export type Decision = { question: string; answer: string; by: string };
@@ -49,8 +46,8 @@ export function choiceRequest(task: string, excerpt: string, questions: Readonly
 }
 
 /**
- * Tier 0's decisions: a question is decided only when jev's choice is an offered option with a top probability of at
- * least `DECIDE_TOP` and a margin of at least `DECIDE_MARGIN`.
+ * Tier 0's decisions: a question is decided only when jev's choice is an offered option with probability of at
+ * least `DECIDE_TOP` that is also the highest of all options.
  *
  * @param answers - The parsed choice answers, one per question (undefined when the request failed).
  * @param questions - The open questions.
@@ -64,11 +61,12 @@ export function jevDecisions(answers: ReadonlyArray<JevAnswer> | undefined, ques
       return undefined;
     }
 
-    const { top, margin } = topOf(a);
+    const chosen = a.probabilities[a.choice] ?? 0;
+    const others = Object.entries(a.probabilities).flatMap(([k, p]) => (k === a.choice ? [] : p));
     const idx = q.options.findIndex((_, k) => optionKey(k) === a.choice);
     const answer = idx === -1 ? undefined : answerOf(q, idx);
 
-    return answer === undefined || top < DECIDE_TOP || margin < DECIDE_MARGIN ? undefined : ({ question: q.question, answer, by: "jev" } satisfies Decision);
+    return answer === undefined || chosen < DECIDE_TOP || others.some((p) => p >= chosen) ? undefined : ({ question: q.question, answer, by: "jev" } satisfies Decision);
   });
 }
 

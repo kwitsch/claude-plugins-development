@@ -119,3 +119,18 @@ describe("the prompts", () => {
     expect(CONTINUE_PROMPT).toContain("repeat your last answer word for word");
   });
 });
+
+describe("option labels and inline alternatives", () => {
+  it("options that share their first five words stay distinct", () => {
+    const text = "Which way?\n\n- Keep the MCP server and fix the build\n- Keep the MCP server and ship the docs";
+    const q = deterministicQuestion(text, "Which way?");
+
+    expect(q?.options.length).toBe(2);
+    expect(new Set(q?.options.map((o) => o.label.toLowerCase())).size).toBe(2);
+  });
+
+  it("'either way' is no alternative and the groups stay inside one sentence", () => {
+    expect(deterministicQuestion("Either way, the build passes. Should I keep the old API or remove it?", "Either way, the build passes. Should I keep the old API or remove it?")).toBeUndefined();
+    expect(deterministicQuestion("Should I either keep the old API or remove it?", "Should I either keep the old API or remove it?")?.options.map((o) => o.text)).toEqual(["keep the old API", "remove it"]);
+  });
+});

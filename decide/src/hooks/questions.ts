@@ -23,7 +23,7 @@ const LIST_ITEM = /^\s*(?:[-*+]|\d{1,2}[.)])\s+(.*\S)\s*$/;
 
 const LEADING_LABEL = /^(?:\*\*|__)([^*_]{1,24}?)(?:\*\*|__)[\s:.)-]*(.*)$|^([A-Za-z0-9]{1,3})[).:]\s+(.*)$/;
 
-const EITHER_OR = /\beither\s+(.{2,160}?),?\s+or\s+(.{2,160}?)(?:[.:;!?](?:\s|$)|$)/i;
+const EITHER_OR = /\beither\s+(?!way\b|of\b)([^.!?]{2,160}?),?\s+or\s+([^.!?]{2,160}?)(?:[.:;!?](?:\s|$)|$)/i;
 
 const MD_PATH = /(?:^|[\s`'"(<[])(\/[^\s`'"()<>[\]]+?\.md)(?=$|[\s`'"),.:;!?>\]])/gim;
 
@@ -58,9 +58,31 @@ function optionOf(item: string) {
 const listItems = (block: string) => block.split("\n").flatMap((line) => LIST_ITEM.exec(line)?.[1] ?? []);
 
 function unique(options: ReadonlyArray<Option>) {
-  const seen = new Set<string>();
+  const texts = new Set<string>();
+  const labels = new Set<string>();
+  const out: Array<Option> = [];
 
-  return options.filter((o) => o.label !== "" && !seen.has(o.label.toLowerCase()) && seen.add(o.label.toLowerCase()));
+  for (const o of options) {
+    const key = o.text.toLowerCase();
+
+    if (o.label === "" || texts.has(key)) {
+      continue;
+    }
+
+    texts.add(key);
+
+    let label = o.label;
+
+    for (let n = 2; labels.has(label.toLowerCase()); n += 1) {
+      label = `${cut(o.label, LABEL_MAX - 4)} (${n})`;
+    }
+
+    labels.add(label.toLowerCase());
+
+    out.push({ label, text: o.text });
+  }
+
+  return out;
 }
 
 /**

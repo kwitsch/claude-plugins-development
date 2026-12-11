@@ -141,6 +141,28 @@ export function lastParagraph(answer: string) {
 }
 
 /**
+ * The last paragraph of an answer for a notification: fenced code and quote lines removed, inline code (without its
+ * backticks) and URLs kept.
+ *
+ * @param answer - The assistant's final message.
+ * @returns That paragraph with whitespace collapsed, or "".
+ */
+export function noticeParagraph(answer: string) {
+  return (paragraphs(stripBlocks(answer).join("\n")).at(-1) ?? "").replaceAll("`", "");
+}
+
+/**
+ * The identity of an answer for the repeat guard: every paragraph outside fenced code, whitespace collapsed, inline
+ * code and URLs kept, joined with " / ".
+ *
+ * @param text - An answer or an excerpt.
+ * @returns The text, or "".
+ */
+export function identityOf(text: string) {
+  return paragraphs(stripBlocks(text).join("\n")).join(" / ");
+}
+
+/**
  * The prose of a text as one line: every prose paragraph, whitespace collapsed, joined with " / ". The identity the
  * repeat guard compares.
  *

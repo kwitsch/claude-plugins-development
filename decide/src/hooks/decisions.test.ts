@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advisorDecisions, advisorPrompt, choiceRequest, DECIDE_MARGIN, DECIDE_TOP, deciderDecisions, deciderPrompt, jevDecisions } from "./decisions.ts";
+import { advisorDecisions, advisorPrompt, choiceRequest, DECIDE_TOP, deciderDecisions, deciderPrompt, jevDecisions } from "./decisions.ts";
 import type { OpenQuestion } from "./questions.ts";
 import type { JevAnswer } from "./verdict.ts";
 
@@ -21,10 +21,11 @@ describe("tier 0: jev", () => {
     expect(r.state).toContain("USER TASK:\nTask.");
   });
 
-  it(`decides at top ${DECIDE_TOP} with margin ${DECIDE_MARGIN}; just under either escalates`, () => {
+  it(`decides at ${DECIDE_TOP} for the chosen option; just under, or a choice that is not the highest, escalates`, () => {
     expect(jevDecisions([pick("o2", { o1: 0.1, o2: DECIDE_TOP + 0.05 })], [Q1])).toEqual([{ question: "Which way?", answer: "B: drop it", by: "jev" }]);
     expect(jevDecisions([pick("o2", { o1: 0.21, o2: DECIDE_TOP - 0.01 })], [Q1])).toEqual([undefined]);
-    expect(jevDecisions([pick("o2", { o1: 0.1, o2: 0.1 + DECIDE_MARGIN - 0.01, o3: 0 })], [Q1])).toEqual([undefined]);
+    expect(jevDecisions([pick("o1", { o1: 0.05, o2: 0.95 })], [Q1])).toEqual([undefined]);
+    expect(jevDecisions([pick("o1", { o1: DECIDE_TOP, o2: DECIDE_TOP })], [Q1])).toEqual([undefined]);
     expect(jevDecisions([pick("o1", { o1: 0.9, o2: 0.1 })], [Q1])[0]?.answer).toBe("A: keep it");
   });
 

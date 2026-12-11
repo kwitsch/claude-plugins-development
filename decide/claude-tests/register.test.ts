@@ -474,6 +474,7 @@ test("headless on, the runaway guard stops after MAX_FOLLOW_UPS own prompts and 
 test("the turn that switches headless on raises no finish notification, the next turn's end does", async ($, on) => {
   const w = setup(on, { jev: [verdict("done"), verdict("done")] });
 
+  await $.prompt.submit({ text: "/decide:headless on", command: { name: "decide:headless", args: "on" }, origin: { kind: "composer" } });
   await userTurn($);
   await headless($, "on");
   await endTurn($, w, "headless: on");
@@ -484,6 +485,17 @@ test("the turn that switches headless on raises no finish notification, the next
   await endTurn($, w, "PR #1 is open.");
 
   expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}PR #1 is open.`]);
+});
+
+test("a headless switch sent together with a task does not silence the turn end", async ($, on) => {
+  const w = setup(on, { jev: [verdict("done")] });
+
+  await $.prompt.submit({ text: "/decide:headless on and migrate the docs", command: { name: "decide:headless", args: "on and migrate the docs" }, origin: { kind: "composer" } });
+  await userTurn($);
+  await headless($, "on");
+  await endTurn($, w, "Docs migrated.");
+
+  expect(w.pushed).toEqual([`${TASK_DONE_NOTICE}Docs migrated.`]);
 });
 
 test("claude -p (no stored flag) is headless: an open decision is decided, never asked, and AskUserQuestion is refused", async ($, on) => {

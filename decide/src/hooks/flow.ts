@@ -1,5 +1,5 @@
 import { CONTINUE_PROMPT } from "./questions.js";
-import { HEADLESS_STUCK_NOTICE, lastParagraph, MAX_FOLLOW_UPS, notice, OPEN_QUESTION_NOTICE, proseLine, STOPPED_NOTICE, TASK_DONE_NOTICE, TURN_DONE_NOTICE, UNCONFIRMED_NOTICE } from "./turn-end.js";
+import { HEADLESS_STUCK_NOTICE, identityOf, MAX_FOLLOW_UPS, notice, noticeParagraph, OPEN_QUESTION_NOTICE, STOPPED_NOTICE, TASK_DONE_NOTICE, TURN_DONE_NOTICE, UNCONFIRMED_NOTICE } from "./turn-end.js";
 import type { Verdict } from "./verdict.js";
 
 /**
@@ -54,7 +54,7 @@ export function nextAction(input: TurnEnd) {
   const stopped = (identity: string) => input.handled.includes(identity) || input.followUps >= MAX_FOLLOW_UPS;
 
   if (v.state === "open_decision") {
-    const identity = proseLine(v.excerpt) || v.excerpt;
+    const identity = identityOf(v.excerpt) || v.excerpt;
 
     if (stopped(identity)) {
       return { kind: "notify", text: notice(input.headless ? HEADLESS_STUCK_NOTICE : OPEN_QUESTION_NOTICE, identity) } satisfies Action;
@@ -67,14 +67,14 @@ export function nextAction(input: TurnEnd) {
     return none;
   }
 
-  const last = lastParagraph(input.answer);
+  const last = noticeParagraph(input.answer);
 
   if (v.state === "stopped_early" || v.state === "blocked") {
     if (!input.headless) {
       return { kind: "notify", text: notice(STOPPED_NOTICE, last) } satisfies Action;
     }
 
-    const identity = proseLine(input.answer);
+    const identity = identityOf(input.answer);
 
     if (stopped(identity)) {
       return { kind: "notify", text: notice(HEADLESS_STUCK_NOTICE, last) } satisfies Action;

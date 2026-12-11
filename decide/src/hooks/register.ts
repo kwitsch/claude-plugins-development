@@ -1,12 +1,14 @@
 import type { EngineInterface, On } from "claude-code";
 import { nextAction } from "./flow.js";
+import { freshMemory, resetMemory } from "./memory.js";
+import type { Memory } from "./memory.js";
 import { loadPaneFile, PANE_ID, parseHeadlessInput } from "./inputs.js";
 import { CONTINUE_PROMPT } from "./questions.js";
 import { ensureRegistered, freshRegState, HEADLESS_SPEC, HEADLESS_TOOL } from "./tool-specs.js";
 import type { RegState } from "./tool-specs.js";
 import { ASK_DENY, cut, HEADLESS_ON_LINE, PUSH_MAX, pushDelivered } from "./turn-end.js";
 import { askUser, decideOpen, deciderAnswered, judge } from "./turn-flow.js";
-import type { Io, Pending } from "./turn-flow.js";
+import type { Io } from "./turn-flow.js";
 import { JEV_TIMEOUT_S, JEV_TOOL, ownJevCheck, readJev } from "./verdict.js";
 import type { JevAnswer, JevInput } from "./verdict.js";
 
@@ -37,27 +39,6 @@ const DECIDER_WAIT_MS = 900_000;
 const TASK_MAX = 20_000;
 
 const BARE_SWITCH = /^\s*(?:on|off|status)?\s*$/i;
-
-type Memory = {
-  pendingOwn: boolean;
-  switchedOn: boolean;
-  followUps: number;
-  handled: Array<string>;
-  paneText: string | undefined;
-  jevPausedUntil: number;
-  deciders: Map<string, Pending & { timer: { cancel(): void } }>;
-  ownAgents: Set<string>;
-};
-
-const freshMemory = () => ({ pendingOwn: false, switchedOn: false, followUps: 0, handled: [], paneText: undefined, jevPausedUntil: 0, deciders: new Map(), ownAgents: new Set() }) satisfies Memory;
-
-function resetMemory(mem: Memory) {
-  for (const p of mem.deciders.values()) {
-    p.timer.cancel();
-  }
-
-  Object.assign(mem, freshMemory());
-}
 
 type Run = { batch: boolean };
 
@@ -148,7 +129,7 @@ async function notify($: EngineInterface, text: string) {
 }
 
 async function askJev($: EngineInterface, mem: Memory, input: JevInput, types: ReadonlyArray<JevAnswer["type"]>) {
-  if (Date.now() < mem.jevPausedUntil) {
+  if (performance.now() < mem.jevPausedUntil) {
     return undefined;
   }
 
@@ -157,7 +138,7 @@ async function askJev($: EngineInterface, mem: Memory, input: JevInput, types: R
 
     if (r === "timeout") {
       // WARNING: a hung backend would cost every turn end JEV_WAIT_MS: pause jev and use the fallback meanwhile.
-      mem.jevPausedUntil = Date.now() + JEV_PAUSE_MS;
+      mem.jevPausedUntil = performance.now() + JEV_PAUSE_MS;
 
       log($, `jev-api timed out after ${JEV_WAIT_MS} ms, judging without it for ${JEV_PAUSE_MS / 1000} s`);
 
@@ -210,11 +191,11 @@ async function openPane($: EngineInterface, mem: Memory, path: string) {
 
     mem.paneText = file.text;
 
-    const r = await $.ui.open({ id: PANE_ID, title: file.title });
+    await $.ui.open({ id: PANE_ID, title: file.title });
 
     $.ui.invalidate("ui.render");
 
-    return r.isPlaced;
+    return true;
   } catch (error) {
     log($, `the side pane did not open: ${messageOf(error)}`);
 
@@ -243,11 +224,29 @@ function submitOwn($: EngineInterface, mem: Memory, text: string, identity: stri
   mem.handled.push(identity);
 
   // WARNING: not awaited, a default prompt.submit resolves only once the session is idle, after this hook.
-  void $.prompt.submit({ text }).catch((error: unknown) => {
-    mem.pendingOwn = false;
+  const undo = (why: string) => {
+    const i = mem.handled.lastIndexOf(identity);
 
-    log($, `the follow-up prompt failed: ${messageOf(error)}`);
-  });
+    mem.pendingOwn = false;
+    mem.followUps = Math.max(0, mem.followUps - 1);
+
+    if (i !== -1) {
+      mem.handled.splice(i, 1);
+    }
+
+    log($, `the follow-up prompt failed: ${why}`);
+
+    void notify($, `decide could not send its follow-up prompt (${cut(why, 100)}).`);
+  };
+
+  void $.prompt.submit({ text }).then(
+    (r) => {
+      if (r.drop !== undefined) {
+        undo(r.drop);
+      }
+    },
+    (error: unknown) => undo(messageOf(error)),
+  );
 }
 
 async function spawnDecider($: EngineInterface, mem: Memory, prompt: string) {
@@ -313,7 +312,7 @@ async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, r
 
     await $.state.set({ plugin: "decide", key: "headless" }, value, { lasts: "transcript" });
 
-    mem.switchedOn = value;
+    mem.switchedOn = value && mem.bareSwitch;
 
     isOn = value || run.batch;
   }
@@ -340,6 +339,8 @@ async function turnEnd($: EngineInterface, mem: Memory, run: Run, e: { reason: s
     await notify($, action.text);
   } else if (action.kind === "submit" && !signal.aborted) {
     submitOwn($, mem, action.text, action.identity);
+  } else if (signal.aborted) {
+    return;
   } else if (action.kind === "ask" && verdict !== undefined) {
     await askUser(io, e.answer, action.identity, verdict.excerpt);
   } else if (action.kind === "decide" && verdict !== undefined) {
@@ -421,8 +422,11 @@ export function register(on: On) {
     }
 
     const switchOnly = e.command?.name === "decide:headless" && BARE_SWITCH.test(e.command.args ?? "");
+    const typed = ["composer", "sdk", "bridge", "slack-ping"].includes(origin.kind ?? "") && e.isMeta !== true;
 
-    if ((origin.kind === "composer" || origin.kind === "sdk") && e.isMeta !== true && !switchOnly && e.text.trim() !== "") {
+    mem.bareSwitch = switchOnly;
+
+    if (typed && !switchOnly && e.command?.args.trim() !== "" && e.text.trim() !== "") {
       try {
         await $.state.set({ plugin: "decide", key: "task" }, cut(e.text, TASK_MAX), { lasts: "transcript" });
       } catch (error) {
