@@ -1,183 +1,12 @@
-import { expect, mock, test } from "claude-code/testing";
-import type { Mounted } from "claude-code/testing";
-
-type On = Parameters<typeof mock.clock>[0];
-
-const R = "\u001b[0;31m";
-const G = "\u001b[0;32m";
-const Y = "\u001b[0;33m";
-const X = "\u001b[0m";
-const SITE = { plugin: "statusbar", component: "StatusLine", props: { text: "cmd" }, surface: "terminal" };
-const START = { source: "startup", cwd: "/proj", surface: "terminal", isInteractive: true };
-const D7 = "\u{1F5D3}\u{FE0F}";
-const NO7 = ` | ${D7} 0%`;
-const line = (five: number, color: string) => `\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${color}\u{1F554} ${five}%${X}${NO7}`;
-
-const DONE = { turnId: "t1", reason: "answer", answer: "Done.", durationMs: 1, isAborted: false };
-const END = { reason: "clear", sessionId: "s", resume: { id: "s" } };
-const endOf = (reason: string) => ({ reason, sessionId: "s", resume: { id: "s" } });
-const OTHER_REASONS = ["resume", "logout", "prompt_input_exit", "other"];
-const line7 = (five: number, fiveColor: string, seven: number, sevenColor: string) => `\u{1F4C2} proj | ⎇ main | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${fiveColor}\u{1F554} ${five}%${X} | ${sevenColor}${D7} ${seven}%${X}`;
-const FILES = { "/proj/.git/HEAD": "ref: refs/heads/main\n" } satisfies Record<string, string>;
-
-type Answer = { exitCode: number; stdout: string };
-
-type State = {
-  context: { tokens?: number; window?: number; percent?: number };
-  five?: number;
-  seven?: number;
-  fail?: boolean;
-  hold?: Promise<void>;
-  cwd?: string;
-  files?: Record<string, string>;
-  rabbit?: Answer;
-  refuse?: boolean;
-  runHold?: Promise<void>;
-  envFail?: boolean;
-  statFail?: boolean;
-};
-
-type Run = { argv: Array<string>; init: unknown };
-
-type Site = { find(q: { type: string; text: RegExp }): Promise<{ props: { color?: unknown }; children: Array<unknown> } | undefined> };
-
-type Drawn = { type: string; props?: object; children?: Array<unknown> };
-
-const usage = (remaining: number): Answer => ({ exitCode: 0, stdout: JSON.stringify({ type: "status", phase: "usage", includedReviews: { state: "available", limit: 3, remaining } }) });
-
-const rabbit = async (ui: Site, _seen: Array<unknown>) => {
-  const node = await ui.find({ type: "Text", text: /\u{1F407}/u });
-
-  return node === undefined ? undefined : { text: node.children.join(""), color: node.props.color };
-};
-
-const isDrawn = (v: unknown): v is Drawn => typeof v === "object" && v !== null && "type" in v && typeof v.type === "string";
-
-const tree = (v: Drawn): Drawn => {
-  const node: Drawn = { type: v.type };
-
-  if (v.props !== undefined && Object.keys(v.props).length > 0) {
-    expect(Object.values(v.props).filter((x) => x === undefined)).toEqual([]);
-
-    node.props = v.props;
-  }
-
-  const kids = (v.children ?? []).map((c) => (isDrawn(c) ? tree(c) : c));
-
-  if (kids.length > 0) {
-    node.children = kids;
-  }
-
-  return node;
-};
-
-const drawn = async (ui: Mounted) => {
-  const row = await ui.drawn();
-
-  return isDrawn(row) ? tree(row) : undefined;
-};
-
-const BOXED = { ...SITE, props: { text: "cmd", maxRows: 5, columns: 200 } };
-const sized = (props: Record<string, number>) => ({ ...SITE, props: { text: "cmd", ...props } });
-
-const cell = (text: string, color?: string) => ({
-  type: "Box",
-  props: color === undefined ? { borderStyle: "round" } : { borderStyle: "round", borderColor: color },
-  children: [{ type: "Text", props: color === undefined ? { wrap: "truncate-end" } : { color, wrap: "truncate-end" }, children: [text] }],
-});
-
-const SPACER = { type: "Box", props: { flexGrow: 1 } };
-const FIELDS = [cell("\u{1F4C2} proj"), cell("\u{2387} main"), cell("\u{1F5C3}\u{FE0F} 42%", "green"), cell("\u{1F554} 85%", "yellow"), cell(`${D7} 95%`, "red")];
-const BOXED_STATE: State = { context: { percent: 42 }, five: 85, seven: 95 };
-const BORDER = 2;
-const COLUMNS = { folder: 9, branch: 9, context: 10, fiveHour: 8, sevenDay: 10 };
-const W = COLUMNS.folder + COLUMNS.branch + COLUMNS.context + COLUMNS.fiveHour + COLUMNS.sevenDay;
-const RABBIT_2_COLUMNS = 2 + 1 + 1 + BORDER;
-const WR = W + RABBIT_2_COLUMNS;
-const SITE_TEXT = { type: "Text", children: ["site"] };
-
-function stubs(on: On, state: State) {
-  const seen: Array<unknown> = [];
-  const counts = { invalidate: 0, usage: 0 };
-  const runs: Array<Run> = [];
-  const files = () => new Map(Object.entries(state.files ?? FILES));
-
-  on("session.cwd", () => ({ value: state.cwd ?? "/proj" }));
-
-  on("fs.exists", (_$, e) => {
-    const p = String(e.path);
-    const f = files();
-
-    return { value: f.has(p) || [...f.keys()].some((k) => k.startsWith(`${p}/`)) };
-  });
-
-  on("fs.read", (_$, e) => {
-    const p = String(e.path);
-    const text = files().get(p);
-
-    return text === undefined ? { deny: "ENOENT" } : { value: text };
-  });
-
-  on("fs.stat", (_$, e) => state.statFail ? { deny: "refused" } : (state.rabbit !== undefined && e.path === "/bin/coderabbit" ? { value: { kind: "file", size: 1, mtimeMs: 0 } } : { deny: "ENOENT" }));
-
-  on("env.get", (_$, e) => (state.envFail ? { deny: "refused" } : { value: e.name === "PATH" ? "/bin" : e.name === "HOME" ? "/home/u" : undefined }));
-
-  on("process.run", async (_$, e) => {
-    runs.push({ argv: Array.isArray(e.argv) ? e.argv.map(String) : [], init: e.init });
-
-    await state.runHold;
-
-    return state.refuse || state.rabbit === undefined ? { deny: "refused" } : { value: { ...state.rabbit, stderr: "" } };
-  });
-
-  on("session.usage", async () => {
-    counts.usage++;
-
-    const answer = {
-      context: { ...state.context },
-      rateLimits: [
-        ...(state.five === undefined ? [] : [{ kind: "five_hour", percentUsed: state.five }]),
-        ...(state.seven === undefined ? [] : [{ kind: "seven_day", percentUsed: state.seven }]),
-      ],
-    };
-
-    await state.hold;
-
-    if (state.fail) {
-      return { deny: "refused" };
-    }
-
-    return { value: answer };
-  });
-
-  on("ui.invalidate", (_$, e, next) => {
-    counts.invalidate++;
-
-    return next(e);
-  });
-
-  on("ui.render", (_$, e) => {
-    const text = typeof e.props === "object" && e.props !== null && "text" in e.props ? e.props.text : undefined;
-
-    seen.push(text);
-
-    return { type: "Text", props: {}, children: ["site"] };
-  });
-
-  on("session.start", () => ({ cwd: "/proj" }));
-
-  on("turn.complete", () => ({ text: "" }));
-
-  on("session.measure", (_$, e) => ({ changed: e.changed }));
-
-  on("session.end", (_$, e) => ({ sessionId: e.sessionId }));
-
-  return { seen, counts, runs };
-}
-
-function world(on: On, state: State) {
-  return { clock: mock.clock(on), ...stubs(on, state) };
-}
+import { expect, test } from "claude-code/testing";
+import { G, R, X, Y } from "../../test/support/colors.ts";
+import { FIELDS, SITE_TEXT, SPACER, W, WR, cell } from "../../test/support/boxes.ts";
+import { drawn, rabbit } from "../../test/support/draw.ts";
+import { ALL_REASONS, DONE, MEASURED, OTHER_REASONS, START, endOf } from "../../test/support/inputs.ts";
+import { BOXED, SITE, hintSite, sized } from "../../test/support/sites.ts";
+import { NO7, line, line7 } from "../../test/support/status.ts";
+import { BOXED_STATE, FILES, usage, world } from "../../test/support/world.ts";
+import type { Answer, State } from "../../test/support/world.ts";
 
 test("after session.start the StatusLine site shows the mod's line in place of the command's output", async ($, on) => {
   const w = world(on, { context: { percent: 42 }, five: 85 });
@@ -264,7 +93,7 @@ test("session.measure redraws after a usage change", async ($, on) => {
 
   state.five = 90;
 
-  await $.session.measure({ changed: ["rateLimits"] });
+  await $.session.measure(MEASURED);
 
   await w.clock.settle();
 
@@ -306,6 +135,8 @@ test("a refused usage read does not throw and keeps the previous line", async ($
   await w.clock.advance(10_000);
 
   expect(w.seen.at(-1)).toBe(line(85, Y));
+  expect(w.logs.length).toBeGreaterThan(0);
+  expect(w.logs.every((text) => text.startsWith("refreshing the status line failed: "))).toBe(true);
 });
 
 test("a second session.start cancels the first timer: one tick per period", async ($, on) => {
@@ -499,13 +330,13 @@ for (const [remaining, color] of rabbitRows) {
 
     await w.clock.settle();
 
-    expect(await rabbit(ui, w.seen)).toEqual({ text: `\u{1F407} ${remaining}`, color });
+    expect(await rabbit(ui)).toEqual({ text: `\u{1F407} ${remaining}`, color });
 
     await $.turn.complete(DONE);
 
     await w.clock.settle();
 
-    expect(await rabbit(ui, w.seen)).toEqual({ text: `\u{1F407} ${remaining}`, color });
+    expect(await rabbit(ui)).toEqual({ text: `\u{1F407} ${remaining}`, color });
 
     expect(w.runs.length).toBe(1);
     expect(w.runs[0]?.argv).toEqual(["/bin/coderabbit", "usage", "--agent"]);
@@ -548,7 +379,7 @@ test("coderabbit runs again only after 6 timer ticks", async ($, on) => {
 
   await w.clock.advance(10_000);
 
-  await $.session.measure({ changed: ["rateLimits"] });
+  await $.session.measure(MEASURED);
 
   expect(w.runs.length).toBe(2);
 });
@@ -566,7 +397,7 @@ test("a refused coderabbit run shows nothing and is not retried before 30 ticks"
 
   expect(w.runs.length).toBe(1);
 
-  expect(await rabbit(ui, w.seen)).toBeUndefined();
+  expect(await rabbit(ui)).toBeUndefined();
 
   await w.clock.advance(290_000);
 
@@ -595,13 +426,13 @@ test("a cwd change drops the CodeRabbit value and runs again at the next hook", 
 
   await w.clock.settle();
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+  expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
   state.cwd = "/other";
 
   await w.clock.advance(10_000);
 
-  expect(await rabbit(ui, w.seen)).toBeUndefined();
+  expect(await rabbit(ui)).toBeUndefined();
 
   expect(w.seen.at(-1)).toBe(`${R}\u{1F4C2} other${X} | ${G}\u{1F5C3}\u{FE0F} 42%${X} | ${Y}\u{1F554} 85%${X}${NO7}`);
 
@@ -612,7 +443,7 @@ test("a cwd change drops the CodeRabbit value and runs again at the next hook", 
   expect(w.runs.length).toBe(2);
   expect(w.runs[1]?.init).toMatchObject({ cwd: "/other" });
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+  expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
   await ui.unmount();
 });
@@ -671,7 +502,7 @@ for (const [name, cwd, files] of sameRepoRows) {
 
     await w.clock.settle();
 
-    expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+    expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
     expect(w.runs.length).toBe(1);
 
@@ -680,7 +511,7 @@ for (const [name, cwd, files] of sameRepoRows) {
 
     await w.clock.advance(10_000);
 
-    expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+    expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
     await $.turn.complete(DONE);
 
@@ -697,7 +528,7 @@ for (const [name, cwd, files] of sameRepoRows) {
     expect(w.runs.length).toBe(2);
     expect(w.runs[1]?.init).toMatchObject({ cwd, timeoutMs: 4000 });
 
-    expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 1", color: undefined });
+    expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 1", color: undefined });
 
     await ui.unmount();
   });
@@ -715,13 +546,13 @@ test("a cwd change from one git repository to another drops the value", async ($
 
   await w.clock.settle();
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+  expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
   state.cwd = "/other";
 
   await w.clock.advance(10_000);
 
-  expect(await rabbit(ui, w.seen)).toBeUndefined();
+  expect(await rabbit(ui)).toBeUndefined();
 
   await $.turn.complete(DONE);
 
@@ -730,7 +561,7 @@ test("a cwd change from one git repository to another drops the value", async ($
   expect(w.runs.length).toBe(2);
   expect(w.runs[1]?.init).toMatchObject({ cwd: "/other" });
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+  expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
   await ui.unmount();
 });
@@ -753,7 +584,7 @@ test("a poll that spans a cwd change inside the repository commits its value", a
 
   expect(w.runs.length).toBe(1);
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+  expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
   await w.clock.advance(60_000);
 
@@ -777,7 +608,7 @@ test("a poll that spans a cwd change inside the repository commits its value", a
 
   await w.clock.settle();
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 1", color: undefined });
+  expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 1", color: undefined });
 
   await ui.unmount();
 });
@@ -794,9 +625,9 @@ test("session.end and the next session.start drop the CodeRabbit value and ask a
 
   await w.clock.settle();
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+  expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
-  await $.session.end(END);
+  await $.session.end(endOf("clear"));
 
   state.rabbit = usage(3);
 
@@ -804,14 +635,14 @@ test("session.end and the next session.start drop the CodeRabbit value and ask a
 
   await w.clock.settle();
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 3", color: undefined });
+  expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 3", color: undefined });
 
   expect(w.runs.length).toBe(2);
 
   await ui.unmount();
 });
 
-for (const reason of ["clear", ...OTHER_REASONS]) {
+for (const reason of ALL_REASONS) {
   test(`session.end (${reason}) alone drops the CodeRabbit value`, async ($, on) => {
     const w = world(on, { context: { percent: 42 }, five: 85, rabbit: usage(2) });
 
@@ -823,7 +654,7 @@ for (const reason of ["clear", ...OTHER_REASONS]) {
 
     await w.clock.settle();
 
-    expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+    expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
     await $.session.end(endOf(reason));
 
@@ -833,7 +664,7 @@ for (const reason of ["clear", ...OTHER_REASONS]) {
 
     const next = await $.ui.mount(SITE);
 
-    expect(await rabbit(next, w.seen)).toBeUndefined();
+    expect(await rabbit(next)).toBeUndefined();
 
     await next.unmount();
   });
@@ -861,12 +692,12 @@ test("a non-zero exit keeps the previous CodeRabbit value", async ($, on) => {
 
   expect(w.runs.length).toBe(2);
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+  expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
   await ui.unmount();
 });
 
-for (const reason of ["clear", ...OTHER_REASONS]) {
+for (const reason of ALL_REASONS) {
   test(`a coderabbit run that began before session.end (${reason}) commits nothing`, async ($, on) => {
     let release!: () => void;
 
@@ -909,7 +740,7 @@ for (const reason of ["clear", ...OTHER_REASONS]) {
 
     await w.clock.settle();
 
-    expect(await rabbit(ui, w.seen)).toBeUndefined();
+    expect(await rabbit(ui)).toBeUndefined();
 
     await ui.unmount();
   });
@@ -922,7 +753,7 @@ test("a non-interactive session never runs coderabbit", async ($, on) => {
 
   await $.turn.complete(DONE);
 
-  await $.session.measure({ changed: ["rateLimits"] });
+  await $.session.measure(MEASURED);
 
   expect(w.runs.length).toBe(0);
 });
@@ -940,7 +771,7 @@ test("without the coderabbit binary nothing runs and the line stays plain", asyn
 
   expect(w.runs.length).toBe(0);
 
-  expect(await rabbit(ui, w.seen)).toBeUndefined();
+  expect(await rabbit(ui)).toBeUndefined();
 
   expect(w.seen.at(-1)).toBe(line(85, Y));
 
@@ -1023,7 +854,7 @@ test("session.end (clear) polls no CodeRabbit and drops its value; the next turn
 
   expect(w.runs.length).toBe(1);
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+  expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
   await $.session.end(endOf("clear"));
 
@@ -1031,7 +862,7 @@ test("session.end (clear) polls no CodeRabbit and drops its value; the next turn
 
   expect(w.runs.length).toBe(1);
 
-  expect(await rabbit(ui, w.seen)).toBeUndefined();
+  expect(await rabbit(ui)).toBeUndefined();
 
   await $.turn.complete(DONE);
 
@@ -1039,7 +870,7 @@ test("session.end (clear) polls no CodeRabbit and drops its value; the next turn
 
   expect(w.runs.length).toBe(2);
 
-  expect(await rabbit(ui, w.seen)).toEqual({ text: "\u{1F407} 2", color: undefined });
+  expect(await rabbit(ui)).toEqual({ text: "\u{1F407} 2", color: undefined });
 
   await ui.unmount();
 });
@@ -1204,16 +1035,8 @@ for (const [name, props, answer, shape, children] of edgeRows) {
   });
 }
 
-const hintSite = (isDraft: boolean, isWorking: boolean, surface: string) => ({
-  plugin: "statusbar",
-  component: "PromptHint",
-  props: { isDraft, isWorking, hint: "auto mode on (shift+tab to cycle)" },
-  surface,
-});
-
-// The resolve-throw fallback (`next(e)` when `$.ui.resolve(e)` throws) is not tested here:
-// the mod test kit cannot make `$.ui.resolve` throw for a mounted site.
-const hintRows: Array<[string, boolean, boolean, string]> = [
+// WARNING: the resolve-throw fallback (`next(e)` when `$.ui.resolve(e)` throws) is untested: the kit cannot make it throw
+const hintRows: Array<[string, boolean, boolean, "terminal" | "desktop"]> = [
   ["idle, terminal", false, false, "terminal"],
   ["typing a draft, terminal", true, false, "terminal"],
   ["a turn is running, terminal", false, true, "terminal"],
@@ -1230,6 +1053,7 @@ for (const [name, isDraft, isWorking, surface] of hintRows) {
     await w.clock.settle();
 
     expect(await drawn(ui)).toEqual({ type: "Box" });
+
     expect(w.seen).toEqual([]);
 
     await ui.unmount();
@@ -1247,6 +1071,7 @@ for (const [name, isDraft, isWorking, surface] of hintRows) {
     await w.clock.settle();
 
     expect(await drawn(ui)).toEqual({ type: "Box" });
+
     expect(w.seen).toEqual([]);
 
     await ui.unmount();
@@ -1259,13 +1084,16 @@ test("PromptHint: hiding the hint row leaves the StatusLine site drawing the mod
   await $.session.start(START);
 
   const hint = await $.ui.mount(hintSite(false, false, "terminal"));
+
   const ui = await $.ui.mount(BOXED);
 
   await w.clock.settle();
 
   expect(await drawn(hint)).toEqual({ type: "Box" });
+
   expect((await drawn(ui))?.children).toEqual(FIELDS);
 
   await hint.unmount();
+
   await ui.unmount();
 });
