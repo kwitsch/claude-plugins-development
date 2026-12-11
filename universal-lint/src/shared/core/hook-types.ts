@@ -38,8 +38,6 @@ export interface PostToolUseHookInput {
   tool_input?: { file_path?: unknown; content?: unknown };
   /** The tool's result; `success: false` marks a failed Write/Edit, `structuredPatch` holds the Edit tool's diff hunks, `originalFile` the content they apply to. */
   tool_response?: { success?: boolean; structuredPatch?: unknown; originalFile?: unknown };
-  // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- Claude Code hook payload we do not own; every field is checked before use
-  [key: string]: unknown;
 }
 
 /** The handlers' result, empty when there is nothing to report. */

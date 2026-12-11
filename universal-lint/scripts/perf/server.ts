@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
-import type { PostToolUseHookInput } from "../../src/hooks/core/hook-types.ts";
+import type { ToolArgs } from "../../src/mcp/handlers.ts";
 
 export const RUN_TIMEOUT_MS = 120_000;
 
-export type Payload = Partial<PostToolUseHookInput>;
+export type Payload = Partial<ToolArgs>;
 
 export type Answer = { key?: unknown; context?: unknown; hookSpecificOutput?: unknown; state?: unknown };
 
@@ -13,7 +13,7 @@ const isRpc = (v: unknown): v is Rpc => typeof v === "object" && v !== null;
 
 export interface Server {
   key: string;
-  call(tool: string, args: Payload & { wait_ms?: number }): Promise<Answer>;
+  call(tool: string, args: Payload): Promise<Answer>;
   close(): Promise<void>;
 }
 
@@ -72,15 +72,14 @@ export async function startServer(server: string, session: string, env: NodeJS.P
     }
   });
 
-  // oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-  const call = (tool: string, args: Payload & { wait_ms?: number }): Promise<Answer> => {
+  const call = (tool: string, args: Payload) => {
     if (gone) {
       return Promise.reject(gone);
     }
 
     const n = ++id;
 
-    return new Promise((resolve, reject) => {
+    return new Promise<Answer>((resolve, reject) => {
       waiting.set(n, { resolve, reject });
 
       child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: n, method: "tools/call", params: { name: tool, arguments: args } }) + "\n");

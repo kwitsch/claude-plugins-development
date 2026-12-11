@@ -18,6 +18,7 @@ import { scopedTarget, scratchpadOf } from "../edits/target-scope.js";
 import { written } from "../edits/written.js";
 import { lintResolved } from "../tools/lint-pipeline.js";
 import { acquireSlot, admitGit, gitDirOf, slotDeadlineMs } from "./slots.js";
+import { debugLine } from "../core/debug.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -123,7 +124,8 @@ export async function fileChangedHandler(args: PostToolUseHookInput) {
       if (gitDir !== null && /^(?:DD|AU|UD|UA|DU|AA|UU|[MADRC] )$/.test(stdout.slice(0, 2)) && ["MERGE_HEAD", "rebase-merge", "rebase-apply"].some((n) => existsSync(path.join(gitDir, n)))) {
         return skip();
       }
-    } catch {
+    } catch (error) {
+      debugLine("the git status gate", error);
     } finally {
       releaseGit();
     }

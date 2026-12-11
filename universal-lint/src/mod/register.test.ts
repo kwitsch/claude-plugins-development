@@ -1,106 +1,8 @@
-import { expect, mock, test } from "claude-code/testing";
-
-const WAKE_TEXT = "universal-lint: files that changed while the session was idle have lint findings. They are attached to this message as hook context. Fix them, or say why not.";
-
-type On = Parameters<typeof mock.clock>[0];
-
-type McpArgs = { key?: unknown; session_id?: unknown; wait_ms?: unknown; cwd?: unknown; agent_id?: unknown; tool_input?: unknown };
-
-type Json = string | number | boolean | null | undefined | Array<Json> | { [key: string]: Json };
-
-type Answer = Json | Error;
-
-type Reply = Answer | Promise<Answer>;
-
-const noop = () => undefined;
-
-type McpCall = { server: string; tool: string; args: McpArgs };
-
-type Options = {
-  entrypoint?: string | Error;
-  answer?: (c: McpCall, n: number) => Reply;
-  toolResult?: unknown;
-};
-
-const START = { source: "startup", cwd: "/proj", surface: "terminal", isInteractive: true };
-const DONE = { turnId: "t1", reason: "answer", answer: "Done.", durationMs: 1, isAborted: false };
-
-const SERVER = "plugin:universal-lint:lint";
-const RESULT = { ref: "r", result: { structuredPatch: [{ newStart: 1, lines: ["+x"] }], originalFile: "old\n" }, text: "ok" };
-
-function serverAnswer(c: McpCall): Answer {
-  if (c.args.key === undefined) {
-    return { key: "K1", headless: false };
-  }
-
-  return c.tool === "next_report" ? { state: "busy" } : {};
-}
-
-function gateServer(epoch = ""): (c: McpCall) => Answer {
-  const keys = new Map<string, string>();
-
-  return (c) => {
-    const sid = String(c.args.session_id);
-    const known = keys.get(sid);
-
-    if (known === undefined) {
-      const key = `K${keys.size + 1}${epoch}-${sid}`;
-
-      keys.set(sid, key);
-
-      return { key, headless: false };
-    }
-
-    if (c.args.key !== known) {
-      return c.tool === "next_report" ? { state: "busy" } : {};
-    }
-
-    return c.tool === "next_report" ? { state: "busy" } : { context: `FINDING ${sid} ${known}` };
-  };
-}
-
-function world(on: On, o: Options = {}) {
-  const calls: Array<McpCall> = [];
-  const submitted: Array<string> = [];
-  const state = { cwd: "/proj", session: "S1" };
-  const clock = mock.clock(on);
-
-  on("mcp.connect", () => ({ value: { isConnected: true, server: SERVER } }));
-
-  on("mcp.call", async (_$, e) => {
-    const c = { server: String(e.server), tool: String(e.tool), args: typeof e.args === "object" && e.args !== null ? { ...e.args } : {} };
-
-    calls.push(c);
-
-    const a: unknown = await (o.answer ? o.answer(c, calls.length) : serverAnswer(c));
-
-    if (a instanceof Error) {
-      return { deny: a.message };
-    }
-
-    return { value: { content: [{ type: "text", text: JSON.stringify(a) }] } };
-  });
-
-  on("session.id", () => ({ value: state.session }));
-
-  on("session.cwd", () => ({ value: state.cwd }));
-
-  on("env.get", () => (o.entrypoint instanceof Error ? { deny: o.entrypoint.message } : { value: o.entrypoint ?? "cli" }));
-
-  on("prompt.submit", (_$, e) => (submitted.push(String(e.text)), { text: String(e.text) }));
-
-  on("session.start", async () => ({ cwd: "/proj" }));
-
-  on("session.end", async () => ({ sessionId: "S" }));
-
-  on("turn.complete", async () => ({ text: "" }));
-
-  on("tool.call", () => o.toolResult ?? RESULT);
-
-  return { calls, submitted, state, clock };
-}
-
-const polls = (calls: Array<McpCall>): Array<McpCall> => calls.filter((c) => c.tool === "next_report" && c.args.wait_ms === undefined);
+import { expect, test } from "claude-code/testing";
+import { WAKE_TEXT } from "./register.ts";
+import { contextOf, CLEAR, DONE, gateServer, noop, pollingServer, polls, RESULT, SERVER, START, TYPED, world, write } from "../../test/support/world.ts";
+import type { ToolCallResult } from "claude-code";
+import type { Answer, Options } from "../../test/support/world.ts";
 
 test("session.start fetches the key with two next_report calls", async ($, on) => {
   const w = world(on);
@@ -126,6 +28,7 @@ test("a throwing env.get does not skip the key call", async ($, on) => {
   await $.session.start(START);
 
   expect(w.calls.length).toBe(2);
+  expect(w.logs).toEqual(["universal-lint: reading CLAUDE_CODE_ENTRYPOINT failed: universal-lint: $.env.get: x"]);
 });
 
 test("a failing key call keeps the env.get result", async ($, on) => {
@@ -195,9 +98,6 @@ test("file_edited payload follows the session cwd per edit", async ($, on) => {
   expect(w.calls.at(-1)?.args.cwd).toBe("/proj/.claude/worktrees/w1");
 });
 
-const contextOf = (v: unknown) => ({ context: typeof v === "object" && v !== null && "context" in v ? v.context : undefined });
-
-const write = async <R>(call: (input?: { tool: string; file_path: string; content: string }) => Promise<R>, file = "/proj/a.sh", content = "x") => contextOf(await call({ tool: "Write", file_path: file, content }));
 
 test("overlapping edits of a session the mod has no key for both reach the server with the issued key", async ($, on) => {
   const w = world(on, { answer: gateServer() });
@@ -303,7 +203,9 @@ test("an empty answer leaves the tool result alone", async ($, on) => {
   expect(await $.tool.call({ tool: "Write", file_path: "/proj/a.sh", content: "x" })).toEqual(RESULT);
 });
 
-for (const toolResult of [{ deny: "no" }, { ...RESULT, isError: true }]) {
+const passThrough: Array<ToolCallResult> = [{ deny: "no" }, { ...RESULT, isError: true }];
+
+for (const toolResult of passThrough) {
   test(`a ${"deny" in toolResult ? "denied" : "isError"} tool result passes through without a file_edited call`, async ($, on) => {
     const w = world(on, { toolResult });
 
@@ -344,17 +246,6 @@ for (const row of arming) {
   });
 }
 
-const pollingServer = (states: Array<string>) => (c: McpCall): Answer => {
-  if (c.args.key === undefined) {
-    return { key: "K1", headless: false };
-  }
-
-  if (c.tool !== "next_report" || c.args.wait_ms === 0) {
-    return { state: "busy" };
-  }
-
-  return { state: states.shift() ?? "busy" };
-};
 
 test("a typed prompt before the first poll stops the wake loop", async ($, on) => {
   const w = world(on, { answer: pollingServer(["ready"]) });
@@ -363,7 +254,7 @@ test("a typed prompt before the first poll stops the wake loop", async ($, on) =
 
   await $.turn.complete(DONE);
 
-  await $.prompt.submit({ text: "typed" });
+  await $.prompt.submit(TYPED);
 
   await w.clock.settle();
 
@@ -404,7 +295,7 @@ test("a typed prompt while a poll is pending stops the loop after that poll, wit
 
   expect(polls(w.calls).length).toBe(1);
 
-  await $.prompt.submit({ text: "typed" });
+  await $.prompt.submit(TYPED);
 
   release({ state: "timeout" });
 
@@ -423,7 +314,7 @@ test("the next main turn.complete after a typed prompt arms the wake again", asy
 
   await w.clock.settle();
 
-  await $.prompt.submit({ text: "typed" });
+  await $.prompt.submit(TYPED);
 
   await $.turn.complete(DONE);
 
@@ -527,7 +418,7 @@ test("session.end during a pending poll stops the loop: its late ready submits n
 
   expect(polls(w.calls).length).toBe(1);
 
-  await $.session.end({ reason: "clear" });
+  await $.session.end(CLEAR);
 
   release({ state: "ready" });
 
@@ -547,6 +438,12 @@ test("a rejecting mcp.call never throws out of a hook", async ($, on) => {
   await $.turn.complete(DONE);
 
   await w.clock.settle();
+
+  expect(w.logs).toEqual([
+    "universal-lint: the server call next_report failed: universal-lint: $.mcp.call: down",
+    "universal-lint: the server call file_edited failed: universal-lint: $.mcp.call: down",
+    "universal-lint: the server call next_report failed: universal-lint: $.mcp.call: down",
+  ]);
 });
 
 test("WAKE_TEXT is the spec's literal", () => {

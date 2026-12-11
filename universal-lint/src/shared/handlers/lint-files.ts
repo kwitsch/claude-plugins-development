@@ -12,6 +12,7 @@ import { chainOutcome, runPlan } from "../tools/chain-run.js";
 import { fileArg } from "../tools/lint-args.js";
 import { chainEntryFor, tscNeeded } from "../tools/lint-pipeline.js";
 import { runTypeCheck } from "../tools/type-check.js";
+import { debugLine } from "../core/debug.js";
 
 const BATCH_MAX_FILES = 100;
 
@@ -98,7 +99,8 @@ export async function lintFilesHandler(cwd: string, files: ReadonlyArray<string>
       } else {
         groups.set(key, [{ fp, plan }]);
       }
-    } catch {
+    } catch (error) {
+      debugLine("planning a lint run", error);
     }
   }
 
@@ -152,13 +154,15 @@ export async function lintFilesHandler(cwd: string, files: ReadonlyArray<string>
           for (const m of chunk) {
             try {
               record([m], await spawnPlan(m.plan, m.plan.argv, m.fp));
-            } catch {
+            } catch (error) {
+              debugLine("a single-file lint rerun", error);
             }
           }
         } else {
           record(chunk, out);
         }
-      } catch {
+      } catch (error) {
+        debugLine("a lint run", error);
       }
     }
   }
@@ -176,7 +180,8 @@ export async function lintFilesHandler(cwd: string, files: ReadonlyArray<string>
       if (tsconfig && !tsFirst.has(tsconfig)) {
         tsFirst.set(tsconfig, fp);
       }
-    } catch {
+    } catch (error) {
+      debugLine("resolving a tsconfig", error);
     }
   }
 
@@ -189,7 +194,8 @@ export async function lintFilesHandler(cwd: string, files: ReadonlyArray<string>
       if (f) {
         tscBlocks.push(`universal-lint: ${f.tool} found issues in ${f.target}:\n${truncate(f.text)}`);
       }
-    } catch {
+    } catch (error) {
+      debugLine("a type check", error);
     }
   }
 

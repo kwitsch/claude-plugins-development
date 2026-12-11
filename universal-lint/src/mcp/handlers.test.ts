@@ -3,10 +3,10 @@ import path from "node:path";
 import { afterEach, test, vi } from "vitest";
 import { makeEnv } from "../../test/support/lint-hook.ts";
 import type { LintEnv } from "../../test/support/lint-hook.ts";
-import { CANCELLED } from "../hooks/core/call-context.ts";
-import { poolOwnerOf } from "../hooks/edits/pool.ts";
-import { journal, ownerOf } from "../hooks/edits/records.ts";
-import { activeAgents, SUBAGENT_IDLE_MS, SUBAGENT_STALE_MS } from "../hooks/edits/subagents.ts";
+import { CANCELLED } from "../shared/core/call-context.ts";
+import { poolOwnerOf } from "../shared/edits/pool.ts";
+import { journal, ownerOf } from "../shared/edits/records.ts";
+import { activeAgents, SUBAGENT_IDLE_MS, SUBAGENT_STALE_MS } from "../shared/edits/subagents.ts";
 import { createHandlers } from "./handlers.ts";
 import type { Answer } from "./handlers.ts";
 
