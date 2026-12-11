@@ -2,9 +2,9 @@ import type { JSONRPCErrorResponse, JSONRPCResultResponse } from "@modelcontextp
 import { createServer as createHttpServer } from "node:http";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import type { Deps, RunHaiku } from "./deps.ts";
 import { createServer, densityFileOf, readConfig, realFetch, TOOLS } from "./serve.ts";
 import { newKnowledge } from "./size/knowledge.ts";
-import type { Deps, RunHaiku } from "./types.ts";
 
 const ANSWER = { answers: { q0: { type: "noul", noul: 0.5 } } };
 const ARGS = { state: "Hello", questions: [{ type: "noul", instructions: "A greeting?" }] };

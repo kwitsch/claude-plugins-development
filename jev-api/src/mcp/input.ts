@@ -65,6 +65,16 @@ export function parseQuestion(type: QuestionType, instructions: unknown, criteri
   return { type, instructions, criteria };
 }
 
+/** The validated arguments of one call. */
+export type ParsedInput = {
+  /** The text the questions are about. */
+  state: string;
+  /** The questions, in input order. */
+  questions: Array<Question>;
+  /** The overflow mode the call named; absent: the default decides. */
+  overflow?: Overflow;
+};
+
 /**
  * Validates the caller's tool arguments and builds the System One questions, plus the call's own overflow mode.
  *
@@ -72,8 +82,7 @@ export function parseQuestion(type: QuestionType, instructions: unknown, criteri
  * @returns The state, the questions and the overflow mode the call named (undefined: the default decides), or the
  * error message (no request is sent); a question's error names it, `questions[<i>]: ...`.
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function parseInput(e: Record<string, Json | undefined>): { state: string; questions: Array<Question>; overflow?: Overflow } | string {
+export function parseInput(e: Record<string, Json | undefined>) {
   const { state } = e;
 
   if (!isText(state)) {
@@ -105,8 +114,16 @@ export function parseInput(e: Record<string, Json | undefined>): { state: string
   const overflow = e["overflow"];
 
   if (overflow === undefined) {
-    return { state, questions };
+    const parsed: ParsedInput = { state, questions };
+
+    return parsed;
   }
 
-  return isOverflow(overflow) ? { state, questions, overflow } : `overflow must be one of ${OVERFLOWS.join(", ")}`;
+  if (!isOverflow(overflow)) {
+    return `overflow must be one of ${OVERFLOWS.join(", ")}`;
+  }
+
+  const parsed: ParsedInput = { state, questions, overflow };
+
+  return parsed;
 }

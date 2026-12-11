@@ -1,3 +1,4 @@
+import process from "node:process";
 import { TOOL } from "./types.js";
 import type { ToolResult } from "./types.js";
 
@@ -5,14 +6,36 @@ import type { ToolResult } from "./types.js";
 export const MAX_BODY_BYTES = 1_048_576;
 
 /**
+ * Writes one debug line to stderr (Claude Code's MCP debug log); never the answer.
+ *
+ * @param text - What was swallowed and why.
+ */
+export function debug(text: string) {
+  process.stderr.write(`[jev-api] ${text}\n`);
+}
+
+/**
  * Builds a tool error: the server sends its `deny` text as an `isError` result.
  *
  * @param reason - What went wrong.
  * @returns The error answer, its text prefixed with the tool name.
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export function fail(reason: string): ToolResult {
-  return { deny: `${TOOL}: ${reason}` };
+export function fail(reason: string) {
+  const answer: ToolResult = { deny: `${TOOL}: ${reason}` };
+
+  return answer;
+}
+
+/**
+ * Builds a tool success.
+ *
+ * @param answers - The answers as the JSON array text.
+ * @returns The success answer.
+ */
+export function ok(answers: string) {
+  const answer: ToolResult = { result: answers };
+
+  return answer;
 }
 
 /**

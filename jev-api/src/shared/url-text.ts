@@ -1,3 +1,5 @@
+import { parsedUrl } from "./url-parse.js";
+
 /**
  * Replaces a URL in an error text, as the URL parser spells it and as given, with a placeholder.
  *
@@ -7,12 +9,7 @@
  * @returns The text without the URL.
  */
 export function hide(text: string, url: string, placeholder: string) {
-  let href = url;
-
-  try {
-    href = new URL(url).href;
-  } catch {
-  }
+  const href = parsedUrl(url)?.href ?? url;
 
   const enc = [...new Set([href, url])].map((u) => escapeRe(encodeURIComponent(u))).join("|");
 
@@ -25,12 +22,10 @@ export function escapeRe(text: string) {
 
 export function pathForms(url: string) {
   const forms = [url.replace(/^[a-z][a-z\d+.-]*:\/\/[^/?#]*/i, "")];
+  const u = parsedUrl(url);
 
-  try {
-    const u = new URL(url);
-
+  if (u) {
     forms.push(u.pathname + u.search, u.search);
-  } catch {
   }
 
   return [...new Set(forms)].filter((f) => f.length > 1);

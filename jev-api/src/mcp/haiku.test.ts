@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { Json } from "../shared/basics.ts";
+import type { HaikuOutput, RunHaiku } from "./deps.ts";
 import { askHaiku, haikuSchema } from "./haiku.ts";
-import type { HaikuOutput, Question, RunHaiku } from "./types.ts";
+import type { Question } from "./types.ts";
 
 const NOUL: Question = { type: "noul", instructions: "Is this text a greeting?" };
 const CHOICE: Question = { type: "choice", instructions: "What is this text?", criteria: { greeting: "says hello", question: "asks something" } };

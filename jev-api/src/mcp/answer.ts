@@ -1,5 +1,6 @@
 import { messageOf } from "../shared/basics.js";
 import type { Json } from "../shared/basics.js";
+import type { Deps } from "./deps.js";
 import { askHaiku } from "./haiku.js";
 import { parseInput } from "./input.js";
 import { answerJev } from "./jev.js";
@@ -8,7 +9,7 @@ import { cutState } from "./size/cut.js";
 import { loadKnowledge } from "./size/knowledge.js";
 import type { Knowledge } from "./size/knowledge.js";
 import { DEFAULT_TIMEOUT_S, seconds } from "./timeout.js";
-import type { Deps, HttpEnv, ToolResult } from "./types.js";
+import type { HttpEnv } from "./types.js";
 import { fail } from "./util.js";
 
 /**
@@ -22,8 +23,7 @@ import { fail } from "./util.js";
  * @param signal - Aborts when the call is cancelled (`notifications/cancelled`).
  * @returns The answers as a JSON array, or an error text starting with `request: `.
  */
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-export async function answerRequest(args: Record<string, Json>, config: HttpEnv, know: Knowledge, deps: Deps, signal: AbortSignal): Promise<ToolResult> {
+export async function answerRequest(args: Record<string, Json>, config: HttpEnv, know: Knowledge, deps: Deps, signal: AbortSignal) {
   try {
     const input = parseInput(args);
 

@@ -1,10 +1,10 @@
 import process from "node:process";
 import { describe, expect, it } from "vitest";
 import { answerRequest } from "../src/mcp/answer.ts";
+import type { Deps } from "../src/mcp/deps.ts";
 import { generateClaude } from "../src/mcp/haiku.ts";
 import { readConfig, realFetch } from "../src/mcp/serve.ts";
 import { newKnowledge } from "../src/mcp/size/knowledge.ts";
-import type { Deps } from "../src/mcp/types.ts";
 import type { Json } from "../src/shared/basics.ts";
 
 const QUESTIONS: Array<Json> = [
