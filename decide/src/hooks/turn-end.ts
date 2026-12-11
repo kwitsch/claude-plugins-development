@@ -163,17 +163,6 @@ export function identityOf(text: string) {
 }
 
 /**
- * The prose of a text as one line: every prose paragraph, whitespace collapsed, joined with " / ". The identity the
- * repeat guard compares.
- *
- * @param text - An answer or an excerpt.
- * @returns The prose, or "".
- */
-export function proseLine(text: string) {
-  return paragraphs(stripNonProse(text)).join(" / ");
-}
-
-/**
  * Cuts a text to `max` code points, drops a lone surrogate at the cut and appends "…" when it cut.
  *
  * @param text - The text.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { INCIDENT } from "../../claude-tests/incident.ts";
 import { ANSWERS_HEAD, ANSWERS_TAIL, CONTINUE_PROMPT, DECISIONS_HEAD, DECISIONS_TAIL } from "./questions.ts";
-import { ASK_DENY, cut, findQuestions, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, lastParagraph, notice, NOTICE_MAX, OPEN_QUESTION_NOTICE, proseLine, PUSH_MAX, pushDelivered, STOPPED_NOTICE, stripNonProse, TASK_DONE_NOTICE, TURN_DONE_NOTICE, UNCONFIRMED_NOTICE } from "./turn-end.ts";
+import { ASK_DENY, cut, findQuestions, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, lastParagraph, notice, NOTICE_MAX, OPEN_QUESTION_NOTICE, PUSH_MAX, pushDelivered, STOPPED_NOTICE, stripNonProse, TASK_DONE_NOTICE, TURN_DONE_NOTICE, UNCONFIRMED_NOTICE } from "./turn-end.ts";
 
 const FIND_ROWS: Array<{ name: string; answer: string; want: string }> = [
   { name: "trailing ? → found", answer: "I can do it two ways.\n\nWhich one do you want?", want: "Which one do you want?" },
@@ -121,11 +121,7 @@ describe("pushDelivered", () => {
   });
 });
 
-describe("proseLine", () => {
-  it("joins the prose paragraphs with ' / ', without code", () => {
-    expect(proseLine("A  b.\n\n```\nx\n```\n\nC `d` e.")).toBe("A b. / C e.");
-  });
-
+describe("findQuestions on the incident", () => {
   it("finds no question in the incident's final message (the regex fallback misses it)", () => {
     expect(findQuestions(INCIDENT)).toBe("");
   });

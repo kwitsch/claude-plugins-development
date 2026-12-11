@@ -299,7 +299,10 @@ export function readVerdict(answers: ReadonlyArray<JevAnswer> | undefined, parag
     return { state: "open_decision", excerpt: located ?? (findQuestions(answer) || lastParagraph(answer)), source: "jev" } satisfies Verdict;
   }
 
-  if (located === undefined && (st.probabilities[st.choice] ?? 0) < MIN_TOP) {
+  const own = st.probabilities[st.choice] ?? 0;
+  const highest = Object.values(st.probabilities).every((v) => v <= own);
+
+  if (located === undefined && (own < MIN_TOP || !highest)) {
     return fallbackVerdict(answer);
   }
 
