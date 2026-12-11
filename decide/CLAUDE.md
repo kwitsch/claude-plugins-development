@@ -1,6 +1,6 @@
 # decide
 
-Mod-only plugin (`src/hooks/register.ts`), plus the skill `decide:headless` and the agent `decide:decider`. At every main-loop turn end the mod judges the final answer with jev-api and acts on the verdict: a notification, the user's answer to an open question (AskUserQuestion dialog), decisions made for the user (headless on), or a prompt to continue (headless on). All logic is code; the only prose is a handful of constants (the three prompt templates, the extraction and advisor prompts, `ASK_DENY`, `HEADLESS_ON_LINE`, the notices) and the decider agent's definition.
+Mod-only plugin (`src/mod/register.ts`), plus the skill `decide:headless` and the agent `decide:decider`. At every main-loop turn end the mod judges the final answer with jev-api and acts on the verdict: a notification, the user's answer to an open question (AskUserQuestion dialog), decisions made for the user (headless on), or a prompt to continue (headless on). All logic is code; the only prose is a handful of constants (the three prompt templates, the extraction and advisor prompts, `ASK_DENY`, `HEADLESS_ON_LINE`, the notices) and the decider agent's definition.
 
 ## Deviations from the original request (decided, keep)
 
@@ -8,7 +8,7 @@ Mod-only plugin (`src/hooks/register.ts`), plus the skill `decide:headless` and 
 - **jev-api is a hard dependency** (`claudePlugin.dependencies: ["jev-api"]` in `package.json`, as taskflow declares it). Claude Code does not load decide at all without jev-api (debug log `dependency-unsatisfied`).
 - **"The advisor" is not callable from a mod**: the advisor tool is server-side (`$.tool.call({ tool: "advisor" })` throws). Tier 1 is `$.model.complete` with the model named by the `advisorModel` setting (read from `$.settings.read()`), which sees only what decide passes; tier 2 is the `decide:decider` agent (`$.agent.spawn`), which can read the repository.
 
-## Modules (`src/hooks/`)
+## Modules (`src/mod/`)
 
 - `register.ts`: every `$` call (the engine rejects `$` in functions of another module), the hooks, and `engineIo`, which wraps the `$` helpers in closures as the `Io` the step functions take. Keep it under the 500-line lint limit: logic goes to the modules below.
 - `verdict.ts` (pure): the judge request (`verdictRequest`: task <= 1500 code points, answer clipped by `clipAnswer` (each paragraph <= 800 code points, 60 % head + 30 % tail; whole <= 6000), `timeout: 8`, `overflow: "error"`, two `choice` questions: the state over `done | stopped_early | open_decision | blocked | info` and the paragraph `none | p1..pN` (<= 40 paragraphs without fenced code, each option <= 300 code points)), `checkRequest` (one `noul` on the located paragraph), `parseAnswers` (strict: array of the asked length and types, a `choice` among its probabilities, every probability in [0, 1]), `readVerdict` (open when the state is `open_decision` or the check >= `NOUL_OPEN` 0.5; regex fallback `fallbackVerdict` when no answer, a state outside the five, or a top probability < `MIN_TOP` 0.45 with no paragraph located), `toolText`/`readJev`, `ownJevCheck`.

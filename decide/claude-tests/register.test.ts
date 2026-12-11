@@ -1,7 +1,7 @@
-// Mod tests: run under vitest on src/hooks/register.ts and under `claude plugin test` (pnpm --filter decide
+// Mod tests: run under vitest on src/mod/register.ts and under `claude plugin test` (pnpm --filter decide
 // test:plugin) on the built plugin/hooks/register.js, with the same test names. Imports only the engine's kit,
 // ./copies.ts and the incident fixture ./incident.ts. Not driven here: the side pane drawing (`ui.render`), which
-// needs a mounted Pane; and `tool.check` with a plugin origin (src/hooks/own-call-check.test.ts drives it by hand).
+// needs a mounted Pane; and `tool.check` with a plugin origin (src/mod/own-call-check.test.ts drives it by hand).
 import { expect, mock, test } from "claude-code/testing";
 import type { On, TestApi } from "claude-code/testing";
 import { ANSWERS_HEAD, ANSWERS_TAIL, ASK_DENY, CONTINUE_PROMPT, DECISIONS_HEAD, DECISIONS_TAIL, EXTRACT_MODEL, HEADER, HEADLESS_ON_LINE, HEADLESS_STUCK_NOTICE, JEV_TIMEOUT_S, JEV_TOOL, MAX_FOLLOW_UPS, OPEN_QUESTION_NOTICE, PANE_ID, STOPPED_NOTICE, TASK_DONE_NOTICE, TURN_DONE_NOTICE, UNCONFIRMED_NOTICE } from "./copies.ts";
