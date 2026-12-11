@@ -1,6 +1,6 @@
 {
   "name": "dprint",
-  "version": "0.15.4",
+  "version": "0.15.5",
   "private": true,
   "description": "Formats project files with dprint and helps install, configure, and check the formatter.",
   "keywords": [
@@ -15,7 +15,6 @@
   "scripts": {
     "build": "claude-code-hook-types && tsdown",
     "test": "vitest run",
-    "test:plugin": "node ../development/scripts/plugin-test.ts",
     "lint": "claude-code-hook-types --check"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
 {
-  "mod": "./src/hooks/register.ts",
+  "mod": "./src/mod/register.ts",
   "hookTypes": "src/mcp/hook-inputs.d.ts",
   "hooks": {
     "PreToolUse": [
