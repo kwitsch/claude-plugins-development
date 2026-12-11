@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { matchGlob, normalizeProps, parseEditorconfig } from "./editorconfig-parse.js";
 import type { EditorConfigProps, ParsedEditorconfig } from "./editorconfig-parse.js";
 import type { FormatTool } from "./registry.js";
+import { readTextIfReadable } from "./util.js";
 
 /** What a tool is run with: its argv, or `skip` for a style it cannot honor. */
 export type Invocation = { argv: Array<string> } | { skip: true };
@@ -107,12 +108,7 @@ export function findNativeConfig(fileDir: string, cwd: string, entries: Array<st
         continue;
       }
 
-      let text = "";
-
-      try {
-        text = readFileSync(p, "utf8");
-      } catch {
-      }
+      const text = readTextIfReadable(p) ?? "";
 
       const escaped = entry.section.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
@@ -154,12 +150,7 @@ export function resolveEditorconfig(file: string, cwd: string, opts: { unbounded
     const p = path.join(dir, ".editorconfig");
 
     if (existsSync(p)) {
-      let text: string | undefined;
-
-      try {
-        text = readFileSync(p, "utf8");
-      } catch {
-      }
+      const text = readTextIfReadable(p);
 
       if (text !== undefined) {
         const pf = parseEditorconfig(text);

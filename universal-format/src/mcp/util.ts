@@ -1,4 +1,4 @@
-import { accessSync, constants as fsConstants } from "node:fs";
+import { accessSync, constants as fsConstants, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -19,6 +19,59 @@ function extendPath() {
   if (home) {
     process.env.PATH = [process.env.PATH, path.join(home, ".local", "bin")].filter(Boolean).join(path.delimiter);
   }
+}
+
+function isExecutable(file: string) {
+  try {
+    accessSync(file, fsConstants.X_OK);
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reads a text file.
+ *
+ * @param file - The file path.
+ * @returns The content, or `undefined` when the file is missing or unreadable.
+ */
+export function readTextIfReadable(file: string) {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Parses JSON text that must hold an object.
+ *
+ * @param text - The JSON text, or `undefined` for an unreadable file.
+ * @returns The parsed object, or `undefined` for missing text, invalid JSON or a non-object value.
+ */
+export function parseJsonObject(text: string | undefined) {
+  if (text === undefined) {
+    return undefined;
+  }
+
+  try {
+    const value: unknown = JSON.parse(text);
+
+    return typeof value === "object" && value !== null ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Leaves a line on stderr, which Claude Code keeps in its debug log.
+ *
+ * @param message - What failed and what the server did instead.
+ */
+export function debug(message: string) {
+  process.stderr.write(`[universal-format] ${message}\n`);
 }
 
 /**
@@ -43,13 +96,10 @@ export function onPath(tool: string) {
       continue;
     }
 
-    try {
-      accessSync(path.join(dir, tool), fsConstants.X_OK);
-
+    if (isExecutable(path.join(dir, tool))) {
       found = true;
 
       break;
-    } catch {
     }
   }
 

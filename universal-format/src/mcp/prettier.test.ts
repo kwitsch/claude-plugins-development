@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { formatPre, tmp } from "../../test/support/plugin.ts";
-import type { HookOut } from "../../test/support/plugin.ts";
+import { expectEdit, expectWrite, formatPre, tmp } from "../../test/support/plugin.ts";
 import { applyEdit, shrinkSwap } from "./edit-text.ts";
+import type { HookResult } from "./handlers.ts";
 import { resolveConfigPlugins } from "./prettier-plugins.ts";
 import { formatInProcess } from "./prettier.ts";
 
@@ -20,7 +20,7 @@ function installNoopPrettierPlugin(cwd: string): string {
   return path.join(dir, "index.js");
 }
 
-const preContent = (res: HookOut): string => res.hookSpecificOutput.updatedInput.content;
+const preContent = (res: HookResult) => expectWrite(res).updatedInput.content;
 
 test("formatInProcess formats js/json/markdown with the bundled prettier", async () => {
   const cwd = tmp("uf-fmt-");
@@ -92,12 +92,11 @@ test("config cache: an Edit of an existing .prettierrc is picked up once it has 
 
   assert.deepEqual(await formatPre({ cwd, tool_name: "Edit", tool_input: { file_path: rc, old_string: "false", new_string: "true" } }), {});
 
-  // oxlint-disable-next-line landmines/no-fixed-sleep -- the file system stamps whole milliseconds, so real time must pass between the two writes
-  await new Promise((r) => {
-    setTimeout(r, 5);
-  });
-
   writeFileSync(rc, JSON.stringify({ semi: true }));
+
+  const later = new Date(Date.now() + 10_000);
+
+  utimesSync(rc, later, later);
 
   const after = await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: fp, content: "const a = 1\n" } });
 
@@ -192,15 +191,15 @@ test("format_pre Write: updatedInput.content formatted, no permissionDecision", 
 
   const res = await formatPre({ cwd, tool_name: "Write", tool_input: { file_path: path.join(cwd, "a.json"), content: "{\"a\":1}" } });
 
-  assert.equal(res.hookSpecificOutput.hookEventName, "PreToolUse");
+  assert.equal(expectWrite(res).hookEventName, "PreToolUse");
 
-  assert.equal(res.hookSpecificOutput.updatedInput.content, "{ \"a\": 1 }\n");
+  assert.equal(expectWrite(res).updatedInput.content, "{ \"a\": 1 }\n");
 
-  assert.equal(res.hookSpecificOutput.updatedInput.file_path, path.join(cwd, "a.json"));
+  assert.equal(expectWrite(res).updatedInput.file_path, path.join(cwd, "a.json"));
 
-  assert.ok(!("permissionDecision" in res.hookSpecificOutput), "format_pre must never set permissionDecision");
+  assert.ok(!("permissionDecision" in expectWrite(res)), "format_pre must never set permissionDecision");
 
-  assert.ok(typeof res.hookSpecificOutput.additionalContext === "string");
+  assert.ok(typeof expectWrite(res).additionalContext === "string");
 });
 
 test("format_pre: a .prettierignore'd file is left alone", async () => {
@@ -236,7 +235,7 @@ test("format_pre Edit: swaps only the changed lines of the formatted file, repla
 
   const res = await formatPre({ cwd, tool_name: "Edit", tool_input: { file_path: fp, old_string: "\"b\": 2", new_string: "\"b\":   22" } });
 
-  const { old_string, new_string, replace_all } = res.hookSpecificOutput.updatedInput;
+  const { old_string, new_string, replace_all } = expectEdit(res).updatedInput;
 
   assert.equal(old_string, "  \"b\": 2,\n");
 
@@ -246,7 +245,7 @@ test("format_pre Edit: swaps only the changed lines of the formatted file, repla
 
   assert.equal(applyEdit(current, old_string, new_string, false), "{\n  \"a\": 1,\n  \"b\": 22,\n  \"c\": 3\n}\n");
 
-  assert.ok(!("permissionDecision" in res.hookSpecificOutput));
+  assert.ok(!("permissionDecision" in expectEdit(res)));
 });
 
 test("format_pre Edit: a one-line file still swaps whole (the run IS the file)", async () => {
@@ -257,9 +256,9 @@ test("format_pre Edit: a one-line file still swaps whole (the run IS the file)",
 
   const res = await formatPre({ cwd, tool_name: "Edit", tool_input: { file_path: fp, old_string: "\"a\": 1", new_string: "\"a\":2" } });
 
-  assert.equal(res.hookSpecificOutput.updatedInput.old_string, "{ \"a\": 1 }\n");
+  assert.equal(expectEdit(res).updatedInput.old_string, "{ \"a\": 1 }\n");
 
-  assert.equal(res.hookSpecificOutput.updatedInput.new_string, "{ \"a\": 2 }\n");
+  assert.equal(expectEdit(res).updatedInput.new_string, "{ \"a\": 2 }\n");
 });
 
 test("format_pre Edit: a CRLF file is swapped in LF space, never with a CR", async () => {
@@ -276,7 +275,7 @@ test("format_pre Edit: a CRLF file is swapped in LF space, never with a CR", asy
   ) {
     const res = await formatPre({ cwd, tool_name: "Edit", tool_input: { file_path: fp, old_string, new_string } });
 
-    const swap = res.hookSpecificOutput.updatedInput;
+    const swap = expectEdit(res).updatedInput;
 
     assert.ok(!swap.old_string.includes("\r") && !swap.new_string.includes("\r"), "no CR may reach the Edit tool");
 
@@ -305,11 +304,11 @@ test("format_pre Edit: an edit prettier formats straight back becomes a no-op sw
 
   const res = await formatPre({ cwd, tool_name: "Edit", tool_input: { file_path: fp, old_string: "\"a\": 1", new_string: "\"a\":1" } });
 
-  assert.deepEqual(res.hookSpecificOutput.updatedInput, { file_path: fp, old_string: "\"a\": 1", new_string: "\"a\": 1", replace_all: false });
+  assert.deepEqual(expectEdit(res).updatedInput, { file_path: fp, old_string: "\"a\": 1", new_string: "\"a\": 1", replace_all: false });
 
-  assert.match(res.hookSpecificOutput.additionalContext, /nothing to change.*Edit tool will refuse it.*Do not retry/);
+  assert.match(expectEdit(res).additionalContext, /nothing to change.*Edit tool will refuse it.*Do not retry/);
 
-  assert.ok(!("permissionDecision" in res.hookSpecificOutput));
+  assert.ok(!("permissionDecision" in expectEdit(res)));
 });
 
 test("format_pre Edit: absent old_string -> {}", async () => {

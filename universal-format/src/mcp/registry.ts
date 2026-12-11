@@ -1,9 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import type { EditorConfigProps } from "./editorconfig-parse.js";
 import { buildInvocation, findNativeConfig, resolveEditorconfig } from "./editorconfig.js";
-import type { Invocation } from "./editorconfig.js";
-import { onPath } from "./util.js";
+import { onPath, readTextIfReadable } from "./util.js";
 
 /** One formatter of a language's chain: it gets the would-be file content on stdin, its stdout is what gets written. */
 export type FormatTool = {
@@ -152,12 +151,7 @@ export function cargoEdition(fileDir: string, base: string) {
     const manifest = path.join(dir, "Cargo.toml");
 
     if (existsSync(manifest)) {
-      let text = "";
-
-      try {
-        text = readFileSync(manifest, "utf8");
-      } catch {
-      }
+      const text = readTextIfReadable(manifest) ?? "";
 
       const m = /^\s*edition\s*=\s*"(\d{4})"/m.exec(text);
 
@@ -180,8 +174,7 @@ export function cargoEdition(fileDir: string, base: string) {
   }
 }
 
-// oxlint-disable-next-line landmines/no-explicit-return-types -- inferring this type breaks callers
-function resolveInvocation(tool: FormatTool, file: string, cwd: string): Invocation {
+function resolveInvocation(tool: FormatTool, file: string, cwd: string) {
   if (tool.strategy !== "mapped") {
     return buildInvocation(tool);
   }

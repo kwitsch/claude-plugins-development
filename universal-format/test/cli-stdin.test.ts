@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "vitest";
-import { formatPre, tmp } from "./support/plugin.ts";
-import type { HookOut } from "./support/plugin.ts";
+import type { HookResult } from "../src/mcp/handlers.ts";
+import { expectEdit, expectWrite, formatPre, tmp } from "./support/plugin.ts";
 
-const preContent = (res: HookOut): string => res.hookSpecificOutput.updatedInput.content;
+const preContent = (res: HookResult) => expectWrite(res).updatedInput.content;
 
 const STUB_GO_OUTPUT = "package main\n\n// stub-formatted\n";
 
@@ -42,9 +42,9 @@ test("CLI language Write: goimports is fed the content on stdin, named the file 
 
     assert.equal(preContent(result), STUB_GO_OUTPUT);
 
-    assert.equal(result.hookSpecificOutput.updatedInput.file_path, goFile);
+    assert.equal(expectWrite(result).updatedInput.file_path, goFile);
 
-    assert.match(result.hookSpecificOutput.additionalContext, /^universal-format: goimports reformatted main\.go; re-read it/);
+    assert.match(expectWrite(result).additionalContext, /^universal-format: goimports reformatted main\.go; re-read it/);
 
     assert.equal(readFileSync(argvLog, "utf8"), `-srcdir ${goFile}\n`, "no -w, no file argument: the content travels on stdin");
 
@@ -63,9 +63,9 @@ test("CLI language Edit: the merged file is formatted on stdin and only the chan
   await withGoimportsStub({ argvLog }, async () => {
     const result = await formatPre({ cwd, tool_name: "Edit", tool_input: { file_path: goFile, old_string: "package main", new_string: "package   main" } });
 
-    assert.deepEqual(result.hookSpecificOutput.updatedInput, { file_path: goFile, old_string: "package main\n", new_string: STUB_GO_OUTPUT, replace_all: false });
+    assert.deepEqual(expectEdit(result).updatedInput, { file_path: goFile, old_string: "package main\n", new_string: STUB_GO_OUTPUT, replace_all: false });
 
-    assert.match(result.hookSpecificOutput.additionalContext, /goimports reformatted main\.go/);
+    assert.match(expectEdit(result).additionalContext, /goimports reformatted main\.go/);
 
     assert.equal(readFileSync(goFile, "utf8"), "package main\n", "the hook never writes the file itself");
   });
