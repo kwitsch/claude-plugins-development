@@ -62,3 +62,15 @@ describe("option labels and inline alternatives", () => {
     expect(deterministicQuestion("Should I either keep the old API or remove it?", "Should I either keep the old API or remove it?")?.options.map((o) => o.text)).toEqual(["keep the old API", "remove it"]);
   });
 });
+
+describe("matching the excerpt to its block", () => {
+  it("a fallback excerpt without the paragraph's inline code still finds the list after it", () => {
+    const answer = "Should I use `foo` or `bar`?\n\n- **A** keep foo\n- **B** switch to bar";
+
+    expect(deterministicQuestion(answer, "Should I use or ?")?.options.map((o) => o.label)).toEqual(["A", "B"]);
+  });
+
+  it("an empty excerpt (no prose located) gives nothing instead of the first block", () => {
+    expect(deterministicQuestion("```\ncode\n```\n\n- **A** one\n- **B** two", "")).toBeUndefined();
+  });
+});

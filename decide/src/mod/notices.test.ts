@@ -48,3 +48,9 @@ describe("pushDelivered", () => {
     expect(pushDelivered(answer)).toBe(want);
   });
 });
+
+describe("the notice texts", () => {
+  it("are pinned", () => {
+    expect(NOTICE).toEqual({ turnDone: "Claude finished the turn: ", stopped: "Claude stopped before the task was done: ", taskDone: "Headless task finished: ", unconfirmed: "Headless run ended, not confirmed done: ", openQuestion: "Claude is waiting for your answer: ", headlessStuck: "Headless run stopped at an open question: " });
+  });
+});

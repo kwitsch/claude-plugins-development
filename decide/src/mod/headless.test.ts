@@ -37,3 +37,10 @@ describe("texts the model reads from decide", () => {
     expect(HEADLESS_ON_LINE).toContain("Never call AskUserQuestion");
   });
 });
+
+describe("the headless texts", () => {
+  it("are pinned", () => {
+    expect(ASK_DENY).toBe("decide: headless mode is on, the user is not available. Do not call AskUserQuestion. Write the open questions with their options into your final answer and end the turn: decide decides them and sends the decisions back.");
+    expect(HEADLESS_ON_LINE).toBe("At every turn end decide judges your final answer: open questions are decided for the user and sent back, an early stop gets a prompt to continue, and the user is notified once the task is done. Never call AskUserQuestion; end the turn with the open questions in your final answer instead.");
+  });
+});

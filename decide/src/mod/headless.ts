@@ -1,11 +1,10 @@
-import type { EngineInterface } from "claude-code";
 import { isRecord } from "./text/json.js";
 
 /** The headless tool's bare name (`mcp__decide__headless` once registered). */
 export const HEADLESS_TOOL = "headless";
 
 /** The headless tool: on, off or status. */
-export const HEADLESS_SPEC: Parameters<EngineInterface["tool"]["register"]>[0] = {
+export const HEADLESS_SPEC = {
   name: HEADLESS_TOOL,
   description: "Turns decide's headless mode on or off for this session, or reports it. Headless: open questions are decided for the user and the user is notified once the task is done.",
   isDeferred: true,
@@ -14,7 +13,7 @@ export const HEADLESS_SPEC: Parameters<EngineInterface["tool"]["register"]>[0] =
     properties: { mode: { type: "string", enum: ["on", "off", "status"], description: "on, off, or status to report the mode." } },
     required: ["mode"],
   },
-};
+} as const;
 
 /** The refusal of an AskUserQuestion call while headless is on. */
 export const ASK_DENY = "decide: headless mode is on, the user is not available. Do not call AskUserQuestion. Write the open questions with their options into your final answer and end the turn: decide decides them and sends the decisions back.";

@@ -14,8 +14,18 @@ describe("askUser (headless off)", () => {
     expect(f.notified).toEqual([]);
   });
 
-  it("a refused dialog (Esc) still closes the pane and notifies instead of submitting", async () => {
+  it("a rejected dialog call still closes the pane and notifies instead of submitting", async () => {
     const f = fakeIo({ ask: new Error("$.ui.ask: no answer"), panes: { "/p/plan.md": true } });
+
+    await askUser(f.io, ANSWER, IDENTITY, EXCERPT);
+
+    expect(f.steps).toEqual(["open /p/plan.md", "ask", "close"]);
+    expect(f.submitted).toEqual([]);
+    expect(f.notified).toEqual([`${NOTICE.openQuestion}${IDENTITY}`]);
+  });
+
+  it("Esc on the dialog (a deny, as observed live) closes the pane and notifies instead of submitting", async () => {
+    const f = fakeIo({ ask: { deny: "The user doesn't want to proceed with this tool use." }, panes: { "/p/plan.md": true } });
 
     await askUser(f.io, ANSWER, IDENTITY, EXCERPT);
 

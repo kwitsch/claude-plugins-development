@@ -32,3 +32,11 @@ describe("the prompts", () => {
     expect(CONTINUE_PROMPT).toContain("repeat your last answer word for word");
   });
 });
+
+describe("the prompt texts", () => {
+  it("are pinned", () => {
+    expect(answersPrompt([])).toBe(`${"The user answered the open points of your last answer:"}\n\n\n\n${"Continue the task with these answers."}`);
+    expect(decisionsPrompt([])).toBe(`${"decide's headless mode is on and the user is not available. The open points of your last answer were decided for the user:"}\n\n\n\n${"Continue the task with these decisions until the whole task is done. Do not hand a decision, a stop or a choice back to the user."}`);
+    expect(CONTINUE_PROMPT).toBe("decide's headless mode is on and the user is not available. Your last answer ended before the whole task was done. Do not hand it back: decide what is open yourself with the option that best fits the task (the safe, reversible one where a risk is named), investigate with tests or sub-agents where evidence is missing, and continue until the whole task is done. Only when what stops you is a permission refusal or an access that just the user can grant, repeat your last answer word for word, which ends the run with a notice to the user.");
+  });
+});

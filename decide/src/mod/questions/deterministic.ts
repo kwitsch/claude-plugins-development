@@ -1,4 +1,5 @@
 import { blocks, collapse } from "../text/blocks.js";
+import { stripNonProse } from "../text/prose.js";
 import { optionFrom, plain, questionText, uniqueOptions } from "./options.js";
 import type { OpenQuestion } from "./options.js";
 
@@ -16,6 +17,8 @@ function optionOf(item: string) {
   return label !== undefined && rest !== undefined && rest.trim() !== "" ? optionFrom(rest, label) : optionFrom(item);
 }
 
+const prose = (text: string) => collapse(stripNonProse(text));
+
 const listItems = (block: string) => block.split("\n").flatMap((line) => LIST_ITEM.exec(line)?.[1] ?? []);
 
 /**
@@ -28,10 +31,16 @@ const listItems = (block: string) => block.split("\n").flatMap((line) => LIST_IT
  */
 export function deterministicQuestion(answer: string, excerpt: string) {
   const all = blocks(answer);
-  const ex = collapse(excerpt);
-  const at = all.findIndex((b) => collapse(b).includes(ex));
+  const ex = prose(excerpt);
+
+  if (ex === "") {
+    return undefined;
+  }
+
+  // WARNING: compared as prose: a fallback excerpt (`findQuestions`) has no inline code or URLs, the raw block does.
+  const at = all.findIndex((b) => prose(b).includes(ex));
   const own = at === -1 ? excerpt : (all[at] ?? excerpt);
-  const prose = own.split("\n").filter((line) => !LIST_ITEM.test(line)).join(" ");
+  const ownProse = own.split("\n").filter((line) => !LIST_ITEM.test(line)).join(" ");
   const next = at === -1 ? undefined : all[at + 1];
 
   let list = listItems(own);
@@ -43,12 +52,12 @@ export function deterministicQuestion(answer: string, excerpt: string) {
   let options = uniqueOptions(list.map(optionOf));
 
   if (options.length < 2) {
-    const m = EITHER_OR.exec(plain(prose));
+    const m = EITHER_OR.exec(plain(ownProse));
 
     options = m?.[1] === undefined || m[2] === undefined ? [] : uniqueOptions([optionFrom(m[1]), optionFrom(m[2])]);
   }
 
-  const question = questionText(prose);
+  const question = questionText(ownProse);
 
   if (options.length < 2 || question === "") {
     return undefined;
