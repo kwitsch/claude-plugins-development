@@ -1,5 +1,9 @@
+import type { On, RenderElement, SessionCompactResult } from "claude-code";
 import { expect, mock, test } from "claude-code/testing";
-import type { On, SessionCompactResult } from "claude-code";
+import type { MountTarget } from "claude-code/testing";
+
+const BAND: MountTarget<"terminal", "AbovePrompt"> = { plugin: "smart-compact", component: "AbovePrompt", props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} }, surface: "terminal" };
+const BENEATH = { type: "Text", props: {}, children: ["beneath"] } satisfies RenderElement;
 
 const TOOL = "mcp__smart-compact__compact";
 
@@ -322,4 +326,108 @@ test("a fill of exactly 100 % compacts at the hard limit", async ($, on) => {
   await clock.settle();
 
   expect(state.compacts).toEqual([undefined]);
+});
+
+const MEASURE = (expiresAt: number, ttl: "5m" | "1h" = "1h") => ({ context: { window: 100, percent: 25 }, rateLimits: [], promptCache: { isWarm: true, expiresAt, ttl }, changed: ["promptCache" as const] });
+
+const find = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ props: { color?: string }; children: Array<unknown> } | undefined> }) => ui.find({ type: "Text", text: /cache/ });
+
+test("the band shows the cache countdown above whatever another plugin draws", async ($, on) => {
+  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
+
+  on("ui.render", () => BENEATH);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  const ui = await $.ui.mount(BAND);
+
+  expect(await find(ui)).toBeUndefined();
+
+  await $.session.measure(MEASURE(3_600_000));
+
+  await clock.settle();
+
+  expect((await find(ui))?.children[0]).toBe(" cache 60m");
+
+  expect(await ui.find({ type: "Text", text: "beneath" })).toBeDefined();
+
+  await ui.unmount();
+});
+
+test("the countdown keeps the normal colour, turns yellow 10 minutes before the compaction and red as it nears", async ($, on) => {
+  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
+
+  on("ui.render", () => BENEATH);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  const ui = await $.ui.mount(BAND);
+
+  await $.session.measure(MEASURE(3_600_000));
+
+  await clock.settle();
+
+  expect((await find(ui))?.props.color).toBeUndefined();
+
+  await clock.advance(41 * 60_000);
+
+  expect((await find(ui))?.props.color).toBe("rgb(255, 199, 14)");
+
+  await clock.advance(9 * 60_000);
+
+  expect((await find(ui))?.props.color).toBe("rgb(255, 59, 48)");
+
+  await clock.advance(10 * 60_000);
+
+  expect((await find(ui))?.children[0]).toBe(" cache cold");
+
+  await ui.unmount();
+});
+
+test("after the cold-cache compaction the band says cache compacted instead of the time", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 25, expiresAt: 3_600_000 });
+
+  on("ui.render", () => BENEATH);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  const ui = await $.ui.mount(BAND);
+
+  await $.session.measure(MEASURE(3_600_000));
+
+  await clock.advance(51 * 60_000);
+
+  expect(state.compacts).toEqual([undefined]);
+
+  expect((await find(ui))?.children[0]).toBe(" cache compacted");
+
+  await $.session.measure(MEASURE(7_200_000));
+
+  await clock.settle();
+
+  expect((await find(ui))?.children[0]).toMatch(/^ cache \d+m$/);
+
+  await ui.unmount();
+});
+
+test("a session end removes the countdown", async ($, on) => {
+  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
+
+  on("ui.render", () => BENEATH);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  const ui = await $.ui.mount(BAND);
+
+  await $.session.measure(MEASURE(3_600_000));
+
+  await clock.settle();
+
+  await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
+
+  await clock.settle();
+
+  expect(await find(ui)).toBeUndefined();
+
+  await ui.unmount();
 });

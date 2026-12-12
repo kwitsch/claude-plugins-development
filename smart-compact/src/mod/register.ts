@@ -1,6 +1,8 @@
 import type { EngineInterface, On, PluginOptions } from "claude-code";
 import { dropEndedAgents, watchBackground } from "./background.js";
 import type { Background } from "./background.js";
+import { countdownView } from "./countdown.js";
+import type { Countdown, CountdownView } from "./countdown.js";
 import { limitsFrom } from "./limits.js";
 import type { Limits } from "./limits.js";
 import { coldCacheDelay, coldCacheDue, turnEndTrigger } from "./policy.js";
@@ -8,6 +10,8 @@ import { AUTO_COMPACT_WARNING, CONTINUE_AFTER_COMPACT, QUEUED_TEXT } from "./tex
 import { COMPACT_SPEC, COMPACT_TOOL, parseCompactInput } from "./tool.js";
 
 const TOAST_MS = 10_000;
+
+const TICK_MS = 15_000;
 
 type Memory = {
   background: Background;
@@ -17,11 +21,14 @@ type Memory = {
   epoch: number;
   requested: { instructions: string | undefined } | undefined;
   compactedFor: number;
+  countdown: Countdown | undefined;
+  shown: CountdownView | undefined;
+  ticker: { cancel(): void } | undefined;
   timer: { cancel(): void } | undefined;
 };
 
 const freshMemory = () => {
-  const fresh: Memory = { background: new Map(), running: false, registered: false, queued: false, epoch: 0, requested: undefined, compactedFor: 0, timer: undefined };
+  const fresh: Memory = { background: new Map(), running: false, registered: false, queued: false, epoch: 0, requested: undefined, compactedFor: 0, countdown: undefined, shown: undefined, ticker: undefined, timer: undefined };
 
   return fresh;
 };
@@ -75,6 +82,10 @@ function compactNow($: EngineInterface, mem: Memory, why: string, instructions?:
     .then((r) => {
       if (r.skip !== undefined) {
         debug($, `compaction (${why}) skipped: ${String(r.skip)}`);
+      } else if (why === "cold cache" && mem.countdown !== undefined) {
+        mem.countdown.compacted = true;
+
+        refreshQuietly($, mem);
       }
     })
     .catch((error: unknown) => debug($, `compaction (${why}) failed: ${messageOf(error)}`))
@@ -147,6 +158,30 @@ async function coldCacheCheck($: EngineInterface, mem: Memory, limits: Limits) {
   }
 }
 
+function redraw($: EngineInterface) {
+  try {
+    $.ui.invalidate("ui.render");
+  } catch (error) {
+    debug($, `redrawing the countdown failed: ${messageOf(error)}`);
+  }
+}
+
+async function refreshView($: EngineInterface, mem: Memory) {
+  const view = countdownView(mem.countdown, await $.clock.now());
+
+  if (JSON.stringify(view) === JSON.stringify(mem.shown)) {
+    return;
+  }
+
+  mem.shown = view;
+
+  redraw($);
+}
+
+function refreshQuietly($: EngineInterface, mem: Memory) {
+  refreshView($, mem).catch((error: unknown) => debug($, `countdown refresh failed: ${messageOf(error)}`));
+}
+
 function armTimer($: EngineInterface, mem: Memory, limits: Limits, expiresAt: number, now: number, ttl: "5m" | "1h") {
   mem.timer?.cancel();
 
@@ -194,6 +229,8 @@ export function register(on: On, options: PluginOptions) {
 
     mem.timer?.cancel();
 
+    mem.ticker?.cancel();
+
     Object.assign(mem, freshMemory());
 
     mem.epoch = epoch;
@@ -204,6 +241,8 @@ export function register(on: On, options: PluginOptions) {
   on("session.start", async function onSessionStart($, e, next) {
     reset();
 
+    mem.ticker = $.clock.every(TICK_MS, () => refreshQuietly($, mem));
+
     await ensureTool($, mem);
 
     await warnWhenAutoCompact($);
@@ -211,8 +250,10 @@ export function register(on: On, options: PluginOptions) {
     return next(e);
   });
 
-  on("session.end", function onSessionEnd(_$, e, next) {
+  on("session.end", function onSessionEnd($, e, next) {
     reset();
+
+    redraw($);
 
     return next(e);
   });
@@ -278,10 +319,31 @@ export function register(on: On, options: PluginOptions) {
   on("session.measure", async function onMeasure($, e, next) {
     const cache = e.promptCache;
 
-    if (e.changed.includes("promptCache") && cache?.expiresAt !== undefined && !mem.running) {
-      armTimer($, mem, limits, cache.expiresAt, await $.clock.now(), cache.ttl);
+    if (e.changed.includes("promptCache") && cache?.expiresAt !== undefined) {
+      mem.countdown = { expiresAt: cache.expiresAt, ttl: cache.ttl, compacted: false };
+
+      await refreshView($, mem);
+
+      if (!mem.running) {
+        armTimer($, mem, limits, cache.expiresAt, await $.clock.now(), cache.ttl);
+      }
     }
 
     return next(e);
+  });
+
+  on("ui.render", { component: "AbovePrompt" }, async function onRenderBand($, e, next) {
+    const view = mem.shown;
+
+    if (view === undefined || e.props.hasSurvey) {
+      return next(e);
+    }
+
+    const { Box, Text } = $.ui.resolve(e);
+
+    return Box({
+      flexDirection: "column",
+      children: [Box({ flexDirection: "row", children: [Text({ ...(view.color === undefined ? { dimColor: true } : { color: view.color }), children: [` ${view.text}`] })] }), await next(e)],
+    });
   });
 }
