@@ -105,6 +105,12 @@ async function readAllIssues(io: Io, mem: Memory, repo: Repo) {
   return all;
 }
 
+const holdsSlot = (mem: Memory, sessionId: string) => {
+  const status = mem.sessions?.get(sessionId);
+
+  return status === "busy" || status === "waiting";
+};
+
 async function claimedOne(io: Io, mem: Memory, issue: Issue, claim: Claim, now: number) {
   try {
     return await handleClaimed(io, mem, issue, claim, now);
@@ -137,7 +143,7 @@ async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now
       reviews.push(r.review);
     }
 
-    if (r.state.phase !== "merged" && (r.state.phase !== "stuck" || mem.sessions?.has(issue.claim.sessionId) === true)) {
+    if (r.state.phase !== "merged" && (r.state.phase !== "stuck" || holdsSlot(mem, issue.claim.sessionId))) {
       active += 1;
     }
 

@@ -1,7 +1,7 @@
 import type { EngineInterface, On } from "claude-code";
 import { CONTROL_SPEC, CONTROL_TOOL, ISSUES_BATCH_REFUSAL, OFF_ANSWER, onAnswer, parseControlInput } from "./control.js";
 import { readRepo } from "./github/json.js";
-import { freshMemory, resetMemory } from "./io.js";
+import { freshMemory, resetMemory, restartMemory } from "./io.js";
 import type { Io, Memory } from "./io.js";
 import { readJev } from "./jev/answer.js";
 import type { JevAnswer } from "./jev/answer.js";
@@ -279,6 +279,8 @@ async function turnOn($: EngineInterface, mem: Memory) {
     return { deny: `${CONTROL_TOOL}: ${found.error}` };
   }
 
+  restartMemory(mem);
+
   mem.repo = found.repo;
   mem.viewer = found.viewer;
   mem.cwd = cwd;
@@ -355,6 +357,8 @@ export function register(on: On) {
   on("prompt.submit", async function onPromptSubmit($, e, next) {
     if (typedIssuesCommand(e)) {
       mem.askedOn = await $.clock.now();
+
+      debug($, "the user typed the issues command");
     }
 
     return next(e);

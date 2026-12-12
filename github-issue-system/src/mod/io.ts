@@ -96,6 +96,22 @@ export function freshMemory() {
 }
 
 /**
+ * Forgets what a stopped loop measured (first sight of heads and of missing sessions, review pauses, the tool probes),
+ * so a later `on` starts its clocks anew instead of marking everything that waited meanwhile as stuck.
+ *
+ * @param mem - The memory.
+ */
+export function restartMemory(mem: Memory) {
+  mem.headSeen.clear();
+
+  mem.sessionGone.clear();
+
+  mem.reviewBackoff.clear();
+
+  mem.tools = freshTools();
+}
+
+/**
  * Resets a memory in place (`session.start`, `session.end`); the interactive flag survives, a following `session.start` sets it.
  *
  * @param mem - The memory.

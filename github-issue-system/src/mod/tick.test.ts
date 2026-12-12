@@ -4,7 +4,9 @@ import type { World } from "../../test/support/fake-io.ts";
 import { claimedNode, ctx, issueNode, prNode, reviewNode } from "../../test/support/nodes.ts";
 import { branchOf, FX, iso } from "../../test/support/ticket.fixture.ts";
 import { claimBody, reviewMarker } from "./github/markers.ts";
+import { restartMemory } from "./io.ts";
 import { LIMITS } from "./limits.ts";
+import { shortId } from "./session/agents.ts";
 import { runTick } from "./tick.ts";
 
 type F = ReturnType<typeof fakeWorld>;
@@ -85,8 +87,8 @@ describe("dispatch (step 5)", () => {
 
     await tick(f);
 
-    expect(calls(f, "claude", "stop", FX.SESSION).length).toBe(1);
-    expect(calls(f, "claude", "rm", FX.SESSION).length).toBe(1);
+    expect(calls(f, "claude", "stop", shortId(FX.SESSION)).length).toBe(1);
+    expect(calls(f, "claude", "rm", shortId(FX.SESSION)).length).toBe(1);
     expect(rowOf(f, 4)).toMatchObject({ phase: "attention", detail: "claim comment failed" });
 
     await tick(f);
@@ -407,8 +409,8 @@ describe("merge and cleanup", () => {
     expect(calls(f, "gh", "pr", "merge")[0]?.argv).toEqual(["gh", "pr", "merge", "5", "--merge", "--match-head-commit", FX.HEAD]);
 
     const merge = indexOf(f, "gh", "pr", "merge");
-    const stop = indexOf(f, "claude", "stop", FX.SESSION);
-    const rm = indexOf(f, "claude", "rm", FX.SESSION);
+    const stop = indexOf(f, "claude", "stop", shortId(FX.SESSION));
+    const rm = indexOf(f, "claude", "rm", shortId(FX.SESSION));
     const view = indexOf(f, "gh", "issue", "view", "7", "--json", "state");
     const close = indexOf(f, "gh", "issue", "close", "7");
 
@@ -450,7 +452,7 @@ describe("merge and cleanup", () => {
 
     await tick(f);
 
-    expect(calls(f, "claude", "rm", FX.SESSION).length).toBe(LIMITS.MAX_CLEANUP_TRIES);
+    expect(calls(f, "claude", "rm", shortId(FX.SESSION)).length).toBe(LIMITS.MAX_CLEANUP_TRIES);
     expect(rowOf(f, 7)).toMatchObject({ phase: "attention", detail: `cleanup failed: run claude rm ${FX.SESSION}` });
   });
 
@@ -467,7 +469,7 @@ describe("merge and cleanup", () => {
 
     await tick(f);
 
-    expect(calls(f, "claude", "rm", FX.SESSION).length).toBe(2);
+    expect(calls(f, "claude", "rm", shortId(FX.SESSION)).length).toBe(2);
     expect(f.mem.removed.has(FX.SESSION)).toBe(true);
     expect(rowOf(f, 7)?.phase).toBe("merged");
   });
@@ -500,8 +502,8 @@ describe("merge and cleanup", () => {
 
     await tick(f);
 
-    expect(calls(f, "claude", "stop", FX.SESSION).length).toBe(1);
-    expect(calls(f, "claude", "rm", FX.SESSION).length).toBe(1);
+    expect(calls(f, "claude", "stop", shortId(FX.SESSION)).length).toBe(1);
+    expect(calls(f, "claude", "rm", shortId(FX.SESSION)).length).toBe(1);
   });
 
   it("a failed issue close is retried through the merged-PR path without a second cleanup", async () => {
@@ -526,7 +528,7 @@ describe("sweep (step 6)", () => {
 
     await tick(f);
 
-    expect(calls(f, "claude", "rm", S9).length).toBe(1);
+    expect(calls(f, "claude", "rm", shortId(S9)).length).toBe(1);
   });
 
   it("is skipped while the session list is unknown", async () => {
@@ -547,7 +549,7 @@ describe("sweep (step 6)", () => {
 
     await tick(f);
 
-    expect(calls(f, "claude", "rm", FX.SESSION).length).toBe(1);
+    expect(calls(f, "claude", "rm", shortId(FX.SESSION)).length).toBe(1);
   });
 });
 
@@ -613,20 +615,25 @@ describe("one failing ticket, slots of stuck tickets, pages and the tool state",
     expect(f.mem.lastError).toBeUndefined();
   });
 
-  it("a stuck ticket whose session is still listed keeps its slot; with the session gone the slot is free", async () => {
-    const extra = issueNode(9);
-    const f = fakeWorld({ issues: [stuckNode(7, FX.SESSION), stuckNode(8, S2), extra], agents: listed(FX.SESSION, S2), branches: {} });
+  it("a stuck ticket whose session is still working keeps its slot; a finished or gone session frees it", async () => {
+    const busy = JSON.stringify([{ id: "s1", sessionId: FX.SESSION, status: "busy", state: "working" }, { id: "s2", sessionId: S2, status: "busy", state: "working" }]);
+    const finished = JSON.stringify([{ id: "s1", sessionId: FX.SESSION, status: "idle", state: "done" }, { id: "s2", sessionId: S2, status: "idle", state: "done" }]);
+    const world3 = (agents: string) => fakeWorld({ issues: [stuckNode(7, FX.SESSION), stuckNode(8, S2), issueNode(9)], agents, branches: {} });
+
+    const f = world3(busy);
 
     await tick(f);
 
     expect(calls(f, "claude", "--worktree")).toEqual([]);
     expect(rowOf(f, 9)?.phase).toBe("queued");
 
-    const g = fakeWorld({ issues: [stuckNode(7, FX.SESSION), stuckNode(8, S2), issueNode(9)], agents: "[]", branches: {} });
+    for (const agents of [finished, "[]"]) {
+      const g = world3(agents);
 
-    await tick(g);
+      await tick(g);
 
-    expect(calls(g, "claude", "--worktree").length).toBe(1);
+      expect(calls(g, "claude", "--worktree").length).toBe(1);
+    }
   });
 
   it("issues are read page by page through the end cursor; an issue with an unreadable comment list is not dispatched", async () => {
@@ -653,12 +660,47 @@ describe("one failing ticket, slots of stuck tickets, pages and the tool state",
   });
 
   it("gh unavailable ends the tick before any call, with the reason in the error and the tool line", async () => {
-    const f = fakeWorld({ fails: (a) => a[0] === "gh" && a[1] === "auth" });
+    const f = fakeWorld({ fails: (a) => a[0] === "gh" && a[1] === "api" && a[2] === "user" });
 
     await tick(f);
 
     expect(f.mem.lastError).toContain("gh is unavailable");
-    expect(f.mem.paneText).toContain(String.raw`gh: unavailable \(gh auth status: boom\)`);
+    expect(f.mem.paneText).toContain(String.raw`gh: unavailable \(gh api user: boom\)`);
     expect(calls(f, "claude")).toEqual([]);
+  });
+});
+
+describe("a loop stopped and started again", () => {
+  it("does not mark a PR stuck for the time it was off: restartMemory gives its head a new first sight", async () => {
+    const f = world({ 5: approvedPr({}, [ctx.check("ci", "IN_PROGRESS")]) });
+
+    await tick(f);
+
+    f.w.now += 3 * LIMITS.STUCK_AFTER_MS;
+
+    restartMemory(f.mem);
+
+    await tick(f);
+
+    expect(calls(f, "gh", "issue", "comment")).toEqual([]);
+
+    f.w.now += LIMITS.STUCK_AFTER_MS + 1;
+
+    await tick(f);
+
+    expect(calls(f, "gh", "issue", "comment")[0]?.stdin).toContain("no progress for 2 h");
+  });
+
+  it("a reviewer that keeps crashing shows when the next try is", async () => {
+    const f = world({ 5: prNode(5, B7, {}, [ctx.status("SUCCESS")], []) }, { reviewer: { error: "overloaded" } });
+
+    await tick(f);
+
+    f.w.now += 60_000;
+
+    await tick(f);
+
+    expect(rowOf(f, 7)).toMatchObject({ phase: "reviewing" });
+    expect(rowOf(f, 7)?.detail).toMatch(/^the reviewer is unavailable, trying again at \d\d:\d\d UTC$/);
   });
 });

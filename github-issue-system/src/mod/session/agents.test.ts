@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAgentRows, parseAgents, parseSessionId } from "./agents.ts";
+import { parseAgentRows, parseAgents, parseSessionId, shortId } from "./agents.ts";
 
 describe("parseAgents", () => {
   const list = [{ id: "s1", status: "idle" }, { sessionId: "s2", status: "waiting" }, { id: "s3", status: "weird" }, { status: "busy" }];
@@ -67,5 +67,14 @@ describe("the shapes of the real claude CLI (Claude Code 2.1.3xx, probed 2026-12
 
   it("parseAgentRows keeps the full id, the short id and the directory (the name is the prompt text, the worktree name only shows in the directory)", () => {
     expect(parseAgentRows(JSON.stringify([{ id: "bbc77d4a", sessionId: FULL, name: "the prompt", cwd: "/r/.claude/worktrees/gis-7-1" }]))).toEqual([{ id: FULL, short: "bbc77d4a", name: "the prompt", cwd: "/r/.claude/worktrees/gis-7-1" }]);
+  });
+});
+
+describe("shortId", () => {
+  it("the first 8 hex characters of a UUID, which is what claude stop, rm and attach take (the full UUID is refused: probed)", () => {
+    expect(shortId("bbc77d4a-2698-4430-918a-70fb5766c26e")).toBe("bbc77d4a");
+    expect(shortId("bbc77d4a")).toBe("bbc77d4a");
+    expect(shortId("not-a-uuid-at-all")).toBe("not-a-uuid-at-all");
+    expect(shortId("")).toBe("");
   });
 });

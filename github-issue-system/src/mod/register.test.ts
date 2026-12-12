@@ -17,7 +17,7 @@ const ISSUES = { data: { repository: { issues: { nodes: [node(7, "Fix crash", "b
 
 const value = (exitCode: number, stdout: string, stderr = "") => ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } });
 
-type Fixture = { repoGate?: Promise<void>; repoFails?: boolean; dispatch?: "ok" | "fail"; jev?: Array<string> };
+type Fixture = { repoGate?: Promise<void>; repoFails?: boolean; dispatch?: "ok" | "fail"; jev?: Array<string>; copilot?: "ok" | "missing" };
 
 function setup(on: On, fx: Fixture = {}) {
   const specs: Array<{ name: unknown; isDeferred: unknown }> = [];
@@ -58,6 +58,10 @@ function setup(on: On, fx: Fixture = {}) {
 
     if (cmd === "gh" && a1 === "issue" && a2 === "view") {
       return value(0, JSON.stringify({ comments: [] }));
+    }
+
+    if (cmd === "copilot") {
+      return fx.copilot === "missing" ? value(127, "", "copilot: not found") : value(0, "GitHub Copilot CLI 1.0.125.");
     }
 
     if (cmd === "claude" && a1 === "agents") {
@@ -136,7 +140,7 @@ const call = async ($: Engine, mode: unknown) => {
   return answerOf(await $.tool.call({ tool: TOOL, mode }));
 };
 
-const agentRuns = (w: ReturnType<typeof setup>) => w.runs.filter((r) => r.argv[0] === "gh" && r.argv[1] === "auth").length;
+const agentRuns = (w: ReturnType<typeof setup>) => w.runs.filter((r) => r.argv[0] === "gh" && r.argv[1] === "api" && r.argv[2] === "graphql" && r.argv.some((a) => a.includes("issues(states:OPEN"))).length;
 
 const TOOLS = "gh: available · copilot: available · reviewer: copilot";
 
@@ -389,4 +393,27 @@ test("status starts with the tool line", async ($, on) => {
   await w.clock.settle();
 
   expect(answerOf(await call($, "status")).result?.split("\n")[0]).toBe(TOOLS);
+});
+
+test("off and on again probes the tools anew: a Copilot that disappeared meanwhile is shown as not installed", async ($, on) => {
+  const fx: Fixture = { copilot: "ok" };
+  const w = setup(on, fx);
+
+  await $.session.start(START);
+
+  await call($, "on");
+
+  await w.clock.settle();
+
+  expect(answerOf(await call($, "status")).result?.split("\n")[0]).toBe(TOOLS);
+
+  fx.copilot = "missing";
+
+  await call($, "off");
+
+  await call($, "on");
+
+  await w.clock.settle();
+
+  expect(answerOf(await call($, "status")).result?.split("\n")[0]).toBe("gh: available · copilot: not installed · reviewer: claude");
 });

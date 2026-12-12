@@ -12,6 +12,7 @@ import { ticketPhase } from "./phase.js";
 import type { Phase, TicketState } from "./phase.js";
 import { startReview } from "./review/flow.js";
 import { statusArgv } from "./review/runner.js";
+import { shortId } from "./session/agents.js";
 import { checksSignal, conflictSignal, findingsSignal } from "./session/signal.js";
 import { cut } from "./text.js";
 import { capMap } from "./tracked.js";
@@ -65,7 +66,7 @@ async function noPr(io: Io, mem: Memory, issue: Issue, claim: Claim, now: number
   if (status === "busy" || status === "waiting") {
     mem.sessionGone.delete(id);
 
-    return status === "waiting" ? ticketPhase("attention", `the session waits for input: claude attach ${id}`) : ticketPhase("building");
+    return status === "waiting" ? ticketPhase("attention", `the session waits for input: claude attach ${shortId(id)}`) : ticketPhase("building");
   }
 
   const since = mem.sessionGone.get(id) ?? now;
@@ -198,6 +199,12 @@ export async function handleClaimed(io: Io, mem: Memory, issue: Issue, claim: Cl
   }
 
   if (pr.state === "OPEN" && pr.markerOnHead === undefined) {
+    const retryAt = mem.reviewBackoff.get(`${String(pr.number)}:${pr.headOid}`);
+
+    if (retryAt !== undefined && retryAt > now) {
+      return done(ticketPhase("reviewing", `the reviewer is unavailable, trying again at ${new Date(retryAt).toISOString().slice(11, 16)} UTC`), pr);
+    }
+
     if (mem.reviewing.size >= LIMITS.MAX_REVIEWS) {
       return done(ticketPhase("waiting", "review queued"), pr);
     }

@@ -40,6 +40,15 @@ export function parseAgents(stdout: string) {
 }
 
 /**
+ * The short form of a session id, which is what `claude stop`, `claude rm` and `claude attach` take (they refuse the
+ * full UUID): its first 8 hex characters. Anything else is returned as it is.
+ *
+ * @param id - A short or full session id.
+ * @returns The short id.
+ */
+export const shortId = (id: string) => (/^[0-9a-f]{8}-/i.test(id) ? id.slice(0, 8) : id);
+
+/**
  * The session id `claude --bg` prints: the short id of its `backgrounded · <id>` line (8 hex characters), else the
  * first UUID of its output.
  *

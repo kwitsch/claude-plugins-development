@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fakeWorld } from "../../../test/support/fake-io.ts";
 import { FX, iso, issueOf } from "../../../test/support/ticket.fixture.ts";
 import { claimBody } from "../github/markers.ts";
+import { shortId } from "./agents.ts";
 import { dispatchArgv, sessionPrompt } from "./dispatch.ts";
 import { dispatchIssue } from "./launch.ts";
 
@@ -52,8 +53,8 @@ describe("dispatchIssue", () => {
     expect(await dispatchIssue(f.io, f.mem, ISSUE)).toEqual({ state: { phase: "attention", detail: "claim comment failed" }, claimed: false });
 
     expect(f.runs.slice(-2).map((r) => r.argv)).toEqual([
-      ["claude", "stop", FX.SESSION],
-      ["claude", "rm", FX.SESSION],
+      ["claude", "stop", shortId(FX.SESSION)],
+      ["claude", "rm", shortId(FX.SESSION)],
     ]);
 
     expect(f.mem.failedDispatch.has(7)).toBe(true);
@@ -67,7 +68,7 @@ describe("dispatchIssue", () => {
 
     await dispatchIssue(f.io, f.mem, ISSUE);
 
-    expect(f.runs.some((r) => r.argv[1] === "rm" && r.argv[2] === FX.SESSION)).toBe(true);
+    expect(f.runs.some((r) => r.argv[1] === "rm" && r.argv[2] === shortId(FX.SESSION))).toBe(true);
     expect(f.mem.cleanupTries.get(FX.SESSION)).toBe(1);
     expect(f.mem.removed.has(FX.SESSION)).toBe(false);
   });
@@ -79,8 +80,8 @@ describe("dispatchIssue", () => {
     expect((await dispatchIssue(f.io, f.mem, ISSUE)).state.detail).toBe("dispatch failed: no session id in the output");
 
     expect(f.runs.filter((r) => r.argv[0] === "claude" && (r.argv[1] === "stop" || r.argv[1] === "rm")).map((r) => r.argv)).toEqual([
-      ["claude", "stop", FX.SESSION],
-      ["claude", "rm", FX.SESSION],
+      ["claude", "stop", shortId(FX.SESSION)],
+      ["claude", "rm", shortId(FX.SESSION)],
     ]);
   });
 
@@ -89,7 +90,7 @@ describe("dispatchIssue", () => {
 
     await dispatchIssue(f.io, f.mem, ISSUE);
 
-    expect(f.runs.some((r) => r.argv[1] === "stop" && r.argv[2] === FX.SESSION)).toBe(true);
+    expect(f.runs.some((r) => r.argv[1] === "stop" && r.argv[2] === shortId(FX.SESSION))).toBe(true);
   });
 
   it("nothing is stopped when no listed session carries the name", async () => {
@@ -119,8 +120,8 @@ describe("dispatchIssue", () => {
     expect(await dispatchIssue(f.io, f.mem, ISSUE)).toEqual({ state: { phase: "building", detail: "claimed by another loop" }, claimed: true });
 
     expect(f.runs.slice(-2).map((r) => r.argv)).toEqual([
-      ["claude", "stop", FX.SESSION],
-      ["claude", "rm", FX.SESSION],
+      ["claude", "stop", shortId(FX.SESSION)],
+      ["claude", "rm", shortId(FX.SESSION)],
     ]);
   });
 

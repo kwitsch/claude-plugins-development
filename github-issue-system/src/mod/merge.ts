@@ -4,6 +4,7 @@ import type { PrStatus } from "./github/pr.js";
 import type { Io, Memory } from "./io.js";
 import { LIMITS } from "./limits.js";
 import { ticketPhase } from "./phase.js";
+import { shortId } from "./session/agents.js";
 import { cut, printable } from "./text.js";
 import { capMap, capSet } from "./tracked.js";
 
@@ -38,13 +39,13 @@ export async function cleanupSession(io: Io, mem: Memory, sessionId: string) {
     return;
   }
 
-  const stop = await io.run(["claude", "stop", sessionId], call);
+  const stop = await io.run(["claude", "stop", shortId(sessionId)], call);
 
   if (stop.code !== 0) {
     io.log(`claude stop ${sessionId} failed: ${stderrOf(stop.stderr)}`);
   }
 
-  const rm = await io.run(["claude", "rm", sessionId], call);
+  const rm = await io.run(["claude", "rm", shortId(sessionId)], call);
 
   if (rm.code === 0) {
     capSet(mem.removed, sessionId);

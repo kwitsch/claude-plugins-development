@@ -277,3 +277,26 @@ describe("startReview: publishing failures are counted", () => {
     expect([...f.mem.reviewFailures.values()]).toEqual([1, 1]);
   });
 });
+
+describe("startReview: what counts as a Copilot limit", () => {
+  it("a long review that merely talks about rate limits is no limit; a short notice or any stderr limit text is", async () => {
+    const prose = `${"This change adds rate limiting to the client. ".repeat(30)}No JSON verdict here.`;
+    const long = fakeWorld({ reviewerFor: (a) => (a[0] === "copilot" ? { stdout: prose, code: 0 } : undefined) });
+
+    await review(long);
+
+    expect(long.mem.tools.copilot).toBe("failing");
+
+    const short = fakeWorld({ reviewerFor: (a) => (a[0] === "copilot" ? { stdout: "Rate limit reached.", code: 0 } : undefined) });
+
+    await review(short);
+
+    expect(short.mem.tools.copilot).toBe("limited");
+
+    const err = fakeWorld({ reviewerFor: (a) => (a[0] === "copilot" ? { stdout: prose, code: 1, stderr: "quota exceeded" } : undefined) });
+
+    await review(err);
+
+    expect(err.mem.tools.copilot).toBe("limited");
+  });
+});

@@ -4,6 +4,7 @@ import { branchOf, claimOf, FX, issueOf, prStatus } from "../../test/support/tic
 import { freshMemory } from "./io.ts";
 import { LIMITS } from "./limits.ts";
 import { cleanupSession, closeIssue, mergeTicket, retryCleanups } from "./merge.ts";
+import { shortId } from "./session/agents.ts";
 
 type F = ReturnType<typeof fakeWorld>;
 
@@ -38,7 +39,7 @@ describe("cleanupSession", () => {
 
     await cleanupSession(f.io, f.mem, FX.SESSION);
 
-    expect(argvs(f)).toEqual([`claude stop ${FX.SESSION}`, `claude rm ${FX.SESSION}`]);
+    expect(argvs(f)).toEqual([`claude stop ${shortId(FX.SESSION)}`, `claude rm ${shortId(FX.SESSION)}`]);
     expect(f.mem.removed.has(FX.SESSION)).toBe(true);
     expect(f.mem.cleanupTries.has(FX.SESSION)).toBe(false);
   });
@@ -103,7 +104,7 @@ describe("mergeTicket", () => {
 
     expect(await mergeTicket(f.io, f.mem, { issue: issueOf(7), claim: claimOf(7), pr: prStatus() })).toEqual({ phase: "merged", detail: undefined });
 
-    expect(argvs(f)).toEqual([`gh pr merge 5 --merge --match-head-commit ${FX.HEAD}`, "gh pr view 5 --json state --jq .state", `claude stop ${FX.SESSION}`, `claude rm ${FX.SESSION}`, "gh issue view 7 --json state", "gh issue close 7 --comment Resolved by https://github.com/o/r/pull/5"]);
+    expect(argvs(f)).toEqual([`gh pr merge 5 --merge --match-head-commit ${FX.HEAD}`, "gh pr view 5 --json state --jq .state", `claude stop ${shortId(FX.SESSION)}`, `claude rm ${shortId(FX.SESSION)}`, "gh issue view 7 --json state", "gh issue close 7 --comment Resolved by https://github.com/o/r/pull/5"]);
     expect(f.mem.merged.get(FX.SESSION)).toEqual({ issue: 7, title: "Issue 7", url: "https://github.com/o/r/issues/7", prNumber: 5, prUrl: "https://github.com/o/r/pull/5" });
     expect(argvs(f).some((a) => a.includes("--delete-branch"))).toBe(false);
   });

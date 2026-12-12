@@ -16,6 +16,9 @@ import { parseReview } from "./verdict.js";
 
 const call = { timeoutMs: LIMITS.CALL_TIMEOUT_MS };
 
+// WARNING: a limit notice is short; a long review that merely talks about rate limits is no limit.
+const LIMIT_TEXT_MAX = 600;
+
 type Out = Awaited<ReturnType<Io["review"]>>;
 
 async function stuck(io: Io, issue: Issue, reason: string) {
@@ -47,7 +50,7 @@ async function runReviewer(io: Io, mem: Memory, prompt: string) {
     }
 
     const text = textOf(out);
-    const limited = limitHit(text);
+    const limited = limitHit("error" in out ? out.error : out.stderr ?? "") || (text.trim().length <= LIMIT_TEXT_MAX && limitHit(text));
 
     markCopilot(mem.tools, limited, now);
 

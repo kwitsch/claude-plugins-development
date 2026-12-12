@@ -24,7 +24,7 @@ describe("probeCopilot", () => {
 });
 
 describe("probeGh", () => {
-  it("gh auth status exit 0: ok, no detail", async () => {
+  it("gh api user exit 0: ok, no detail", async () => {
     const f = fakeWorld();
 
     expect(await probeGh(f.io, f.mem)).toBe(true);
@@ -32,12 +32,12 @@ describe("probeGh", () => {
     expect(f.mem.tools).toMatchObject({ gh: "ok", ghDetail: "" });
   });
 
-  it("a failing gh auth status: down, with the first stderr line cut to 80", async () => {
+  it("a failing gh api user: down, with the first stderr line cut to 80", async () => {
     const f = fakeWorld({ fails: (a) => a[0] === "gh" });
 
     expect(await probeGh(f.io, f.mem)).toBe(false);
 
-    expect(f.mem.tools).toMatchObject({ gh: "down", ghDetail: "gh auth status: boom" });
+    expect(f.mem.tools).toMatchObject({ gh: "down", ghDetail: "gh api user: boom" });
   });
 
   it("recovers: the next probe that passes clears the detail", async () => {

@@ -17,14 +17,15 @@ export async function probeCopilot(io: Io, mem: Memory) {
 }
 
 /**
- * Probes `gh auth status` and records the answer in the tool state.
+ * Probes whether gh can reach GitHub as the active account (`gh api user`, the call `on` makes too; `gh auth status`
+ * would also fail for a broken token of another account) and records the answer in the tool state.
  *
  * @param io - The io.
  * @param mem - The memory.
  * @returns True when gh is installed and authenticated.
  */
 export async function probeGh(io: Io, mem: Memory) {
-  const r = await io.run(["gh", "auth", "status"], call);
+  const r = await io.run(["gh", "api", "user", "--jq", ".login"], call);
 
   mem.tools.gh = r.code === 0 ? "ok" : "down";
   mem.tools.ghDetail = r.code === 0 ? "" : cut(printable(r.stderr.trim().split("\n")[0] ?? "", false), 80);
