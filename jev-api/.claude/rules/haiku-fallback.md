@@ -30,9 +30,12 @@ paths:
 - `vendor.ts` (the bundle entry) exports `z`, `McpServer` and `serveStdio` statically and `ai`, `ai-sdk-provider-claude-code` and `@ai-sdk/typesafe-ai` as dynamic-`import()` loaders: a server start evaluates only zod and the MCP SDK, a call loads what it uses (about 140 ms and 48 MB RSS for all three).
 - The provider's `logger` is off and `AI_SDK_LOG_WARNINGS` is `false`: the pinned model id is not in the provider's list and would log the same warnings on every call.
 
-## Why not the official AI SDK harness
+## The official AI SDK harness (`@ai-sdk/harness-claude-code`): not adopted yet
 
-- Owner decision (2026-12-12): `ai-sdk-provider-claude-code` stays. The official `@ai-sdk/harness-claude-code` (experimental) is a `HarnessAgent` that runs Claude Code in a network sandbox over a WebSocket bridge; the only official sandbox is `@ai-sdk/sandbox-vercel` (Vercel account and `VERCEL_OIDC_TOKEN`), there is no local one. That loses the local, tool-free call on the existing Claude Code login. Revisit when a local sandbox ships and a per-call abort signal is documented.
+- Read from the docs (harness-agent, claude-code) and the published packages, 2026-12-12; not run (the spike was refused by the permission classifier). The adapter is a `HarnessAgent` with `agent.generate({ session, prompt, abortSignal })` (per-call `abortSignal` exists), `output: Output.object({ schema })`, `model: "claude-haiku-5-5"`, `activeTools`, `permissionMode`, `strictMcpConfig`.
+- Its runtime location is a "sandbox bridge": Claude Code runs inside a network sandbox with an exposed port, reached over a WebSocket. The official sandbox for it is `@ai-sdk/sandbox-vercel` (Vercel account, `VERCEL_OIDC_TOKEN`); `@ai-sdk/sandbox-just-bash` serves only host-process harnesses. Local sandbox providers exist only as community packages (`ai-sdk-sandbox-local`, `ai-sdk-sandbox-runtime`, `ai-sdk-sandbox-docker`, ...), all experimental.
+- The bridge's bootstrap recipe runs `npm install --frozen-lockfile` of the Agent SDK inside the sandbox before the first turn (`dist/bridge/package.json` and lockfile of the adapter): a runtime install on the user's machine, against the plugin's zero-`node_modules` shipping and the 20 s call timeout.
+- Open before a switch: measure a cold and a warm call with a local community sandbox, check that the bootstrap is cached, that no tools and no user MCP servers load, that an abort kills the child, and that the existing Claude Code login is used.
 
 ## Reading the reply
 
