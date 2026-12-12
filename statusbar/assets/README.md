@@ -13,6 +13,8 @@ The line `📂 <folder> | 🌳 ⎇ <branch> | 🗃️ <context>% | 🕔 <5-hour>
 - 7-day quota: green below 80 %, yellow from 80 %, red from 90 %; `0%` without colour while Claude Code reports none. After `/clear` the line is redrawn at once.
 - CodeRabbit: `🐇 N`, the included reviews CodeRabbit still allows (`includedReviews.remaining` of `coderabbit usage --agent`), right-aligned at the edge of the status line; red when it is 0.
 
+The plugin also removes the `(shift+tab to cycle)` text from the hint line under the prompt; background-task pills, `esc to interrupt` and `? for shortcuts` stay. The permission-mode label itself (`auto mode on`) is drawn by Claude Code and cannot be hidden by a plugin; with an empty hint a ` ·` stays after it.
+
 Percentages are rounded half to even (60.5 % shows 60 %). A field's colour applies to its text.
 
 ## How it works

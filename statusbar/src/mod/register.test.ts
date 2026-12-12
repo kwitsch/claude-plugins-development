@@ -957,19 +957,31 @@ test("after a clear end usage() still reports both figures: the real 7-day figur
   expect(w.seen.at(-1)).toBe(line7(90, R, 95, R));
 });
 
-test("PromptHint: the plugin no longer replaces the hint row", async ($, on) => {
-  const w = world(on, { context: { percent: 42 }, five: 85 });
+const hintRows: Array<[string, string]> = [
+  ["auto mode on (shift+tab to cycle)", "auto mode on"],
+  ["(shift+tab to cycle)", ""],
+  ["1 shell \u00B7 (shift+tab to cycle) \u00B7 \u2193 to manage", "1 shell \u00B7 \u2193 to manage"],
+  ["1 shell \u00B7 \u2193 to manage", "1 shell \u00B7 \u2193 to manage"],
+  ["esc to interrupt", "esc to interrupt"],
+];
 
-  await $.session.start(START);
+for (const [given, expected] of hintRows) {
+  test(`PromptHint: ${JSON.stringify(given)} is drawn as ${JSON.stringify(expected)}`, async ($, on) => {
+    const w = world(on, { context: { percent: 42 }, five: 85 });
 
-  const hint = await $.ui.mount(hintSite(false, false, "terminal"));
+    await $.session.start(START);
 
-  await w.clock.settle();
+    const hint = await $.ui.mount({ ...hintSite(false, false, "terminal"), props: { isDraft: false, isWorking: false, hint: given } });
 
-  expect(await drawn(hint)).toEqual(SITE_TEXT);
+    await w.clock.settle();
 
-  await hint.unmount();
-});
+    expect(w.hints.at(-1)).toBe(expected);
+
+    expect(await drawn(hint)).toEqual(SITE_TEXT);
+
+    await hint.unmount();
+  });
+}
 
 test("a roomy view (maxRows 5, columns 200) still draws one plain text line", async ($, on) => {
   const w = world(on, { context: { percent: 42 }, five: 85, seven: 95 });
