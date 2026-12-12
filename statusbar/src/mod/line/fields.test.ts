@@ -145,3 +145,36 @@ for (const [label, value, shown, color] of quotaFieldRows) {
     expect(statusFields({ ...BASE, sevenDay: value })[4]).toStrictEqual(color === undefined ? { text: `${D7} ${shown}` } : { text: `${D7} ${shown}`, color });
   });
 }
+
+const hideRows: Array<[string, LineInput, string]> = [
+  ["figures set", { ...BASE, context: 42, fiveHour: 85, sevenDay: 95, hideContext: true }, `${HEAD} | ${Y}${H5} 85%${X} | ${R}${D7} 95%${X}`],
+  ["context 42 only", { ...BASE, context: 42, hideContext: true }, `${HEAD} | ${H5} 0%${T7}`],
+  ["context undefined is omitted, not 0%", { ...BASE, context: undefined, hideContext: true }, `${HEAD} | ${H5} 0%${T7}`],
+  ["not a git repo", { ...BASE, isGit: false, context: 42, hideContext: true }, `${R}${DIR} proj${X} | ${H5} 0%${T7}`],
+];
+
+for (const [label, input, line] of hideRows) {
+  test(`line: hideContext ${label}`, () => {
+    expect(statusLine(input)).toBe(line);
+  });
+}
+
+test("line: hideContext false equals no flag", () => {
+  const withFlag = statusLine({ ...BASE, context: 42, fiveHour: 85, hideContext: false });
+
+  expect(withFlag).toBe(statusLine({ ...BASE, context: 42, fiveHour: 85 }));
+  expect(withFlag).toContain(CTX);
+});
+
+test("fields: hideContext keeps folder, branch, 5h and 7d in order", () => {
+  expect(statusFields({ ...BASE, context: 42, fiveHour: 85, sevenDay: 95, hideContext: true })).toStrictEqual([
+    { text: `${DIR} proj` },
+    { text: `${BR} main` },
+    { text: `${H5} 85%`, color: "yellow" },
+    { text: `${D7} 95%`, color: "red" },
+  ]);
+});
+
+test("fields: hideContext leaves no field with the context glyph", () => {
+  expect(statusFields({ ...BASE, context: undefined, hideContext: true }).some((f) => f.text.includes(CTX))).toBe(false);
+});
