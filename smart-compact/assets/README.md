@@ -1,0 +1,11 @@
+# smart-compact
+
+Compacts the conversation at the right moment instead of at the window's edge.
+
+- **Toast** while Claude Code's built-in auto-compact is on.
+- **Tool `compact`** for skills and the model: queues a compaction for the end of the current turn, then the conversation continues.
+- **Cold cache** (`cold_cache`, default 20 %): the idle chat is compacted when its prompt cache has 10 minutes left and the context is at least this full.
+- **Weak limit** (`weak_limit`, default 60 %): a turn end compacts when no background work runs and the context is at least this full.
+- **Hard limit** (`hard_limit`, default 95 %): a turn end compacts regardless of background work.
+
+A value of 0 turns a rule off. Set them in `/config` or under `pluginConfigs` in settings.json.

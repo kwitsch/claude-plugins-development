@@ -1,0 +1,228 @@
+import { expect, mock, test } from "claude-code/testing";
+import type { On, SessionCompactResult } from "claude-code";
+
+const TOOL = "mcp__smart-compact__compact";
+
+type Fx = { percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; background?: boolean };
+
+// WARNING: the kit answers a `$.session.compact` call from a `{ value }`, though the hook type says SessionCompactResult.
+const compacted = (value: SessionCompactResult) => Object.assign({ messages: [] }, { value });
+
+function setup(on: On, fx: Fx = {}) {
+  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, expiresAt: fx.expiresAt };
+  const clock = mock.clock(on);
+
+  on("tool.register", (_$, e) => {
+    state.registered.push(e.name);
+
+    return { value: { tool: TOOL } };
+  });
+
+  on("config.list", () => ({ value: [{ key: "autoCompact", label: "Auto-compact", kind: "boolean" as const, value: fx.autoCompact ?? false, provider: { plugin: "engine", tier: "core" as const }, isLocked: false as const }] }));
+
+  on("session.usage", () => ({ value: { startedAt: 0, context: { window: 100, percent: state.percent }, rateLimits: [], promptCache: state.expiresAt === undefined ? undefined : { isWarm: true, expiresAt: state.expiresAt, ttl: fx.ttl ?? "1h" } } }));
+
+  on("session.start", async (_$, e) => ({ cwd: e.cwd }));
+
+  on("session.end", (_$, e) => ({ sessionId: String(e.sessionId) }));
+
+  on("turn.start", (_$, e) => ({ turnId: e.turnId }));
+
+  on("turn.complete", () => ({ text: "" }));
+
+  on("session.waitUntil", () => ({ value: undefined }));
+
+  on("ui.log", () => ({ value: undefined }));
+
+  on("session.measure", (_$, e) => ({ changed: e.changed }));
+
+  on("agent.list", () => ({ value: (fx.background ? ["a1"] : []).map((id) => ({ id, description: "d", type: "general-purpose", status: "running" as const, kind: "local_agent" as const, taskStatus: "running" as const, label: "d", startTime: 0, cwd: "/p", tokenCount: 0, tokenSamples: [], hasRow: false, concurrent: 1, depth: 1 })) }));
+
+  on("session.compact", (_$, e) => {
+    state.compacts.push(e.instructions);
+
+    return compacted({ messages: [] });
+  });
+
+  on("prompt.submit", (_$, e) => {
+    state.prompts.push(String(e.text));
+
+    return { text: String(e.text) };
+  });
+
+  on("ui.toast", (_$, e) => {
+    state.toasts.push(String(e.text));
+
+    return { value: undefined };
+  });
+
+  return { state, clock };
+}
+
+const END = { turnId: "t", reason: "answer", answer: "Done.", durationMs: 1, isAborted: false } as const;
+
+test("a turn end below every limit compacts nothing", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 30 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([]);
+});
+
+test("the weak limit compacts at a turn end without background work", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 60 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([undefined]);
+});
+
+test("the weak limit waits while a background agent runs, the hard limit does not", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 70, background: true });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.session.append({ origin: { kind: "tool", tool: "Agent" }, door: "tool-result", uuid: "row-1", message: { type: "user", role: "user", content: [{ type: "tool_result", tool_use_id: "x", content: "Async agent launched successfully\nagentId: a1" }] } });
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([]);
+
+  state.percent = 95;
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([undefined]);
+});
+
+test("a turn that did not end in an answer is not compacted", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 99 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.turn.complete({ ...END, reason: "error", answer: "" });
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([]);
+});
+
+test("the compact tool queues a compaction for the turn end, then continues the conversation", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 5 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  const r = await $.tool.call({ tool: TOOL, instructions: "keep the plan" });
+
+  expect(r.result).toBe("smart-compact: compaction queued. End your turn now with one short line; the conversation is compacted once the turn ends and then continues.");
+  expect(state.compacts).toEqual([]);
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual(["keep the plan"]);
+  expect(state.prompts).toEqual(["smart-compact: the conversation was compacted as requested. Continue with the task where you left off."]);
+});
+
+test("the compact tool refuses a non-string instructions input", async ($, on) => {
+  setup(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(await $.tool.call({ tool: TOOL, instructions: 5 })).toEqual({ deny: "compact: instructions must be a string" });
+});
+
+test("the tool is registered at session start", async ($, on) => {
+  const { state } = setup(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(state.registered).toEqual(["compact"]);
+});
+
+test("a session start with built-in auto-compact on toasts a warning", async ($, on) => {
+  const { state } = setup(on, { autoCompact: true });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(state.toasts).toEqual(["smart-compact: built-in auto-compact is on and can compact at a bad moment. Turn it off in /config."]);
+});
+
+test("a session start with auto-compact off toasts nothing", async ($, on) => {
+  const { state } = setup(on, { autoCompact: false });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(state.toasts).toEqual([]);
+});
+
+test("a 1-hour cache compacts once 10 minutes are left and the context is 20 % full", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 25, ttl: "1h", expiresAt: 3_600_000 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.session.measure({ context: { window: 100, percent: 25 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: "1h" }, changed: ["promptCache"] });
+
+  await clock.advance(49 * 60_000);
+
+  expect(state.compacts).toEqual([]);
+
+  await clock.advance(2 * 60_000);
+
+  expect(state.compacts).toEqual([undefined]);
+});
+
+test("a 1-hour cache below the fill limit is left alone", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 10, ttl: "1h", expiresAt: 3_600_000 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.session.measure({ context: { window: 100, percent: 10 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: "1h" }, changed: ["promptCache"] });
+
+  await clock.advance(55 * 60_000);
+
+  expect(state.compacts).toEqual([]);
+});
+
+test("a 5-minute cache compacts once it is cold", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 25, ttl: "5m", expiresAt: 300_000 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.session.measure({ context: { window: 100, percent: 25 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 300_000, ttl: "5m" }, changed: ["promptCache"] });
+
+  await clock.advance(299_000);
+
+  expect(state.compacts).toEqual([]);
+
+  await clock.advance(2000);
+
+  expect(state.compacts).toEqual([undefined]);
+});
+
+test("a running turn holds the cold-cache compaction back", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 25, ttl: "1h", expiresAt: 3_600_000 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.session.measure({ context: { window: 100, percent: 25 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: "1h" }, changed: ["promptCache"] });
+
+  await $.turn.start({ turnId: "t", text: "go" });
+
+  await clock.advance(55 * 60_000);
+
+  expect(state.compacts).toEqual([]);
+});

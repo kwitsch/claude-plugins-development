@@ -1,0 +1,254 @@
+import type { EngineInterface, On, PluginOptions } from "claude-code";
+import { dropEndedAgents, watchBackground } from "./background.js";
+import type { Background } from "./background.js";
+import { limitsFrom } from "./limits.js";
+import type { Limits } from "./limits.js";
+import { coldCacheDelay, coldCacheDue, turnEndTrigger } from "./policy.js";
+import { AUTO_COMPACT_WARNING, CONTINUE_AFTER_COMPACT, QUEUED_TEXT } from "./texts.js";
+import { COMPACT_SPEC, COMPACT_TOOL, parseCompactInput } from "./tool.js";
+
+const TOAST_MS = 10_000;
+
+type Memory = {
+  background: Background;
+  running: boolean;
+  registered: boolean;
+  queued: boolean;
+  requested: { instructions: string | undefined } | undefined;
+  compactedFor: number;
+  timer: { cancel(): void } | undefined;
+};
+
+const freshMemory = () => {
+  const fresh: Memory = { background: new Map(), running: false, registered: false, queued: false, requested: undefined, compactedFor: 0, timer: undefined };
+
+  return fresh;
+};
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+const debug = ($: EngineInterface, text: string) => {
+  $.ui.log(text, { to: "debug" });
+};
+
+async function ensureTool($: EngineInterface, mem: Memory) {
+  if (mem.registered) {
+    return;
+  }
+
+  try {
+    await $.tool.register(COMPACT_SPEC);
+
+    mem.registered = true;
+  } catch (error) {
+    debug($, `registering the ${COMPACT_TOOL} tool failed: ${messageOf(error)}`);
+  }
+}
+
+async function fillPercent($: EngineInterface) {
+  const percent = (await $.session.usage()).context.percent;
+
+  return typeof percent === "number" && Number.isFinite(percent) ? percent : 0;
+}
+
+function compactNow($: EngineInterface, mem: Memory, why: string, instructions?: string, followUp?: string) {
+  if (mem.queued) {
+    return;
+  }
+
+  mem.queued = true;
+
+  const work = $.session
+    .compact(instructions === undefined ? undefined : { instructions })
+    .then((r) => {
+      if (r.skip !== undefined) {
+        debug($, `compaction (${why}) skipped: ${String(r.skip)}`);
+      } else if (followUp !== undefined) {
+        // WARNING: not awaited, a default prompt.submit resolves only once the session is idle.
+        void $.prompt.submit({ text: followUp }).catch((error: unknown) => debug($, `the follow-up prompt failed: ${messageOf(error)}`));
+      }
+    })
+    .catch((error: unknown) => debug($, `compaction (${why}) failed: ${messageOf(error)}`))
+    .finally(() => {
+      mem.queued = false;
+    });
+
+  $.session.waitUntil(work, { label: "smart-compact" });
+}
+
+async function hasBackground($: EngineInterface, mem: Memory) {
+  dropEndedAgents(mem.background, await $.agent.list().catch(() => undefined));
+
+  return mem.background.size > 0;
+}
+
+async function atTurnEnd($: EngineInterface, mem: Memory, limits: Limits, reason: string) {
+  const request = mem.requested;
+
+  mem.requested = undefined;
+
+  if (request !== undefined) {
+    compactNow($, mem, "requested", request.instructions, CONTINUE_AFTER_COMPACT);
+
+    return;
+  }
+
+  if (reason !== "answer") {
+    return;
+  }
+
+  const trigger = turnEndTrigger(await fillPercent($), await hasBackground($, mem), limits);
+
+  if (trigger !== undefined) {
+    compactNow($, mem, `${trigger} limit`);
+  }
+}
+
+async function coldCacheCheck($: EngineInterface, mem: Memory, limits: Limits) {
+  if (mem.running || mem.queued) {
+    return;
+  }
+
+  const usage = await $.session.usage();
+
+  const cache = usage.promptCache;
+
+  if (cache?.expiresAt === undefined || cache.expiresAt === mem.compactedFor) {
+    return;
+  }
+
+  const now = await $.clock.now();
+
+  const percent = usage.context.percent ?? 0;
+
+  if (coldCacheDue(cache.expiresAt, now, cache.ttl, percent, limits)) {
+    mem.compactedFor = cache.expiresAt;
+
+    compactNow($, mem, "cold cache");
+  } else if (Number.isFinite(percent)) {
+    armTimer($, mem, limits, cache.expiresAt, now, cache.ttl);
+  }
+}
+
+function armTimer($: EngineInterface, mem: Memory, limits: Limits, expiresAt: number, now: number, ttl: "5m" | "1h") {
+  mem.timer?.cancel();
+
+  if (limits.coldCache <= 0) {
+    return;
+  }
+
+  mem.timer = $.clock.after(coldCacheDelay(expiresAt, now, ttl), () => {
+    coldCacheCheck($, mem, limits).catch((error: unknown) => debug($, `cold-cache check failed: ${messageOf(error)}`));
+  });
+}
+
+async function warnWhenAutoCompact($: EngineInterface) {
+  try {
+    const row = (await $.config.list()).find((r) => r.key === "autoCompact");
+
+    if (row?.value === true) {
+      $.ui.toast(AUTO_COMPACT_WARNING, { timeoutMs: TOAST_MS });
+    }
+  } catch (error) {
+    debug($, `reading the autoCompact setting failed: ${messageOf(error)}`);
+  }
+}
+
+/**
+ * Registers the module's hooks.
+ *
+ * @param on - The engine's hook registrar.
+ * @param options - The plugin's `userConfig` values.
+ */
+export function register(on: On, options: PluginOptions) {
+  const limits = limitsFrom(options);
+  const mem = freshMemory();
+
+  const reset = () => {
+    mem.timer?.cancel();
+
+    Object.assign(mem, freshMemory());
+  };
+
+  watchBackground(on, () => mem.background);
+
+  on("session.start", async function onSessionStart($, e, next) {
+    reset();
+
+    await ensureTool($, mem);
+
+    await warnWhenAutoCompact($);
+
+    return next(e);
+  });
+
+  on("session.end", function onSessionEnd(_$, e, next) {
+    reset();
+
+    return next(e);
+  });
+
+  on("config.set", { key: "autoCompact" }, async function onConfigSet($, e, next) {
+    const r = await next(e);
+
+    if (e.value === true) {
+      $.ui.toast(AUTO_COMPACT_WARNING, { timeoutMs: TOAST_MS });
+    }
+
+    return r;
+  });
+
+  on("turn.start", async function onTurnStart($, e, next) {
+    if (e.agentId === undefined) {
+      mem.running = true;
+
+      mem.timer?.cancel();
+    }
+
+    await ensureTool($, mem);
+
+    return next(e);
+  });
+
+  on("tool.call", { tool: `mcp__smart-compact__${COMPACT_TOOL}` }, function onToolCall(_$, e, next) {
+    if (e.agentId !== undefined) {
+      return { deny: "smart-compact: only the main conversation can be compacted." };
+    }
+
+    const parsed = parseCompactInput(e);
+
+    if ("error" in parsed) {
+      return { deny: `${COMPACT_TOOL}: ${parsed.error}` };
+    }
+
+    mem.requested = { instructions: parsed.instructions };
+
+    return { result: QUEUED_TEXT };
+  });
+
+  on("turn.complete", async function onTurnComplete($, e, next) {
+    const r = await next(e);
+
+    if (e.agentId === undefined) {
+      mem.running = false;
+
+      try {
+        await atTurnEnd($, mem, limits, e.reason);
+      } catch (error) {
+        debug($, `turn end: ${messageOf(error)}`);
+      }
+    }
+
+    return r;
+  });
+
+  on("session.measure", async function onMeasure($, e, next) {
+    const cache = e.promptCache;
+
+    if (e.changed.includes("promptCache") && cache?.expiresAt !== undefined && !mem.running) {
+      armTimer($, mem, limits, cache.expiresAt, await $.clock.now(), cache.ttl);
+    }
+
+    return next(e);
+  });
+}
