@@ -30,6 +30,10 @@ paths:
 - `vendor.ts` (the bundle entry) exports `z` statically and `ai`, `ai-sdk-provider-claude-code` and `@ai-sdk/typesafe-ai` as dynamic-`import()` loaders: a server start evaluates only zod, a call loads what it uses (about 140 ms and 48 MB RSS for all three).
 - The provider's `logger` is off and `AI_SDK_LOG_WARNINGS` is `false`: the pinned model id is not in the provider's list and would log the same warnings on every call.
 
+## Why not the official AI SDK harness
+
+- Owner decision (2026-12-12): `ai-sdk-provider-claude-code` stays. The official `@ai-sdk/harness-claude-code` (experimental) is a `HarnessAgent` that runs Claude Code in a network sandbox over a WebSocket bridge; the only official sandbox is `@ai-sdk/sandbox-vercel` (Vercel account and `VERCEL_OIDC_TOKEN`), there is no local one. That loses the local, tool-free call on the existing Claude Code login. Revisit when a local sandbox ships and a per-call abort signal is documented.
+
 ## Reading the reply
 
 In this order:
