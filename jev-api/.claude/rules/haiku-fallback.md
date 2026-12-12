@@ -37,6 +37,10 @@ paths:
 - The bridge's bootstrap recipe runs `npm install --frozen-lockfile` of the Agent SDK inside the sandbox before the first turn (`dist/bridge/package.json` and lockfile of the adapter): a runtime install on the user's machine, against the plugin's zero-`node_modules` shipping and the 20 s call timeout.
 - Spike 2026-12-12 (`@ai-sdk/harness-claude-code` 1.0.213, `ai-sdk-sandbox-local` 0.1.2, Node 26): the community local sandbox lacks `getPortEndpoint` (needed explicit `port` and `portEndpoint` settings) and request transformations (credentials fall back to forwarding); `createSession` spent 16 s in the bridge bootstrap before the first failure, and with both settings the bridge never completed the WebSocket handshake in 120 s, so no call ever reached Haiku. A swap is not viable now: revisit when an official local sandbox exists or the community one tracks the harness API; then measure cold and warm calls, tool-free and MCP-free runs, abort and the Claude Code login.
 
+## The official Anthropic decision adapter (`anthropic.decisionModel`): not adopted
+
+- Read from the `ai` 7.1.5 docs (`decisions.mdx`), 2026-12-12. `@ai-sdk/anthropic` adapts structured output for `experimental_decide`, but its `choice` and `score` answers carry no probability distribution and its `boolean` is a prompted P(true); `confidence`, `probabilities` and the calibration below (all three parts) are what jevfort and taskflow read. It also needs an Anthropic API key and does not use the Claude Code login. `ai-sdk-provider-claude-code` 4.6.1 has no `decisionModel`. Keep `generateText` with `Output.object` over the community provider; revisit when the adapter returns probabilities and an official provider can use the Claude Code login.
+
 ## Reading the reply
 
 In this order:
