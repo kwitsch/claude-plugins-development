@@ -40,8 +40,33 @@ export function parseReview(stdout: string) {
   return undefined;
 }
 
+function objectEnd(text: string) {
+  let depth = 0;
+  let inString = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+
+    if (inString) {
+      if (c === "\\") {
+        i++;
+      } else if (c === "\"") {
+        inString = false;
+      }
+    } else if (c === "\"") {
+      inString = true;
+    } else if (c === "{") {
+      depth++;
+    } else if (c === "}" && --depth === 0) {
+      return i;
+    }
+  }
+
+  return -1;
+}
+
 function readVerdict(suffix: string) {
-  const end = suffix.lastIndexOf("}");
+  const end = objectEnd(suffix);
 
   if (end < 0) {
     return undefined;

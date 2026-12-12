@@ -29,12 +29,16 @@ describe("parseReview", () => {
     ["an empty body", obj({ summary: "s", findings: [{ severity: "minor", body: "  " }] })],
     ["findings not an array", obj({ summary: "s", findings: {} })],
     ["no JSON", "I could not review this."],
-    ["the last object is broken", `${obj({ summary: "s", findings: [] })} and {oops}`],
+    ["only a broken object", "{oops}"],
   ])("%s is no verdict", (_name, stdout) => {
     expect(parseReview(stdout)).toBeUndefined();
   });
 
+  it("reads the verdict before a stray closing brace in the prose", () => {
+    expect(parseReview(`${obj({ summary: "ok", findings: [] })}\nDone (see \`}\` in foo.ts).`)).toEqual({ summary: "ok", findings: [] });
+  });
+
   it("reads the verdict after an unbalanced brace in the prose", () => {
-    expect(parseReview('see `if (x) {` and "quoted"\n{"summary":"ok","findings":[]}')).toEqual({ summary: "ok", findings: [] });
+    expect(parseReview("see `if (x) {` and \"quoted\"\n{\"summary\":\"ok\",\"findings\":[]}")).toEqual({ summary: "ok", findings: [] });
   });
 });
