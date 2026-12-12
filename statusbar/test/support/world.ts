@@ -19,6 +19,9 @@ export type State = {
   runHold?: Promise<void>;
   envFail?: boolean;
   statFail?: boolean;
+  compact?: boolean;
+  toolsFail?: boolean;
+  others?: Array<string>;
 };
 
 type Run = { argv: Array<string>; init: unknown };
@@ -27,9 +30,8 @@ export const usage = (remaining: number): Answer => ({ exitCode: 0, stdout: JSON
 
 function stubs(on: On, state: State) {
   const seen: Array<unknown> = [];
-  const hints: Array<string> = [];
   const logs: Array<string> = [];
-  const counts = { invalidate: 0, usage: 0 };
+  const counts = { invalidate: 0, usage: 0, tools: 0 };
   const runs: Array<Run> = [];
   const files = () => new Map(Object.entries(state.files ?? FILES));
 
@@ -82,6 +84,22 @@ function stubs(on: On, state: State) {
     return { value: answer };
   });
 
+  on("tool.list", () => {
+    counts.tools++;
+
+    if (state.toolsFail) {
+      return { deny: "refused" };
+    }
+
+    return {
+      value: [
+        { name: "Read", description: "Reads a file", mcp: false },
+        ...(state.others ?? []).map((name) => ({ name, description: "Another tool", mcp: true })),
+        ...(state.compact ? [{ name: "mcp__smart-compact__compact", description: "Queues a compaction", mcp: true }] : []),
+      ],
+    };
+  });
+
   on("ui.invalidate", (_$, e, next) => {
     counts.invalidate++;
 
@@ -92,10 +110,6 @@ function stubs(on: On, state: State) {
     const text = typeof e.props === "object" && e.props !== null && "text" in e.props ? e.props.text : undefined;
 
     seen.push(text);
-
-    if (typeof e.props === "object" && e.props !== null && "hint" in e.props && typeof e.props.hint === "string") {
-      hints.push(e.props.hint);
-    }
 
     return { type: "Text", props: {}, children: ["site"] };
   });
@@ -114,7 +128,7 @@ function stubs(on: On, state: State) {
 
   on("session.end", (_$, e) => ({ sessionId: e.sessionId }));
 
-  return { seen, hints, logs, counts, runs };
+  return { seen, logs, counts, runs };
 }
 
 export function world(on: On, state: State) {
