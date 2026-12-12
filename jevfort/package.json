@@ -2,7 +2,7 @@
   "name": "jevfort",
   "version": "0.17.0",
   "private": true,
-  "description": "Lets Jev answer simple prompts itself and pick each turn's effort, and shows the prompt cache countdown.",
+  "description": "Lets Jev answer simple prompts itself and pick each turn's effort.",
   "keywords": [
     "mods",
     "hooks",
@@ -31,7 +31,7 @@
       "routing": {
         "type": "boolean",
         "title": "Effort routing",
-        "description": "Choose the effort of every turn by Jev's estimate and show the effort row above the prompt. Off: turns run at the session effort and the effort row is hidden (the cache countdown stays).",
+        "description": "Choose the effort of every turn by Jev's estimate and show the effort row above the prompt. Off: turns run at the session effort and the effort row is hidden.",
         "default": true
       },
       "stepEffort": {

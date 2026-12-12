@@ -1,10 +1,11 @@
-import type { Candidate } from "../candidates/candidates.js";
 import { pickCandidate, singleActionQuestion } from "../candidates/actions.js";
+import type { Candidate } from "../candidates/candidates.js";
+import { newCache } from "../candidates/turn-cache.js";
 import { clip, summarize, toolCalls } from "../context/context.js";
 import { previousReply, readMessages, turnOf } from "../context/read.js";
-import { cacheWatch } from "../cache/countdown.js";
-import { estimateEffort } from "../effort/estimate.js";
 import { stepEffortQuestion } from "../effort/effort-questions.js";
+import { isEffort } from "../effort/effort.js";
+import { estimateEffort } from "../effort/estimate.js";
 import type { Step, StepRun } from "../engine/hooks.js";
 import type { Io } from "../engine/io.js";
 import { choice, noul, score } from "../jev/answers.js";
@@ -12,12 +13,10 @@ import { askJev } from "../jev/ask.js";
 import { jevMissing } from "../jev/readiness.js";
 import type { Question } from "../jev/types.js";
 import { EVERY_TURN_MODELS } from "../policy.js";
-import { newCache } from "../candidates/turn-cache.js";
 import type { Config } from "../state/config.js";
 import type { Session } from "../state/session.js";
 import { dropTurnReads, turn as turnState } from "../state/turn.js";
 import { redraw } from "../state/ui.js";
-import { isEffort } from "../effort/effort.js";
 import { finishBypass, takePick } from "./bypass.js";
 import { applyEstimate, debugEffort, holdEffort, routed } from "./effort.js";
 import { firstEstimate } from "./first-turn.js";
@@ -29,17 +28,17 @@ const SINGLE_ACTION = 0.8;
 const TAKE_THRESHOLD = 0.85;
 
 /**
- * One `turn.step`: the cache countdown, then (with jev-api present) Jev's effort estimate, step estimate and bypass pick before the step goes on to the model.
+ * One `turn.step`: (with jev-api present) Jev's effort estimate, step estimate and bypass pick before the step goes on to the model.
  *
  * @param io - The engine.
  * @param cfg - The options.
  * @param ses - The conversation state.
  * @param e - The step.
- * @param rawNext - The rest of the chain.
+ * @param next - The rest of the chain.
  * @yields The step's chunks.
  * @returns The step's result.
  */
-export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, rawNext: (request: Step) => StepRun) {
+export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, next: (request: Step) => StepRun) {
   if (e.agentId === undefined) {
     if (!turnState.running && turnState.readBetween) {
       dropTurnReads();
@@ -47,8 +46,6 @@ export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, r
 
     turnState.running = true;
   }
-
-  const next = (request: Step) => cacheWatch(io, e, rawNext(request));
 
   if ((await jevMissing(io)).length) {
     return yield* next(e);
