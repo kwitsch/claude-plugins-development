@@ -1,8 +1,8 @@
 import type { EngineInterface, On, PluginOptions } from "claude-code";
 import { dropEndedAgents, watchBackground } from "./background.js";
 import type { Background } from "./background.js";
-import { countdownView } from "./countdown.js";
-import type { Countdown, CountdownView } from "./countdown.js";
+import { hintTail } from "./countdown.js";
+import type { Countdown } from "./countdown.js";
 import { limitsFrom } from "./limits.js";
 import type { Limits } from "./limits.js";
 import { coldCacheDelay, coldCacheDue, turnEndTrigger } from "./policy.js";
@@ -13,6 +13,8 @@ const TOAST_MS = 10_000;
 
 const TICK_MS = 15_000;
 
+const TAIL_GAP = "  ";
+
 type Memory = {
   background: Background;
   running: boolean;
@@ -22,13 +24,14 @@ type Memory = {
   requested: { instructions: string | undefined } | undefined;
   compactedFor: number;
   countdown: Countdown | undefined;
-  shown: CountdownView | undefined;
+  percent: number | undefined;
+  shown: string | undefined;
   ticker: { cancel(): void } | undefined;
   timer: { cancel(): void } | undefined;
 };
 
 const freshMemory = () => {
-  const fresh: Memory = { background: new Map(), running: false, registered: false, queued: false, epoch: 0, requested: undefined, compactedFor: 0, countdown: undefined, shown: undefined, ticker: undefined, timer: undefined };
+  const fresh: Memory = { background: new Map(), running: false, registered: false, queued: false, epoch: 0, requested: undefined, compactedFor: 0, countdown: undefined, percent: undefined, shown: undefined, ticker: undefined, timer: undefined };
 
   return fresh;
 };
@@ -82,8 +85,12 @@ function compactNow($: EngineInterface, mem: Memory, why: string, instructions?:
     .then((r) => {
       if (r.skip !== undefined) {
         debug($, `compaction (${why}) skipped: ${String(r.skip)}`);
-      } else if (why === "cold cache" && mem.countdown !== undefined) {
-        mem.countdown.compacted = true;
+      } else {
+        mem.percent = undefined;
+
+        if (mem.countdown !== undefined) {
+          mem.countdown.compacted = true;
+        }
 
         refreshQuietly($, mem);
       }
@@ -162,24 +169,24 @@ function redraw($: EngineInterface) {
   try {
     $.ui.invalidate("ui.render");
   } catch (error) {
-    debug($, `redrawing the countdown failed: ${messageOf(error)}`);
+    debug($, `redrawing the tail failed: ${messageOf(error)}`);
   }
 }
 
 async function refreshView($: EngineInterface, mem: Memory) {
-  const view = countdownView(mem.countdown, await $.clock.now());
+  const tail = hintTail(mem.percent, mem.countdown, await $.clock.now());
 
-  if (JSON.stringify(view) === JSON.stringify(mem.shown)) {
+  if (tail === mem.shown) {
     return;
   }
 
-  mem.shown = view;
+  mem.shown = tail;
 
   redraw($);
 }
 
 function refreshQuietly($: EngineInterface, mem: Memory) {
-  refreshView($, mem).catch((error: unknown) => debug($, `countdown refresh failed: ${messageOf(error)}`));
+  refreshView($, mem).catch((error: unknown) => debug($, `tail refresh failed: ${messageOf(error)}`));
 }
 
 function armTimer($: EngineInterface, mem: Memory, limits: Limits, expiresAt: number, now: number) {
@@ -340,14 +347,21 @@ export function register(on: On, options: PluginOptions) {
 
   on("session.measure", async function onMeasure($, e, next) {
     const cache = e.promptCache;
+    const percent = e.context.percent;
+    const cacheChanged = e.changed.includes("promptCache");
+    const hour = cache?.expiresAt !== undefined && cache.ttl === "1h";
 
-    if (e.changed.includes("promptCache")) {
-      const hour = cache?.expiresAt !== undefined && cache.ttl === "1h";
+    mem.percent = typeof percent === "number" && Number.isFinite(percent) ? percent : undefined;
 
+    if (cacheChanged) {
       mem.countdown = hour ? { expiresAt: cache.expiresAt, compacted: false } : undefined;
+    }
 
+    if (cacheChanged || e.changed.includes("context")) {
       await refreshView($, mem);
+    }
 
+    if (cacheChanged) {
       if (hour && !mem.running) {
         armTimer($, mem, limits, cache.expiresAt, await $.clock.now());
       } else if (!hour) {
@@ -358,18 +372,9 @@ export function register(on: On, options: PluginOptions) {
     return next(e);
   });
 
-  on("ui.render", { component: "AbovePrompt" }, async function onRenderBand($, e, next) {
-    const view = mem.shown;
+  on("ui.render", { component: "PromptHint" }, function onRenderHint(_$, e, next) {
+    const shown = mem.shown;
 
-    if (view === undefined || e.props.hasSurvey) {
-      return next(e);
-    }
-
-    const { Box, Text } = $.ui.resolve(e);
-
-    return Box({
-      flexDirection: "column",
-      children: [Box({ flexDirection: "row", children: [Text({ ...(view.color === undefined ? { dimColor: true } : { color: view.color }), children: [` ${view.text}`] })] }), await next(e)],
-    });
+    return next(shown === undefined ? e : { ...e, props: { ...e.props, tail: `${e.props.tail ?? ""}${TAIL_GAP}${shown}` } });
   });
 }
