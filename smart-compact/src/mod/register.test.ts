@@ -377,7 +377,7 @@ test("a fill of exactly 100 % compacts at the hard limit", async ($, on) => {
 
 const MEASURE = (expiresAt: number, ttl: "5m" | "1h" = "1h") => ({ context: { window: 100, percent: 25 }, rateLimits: [], promptCache: { isWarm: true, expiresAt, ttl }, changed: ["promptCache" as const] });
 
-const find = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ children: Array<unknown> } | undefined> }) => ui.find({ type: "Text", text: /context/ });
+const find = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ children: Array<unknown> } | undefined> }) => ui.find({ type: "Text", text: /context|compacted|cache/ });
 
 const line = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ children: Array<unknown> } | undefined> }) => (await find(ui))?.children[0];
 
@@ -442,7 +442,7 @@ test("after the cold-cache compaction the tail says compacted instead of the tim
 
   expect(state.compacts).toEqual([undefined]);
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% • compacted");
+  expect(await line(ui)).toBe("? for shortcuts  compacted");
 
   await $.session.measure(MEASURE(7_200_000));
 

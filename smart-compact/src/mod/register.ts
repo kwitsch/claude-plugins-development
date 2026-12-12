@@ -85,8 +85,12 @@ function compactNow($: EngineInterface, mem: Memory, why: string, instructions?:
     .then((r) => {
       if (r.skip !== undefined) {
         debug($, `compaction (${why}) skipped: ${String(r.skip)}`);
-      } else if (why === "cold cache" && mem.countdown !== undefined) {
-        mem.countdown.compacted = true;
+      } else {
+        mem.percent = undefined;
+
+        if (why === "cold cache" && mem.countdown !== undefined) {
+          mem.countdown.compacted = true;
+        }
 
         refreshQuietly($, mem);
       }

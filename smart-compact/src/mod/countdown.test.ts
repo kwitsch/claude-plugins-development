@@ -5,10 +5,12 @@ const MIN = 60_000;
 const hour = (left: number) => ({ expiresAt: left * MIN, compacted: false });
 
 describe("hintTail", () => {
-  test("no known fill means no tail, even with a 1-hour cache", () => {
-    expect(hintTail(undefined, hour(60), 0)).toBeUndefined();
+  test("no known fill and no cache means no tail; with a 1-hour cache the cache part stands alone", () => {
+    expect(hintTail(undefined, undefined, 0)).toBeUndefined();
     expect(hintTail(Number.NaN, undefined, 0)).toBeUndefined();
-    expect(hintTail(Number.POSITIVE_INFINITY, hour(60), 0)).toBeUndefined();
+    expect(hintTail(undefined, hour(60), 0)).toBe("cache 60m");
+    expect(hintTail(Number.POSITIVE_INFINITY, hour(60), 0)).toBe("cache 60m");
+    expect(hintTail(undefined, { expiresAt: 0, compacted: true }, 0)).toBe("compacted");
   });
 
   test("without a 1-hour cache the tail is the context part alone", () => {
