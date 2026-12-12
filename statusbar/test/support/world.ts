@@ -23,12 +23,11 @@ export type State = {
 
 type Run = { argv: Array<string>; init: unknown };
 
-export const BOXED_STATE: State = { context: { percent: 42 }, five: 85, seven: 95 };
-
 export const usage = (remaining: number): Answer => ({ exitCode: 0, stdout: JSON.stringify({ type: "status", phase: "usage", includedReviews: { state: "available", limit: 3, remaining } }) });
 
 function stubs(on: On, state: State) {
   const seen: Array<unknown> = [];
+  const hints: Array<string> = [];
   const logs: Array<string> = [];
   const counts = { invalidate: 0, usage: 0 };
   const runs: Array<Run> = [];
@@ -94,6 +93,10 @@ function stubs(on: On, state: State) {
 
     seen.push(text);
 
+    if (typeof e.props === "object" && e.props !== null && "hint" in e.props && typeof e.props.hint === "string") {
+      hints.push(e.props.hint);
+    }
+
     return { type: "Text", props: {}, children: ["site"] };
   });
 
@@ -111,10 +114,9 @@ function stubs(on: On, state: State) {
 
   on("session.end", (_$, e) => ({ sessionId: e.sessionId }));
 
-  return { seen, logs, counts, runs };
+  return { seen, hints, logs, counts, runs };
 }
 
 export function world(on: On, state: State) {
   return { clock: mock.clock(on), ...stubs(on, state) };
 }
-

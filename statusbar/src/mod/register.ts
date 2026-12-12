@@ -1,8 +1,8 @@
 import type { EngineInterface, Register } from "claude-code";
 import { binaryCandidates, reviewsRemaining } from "./coderabbit.js";
-import { boxesWidth, statusFields, statusLine } from "./line/fields.js";
+import { statusLine } from "./line/fields.js";
 import { gitBranch } from "./line/git.js";
-import type { Field, FieldColor } from "./line/types.js";
+import { withoutHints } from "./line/hint.js";
 
 type RunResult = Awaited<ReturnType<EngineInterface["process"]["run"]>>;
 
@@ -11,10 +11,7 @@ const POLL_TICKS = 6;
 const REFUSED_TICKS = 30;
 const PROBE_MS = 4000;
 
-const BOX_ROWS = 3;
-
 let shown: string | undefined;
-let fields: ReadonlyArray<Field> | undefined;
 let timer: { cancel(): void } | undefined;
 let busy = false;
 let generation = 0;
@@ -36,8 +33,6 @@ function reset() {
   timer = undefined;
 
   shown = undefined;
-
-  fields = undefined;
 
   busy = false;
 
@@ -124,15 +119,12 @@ async function refresh($: EngineInterface) {
     const context = c.percent ?? (c.window ? ((c.tokens ?? 0) / c.window) * 100 : undefined);
     const used = (kind: string) => u.rateLimits?.find((r) => r.kind === kind)?.percentUsed;
     const input = { cwd, isGit: git.isGit, branch: git.branch, root: git.root, worktree: git.worktree, context, fiveHour: used("five_hour"), sevenDay: used("seven_day") };
-    const f = statusFields(input);
     const line = statusLine(input);
 
     const t = rabbit?.remaining;
 
     if (gen === generation && (line !== shown || t !== tail)) {
       shown = line;
-
-      fields = f;
 
       tail = t;
 
@@ -313,22 +305,18 @@ export const register: Register = (on) => {
   });
 
   on("ui.render", { component: "StatusLine" }, async function render($, e, next) {
-    if (shown === undefined || fields === undefined) {
+    if (shown === undefined) {
       return next(e);
     }
 
     const plain = { ...e, props: { ...e.props, text: shown } };
-    const cells = fields;
     const remaining = tail;
-    const rabbitText = remaining === undefined ? undefined : `\u{1F407} ${remaining}`;
-    const { maxRows, columns } = e.props;
 
-    const boxed = typeof maxRows === "number" && Number.isFinite(maxRows) && maxRows >= BOX_ROWS && typeof columns === "number" && Number.isFinite(columns)
-      && columns >= boxesWidth([...cells.map((c) => c.text), ...(rabbitText === undefined ? [] : [rabbitText])]);
-
-    if (!boxed && remaining === undefined) {
+    if (remaining === undefined) {
       return next(plain);
     }
+
+    const rabbitText = `\u{1F407} ${remaining}`;
 
     let factories: ReturnType<EngineInterface["ui"]["resolve"]>;
 
@@ -346,33 +334,17 @@ export const register: Register = (on) => {
 
     try {
       const { Box, Text } = factories;
+      const style: { color?: "red" } = remaining === 0 ? { color: "red" } : {};
 
-      if (!boxed) {
-        const style: { color?: "red" } = remaining === 0 ? { color: "red" } : {};
-
-        return Box({ flexDirection: "row", children: [left, Box({ flexGrow: 1 }), Text({ ...style, children: rabbitText === undefined ? [] : [rabbitText] })] });
-      }
-
-      const box = (text: string, color: FieldColor | undefined) =>
-        Box({
-          borderStyle: "round",
-          ...(color && { borderColor: color }),
-          children: [Text({ ...(color && { color }), wrap: "truncate-end", children: [text] })],
-        });
-
-      const row = cells.map((c) => box(c.text, c.color));
-
-      return Box({ flexDirection: "row", children: rabbitText === undefined ? row : [...row, Box({ flexGrow: 1 }), box(rabbitText, remaining === 0 ? "red" : undefined)] });
+      return Box({ flexDirection: "row", children: [left, Box({ flexGrow: 1 }), Text({ ...style, children: [rabbitText] })] });
     } catch {
       return left;
     }
   });
 
-  on("ui.render", { component: "PromptHint" }, function hidePromptHint($, e, next) {
-    try {
-      return $.ui.resolve(e).Box({});
-    } catch {
-      return next(e);
-    }
+  on("ui.render", { component: "PromptHint" }, function promptHint(_$, e, next) {
+    const hint = withoutHints(e.props.hint);
+
+    return next(hint === e.props.hint ? e : { ...e, props: { ...e.props, hint } });
   });
 };
