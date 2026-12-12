@@ -1,10 +1,9 @@
 import type { EngineInterface as Engine, Register } from "claude-code";
 import { pickAgentType, recordOffer } from "./agents/route.js";
+import { levelStyle } from "./band/style.js";
 import { cacheColor, cacheLabel } from "./cache/cache.js";
 import { cacheTick } from "./cache/countdown.js";
-import { levelStyle } from "./band/style.js";
 import { blockSkill } from "./candidates/offerable.js";
-import { contextCompact } from "./compact/context-compact.js";
 import { EFFORT_ORDER } from "./effort/effort.js";
 import { inBandRange } from "./effort/estimate.js";
 import type { Io } from "./engine/io.js";
@@ -46,9 +45,6 @@ function ioOf($: Engine) {
     exists: (path) => $.fs.exists(path),
     read: (path) => $.fs.read(path),
     stat: (path) => $.fs.stat(path),
-    compact: async () => {
-      await $.command.run({ command: "compact", args: "" });
-    },
     invalidate: () => {
       try {
         $.ui.invalidate("ui.render");
@@ -161,7 +157,7 @@ export const register: Register = (on, options) => {
 
     cache.timer?.cancel();
 
-    cache.timer = $.clock.every(CACHE_TICK_MS, () => void cacheTick(io, cfg.autoCompactPercent).catch((error: unknown) => io.log(`cache tick failed: ${messageOf(error)}`)));
+    cache.timer = $.clock.every(CACHE_TICK_MS, () => void cacheTick(io).catch((error: unknown) => io.log(`cache tick failed: ${messageOf(error)}`)));
 
     const result = await next(e);
 
@@ -185,9 +181,6 @@ export const register: Register = (on, options) => {
   });
 
   on("turn.complete", async function onTurnComplete($, e, next) {
-    const io = ioOf($);
-    const failed = (error: unknown) => io.log(`context compaction failed: ${messageOf(error)}`);
-
     if (e.agentId === undefined) {
       turn.running = false;
 
@@ -195,20 +188,6 @@ export const register: Register = (on, options) => {
     }
 
     ses.turns.delete(e.turnId);
-
-    const missing = await jevMissing(io);
-
-    if (!turn.running) {
-      dropTurnReads();
-    }
-
-    if (missing.length) {
-      await contextCompact(io, e, false, cfg.taskCompactPercent, cfg.forceCompactPercent).catch(failed);
-
-      return next(e);
-    }
-
-    await contextCompact(io, e, true, cfg.taskCompactPercent, cfg.forceCompactPercent).catch(failed);
 
     if (!turn.running) {
       dropTurnReads();

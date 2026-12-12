@@ -12,9 +12,6 @@ export type Config = {
   bypass: boolean;
   agentTypes: boolean;
   effortRange: { minEffort: Effort; maxEffort: Effort };
-  autoCompactPercent: number;
-  taskCompactPercent: number;
-  forceCompactPercent: number;
 };
 
 /**
@@ -24,12 +21,6 @@ export type Config = {
  * @returns The configuration.
  */
 export function readConfig(options: Options) {
-  const threshold = (key: string, fallback: number) => {
-    const v = options[key];
-
-    return typeof v === "number" ? v : fallback;
-  };
-
   const config: Config = {
     routing: options["routing"] !== false,
     stepEffort: options["stepEffort"] === true,
@@ -37,9 +28,6 @@ export function readConfig(options: Options) {
     bypass: options["bypass"] !== false,
     agentTypes: options["agentTypes"] !== false,
     effortRange: bounds(options["minEffort"], options["maxEffort"]) ?? { minEffort: "low", maxEffort: "xhigh" },
-    autoCompactPercent: threshold("autoCompactPercent", 20),
-    taskCompactPercent: threshold("taskCompactPercent", 80),
-    forceCompactPercent: threshold("forceCompactPercent", 95),
   };
 
   return config;

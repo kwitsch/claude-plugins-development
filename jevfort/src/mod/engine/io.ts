@@ -1,5 +1,5 @@
-import type { Question } from "../jev/types.js";
 import type { EngineInterface as Engine } from "claude-code";
+import type { Question } from "../jev/types.js";
 import type { CommandInfo, CompleteRequest, SessionMessages, ToolInfo, ToolResult } from "./data.js";
 
 /** What `$.model.complete` answers. */
@@ -39,7 +39,6 @@ export type Io = {
   exists(path: string): Promise<boolean>;
   read(path: string): Promise<string | undefined>;
   stat(path: string): Promise<Stat | undefined>;
-  compact(): Promise<void>;
   /** Asks the render hooks to draw again; false when the engine refused. */
   invalidate(): boolean;
   /** One debug-log line; false when the engine refused. */

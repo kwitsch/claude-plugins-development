@@ -13,7 +13,7 @@ paths:
 
 # `register.ts`: hooks, `$` use and engine pitfalls
 
-`src/mod/register.ts` holds every hook and every `$` use. It builds an `Io` (`engine/io.ts`: `$` calls as closures, one per hook call, `ioOf($)`) and the other `src/mod/**` modules take that `Io`, so they never see `$`: `jev/` (`ask.ts` askJev, `readiness.ts` jevMissing/jevApply, `pause.ts`, `result.ts`), `steps/` (the `turn.step` body over `StepEnv`, `check.ts` for `tool.check`), `cache/` (`countdown.ts` cacheTick/cacheWatch), `compact/` (context-fill compaction), `candidates/` (candidate build, project commands, offerable skills), `agents/` (agent-type routing), `context/` (transcript reads, summary). Module-level state sits in `state/` (`turn.ts` per-turn reads, `ui.ts` band, `cache.ts` countdown, `session.ts` the conversation state one `register` call owns, `config.ts` the options). `$.env.get` takes a literal name, so `Io` has `jevEnv()` and `tmpEnv()` instead of a generic `env(name)`.
+`src/mod/register.ts` holds every hook and every `$` use. It builds an `Io` (`engine/io.ts`: `$` calls as closures, one per hook call, `ioOf($)`) and the other `src/mod/**` modules take that `Io`, so they never see `$`: `jev/` (`ask.ts` askJev, `readiness.ts` jevMissing/jevApply, `pause.ts`, `result.ts`), `steps/` (the `turn.step` body over `StepEnv`, `check.ts` for `tool.check`), `cache/` (`countdown.ts` cacheTick/cacheWatch), `candidates/` (candidate build, project commands, offerable skills), `agents/` (agent-type routing), `context/` (transcript reads, summary). Module-level state sits in `state/` (`turn.ts` per-turn reads, `ui.ts` band, `cache.ts` countdown, `session.ts` the conversation state one `register` call owns, `config.ts` the options). `$.env.get` takes a literal name, so `Io` has `jevEnv()` and `tmpEnv()` instead of a generic `env(name)`.
 
 ## Engine pitfalls (change how the code must be written)
 
@@ -23,7 +23,7 @@ paths:
 - Hooks per event:
   `tool.call` has one unmatched hook (outcome of Jev's own calls, skill
   blocklist) plus one with the matcher `{ tool: "Agent" }`; `turn.step`, `tool.check`, `turn.complete`,
-  `session.start`, `session.end` and `agent.offer` have one each (no `session.compact`: `cache-compact.md`); `ui.render` has one matcher hook (`{ component: "AbovePrompt" }` for the effort band).
+  `session.start`, `session.end` and `agent.offer` have one each (no `session.compact`: `cache-countdown.md`); `ui.render` has one matcher hook (`{ component: "AbovePrompt" }` for the effort band).
 - `askJev` raises one
   `$.tool.call({ tool: "mcp__plugin_jev-api_jev__request", state, questions, timeout: apiTimeoutS })` (`state` is `JSON.stringify` text, `questions` the
   `Question` objects in id order, `timeout` in seconds equal to the budget, 14 s just under 15 s on the Haiku path), raced against the budget (`TIMEOUT_MS` 4 s, `HAIKU_TIMEOUT_MS` 15 s without Jev access); a `{ deny }`, `isError` (the result is read by `resultText`: `text`, a string `result`, then the text parts of an array `result`; error texts keep jev-api's `request: ` prefix), a rejection, a result that is not
@@ -64,10 +64,9 @@ paths:
   the effort row it does not call `next(e)`: the row takes the whole site and a band of a plugin beneath is not drawn.
   `onPress` only flips the flag and calls `$.ui.invalidate` (no storage call; it runs after the frame, so a throw sets `bandStale` and the next applied listing redraws). While `autoOff`,
   the step-0 effort block (first-turn record, estimate, hold) is skipped; the flag is read again after Jev's answer, so a press during the wait keeps the session effort and the band's choice.
-- Cache countdown / auto-compact (see `cache-compact.md`): `cacheWatch` passes chunks. The readiness guard of `turn.step` and `turn.complete`
+- Cache countdown (see `cache-countdown.md`): `cacheWatch` passes chunks. The readiness guard of `turn.step` and `turn.complete`
   stays after their cache work: do not remove it. The engine does not wait for a `$.clock.every` callback.
-  `cacheTick` calls `$.ui.invalidate` through `showMinutes` in try/catch, `$.command.run` for `/compact` (rejects are
-  swallowed) and reads `$.session.usage()`; none of these runs in a hook frame.
+  `cacheTick` calls `$.ui.invalidate` through `showMinutes` in try/catch; it does not run in a hook frame.
 - A `tool.call` result has no `exitCode` (failures: root `claude-code-hook-facts.md`).
 - `turn.step` `usage` may be `null`; `command.run` returning `{}` prints no row and records no model context.
 - `cc-plugin-sec-default` skips every user-tier `prompt.compose`/`prompt.section`/`prompt.context` hook, so the mod
