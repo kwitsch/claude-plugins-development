@@ -14,13 +14,14 @@ type Memory = {
   running: boolean;
   registered: boolean;
   queued: boolean;
+  epoch: number;
   requested: { instructions: string | undefined } | undefined;
   compactedFor: number;
   timer: { cancel(): void } | undefined;
 };
 
 const freshMemory = () => {
-  const fresh: Memory = { background: new Map(), running: false, registered: false, queued: false, requested: undefined, compactedFor: 0, timer: undefined };
+  const fresh: Memory = { background: new Map(), running: false, registered: false, queued: false, epoch: 0, requested: undefined, compactedFor: 0, timer: undefined };
 
   return fresh;
 };
@@ -52,9 +53,20 @@ async function fillPercent($: EngineInterface) {
 }
 
 function compactNow($: EngineInterface, mem: Memory, why: string, instructions?: string, followUp?: string) {
+  const sendFollowUp = () => {
+    if (followUp !== undefined) {
+      // WARNING: not awaited, a default prompt.submit resolves only once the session is idle.
+      void $.prompt.submit({ text: followUp }).catch((error: unknown) => debug($, `the follow-up prompt failed: ${messageOf(error)}`));
+    }
+  };
+
   if (mem.queued) {
+    sendFollowUp();
+
     return;
   }
+
+  const epoch = mem.epoch;
 
   mem.queued = true;
 
@@ -63,14 +75,15 @@ function compactNow($: EngineInterface, mem: Memory, why: string, instructions?:
     .then((r) => {
       if (r.skip !== undefined) {
         debug($, `compaction (${why}) skipped: ${String(r.skip)}`);
-      } else if (followUp !== undefined) {
-        // WARNING: not awaited, a default prompt.submit resolves only once the session is idle.
-        void $.prompt.submit({ text: followUp }).catch((error: unknown) => debug($, `the follow-up prompt failed: ${messageOf(error)}`));
       }
     })
     .catch((error: unknown) => debug($, `compaction (${why}) failed: ${messageOf(error)}`))
     .finally(() => {
-      mem.queued = false;
+      if (mem.epoch === epoch) {
+        mem.queued = false;
+      }
+
+      sendFollowUp();
     });
 
   $.session.waitUntil(work, { label: "smart-compact" });
@@ -87,13 +100,13 @@ async function atTurnEnd($: EngineInterface, mem: Memory, limits: Limits, reason
 
   mem.requested = undefined;
 
-  if (request !== undefined) {
-    compactNow($, mem, "requested", request.instructions, CONTINUE_AFTER_COMPACT);
-
+  if (reason !== "answer") {
     return;
   }
 
-  if (reason !== "answer") {
+  if (request !== undefined) {
+    compactNow($, mem, "requested", request.instructions, CONTINUE_AFTER_COMPACT);
+
     return;
   }
 
@@ -121,11 +134,15 @@ async function coldCacheCheck($: EngineInterface, mem: Memory, limits: Limits) {
 
   const percent = usage.context.percent ?? 0;
 
+  if (mem.running || mem.queued) {
+    return;
+  }
+
   if (coldCacheDue(cache.expiresAt, now, cache.ttl, percent, limits)) {
     mem.compactedFor = cache.expiresAt;
 
     compactNow($, mem, "cold cache");
-  } else if (Number.isFinite(percent)) {
+  } else if (percent >= limits.coldCache) {
     armTimer($, mem, limits, cache.expiresAt, now, cache.ttl);
   }
 }
@@ -140,6 +157,14 @@ function armTimer($: EngineInterface, mem: Memory, limits: Limits, expiresAt: nu
   mem.timer = $.clock.after(coldCacheDelay(expiresAt, now, ttl), () => {
     coldCacheCheck($, mem, limits).catch((error: unknown) => debug($, `cold-cache check failed: ${messageOf(error)}`));
   });
+}
+
+async function armFromUsage($: EngineInterface, mem: Memory, limits: Limits) {
+  const cache = (await $.session.usage()).promptCache;
+
+  if (cache?.expiresAt !== undefined && !mem.running) {
+    armTimer($, mem, limits, cache.expiresAt, await $.clock.now(), cache.ttl);
+  }
 }
 
 async function warnWhenAutoCompact($: EngineInterface) {
@@ -165,9 +190,13 @@ export function register(on: On, options: PluginOptions) {
   const mem = freshMemory();
 
   const reset = () => {
+    const epoch = mem.epoch + 1;
+
     mem.timer?.cancel();
 
     Object.assign(mem, freshMemory());
+
+    mem.epoch = epoch;
   };
 
   watchBackground(on, () => mem.background);
@@ -221,25 +250,29 @@ export function register(on: On, options: PluginOptions) {
       return { deny: `${COMPACT_TOOL}: ${parsed.error}` };
     }
 
-    mem.requested = { instructions: parsed.instructions };
+    const joined = [mem.requested?.instructions, parsed.instructions].filter((s) => s !== undefined).join("\n");
+
+    mem.requested = { instructions: joined === "" ? undefined : joined };
 
     return { result: QUEUED_TEXT };
   });
 
   on("turn.complete", async function onTurnComplete($, e, next) {
-    const r = await next(e);
+    try {
+      return await next(e);
+    } finally {
+      if (e.agentId === undefined) {
+        mem.running = false;
 
-    if (e.agentId === undefined) {
-      mem.running = false;
+        try {
+          await atTurnEnd($, mem, limits, e.reason);
 
-      try {
-        await atTurnEnd($, mem, limits, e.reason);
-      } catch (error) {
-        debug($, `turn end: ${messageOf(error)}`);
+          await armFromUsage($, mem, limits);
+        } catch (error) {
+          debug($, `turn end: ${messageOf(error)}`);
+        }
       }
     }
-
-    return r;
   });
 
   on("session.measure", async function onMeasure($, e, next) {

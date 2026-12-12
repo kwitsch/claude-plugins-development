@@ -3,13 +3,13 @@ import type { On, SessionCompactResult } from "claude-code";
 
 const TOOL = "mcp__smart-compact__compact";
 
-type Fx = { percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; background?: boolean };
+type Fx = { percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; background?: boolean; skip?: boolean };
 
 // WARNING: the kit answers a `$.session.compact` call from a `{ value }`, though the hook type says SessionCompactResult.
 const compacted = (value: SessionCompactResult) => Object.assign({ messages: [] }, { value });
 
 function setup(on: On, fx: Fx = {}) {
-  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, expiresAt: fx.expiresAt };
+  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0 };
   const clock = mock.clock(on);
 
   on("tool.register", (_$, e) => {
@@ -20,7 +20,11 @@ function setup(on: On, fx: Fx = {}) {
 
   on("config.list", () => ({ value: [{ key: "autoCompact", label: "Auto-compact", kind: "boolean" as const, value: fx.autoCompact ?? false, provider: { plugin: "engine", tier: "core" as const }, isLocked: false as const }] }));
 
-  on("session.usage", () => ({ value: { startedAt: 0, context: { window: 100, percent: state.percent }, rateLimits: [], promptCache: state.expiresAt === undefined ? undefined : { isWarm: true, expiresAt: state.expiresAt, ttl: fx.ttl ?? "1h" } } }));
+  on("session.usage", () => {
+    state.reads++;
+
+    return { value: { startedAt: 0, context: { window: 100, percent: state.percent }, rateLimits: [], promptCache: state.expiresAt === undefined ? undefined : { isWarm: true, expiresAt: state.expiresAt, ttl: fx.ttl ?? "1h" } } };
+  });
 
   on("session.start", async (_$, e) => ({ cwd: e.cwd }));
 
@@ -41,7 +45,7 @@ function setup(on: On, fx: Fx = {}) {
   on("session.compact", (_$, e) => {
     state.compacts.push(e.instructions);
 
-    return compacted({ messages: [] });
+    return fx.skip === true ? compacted({ skip: "off" }) : compacted({ messages: [] });
   });
 
   on("prompt.submit", (_$, e) => {
@@ -134,7 +138,7 @@ test("the compact tool queues a compaction for the turn end, then continues the 
   await clock.settle();
 
   expect(state.compacts).toEqual(["keep the plan"]);
-  expect(state.prompts).toEqual(["smart-compact: the conversation was compacted as requested. Continue with the task where you left off."]);
+  expect(state.prompts).toEqual(["smart-compact: the requested compaction is over. Continue with the task where you left off."]);
 });
 
 test("the compact tool refuses a non-string instructions input", async ($, on) => {
@@ -225,4 +229,97 @@ test("a running turn holds the cold-cache compaction back", async ($, on) => {
   await clock.advance(55 * 60_000);
 
   expect(state.compacts).toEqual([]);
+});
+
+test("the cold-cache timer is armed again when a turn ends", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 25, ttl: "1h", expiresAt: 3_600_000 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.turn.start({ turnId: "t", text: "go" });
+
+  await $.session.measure({ context: { window: 100, percent: 25 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: "1h" }, changed: ["promptCache"] });
+
+  await $.turn.complete({ ...END, answer: "ok" });
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([]);
+
+  await clock.advance(51 * 60_000);
+
+  expect(state.compacts).toEqual([undefined]);
+});
+
+test("an idle chat below the fill limit does not poll every second", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 10, ttl: "1h", expiresAt: 3_600_000 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.session.measure({ context: { window: 100, percent: 10 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: "1h" }, changed: ["promptCache"] });
+
+  await clock.advance(55 * 60_000);
+
+  expect(state.reads).toBeLessThan(5);
+});
+
+test("a requested compaction that is skipped still continues the conversation", async ($, on) => {
+  const { state, clock } = setup(on, { skip: true });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.tool.call({ tool: TOOL });
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.prompts).toEqual(["smart-compact: the requested compaction is over. Continue with the task where you left off."]);
+});
+
+test("an aborted turn drops a requested compaction and sends no continue prompt", async ($, on) => {
+  const { state, clock } = setup(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.tool.call({ tool: TOOL });
+
+  await $.turn.complete({ ...END, reason: "aborted", answer: "", isAborted: true });
+
+  await clock.settle();
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([]);
+  expect(state.prompts).toEqual([]);
+});
+
+test("two compact calls in one turn join their instructions", async ($, on) => {
+  const { state, clock } = setup(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.tool.call({ tool: TOOL, instructions: "keep the plan" });
+
+  await $.tool.call({ tool: TOOL, instructions: "keep the diff" });
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual(["keep the plan\nkeep the diff"]);
+});
+
+test("a fill of exactly 100 % compacts at the hard limit", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 100 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([undefined]);
 });
