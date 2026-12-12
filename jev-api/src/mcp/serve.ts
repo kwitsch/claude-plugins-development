@@ -164,9 +164,5 @@ export function startServer() {
     });
   }
 
-  process.stdin.on("end", () => {
-    stopHaiku();
-
-    process.exit(0);
-  });
+  process.stdin.on("end", stopHaiku);
 }

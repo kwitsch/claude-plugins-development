@@ -21,12 +21,13 @@ updates:
     # bundled into universal-format/plugin (vendored prettier): a bump changes the shipped build and needs a plugin
     # release, so it is done by hand (universal-format/.claude/rules/vendor-build.md)
     # also bundled, into jev-api/plugin (vendored AI SDK clients and the Claude Code provider with its embedded Agent
-    # SDK): a bump changes jev-api's shipped runtime and Haiku behaviour, so it is done by hand with a jev-api release
+    # SDK) and the MCP SDK (stdio server): a bump changes jev-api's shipped runtime and Haiku behaviour, so it is done by hand with a jev-api release
     ignore:
       - dependency-name: ai
       - dependency-name: ai-sdk-provider-claude-code
       - dependency-name: "@ai-sdk/typesafe-ai"
       - dependency-name: zod
+      - dependency-name: "@modelcontextprotocol/server"
       - dependency-name: prettier
       - dependency-name: prettier-plugin-java
       - dependency-name: "@prettier/plugin-php"
