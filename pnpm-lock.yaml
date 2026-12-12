@@ -199,8 +199,8 @@ catalogs:
       specifier: 0.14.0
       version: 0.14.0
     '@kwitsch/vitest-plugin-claude-code-mod':
-      specifier: 0.46.2
-      version: 0.46.2
+      specifier: 0.52.0
+      version: 0.52.0
     '@modelcontextprotocol/server':
       specifier: 2.5.0
       version: 2.5.0
@@ -277,7 +277,7 @@ importers:
         version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.46.2(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        version: 0.52.0(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10
@@ -289,7 +289,7 @@ importers:
         version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.46.2(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        version: 0.52.0(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10
@@ -312,7 +312,7 @@ importers:
         version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.46.2(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        version: 0.52.0(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.5.0
@@ -327,7 +327,7 @@ importers:
         version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.46.2(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        version: 0.52.0(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10
@@ -363,7 +363,7 @@ importers:
         version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.46.2(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        version: 0.52.0(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10
@@ -375,7 +375,7 @@ importers:
         version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.46.2(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        version: 0.52.0(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10
@@ -387,7 +387,7 @@ importers:
         version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.46.2(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        version: 0.52.0(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10
@@ -399,7 +399,7 @@ importers:
         version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.46.2(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        version: 0.52.0(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10
@@ -438,7 +438,7 @@ importers:
         version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.46.2(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
+        version: 0.52.0(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10
@@ -626,8 +626,8 @@ packages:
     peerDependencies:
       tsdown: ~0.23.7
 
-  '@kwitsch/vitest-plugin-claude-code-mod@0.46.2':
-    resolution: {integrity: sha512-0b4dgS2QJE5AV2NOEbh9CvLcuFbItMC7qYrYvSNSsw5jQ66Sf5E8VQFLm1JkdI1yKZLNtqzyOIR0/URepeWVhA==}
+  '@kwitsch/vitest-plugin-claude-code-mod@0.52.0':
+    resolution: {integrity: sha512-UJQDpc5bUZGfCuRXhGE6HXsNDXkHIP1kHhF+wDUl7xDPFdYqBpWh2EQHI9AV6mORe64JbormUWTejKgIZOQjuw==}
     engines: {node: '>=26'}
     peerDependencies:
       vite: '>=6.4.0'
@@ -2494,7 +2494,7 @@ snapshots:
     transitivePeerDependencies:
       - rolldown
 
-  '@kwitsch/vitest-plugin-claude-code-mod@0.46.2(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))':
+  '@kwitsch/vitest-plugin-claude-code-mod@0.52.0(vite@8.3.5(@types/node@26.6.11))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.3.5(@types/node@26.6.11)))':
     dependencies:
       '@kwitsch/claude-code-plugin-core': 0.18.0
       vite: 8.3.5(@types/node@26.6.11)
