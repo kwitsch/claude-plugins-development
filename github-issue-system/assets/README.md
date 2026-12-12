@@ -1,0 +1,3 @@
+# github-issue-system
+
+Works through your GitHub bug and enhancement issues in background sessions. Run `/issues on` in an interactive session of this repository to start the loop, `/issues off` to stop it and `/issues status` (or plain `/issues`) to see the ticket overview in the issues pane. Each eligible issue gets its own background session on a worktree branch; every new pull request head is reviewed by an independent reviewer, and only pull requests approved on their current head are merged. The plugin needs the GitHub CLI signed in to this repository, plus the taskflow and jev-api plugins.

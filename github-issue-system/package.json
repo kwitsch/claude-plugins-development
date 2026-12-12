@@ -1,0 +1,35 @@
+{
+  "name": "github-issue-system",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Works through your GitHub bug and enhancement issues in background sessions, reviews every pull request and merges the approved ones.",
+  "keywords": [
+    "github",
+    "issues",
+    "automation"
+  ],
+  "author": {
+    "name": "Kwitsch"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@kwitsch/tsdown-preset-claude-code": "catalog:",
+    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
+    "tsdown": "catalog:"
+  },
+  "claudePlugin": {
+    "dependencies": [
+      "taskflow",
+      "jev-api"
+    ]
+  },
+  "pluginBuild": {
+    "assets": [
+      "skills/issues/SKILL.md"
+    ]
+  }
+}
