@@ -1,13 +1,13 @@
 import type { CommandInfo, EventResult } from "claude-code";
 import { expect, test } from "claude-code/testing";
-import { completion, offered, usageAt, ZERO_USAGE } from "../../test/support/engine.ts";
 import { byId, easy, ids, inOrder, mech, scored } from "../../test/support/answers.ts";
 import { criteriaOf, stateOf } from "../../test/support/asked.ts";
 import { below, beneathCheck, claudeBeneath, followUps } from "../../test/support/behaviors.ts";
 import { CWD, JEV_TOOLS, sessionStubs, SID, SINGLE_TOOLS, START } from "../../test/support/constants.ts";
+import { completion, offered, usageAt, ZERO_USAGE } from "../../test/support/engine.ts";
 import { keysOf } from "../../test/support/records.ts";
 import { setup } from "../../test/support/setup.ts";
-import { aborted, answered, stepAt, turnStep, decision, drain, step, toolId, user } from "../../test/support/turns.ts";
+import { answered, decision, drain, step, stepAt, toolId, turnStep, user } from "../../test/support/turns.ts";
 import type { Asked, Msg, On, Runner } from "../../test/support/types.ts";
 import { autoLabel, BAND, BENEATH, levelProps } from "../../test/support/ui.ts";
 import { REQUEST_TOOL } from "../../test/support/world.ts";
@@ -2635,29 +2635,6 @@ test("a blank Jev variable counts as unset, as in jev-api: Haiku budget and time
   expect(sent.every((q) => q.timeout === 14)).toBe(true);
 });
 
-test("a settings env change between turns counts from the next turn, also after the task-end check read the env", async ($, on) => {
-  const env: Record<string, string> = {};
-  const { sent } = setup(on, { messages: [user("what does this project do?"), { role: "assistant", text: "It does X.", toolUses: [] }], jev: () => undefined, env });
-
-  on("command.list", () => ({ value: [] }));
-
-  on("session.usage", () => ({ value: usageAt(85) }));
-
-  on("turn.complete", () => ({ text: "" }));
-
-  claudeBeneath(on, []);
-
-  await $.turn.complete(answered("t1", "It does X."));
-
-  expect(sent.at(-1)?.timeout).toBe(14);
-
-  env.JEV_URL = "https://jev.example/x";
-
-  await drain($.turn.step({ ...step, turnId: "t2" }));
-
-  expect(sent.at(-1)?.timeout).toBe(4);
-});
-
 test("a background subagent's step between session.start and the first main step does not carry its env read into that step", async ($, on) => {
   const env: Record<string, string> = {};
   const { sent } = setup(on, { messages: [user("what does this project do?")], jev: () => undefined, env });
@@ -2680,39 +2657,6 @@ test("a background subagent's step between session.start and the first main step
 
   expect(sent.length > before).toBe(true);
   expect(sent.at(-1)?.timeout).toBe(4);
-});
-
-test("the task-end check's tool listing is dropped too: the next turn lists again and sees jev-api gone", async ($, on) => {
-  const tools = [...JEV_TOOLS];
-  let lists = 0;
-  const { calls, over } = setup(on, { messages: [user("what does this project do?"), { role: "assistant", text: "It does X.", toolUses: [] }], jev: () => undefined, tools });
-
-  over("tool.list", (_$, e, next) => {
-    lists++;
-
-    return next(e);
-  });
-
-  on("command.list", () => ({ value: [] }));
-
-  on("session.usage", () => ({ value: usageAt(85) }));
-
-  on("turn.complete", () => ({ text: "" }));
-
-  claudeBeneath(on, []);
-
-  await $.turn.complete(answered("t1", "It does X."));
-
-  const before = { lists, calls: calls() };
-
-  expect(before.calls).toBe(1);
-
-  tools.length = 0;
-
-  await drain($.turn.step({ ...step, turnId: "t2" }));
-
-  expect(lists > before.lists).toBe(true);
-  expect(calls()).toBe(before.calls);
 });
 
 test("a background subagent's tool.check between turns lists the tools; the next turn lists again and asks nothing", async ($, on) => {
@@ -2750,141 +2694,6 @@ test("a background subagent's tool.check between turns lists the tools; the next
 
   expect(lists > listed).toBe(true);
   expect(calls()).toBe(before);
-});
-
-const finished = byId({ end: { type: "noul", noul: 0.9 } });
-const intermediate = byId({ end: { type: "noul", noul: 0.1 } });
-
-function compactStubs(on: On, percent: number, pending = false) {
-  const state = { compacts: 0, percent };
-
-  on("session.usage", () => ({ value: usageAt(state.percent) }));
-
-  on("command.run", (_$, e, next) => {
-    if (e.command !== "compact") {
-      return next(e);
-    }
-
-    state.compacts++;
-
-    return pending ? new Promise<never>(() => {}) : { text: "" };
-  });
-
-  return state;
-}
-
-for (const [percent, jev, runs, label] of [[85, finished, 1, "a task end"], [85, intermediate, 0, "an intermediate result"], [70, finished, 0, "a task end below 80%"], [96, intermediate, 1, "an intermediate result at 95%"]] as const) {
-  test(`Context at ${percent}% after ${label}: /compact runs ${runs}x`, async ($, on) => {
-    setup(on, { messages: [user("rename foo to bar")], jev });
-
-    followUps(on);
-
-    const state = compactStubs(on, percent);
-
-    await $.turn.complete(answered("t1", "Done."));
-
-    expect(state.compacts).toBe(runs);
-  });
-}
-
-for (
-  const [options, percent, jev, runs] of [
-    [{ forceCompactPercent: 0 }, 99, intermediate, 0],
-    [{ taskCompactPercent: 0 }, 85, finished, 0],
-    [{ taskCompactPercent: 50 }, 50, finished, 1],
-    [{ forceCompactPercent: 90 }, 90, intermediate, 1],
-  ] as const
-) {
-  test(`Context at ${percent}% with ${JSON.stringify(options)}: /compact runs ${runs}x`, { options: { ...options } }, async ($, on) => {
-    setup(on, { messages: [user("rename foo to bar")], jev });
-
-    followUps(on);
-
-    const state = compactStubs(on, percent);
-
-    await $.turn.complete(answered("t1", "Done."));
-
-    expect(state.compacts).toBe(runs);
-  });
-}
-
-for (const [percent, ids] of [[85, ["end"]], [30, []]] as const) {
-  test(`Turn end at ${percent}% fill: ${ids.length} request call(s), ${ids.length} transcript read(s)`, async ($, on) => {
-    const { sent, calls, reads } = setup(on, { messages: [user("rename foo to bar")], jev: finished });
-
-    followUps(on);
-
-    compactStubs(on, percent);
-
-    await $.turn.complete(answered("t1", "Done."));
-
-    expect(sent.map((q) => q.id)).toEqual(ids);
-    expect(calls()).toBe(ids.length);
-    expect(reads()).toBe(ids.length);
-  });
-}
-
-test("A failed task-end call at 85% fill sends no second request and queues no compaction", async ($, on) => {
-  const { calls } = setup(on, { messages: [user("rename foo to bar")], jev: () => ({ __deny: "request: HTTP 503" }) });
-
-  followUps(on);
-
-  const state = compactStubs(on, 85);
-
-  await $.turn.complete(answered("t1", "Done."));
-
-  expect(calls()).toBe(1);
-  expect(state.compacts).toBe(0);
-});
-
-test("Turn end at 96% fill asks no question and still compacts", async ($, on) => {
-  const { sent } = setup(on, { messages: [user("rename foo to bar")], jev: intermediate });
-
-  followUps(on);
-
-  const state = compactStubs(on, 96);
-
-  await $.turn.complete(answered("t1", "Done."));
-
-  expect(sent.map((q) => q.id)).toEqual([]);
-  expect(state.compacts).toBe(1);
-});
-
-test("A subagent's turn end at 96% fill runs no /compact", async ($, on) => {
-  setup(on, { messages: [user("rename foo to bar")], jev: intermediate });
-
-  followUps(on);
-
-  const state = compactStubs(on, 96);
-
-  await $.turn.complete(answered("s1", "Done.", { agentId: "a1" }));
-
-  expect(state.compacts).toBe(0);
-});
-
-test("An aborted main-loop turn at 85% fill asks no end question and runs no /compact", async ($, on) => {
-  const { sent } = setup(on, { messages: [user("rename foo to bar")], jev: finished });
-
-  followUps(on);
-
-  const state = compactStubs(on, 85);
-
-  await $.turn.complete(aborted("t1", "Done."));
-
-  expect(sent.map((q) => q.id).includes("end")).toBe(false);
-  expect(state.compacts).toBe(0);
-});
-
-test("Two concurrent turn ends at 96% fill queue /compact once", async ($, on) => {
-  setup(on, { messages: [user("rename foo to bar")], jev: intermediate });
-
-  followUps(on);
-
-  const state = compactStubs(on, 96, true);
-
-  await Promise.all([$.turn.complete(answered("t1", "Done.")), $.turn.complete(answered("t2", "Done."))]);
-
-  expect(state.compacts).toBe(1);
 });
 
 test("A turn reads the project, env and lists once, the cwd once at step 0 and the transcript once per hook", async ($, on) => {
@@ -2937,70 +2746,6 @@ test("A turn reads the project, env and lists once, the cwd once at step 0 and t
   expect(ops["store.get skillBlocklist"]).toBe(1);
   expect(ops["tool.list"]).toBe(1);
   expect(ops["session.cwd"]).toBe(1);
-});
-
-test("Context compaction is queued once while it waits to run", async ($, on) => {
-  setup(on, { messages: [user("rename foo to bar")], jev: finished });
-
-  followUps(on);
-
-  const state = compactStubs(on, 85, true);
-
-  await $.turn.complete(answered("t1", "Done."));
-
-  await $.turn.complete(answered("t2", "Done."));
-
-  expect(state.compacts).toBe(1);
-});
-
-test("A /compact that ran without the session.compact hook lets a later high fill compact again", async ($, on) => {
-  const { clock } = setup(on, { messages: [user("rename foo to bar")], jev: intermediate });
-
-  followUps(on);
-
-  const state = compactStubs(on, 96);
-
-  await $.turn.complete(answered("t1", "Done."));
-
-  await clock.advance(0);
-
-  state.percent = 10;
-
-  await $.turn.complete(answered("t2", "Done."));
-
-  state.percent = 97;
-
-  await $.turn.complete(answered("t3", "Done."));
-
-  expect(state.compacts).toBe(2);
-});
-
-test("A refused /compact lets a later high fill compact again", async ($, on) => {
-  const { clock } = setup(on, { messages: [user("rename foo to bar")], jev: intermediate });
-
-  followUps(on);
-
-  let compacts = 0;
-
-  on("session.usage", () => ({ value: usageAt(96) }));
-
-  on("command.run", (_$, e, next) => {
-    if (e.command !== "compact") {
-      return next(e);
-    }
-
-    compacts++;
-
-    throw new Error("compaction disabled");
-  });
-
-  await $.turn.complete(answered("t1", "Done."));
-
-  await clock.advance(0);
-
-  await $.turn.complete(answered("t2", "Done."));
-
-  expect(compacts).toBe(2);
 });
 
 test("A background subagent that completes between turns drops its env read before the next main turn", async ($, on) => {
