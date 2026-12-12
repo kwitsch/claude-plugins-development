@@ -267,6 +267,8 @@ async function turnOn($: EngineInterface, mem: Memory) {
     return { deny: ON_NOT_ASKED };
   }
 
+  mem.askedOn = Number.NEGATIVE_INFINITY;
+
   const cwd = await $.session.cwd();
 
   const found = await resolveRepo($, cwd);
@@ -358,7 +360,7 @@ export function register(on: On) {
     if (typedIssuesCommand(e)) {
       mem.askedOn = await $.clock.now();
 
-      debug($, "the user typed the issues command");
+      debug($, "the user typed the issues on command");
     }
 
     return next(e);

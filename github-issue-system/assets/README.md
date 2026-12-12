@@ -19,7 +19,7 @@ Run it in one session per repository. If two sessions do dispatch the same issue
 ## What it does every minute
 
 1. Reads your open issues labelled `bug` or `enhancement` (issues by other authors, labelled `help wanted`, or with an open pull request that closes them are skipped). Bugs come first, then the oldest.
-2. Keeps at most two issues in progress. Each new one gets a background session (`claude --worktree gis-<N>-<time> --bg`) that runs `/taskflow:build-task --headless` on a branch `fix/issue-<N>-<slug>-<time>` (bugs) or `feat/issue-<N>-<slug>`, and a claim comment on the issue.
+2. Keeps at most two issues in progress. Each new one gets a background session (`claude --worktree gis-<N>-<time> --bg`) that runs `/taskflow:build-task --headless` on a branch `fix/issue-<N>-<slug>-<time>` (bugs) or `feat/issue-<N>-<slug>-<time>`, and a claim comment on the issue.
 3. Reviews every new head commit of that branch's pull request with an independent reviewer. jev-api rates each `major`/`minor` finding blocking or minor (blocking when jev-api is not reachable); `blocker` findings always block.
 4. Publishes the result as the commit status `github-issue-system/review` (success or failure) and a pull request review comment whose first line is a marker for the reviewed commit.
 5. Sends blocking findings, failed checks and merge conflicts to the issue's background session, which fixes them on the same branch; the new push is reviewed again.
@@ -28,7 +28,7 @@ Run it in one session per repository. If two sessions do dispatch the same issue
 ## Markers (GitHub is the source of truth)
 
 - `<!-- github-issue-system:claimed session=<id> name=<name> branch=<branch> -->` on the issue: the issue is in progress.
-- `<!-- github-issue-system:stuck -->` on the issue, with the reason: the plugin stopped (no pull request 15 minutes after the session ended or finished its turn, two hours with an idle session and no pull request, three review rounds without approval, no progress for two hours counted from when the loop first saw the head, a diff too large for the reviewer, a reviewer that gave no usable answer twice, or a review that could not be published five times; a reviewer that crashed or hit a usage limit is no failure: it is retried later and, for Copilot, replaced by `claude -p`). Delete this comment and the claim comment to retry the issue.
+- `<!-- github-issue-system:stuck -->` on the issue, with the reason: the plugin stopped (no pull request 15 minutes after the session ended or finished its turn, two hours with an idle session and no pull request, three review rounds without approval, no progress for two hours counted from when the loop first saw the head, a diff too large for the reviewer, a reviewer that gave no usable answer twice, or a review that could not be published five times; a reviewer that crashed or hit a usage limit is no failure: it is retried later and, for Copilot, replaced by `claude -p`). Delete this comment and every claim comment of the plugin to retry the issue.
 - `<!-- github-issue-system:review head=<sha> verdict=approved|findings -->` in the plugin's pull request review.
 
 Only markers posted by your `gh` account count, and only when they head the comment (a quoted marker is ignored). When two loops claim one issue, the earliest claim wins.

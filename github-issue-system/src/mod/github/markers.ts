@@ -42,7 +42,7 @@ export function parseClaim(body: string) {
  * @param reason - Why the plugin stopped.
  * @returns The comment body.
  */
-export const stuckBody = (reason: string) => `${STUCK_MARKER}\ngithub-issue-system stopped working on this issue: ${cut(printable(reason, false), 500)}. Delete this comment and the claim comment to retry.`;
+export const stuckBody = (reason: string) => `${STUCK_MARKER}\ngithub-issue-system stopped working on this issue: ${cut(printable(reason, false), 500)}. Delete this comment and every claim comment of the plugin to retry.`;
 
 /**
  * Reads a stuck marker from a comment body.

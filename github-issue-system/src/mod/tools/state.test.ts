@@ -20,7 +20,7 @@ describe("limitHit", () => {
     expect(limitHit(text)).toBe(true);
   });
 
-  it.each(["", "Error: spawn ENOENT", "Something went wrong", "I could not review this."])("does not read %j as a limit", (text) => {
+  it.each(["", "Error: spawn ENOENT", "Something went wrong", "I could not review this.", "context length exceeded", "timeout exceeded", "allowance for rounding"])("does not read %j as a limit", (text) => {
     expect(limitHit(text)).toBe(false);
   });
 });

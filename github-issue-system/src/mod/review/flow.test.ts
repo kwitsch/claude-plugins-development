@@ -102,7 +102,7 @@ describe("startReview", () => {
     await review(f);
 
     expect(f.mem.reviewFailures.get(`5:${FX.HEAD}:answer`)).toBe(2);
-    expect(f.runs.filter((r) => r.argv[2] === "comment").map((r) => r.stdin)).toEqual(["<!-- github-issue-system:stuck -->\ngithub-issue-system stopped working on this issue: reviewer gave no usable answer. Delete this comment and the claim comment to retry."]);
+    expect(f.runs.filter((r) => r.argv[2] === "comment").map((r) => r.stdin)).toEqual(["<!-- github-issue-system:stuck -->\ngithub-issue-system stopped working on this issue: reviewer gave no usable answer. Delete this comment and every claim comment of the plugin to retry."]);
     expect(status(f)).toBeUndefined();
   });
 

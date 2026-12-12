@@ -141,7 +141,7 @@ export function readPr(json: unknown, viewer: string) {
     reviewUrl: onHead?.url,
     markerOnHead: onHead?.verdict,
     statusOnHead,
-    findingsRounds: own.filter((m) => m.verdict === "findings").length,
+    findingsRounds: new Set(own.filter((m) => m.verdict === "findings").map((m) => m.head)).size,
     incomplete: at(p, "reviews", "pageInfo", "hasPreviousPage") === true || at(commit, "statusCheckRollup", "contexts", "pageInfo", "hasNextPage") === true,
   };
 

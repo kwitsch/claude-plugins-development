@@ -14,7 +14,7 @@ import type { TicketRow } from "./pane.js";
 import { ticketPhase } from "./phase.js";
 import type { TicketState } from "./phase.js";
 import { priorityOf, priorityRequest } from "./rating/priority.js";
-import { parseAgents } from "./session/agents.js";
+import { parseAgents, shortId } from "./session/agents.js";
 import { dispatchIssue } from "./session/launch.js";
 import { cut, messageOf } from "./text.js";
 import { probeCopilot, probeGh } from "./tools/probe.js";
@@ -41,7 +41,7 @@ function mergedRows(mem: Memory) {
   for (const [id, m] of mem.merged) {
     const failed = !mem.removed.has(id) && (mem.cleanupTries.get(id) ?? 0) >= LIMITS.MAX_CLEANUP_TRIES;
 
-    rows.push({ number: m.issue, title: m.title, url: m.url, phase: failed ? "attention" : "merged", detail: failed ? `cleanup failed: run claude rm ${id}` : undefined, prNumber: m.prNumber, prUrl: m.prUrl, rank: Number.MAX_SAFE_INTEGER });
+    rows.push({ number: m.issue, title: m.title, url: m.url, phase: failed ? "attention" : "merged", detail: failed ? `cleanup failed: run claude rm ${shortId(id)}` : undefined, prNumber: m.prNumber, prUrl: m.prUrl, rank: Number.MAX_SAFE_INTEGER });
   }
 
   return rows;
@@ -106,10 +106,20 @@ async function readAllIssues(io: Io, mem: Memory, repo: Repo) {
 }
 
 const holdsSlot = (mem: Memory, sessionId: string) => {
-  const status = mem.sessions?.get(sessionId);
+  if (mem.sessions === null) {
+    return true;
+  }
+
+  const status = mem.sessions.get(sessionId);
 
   return status === "busy" || status === "waiting";
 };
+
+function strayError(mem: Memory) {
+  const lost = [...mem.cleanupTries].filter(([id, tries]) => tries >= LIMITS.MAX_CLEANUP_TRIES && !mem.removed.has(id) && !mem.merged.has(id));
+
+  return lost.length === 0 ? undefined : `cleanup failed: run ${lost.map(([id]) => `claude rm ${shortId(id)}`).join(", ")}`;
+}
 
 async function claimedOne(io: Io, mem: Memory, issue: Issue, claim: Claim, now: number) {
   try {
@@ -182,7 +192,7 @@ async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now
 }
 
 function draw(io: Io, mem: Memory) {
-  mem.paneText = ticketsMarkdown({ repo: mem.repo?.nameWithOwner ?? "", on: mem.timerCancel !== undefined, lastTick: mem.lastTick, error: mem.lastError, tools: toolsLine(mem.tools, mem.lastTick ?? 0) }, mem.rows);
+  mem.paneText = ticketsMarkdown({ repo: mem.repo?.nameWithOwner ?? "", on: mem.timerCancel !== undefined, lastTick: mem.lastTick, error: mem.lastError ?? strayError(mem), tools: toolsLine(mem.tools, mem.lastTick ?? 0) }, mem.rows);
 
   io.draw();
 }

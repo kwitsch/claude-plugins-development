@@ -318,6 +318,9 @@ test("the model cannot start the loop: on without the user's typed command is re
 });
 
 const NOT_TYPED = [
+  { name: "the typed status command", submit: { text: "/github-issue-system:issues status", command: { name: "github-issue-system:issues", args: "status" }, origin: { kind: "composer" as const } } },
+  { name: "the typed off command", submit: { text: "/github-issue-system:issues off", command: { name: "github-issue-system:issues", args: "off" }, origin: { kind: "composer" as const } } },
+  { name: "the command without arguments", submit: { text: "/github-issue-system:issues", command: { name: "github-issue-system:issues", args: "" }, origin: { kind: "composer" as const } } },
   { name: "a plugin's own prompt", submit: { text: "/github-issue-system:issues on", command: { name: "github-issue-system:issues", args: "on" }, origin: { kind: "plugin" as const, name: "decide" } } },
   { name: "an agent's hand-back", submit: { text: "/github-issue-system:issues on", command: { name: "github-issue-system:issues", args: "on" }, origin: { kind: "peer" as const }, isMeta: true as const } },
   { name: "another command", submit: { text: "/other on", command: { name: "other", args: "on" }, origin: { kind: "composer" as const } } },
@@ -416,4 +419,16 @@ test("off and on again probes the tools anew: a Copilot that disappeared meanwhi
   await w.clock.settle();
 
   expect(answerOf(await call($, "status")).result?.split("\n")[0]).toBe("gh: available · copilot: not installed · reviewer: claude");
+});
+
+test("the typed on is used up by the on it allowed: a second model call after off is refused", async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  expect(await call($, "on")).toEqual({ result: onAnswer("o/r") });
+
+  await $.tool.call({ tool: TOOL, mode: "off" });
+
+  expect(await direct($)).toEqual({ deny: ON_NOT_ASKED });
 });

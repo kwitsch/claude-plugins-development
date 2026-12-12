@@ -1,7 +1,7 @@
 import { LIMITS } from "../limits.js";
 import type { ToolState } from "./state.js";
 
-const LIMIT_TEXT = /premium request|allowance|quota|usage limit|rate[-_ ]?limit|too many requests|\b429\b|session limit|weekly limit|exceeded/i;
+const LIMIT_TEXT = /premium request|quota|usage limit|rate[-_ ]?limit|too many requests|\b429\b|session limit|weekly limit/i;
 
 /**
  * Whether a Copilot CLI failure text reads like an exhausted quota or rate limit (the CLI documents no exact text).

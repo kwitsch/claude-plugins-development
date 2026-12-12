@@ -179,3 +179,12 @@ describe("PR_QUERY and REVIEW_CONTEXT", () => {
     expect(REVIEW_CONTEXT).toBe("github-issue-system/review");
   });
 });
+
+const findings = (oid: string) => review(reviewMarker(oid, "findings"), oid);
+
+describe("readPr: findings rounds count heads, not reviews", () => {
+  it("two findings reviews of the same head are one round; another head is another", () => {
+    expect(read({}, [statusCtx("FAILURE")], [findings(OLD), findings(OLD), findings(HEAD)])?.findingsRounds).toBe(2);
+    expect(read({}, [statusCtx("FAILURE")], [findings(HEAD), findings(HEAD)])?.findingsRounds).toBe(1);
+  });
+});

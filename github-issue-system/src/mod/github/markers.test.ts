@@ -27,7 +27,7 @@ describe("stuck marker", () => {
   it("builds the stuck comment with its reason and reads the reason back", () => {
     const body = stuckBody("session ended without a PR");
 
-    expect(body).toBe("<!-- github-issue-system:stuck -->\ngithub-issue-system stopped working on this issue: session ended without a PR. Delete this comment and the claim comment to retry.");
+    expect(body).toBe("<!-- github-issue-system:stuck -->\ngithub-issue-system stopped working on this issue: session ended without a PR. Delete this comment and every claim comment of the plugin to retry.");
     expect(parseStuck(body)).toBe("session ended without a PR");
   });
 

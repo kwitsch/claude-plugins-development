@@ -453,7 +453,7 @@ describe("merge and cleanup", () => {
     await tick(f);
 
     expect(calls(f, "claude", "rm", shortId(FX.SESSION)).length).toBe(LIMITS.MAX_CLEANUP_TRIES);
-    expect(rowOf(f, 7)).toMatchObject({ phase: "attention", detail: `cleanup failed: run claude rm ${FX.SESSION}` });
+    expect(rowOf(f, 7)).toMatchObject({ phase: "attention", detail: `cleanup failed: run claude rm ${shortId(FX.SESSION)}` });
   });
 
   it("a claude rm that succeeds on try 2 stops the retries", async () => {
@@ -702,5 +702,26 @@ describe("a loop stopped and started again", () => {
 
     expect(rowOf(f, 7)).toMatchObject({ phase: "reviewing" });
     expect(rowOf(f, 7)?.detail).toMatch(/^the reviewer is unavailable, trying again at \d\d:\d\d UTC$/);
+  });
+});
+
+describe("slots with an unknown session list, and cleanups nobody sees", () => {
+  it("a stuck ticket keeps its slot while the session list is unknown (it may still be running)", async () => {
+    const f = fakeWorld({ issues: [stuckNode(7, FX.SESSION), stuckNode(8, S2), issueNode(9)], agents: null, branches: {} });
+
+    await tick(f);
+
+    expect(calls(f, "claude", "--worktree")).toEqual([]);
+  });
+
+  it("a stray session whose cleanup ran out of tries is named in the pane header, once and without a ticket", async () => {
+    const f = fakeWorld({});
+
+    f.mem.cleanupTries.set("bbc77d4a-2698-4430-918a-70fb5766c26e", LIMITS.MAX_CLEANUP_TRIES);
+
+    await tick(f);
+
+    expect(f.mem.paneText).toContain("cleanup failed: run claude rm bbc77d4a");
+    expect(f.mem.paneText).not.toContain("bbc77d4a-2698");
   });
 });
