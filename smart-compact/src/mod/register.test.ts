@@ -453,6 +453,34 @@ test("after the cold-cache compaction the tail says compacted instead of the tim
   await ui.unmount();
 });
 
+test("any completed compaction replaces the cache part with compacted until the next cache measure", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 100, expiresAt: 3_600_000 });
+
+  hintLine(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  const ui = await $.ui.mount(HINT);
+
+  await $.session.measure(MEASURE(3_600_000));
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([undefined]);
+
+  expect(await line(ui)).toBe("? for shortcuts  compacted");
+
+  await $.session.measure(MEASURE(7_200_000));
+
+  await clock.settle();
+
+  expect(await line(ui)).toMatch(/^\? for shortcuts {2}context 25% \u2022 cache \d+m$/);
+
+  await ui.unmount();
+});
+
 test("a session end removes the tail", async ($, on) => {
   const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 

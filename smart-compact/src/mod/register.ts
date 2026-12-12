@@ -88,7 +88,7 @@ function compactNow($: EngineInterface, mem: Memory, why: string, instructions?:
       } else {
         mem.percent = undefined;
 
-        if (why === "cold cache" && mem.countdown !== undefined) {
+        if (mem.countdown !== undefined) {
           mem.countdown.compacted = true;
         }
 

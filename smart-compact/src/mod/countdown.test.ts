@@ -13,6 +13,14 @@ describe("hintTail", () => {
     expect(hintTail(undefined, { expiresAt: 0, compacted: true }, 0)).toBe("compacted");
   });
 
+  test("a missing or 0 fill leaves the context part out", () => {
+    expect(hintTail(0, undefined, 0)).toBeUndefined();
+    expect(hintTail(0.4, undefined, 0)).toBeUndefined();
+    expect(hintTail(0, hour(60), 0)).toBe("cache 60m");
+    expect(hintTail(0.4, hour(60), 0)).toBe("cache 60m");
+    expect(hintTail(0.5, undefined, 0)).toBe("context 1%");
+  });
+
   test("without a 1-hour cache the tail is the context part alone", () => {
     expect(hintTail(25, undefined, 0)).toBe("context 25%");
   });
