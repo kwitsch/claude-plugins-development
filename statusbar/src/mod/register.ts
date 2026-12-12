@@ -82,6 +82,20 @@ const gitAt = ($: EngineInterface, cwd: string) => gitBranch(cwd, { exists: (pat
 
 const repoKey = (cwd: string, git: { isGit: boolean; root: string }) => (git.isGit ? git.root : cwd);
 
+const COMPACT_TOOL = "mcp__smart-compact__compact";
+
+async function compactListed($: EngineInterface) {
+  try {
+    const tools = await $.tool.list();
+
+    return tools.some((t) => t.name === COMPACT_TOOL);
+  } catch (error) {
+    debug($, `listing the tools failed: ${messageOf(error)}`);
+
+    return false;
+  }
+}
+
 async function refresh($: EngineInterface) {
   if (busy) {
     return;
@@ -117,7 +131,10 @@ async function refresh($: EngineInterface) {
     const c = u.context;
     const context = c.percent ?? (c.window ? ((c.tokens ?? 0) / c.window) * 100 : undefined);
     const used = (kind: string) => u.rateLimits?.find((r) => r.kind === kind)?.percentUsed;
-    const input = { cwd, isGit: git.isGit, branch: git.branch, root: git.root, worktree: git.worktree, context, fiveHour: used("five_hour"), sevenDay: used("seven_day") };
+
+    const hideContext = await compactListed($);
+
+    const input = { cwd, isGit: git.isGit, branch: git.branch, root: git.root, worktree: git.worktree, context, hideContext, fiveHour: used("five_hour"), sevenDay: used("seven_day") };
     const line = statusLine(input);
 
     const t = rabbit?.remaining;
