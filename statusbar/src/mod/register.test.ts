@@ -1,12 +1,12 @@
 import { expect, test } from "claude-code/testing";
-import { cell, FIELDS, SITE_TEXT, SPACER, W, WR } from "../../test/support/boxes.ts";
+import { SITE_TEXT, SPACER } from "../../test/support/boxes.ts";
 import { G, R, X, Y } from "../../test/support/colors.ts";
 import { drawn, rabbit } from "../../test/support/draw.ts";
 import { ALL_REASONS, DONE, endOf, MEASURED, OTHER_REASONS, START } from "../../test/support/inputs.ts";
-import { BOXED, hintSite, SITE, sized } from "../../test/support/sites.ts";
+import { hintSite, ROOMY, SITE } from "../../test/support/sites.ts";
 import { line, line7, NO7 } from "../../test/support/status.ts";
-import { BOXED_STATE, FILES, usage, world } from "../../test/support/world.ts";
-import type { Answer, State } from "../../test/support/world.ts";
+import { FILES, usage, world } from "../../test/support/world.ts";
+import type { State } from "../../test/support/world.ts";
 
 test("after session.start the StatusLine site shows the mod's line in place of the command's output", async ($, on) => {
   const w = world(on, { context: { percent: 42 }, five: 85 });
@@ -957,84 +957,6 @@ test("after a clear end usage() still reports both figures: the real 7-day figur
   expect(w.seen.at(-1)).toBe(line7(90, R, 95, R));
 });
 
-test("with 3 rows and the columns for them each field is drawn in its own outlined box, colored on text and border", async ($, on) => {
-  const w = world(on, { ...BOXED_STATE });
-
-  await $.session.start(START);
-
-  const ui = await $.ui.mount(BOXED);
-
-  await w.clock.settle();
-
-  const row = await drawn(ui);
-
-  expect(row).toMatchObject({ type: "Box", props: { flexDirection: "row" } });
-  expect(row?.children).toEqual(FIELDS);
-
-  await ui.unmount();
-});
-
-const boxedRabbitRows: Array<[number, string | undefined]> = [
-  [0, "red"],
-  [2, undefined],
-];
-
-for (const [remaining, color] of boxedRabbitRows) {
-  test(`boxed: the CodeRabbit value ${remaining} gets its own box at the right edge (color ${String(color)})`, async ($, on) => {
-    const w = world(on, { ...BOXED_STATE, rabbit: usage(remaining) });
-
-    await $.session.start(START);
-
-    const ui = await $.ui.mount(BOXED);
-
-    await w.clock.settle();
-
-    const row = await drawn(ui);
-
-    expect(row).toMatchObject({ type: "Box", props: { flexDirection: "row" } });
-    expect(row?.children).toEqual([...FIELDS, SPACER, cell(`\u{1F407} ${remaining}`, color)]);
-
-    await ui.unmount();
-  });
-}
-
-const ROW = { type: "Box", props: { flexDirection: "row" } };
-const PLAIN = { type: "Text" };
-const PLAIN_RABBIT = [SITE_TEXT, SPACER, { type: "Text", children: ["\u{1F407} 2"] }];
-const BOXED_RABBIT = [...FIELDS, SPACER, cell("\u{1F407} 2")];
-
-const edgeRows: Array<[string, Record<string, number>, Answer | undefined, object, Array<unknown>]> = [
-  ["maxRows 2 draws the plain line", { maxRows: 2, columns: 200 }, undefined, PLAIN, ["site"]],
-  ["maxRows 3 draws the boxes", { maxRows: 3, columns: 200 }, undefined, ROW, FIELDS],
-  ["columns one short of the boxes draw the plain line", { maxRows: 5, columns: W - 1 }, undefined, PLAIN, ["site"]],
-  ["columns exactly the boxes' width draw the boxes", { maxRows: 5, columns: W }, undefined, ROW, FIELDS],
-  ["with CodeRabbit, columns one short draw the plain line and the rabbit row", { maxRows: 5, columns: WR - 1 }, usage(2), ROW, PLAIN_RABBIT],
-  ["with CodeRabbit, columns exactly the boxes' width draw the boxes", { maxRows: 5, columns: WR }, usage(2), ROW, BOXED_RABBIT],
-  ["maxRows 5 without columns draws the plain line", { maxRows: 5 }, undefined, PLAIN, ["site"]],
-  ["columns without maxRows draw the plain line", { columns: 200 }, undefined, PLAIN, ["site"]],
-  ["maxRows NaN draws the plain line", { maxRows: Number.NaN, columns: 200 }, undefined, PLAIN, ["site"]],
-  ["columns Infinity draw the plain line", { maxRows: 5, columns: Number.POSITIVE_INFINITY }, undefined, PLAIN, ["site"]],
-];
-
-for (const [name, props, answer, shape, children] of edgeRows) {
-  test(`boxed edge: ${name}`, async ($, on) => {
-    const w = world(on, { ...BOXED_STATE, rabbit: answer });
-
-    await $.session.start(START);
-
-    const ui = await $.ui.mount(sized(props));
-
-    await w.clock.settle();
-
-    const row = await drawn(ui);
-
-    expect(row).toMatchObject(shape);
-    expect(row?.children).toEqual(children);
-
-    await ui.unmount();
-  });
-}
-
 test("PromptHint: the plugin no longer replaces the hint row", async ($, on) => {
   const w = world(on, { context: { percent: 42 }, five: 85 });
 
@@ -1048,3 +970,43 @@ test("PromptHint: the plugin no longer replaces the hint row", async ($, on) => 
 
   await hint.unmount();
 });
+
+test("a roomy view (maxRows 5, columns 200) still draws one plain text line", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, seven: 95 });
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(ROOMY);
+
+  await w.clock.settle();
+
+  expect(await drawn(ui)).toEqual(SITE_TEXT);
+
+  expect(w.seen.at(-1)).toBe(line7(85, Y, 95, R));
+
+  await ui.unmount();
+});
+
+const roomyRabbitRows: Array<[number, object]> = [
+  [0, { type: "Text", props: { color: "red" }, children: ["\u{1F407} 0"] }],
+  [2, { type: "Text", children: ["\u{1F407} 2"] }],
+];
+
+for (const [remaining, rabbitNode] of roomyRabbitRows) {
+  test(`a roomy view with the CodeRabbit value ${remaining} draws the text line, a spacer and the rabbit text in one row`, async ($, on) => {
+    const w = world(on, { context: { percent: 42 }, five: 85, seven: 95, rabbit: usage(remaining) });
+
+    await $.session.start(START);
+
+    const ui = await $.ui.mount(ROOMY);
+
+    await w.clock.settle();
+
+    const row = await drawn(ui);
+
+    expect(row).toMatchObject({ type: "Box", props: { flexDirection: "row" } });
+    expect(row?.children).toEqual([SITE_TEXT, SPACER, rabbitNode]);
+
+    await ui.unmount();
+  });
+}

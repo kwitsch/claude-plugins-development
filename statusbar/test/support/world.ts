@@ -23,8 +23,6 @@ export type State = {
 
 type Run = { argv: Array<string>; init: unknown };
 
-export const BOXED_STATE: State = { context: { percent: 42 }, five: 85, seven: 95 };
-
 export const usage = (remaining: number): Answer => ({ exitCode: 0, stdout: JSON.stringify({ type: "status", phase: "usage", includedReviews: { state: "available", limit: 3, remaining } }) });
 
 function stubs(on: On, state: State) {
@@ -117,4 +115,3 @@ function stubs(on: On, state: State) {
 export function world(on: On, state: State) {
   return { clock: mock.clock(on), ...stubs(on, state) };
 }
-
