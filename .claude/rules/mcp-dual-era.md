@@ -6,7 +6,7 @@ paths:
 
 # Rule: MCP servers are dual-era from the start
 
-Every plugin MCP server (`<name>/src/mcp/server.ts`, zero-dependency stdio node script) answers **both** protocol eras: 2025-11-25 (`initialize`) and 2026-07-28 (`server/discover`, stateless). A hook-only server (tools, no tasks) is a tool table plus one call of `serveMcp` from `@shared/mcp-core.js` (`development/shared/src/mcp-core.ts`, the one implementation of the envelope, cancel handling and version read; models: `dprint/src/mcp/server.ts`, `universal-format/src/mcp/server.ts`). A change of the protocol handling goes there; every plugin that imports it needs a version bump. jev-api's server (own timeout, cancel via `notifications/cancelled`) carries its own copy.
+Every plugin MCP server (`<name>/src/mcp/server.ts`, zero-dependency stdio node script) answers **both** protocol eras: 2025-11-25 (`initialize`) and 2026-07-28 (`server/discover`, stateless). A hook-only server (tools, no tasks) is a tool table plus one call of `serveMcp` from `@shared/mcp-core.js` (`development/shared/src/mcp-core.ts`, the one implementation of the envelope, cancel handling and version read; models: `dprint/src/mcp/server.ts`, `universal-format/src/mcp/server.ts`). A change of the protocol handling goes there; every plugin that imports it needs a version bump. jev-api's server is the exception: modern-era only on the official SDK (`serveStdio`, `legacy: "reject"`; `jev-api/CLAUDE.md`).
 
 ## Types
 

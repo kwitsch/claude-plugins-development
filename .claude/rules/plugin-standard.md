@@ -16,7 +16,7 @@ paths:
 
 ## Before the work: dependencies
 
-- At the start of every task on a plugin, check its dependencies for updates: the `catalog:` entries it uses (`pnpm outdated -r --filter <name>`) and, above all, what Dependabot ignores and is bumped by hand (`.claude/rules/ci.md`): the vendored bundles built through the preset's `bundles` option (universal-format's prettier packages, jev-api's `ai`, `ai-sdk-provider-claude-code`, `@ai-sdk/typesafe-ai`, `zod`) and rolldown. Read the release notes (`stalemap`), update, and name the bump in the PR body. A catalog bump changes no plugin's `package.json`; a vendored bump is a build input and needs the plugin's version bump.
+- At the start of every task on a plugin, check its dependencies for updates: the `catalog:` entries it uses (`pnpm outdated -r --filter <name>`) and, above all, the vendored bundles built through the preset's `bundles` option (universal-format's prettier packages, jev-api's `ai`, `ai-sdk-provider-claude-code`, `@ai-sdk/typesafe-ai`, `zod`, `@modelcontextprotocol/server`), which Dependabot updates like any other dependency, and rolldown, the only dependency Dependabot ignores (`.claude/rules/ci.md`). Read the release notes (`stalemap`), update, and name the bump in the PR body. A catalog bump changes no plugin's `package.json`; a vendored bump is a build input and needs the plugin's version bump.
 
 ## Layout
 
