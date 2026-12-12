@@ -33,4 +33,8 @@ describe("parseReview", () => {
   ])("%s is no verdict", (_name, stdout) => {
     expect(parseReview(stdout)).toBeUndefined();
   });
+
+  it("reads the verdict after an unbalanced brace in the prose", () => {
+    expect(parseReview('see `if (x) {` and "quoted"\n{"summary":"ok","findings":[]}')).toEqual({ summary: "ok", findings: [] });
+  });
 });

@@ -9,7 +9,7 @@ const NOTE: RatedFinding = { path: "b.ts", line: null, severity: "minor", body: 
 
 describe("reviewerArgv", () => {
   it("copilot when it is installed, else claude -p", () => {
-    expect(reviewerArgv(true)).toEqual(["copilot", "-p", "-", "--silent"]);
+    expect(reviewerArgv(true)).toEqual(["copilot", "--silent"]);
     expect(reviewerArgv(false)).toEqual(["claude", "-p", "--output-format", "text"]);
   });
 });

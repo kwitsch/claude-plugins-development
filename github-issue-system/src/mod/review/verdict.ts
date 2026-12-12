@@ -5,48 +5,6 @@ export type Finding = { path: string; line: number | null; severity: "blocker" |
 
 const SEVERITIES = ["blocker", "major", "minor"] as const;
 
-function topLevelObjects(text: string) {
-  const spans: Array<string> = [];
-  let depth = 0;
-  let start = -1;
-  let inString = false;
-  let escaped = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const ch = text.charAt(i);
-
-    if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (ch === "\\") {
-        escaped = true;
-      } else if (ch === "\"") {
-        inString = false;
-      }
-
-      continue;
-    }
-
-    if (ch === "\"" && depth > 0) {
-      inString = true;
-    } else if (ch === "{") {
-      if (depth === 0) {
-        start = i;
-      }
-
-      depth += 1;
-    } else if (ch === "}" && depth > 0) {
-      depth -= 1;
-
-      if (depth === 0) {
-        spans.push(text.slice(start, i + 1));
-      }
-    }
-  }
-
-  return spans;
-}
-
 function readFinding(v: unknown) {
   if (!isRecord(v)) {
     return undefined;
@@ -65,22 +23,34 @@ function readFinding(v: unknown) {
 }
 
 /**
- * Reads the reviewer's verdict: the last balanced top-level JSON object of its output, validated strictly.
+ * Reads the reviewer's verdict: the last JSON object of its output that parses with the expected shape, validated strictly.
  *
  * @param stdout - The reviewer's output.
  * @returns The summary and findings, or undefined for anything unusable.
  */
 export function parseReview(stdout: string) {
-  const last = topLevelObjects(stdout).at(-1);
+  for (let i = stdout.lastIndexOf("{"); i >= 0; i = i > 0 ? stdout.lastIndexOf("{", i - 1) : -1) {
+    const parsed = readVerdict(stdout.slice(i));
 
-  if (last === undefined) {
+    if (parsed !== undefined) {
+      return parsed;
+    }
+  }
+
+  return undefined;
+}
+
+function readVerdict(suffix: string) {
+  const end = suffix.lastIndexOf("}");
+
+  if (end < 0) {
     return undefined;
   }
 
   let raw: unknown;
 
   try {
-    raw = JSON.parse(last);
+    raw = JSON.parse(suffix.slice(0, end + 1));
   } catch {
     return undefined;
   }

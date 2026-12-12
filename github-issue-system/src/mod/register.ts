@@ -159,6 +159,9 @@ async function tick($: EngineInterface, mem: Memory) {
 }
 
 function stopTimer(mem: Memory) {
+  mem.gen += 1;
+  mem.ticking = false;
+
   mem.timerCancel?.();
 
   mem.timerCancel = undefined;
@@ -231,7 +234,15 @@ async function turnOn($: EngineInterface, mem: Memory) {
     return { result: onAnswer(mem.repo.nameWithOwner) };
   }
 
+  mem.gen += 1;
+
+  const gen = mem.gen;
+
   const found = await resolveRepo($);
+
+  if (mem.gen !== gen) {
+    return { deny: `${CONTROL_TOOL}: stopped or restarted while starting` };
+  }
 
   if ("error" in found) {
     return { deny: `${CONTROL_TOOL}: ${found.error}` };
@@ -241,6 +252,14 @@ async function turnOn($: EngineInterface, mem: Memory) {
   mem.viewer = found.viewer;
 
   await openPane($, mem);
+
+  if (mem.gen !== gen) {
+    if (mem.timerCancel === undefined) {
+      await closePane($, mem);
+    }
+
+    return { deny: `${CONTROL_TOOL}: stopped or restarted while starting` };
+  }
 
   const timer = $.clock.every(LIMITS.TICK_MS, () => {
     void tick($, mem);

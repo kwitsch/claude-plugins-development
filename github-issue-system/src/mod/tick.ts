@@ -75,7 +75,13 @@ async function rate(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, rows: Rea
   }
 }
 
-async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now: number, reviews: Array<Promise<void>>) {
+function fresh(mem: Memory, gen: number) {
+  if (mem.gen !== gen) {
+    throw new Error("stopped during the tick");
+  }
+}
+
+async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now: number, reviews: Array<Promise<void>>, gen: number) {
   const rows: Array<TicketRow> = [];
   let active = 0;
 
@@ -84,7 +90,11 @@ async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now
       continue;
     }
 
+    fresh(mem, gen);
+
     const r = await handleClaimed(io, mem, issue, issue.claim, now);
+
+    fresh(mem, gen);
 
     if (r.review !== undefined) {
       reviews.push(r.review);
@@ -102,6 +112,8 @@ async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now
       continue;
     }
 
+    fresh(mem, gen);
+
     const failed = mem.failedDispatch.get(issue.number);
 
     if (issue.stuck !== undefined) {
@@ -110,6 +122,8 @@ async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now
       rows.push(rowOf(issue, rank, ticketPhase("attention", failed)));
     } else if (eligible(issue) && active < LIMITS.MAX_SESSIONS) {
       const d = await dispatchIssue(io, mem, issue);
+
+      fresh(mem, gen);
 
       active += d.claimed ? 1 : 0;
 
@@ -147,38 +161,60 @@ export async function runTick(io: Io, mem: Memory) {
 
   mem.ticking = true;
 
+  const gen = mem.gen;
+
   try {
     const now = await io.now();
 
+    fresh(mem, gen);
+
     mem.lastTick = now;
 
-    mem.sessions = await readSessions(io);
+    const sessions = await readSessions(io);
+
+    fresh(mem, gen);
+
+    mem.sessions = sessions;
 
     await retryCleanups(io, mem);
 
+    fresh(mem, gen);
+
     const issues = readIssues(await ghJson(io, graphqlArgv(ISSUES_QUERY, { owner: repo.owner, name: repo.name, login: mem.viewer })), mem.viewer).sort(order);
 
-    const rows = await ticketRows(io, mem, issues, now, reviews);
+    fresh(mem, gen);
+
+    const rows = await ticketRows(io, mem, issues, now, reviews, gen);
 
     if (mem.sessions !== null) {
       await sweep(io, mem, repo);
     }
 
+    fresh(mem, gen);
+
     await rate(io, mem, issues, rows);
+
+    fresh(mem, gen);
 
     const mergedIssues = new Set([...mem.merged.values()].map((m) => m.issue));
 
     mem.rows = [...rows.filter((r) => !mergedIssues.has(r.number)), ...mergedRows(mem)].map((r) => ({ ...r, priority: r.phase === "merged" ? undefined : mem.priorities.get(r.number) }));
     mem.lastError = undefined;
   } catch (error) {
+    if (mem.gen !== gen) {
+      io.log("tick abandoned: the module was stopped or restarted");
+
+      return { reviews };
+    }
+
     mem.lastError = cut(messageOf(error), 300);
 
     io.log(`tick stopped: ${mem.lastError}`);
-  } finally {
-    mem.ticking = false;
-
-    draw(io, mem);
   }
+
+  mem.ticking = false;
+
+  draw(io, mem);
 
   return { reviews };
 }

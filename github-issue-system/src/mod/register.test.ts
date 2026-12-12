@@ -16,7 +16,7 @@ const ISSUES = { data: { repository: { issues: { nodes: [node(7, "Fix crash", "b
 
 const value = (exitCode: number, stdout: string, stderr = "") => ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } });
 
-type Fixture = { repoFails?: boolean; dispatch?: "ok" | "fail"; jev?: Array<string> };
+type Fixture = { repoGate?: Promise<void>; repoFails?: boolean; dispatch?: "ok" | "fail"; jev?: Array<string> };
 
 function setup(on: On, fx: Fixture = {}) {
   const specs: Array<{ name: unknown; isDeferred: unknown }> = [];
@@ -35,13 +35,15 @@ function setup(on: On, fx: Fixture = {}) {
     return { value: { tool: `mcp__github-issue-system__${String(e.name)}` } };
   });
 
-  on("process.run", (_$, e) => {
+  on("process.run", async (_$, e) => {
     const argv = [...e.argv];
     const [cmd, a1, a2] = argv;
 
     runs.push({ argv, stdin: e.init?.stdin });
 
     if (cmd === "gh" && a1 === "repo") {
+      await fx.repoGate;
+
       return fx.repoFails === true ? value(1, "", "gh: not a git repository") : value(0, JSON.stringify({ nameWithOwner: "o/r", url: "https://github.com/o/r", defaultBranchRef: { name: "main" } }));
     }
 
@@ -252,4 +254,29 @@ test("a bad mode is refused", async ($, on) => {
   await $.session.start(START);
 
   expect(await call($, "maybe")).toEqual({ deny: "issues: mode must be on, off or status" });
+});
+
+test("off while on is resolving the repository starts no timer, pane or tick", async ($, on) => {
+  const gate = { open: () => {} };
+
+  const w = setup(on, {
+    repoGate: new Promise<void>((resolve) => {
+      gate.open = resolve;
+    }),
+  });
+
+  await $.session.start(START);
+
+  const pending = call($, "on");
+
+  await call($, "off");
+
+  gate.open();
+
+  expect(answerOf(await pending).deny).toContain("stopped or restarted");
+
+  await w.clock.advance(LIMITS.TICK_MS);
+
+  expect(w.opened).toEqual([]);
+  expect(agentRuns(w)).toBe(0);
 });

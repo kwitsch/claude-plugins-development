@@ -41,7 +41,7 @@ describe("startReview", () => {
 
     await review(f);
 
-    expect(f.reviews[0]).toEqual({ argv: ["copilot", "-p", "-", "--silent"], input: reviewPrompt(issueOf(7), UNREVIEWED, f.w.diff) });
+    expect(f.reviews[0]).toEqual({ argv: ["copilot", "--silent"], input: reviewPrompt(issueOf(7), UNREVIEWED, f.w.diff) });
     expect(f.runs.filter((r) => r.argv[0] === "copilot").length).toBe(1);
   });
 

@@ -133,6 +133,12 @@ export async function mergeTicket(io: Io, mem: Memory, t: { issue: Issue; claim:
     return ticketPhase("attention", `merge failed: ${stderrOf(merged.stderr)}`);
   }
 
+  const after = await io.run(["gh", "pr", "view", String(pr.number), "--json", "state", "--jq", ".state"], call);
+
+  if (after.code !== 0 || after.stdout.trim() !== "MERGED") {
+    return ticketPhase("waiting", "merge requested, not merged yet (merge queue?)");
+  }
+
   capMap(mem.merged, claim.sessionId, { issue: issue.number, title: issue.title, url: issue.url, prNumber: pr.number, prUrl: pr.url });
 
   await cleanupSession(io, mem, claim.sessionId);

@@ -43,6 +43,8 @@ export type Memory = {
   merged: Map<string, { issue: number; title: string; url: string; prNumber: number; prUrl: string }>;
   jevPausedUntil: number;
   priorities: Map<number, Priority>;
+  /** Activation generation: bumped by every stop and reset so awaiting work can tell it is stale. */
+  gen: number;
 };
 
 /**
@@ -74,6 +76,7 @@ export function freshMemory() {
     merged: new Map(),
     jevPausedUntil: 0,
     priorities: new Map(),
+    gen: 0,
   };
 
   return mem;
@@ -85,5 +88,9 @@ export function freshMemory() {
  * @param mem - The memory.
  */
 export function resetMemory(mem: Memory) {
+  const gen = mem.gen + 1;
+
   Object.assign(mem, freshMemory());
+
+  mem.gen = gen;
 }

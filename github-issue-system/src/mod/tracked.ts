@@ -1,5 +1,19 @@
 import { LIMITS } from "./limits.js";
 
+function cap<K>(c: { delete: (k: K) => boolean; keys: () => Iterable<K>; size: number }, key: K, add: () => void) {
+  c.delete(key);
+
+  add();
+
+  for (const old of c.keys()) {
+    if (c.size <= LIMITS.MAX_TRACKED) {
+      break;
+    }
+
+    c.delete(old);
+  }
+}
+
 /**
  * Adds a value as the newest entry of a set and drops the oldest entries past `LIMITS.MAX_TRACKED`.
  *
@@ -7,17 +21,7 @@ import { LIMITS } from "./limits.js";
  * @param value - The value.
  */
 export function capSet<T>(set: Set<T>, value: T) {
-  set.delete(value);
-
-  set.add(value);
-
-  for (const old of set) {
-    if (set.size <= LIMITS.MAX_TRACKED) {
-      break;
-    }
-
-    set.delete(old);
-  }
+  cap(set, value, () => set.add(value));
 }
 
 /**
@@ -28,15 +32,5 @@ export function capSet<T>(set: Set<T>, value: T) {
  * @param value - The value.
  */
 export function capMap<K, V>(map: Map<K, V>, key: K, value: V) {
-  map.delete(key);
-
-  map.set(key, value);
-
-  for (const old of map.keys()) {
-    if (map.size <= LIMITS.MAX_TRACKED) {
-      break;
-    }
-
-    map.delete(old);
-  }
+  cap(map, key, () => map.set(key, value));
 }

@@ -28,6 +28,7 @@ export type World = {
   dispatchOut: string;
   issueState: Record<number, string>;
   diff: string;
+  prState: string;
 };
 
 /**
@@ -53,6 +54,7 @@ export function fakeWorld(over: Partial<World> = {}) {
     delivered: true,
     dispatchOut: `Started session ${FX.SESSION}`,
     issueState: {},
+    prState: "MERGED",
     diff: "diff --git a/x.ts b/x.ts\n+x\n",
     ...over,
   };
@@ -88,7 +90,11 @@ export function fakeWorld(over: Partial<World> = {}) {
     if (cmd === "gh" && a1 === "pr" && a2 === "list") {
       const n = w.branches[argv[argv.indexOf("--head") + 1] ?? ""];
 
-      return json(n === undefined ? [] : [{ number: n }]);
+      return json(n === undefined ? [] : [{ number: n, author: { login: FX.VIEWER }, isCrossRepository: false }]);
+    }
+
+    if (cmd === "gh" && a1 === "pr" && a2 === "view") {
+      return ok(`${w.prState}\n`);
     }
 
     if (cmd === "gh" && a1 === "pr" && a2 === "diff") {

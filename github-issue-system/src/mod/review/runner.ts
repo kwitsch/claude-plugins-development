@@ -9,7 +9,7 @@ import { cut, printable } from "../text.js";
  * @param hasCopilot - Whether `copilot --version` exited 0.
  * @returns The argv.
  */
-export const reviewerArgv = (hasCopilot: boolean) => (hasCopilot ? ["copilot", "-p", "-", "--silent"] : ["claude", "-p", "--output-format", "text"]);
+export const reviewerArgv = (hasCopilot: boolean) => (hasCopilot ? ["copilot", "--silent"] : ["claude", "-p", "--output-format", "text"]);
 
 /**
  * The review verdict: findings when any finding is blocking.

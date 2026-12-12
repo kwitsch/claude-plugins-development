@@ -27,9 +27,10 @@ async function findPr(io: Io, mem: Memory, branch: string) {
     throw new Error("the repository is not resolved");
   }
 
-  const list = await ghJson(io, ["gh", "pr", "list", "--state", "all", "--head", branch, "--json", "number"]);
+  const list = await ghJson(io, ["gh", "pr", "list", "--state", "all", "--head", branch, "--json", "number,author,isCrossRepository"]);
 
-  const first: unknown = Array.isArray(list) ? list[0] : undefined;
+  const own: ReadonlyArray<unknown> = Array.isArray(list) ? list.filter((p: unknown) => at(p, "isCrossRepository") === false && at(p, "author", "login") === mem.viewer) : [];
+  const first: unknown = own[0];
   const number = num(at(first, "number"));
 
   if (number === undefined) {

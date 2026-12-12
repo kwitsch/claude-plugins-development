@@ -281,6 +281,20 @@ describe("stuck rules", () => {
   });
 });
 
+describe("PR lookup", () => {
+  it("ignores a foreign or cross-repository PR on the claimed branch", async () => {
+    const f = world({ 5: approvedPr() });
+    const run = f.io.run;
+
+    f.io.run = async (argv, init) => (argv[1] === "pr" && argv[2] === "list" ? { code: 0, stdout: JSON.stringify([{ number: 5, author: { login: "mallory" }, isCrossRepository: true }]), stderr: "" } : run(argv, init));
+
+    await tick(f);
+
+    expect(calls(f, "gh", "pr", "merge")).toEqual([]);
+    expect(rowOf(f, 7)?.prNumber).toBeUndefined();
+  });
+});
+
 describe("merge and cleanup", () => {
   it("merges a ready PR with --match-head-commit; claude stop and rm run before the issue close", async () => {
     const f = world({ 5: approvedPr() });

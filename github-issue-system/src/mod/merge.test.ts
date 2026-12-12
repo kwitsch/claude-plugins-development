@@ -103,7 +103,7 @@ describe("mergeTicket", () => {
 
     expect(await mergeTicket(f.io, f.mem, { issue: issueOf(7), claim: claimOf(7), pr: prStatus() })).toEqual({ phase: "merged", detail: undefined });
 
-    expect(argvs(f)).toEqual([`gh pr merge 5 --merge --match-head-commit ${FX.HEAD}`, `claude stop ${FX.SESSION}`, `claude rm ${FX.SESSION}`, "gh issue view 7 --json state", "gh issue close 7 --comment Resolved by https://github.com/o/r/pull/5"]);
+    expect(argvs(f)).toEqual([`gh pr merge 5 --merge --match-head-commit ${FX.HEAD}`, "gh pr view 5 --json state --jq .state", `claude stop ${FX.SESSION}`, `claude rm ${FX.SESSION}`, "gh issue view 7 --json state", "gh issue close 7 --comment Resolved by https://github.com/o/r/pull/5"]);
     expect(f.mem.merged.get(FX.SESSION)).toEqual({ issue: 7, title: "Issue 7", url: "https://github.com/o/r/issues/7", prNumber: 5, prUrl: "https://github.com/o/r/pull/5" });
     expect(argvs(f).some((a) => a.includes("--delete-branch"))).toBe(false);
   });
@@ -118,6 +118,15 @@ describe("mergeTicket", () => {
     expect(await mergeTicket(f.io, f.mem, { issue: issueOf(7), claim: claimOf(7), pr })).toEqual({ phase: "attention", detail });
 
     expect(f.runs).toEqual([]);
+  });
+
+  it("a merge that only joined the queue is not recorded, cleaned up or closed", async () => {
+    const f = fakeWorld({ prState: "OPEN" });
+
+    expect(await mergeTicket(f.io, f.mem, { issue: issueOf(7), claim: claimOf(7), pr: prStatus() })).toEqual({ phase: "waiting", detail: "merge requested, not merged yet (merge queue?)" });
+
+    expect(f.runs.length).toBe(2);
+    expect(f.mem.merged.size).toBe(0);
   });
 
   it("a failed merge calls nothing else", async () => {
