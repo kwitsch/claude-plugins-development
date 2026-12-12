@@ -9,9 +9,9 @@ paths:
 
 ## Tool
 
-- `serve.ts` `TOOLS` holds exactly one tool, `request` (`mcp__plugin_jev-api_jev__request`, server key `jev`): visible to the model (no `_meta.ui.visibility`, deferred behind ToolSearch like every MCP tool), no `outputSchema`, no `structuredContent` (the answer is a JSON array; `structuredContent` must be an object).
+- `serve.ts` `createMcpServer` registers exactly one tool (`SPEC` from `tools.ts`), `request` (`mcp__plugin_jev-api_jev__request`, server key `jev`): visible to the model (no `_meta.ui.visibility`, deferred behind ToolSearch like every MCP tool), no `outputSchema`, no `structuredContent` (the answer is a JSON array; `structuredContent` must be an object).
 - Success `{ content: [{ type: "text", text: "<JSON array>" }] }`; failure `{ content: [{ type: "text", text: "request: <reason>" }], isError: true }` (the inner `deny` text unchanged).
-- Any other tool name, the removed `cancel` included, answers `-32602 unknown tool`.
+- Any other tool name, the removed `cancel` included, is refused by the SDK.
 - The server takes no URL, header or key from the caller.
 
 ## Defaults
@@ -22,7 +22,7 @@ paths:
 
 - `jev.ts` calls `experimental_decide` from `ai` with `@ai-sdk/typesafe-ai`; it maps the public `noul` type to the SDK's `boolean` type and disables SDK retries. The custom SDK fetch adapts `Deps.fetch` so tests can inject I/O and so `JEV_URL` remains a full endpoint override.
 - `Deps.fetch` is a `SignalFetch` (`(url, init, signal)`); `serve.ts` `realFetch` passes the signal to `fetch` and the body read (`readBody`), so a deadline or cancel closes the connection mid-body too. The request signal is `AbortSignal.any([AbortSignal.timeout(timeoutMs), callSignal])`; error handling gives cancellation precedence over the deadline (`the call was abandoned`, then `timeout after <ms>ms`).
-- Each in-flight `tools/call` keeps a `Flight { controller, silent }`; `notifications/cancelled { requestId }` aborts the provider request and Haiku generation and suppresses its answer. A cancel for an unknown or finished id is ignored.
+- The SDK hands each `tools/call` an abort signal (`ctx.mcpReq.signal`); `notifications/cancelled { requestId }` aborts the provider request and Haiku generation and the SDK sends no answer. A cancel for an unknown or finished id is ignored.
 
 ## Config
 

@@ -1,74 +1,95 @@
-import type { JSONRPCErrorResponse, JSONRPCResultResponse } from "@modelcontextprotocol/server";
+import type { JSONRPCMessage, Transport } from "@modelcontextprotocol/server";
 import { createServer as createHttpServer } from "node:http";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import type { Json as JsonValue } from "../shared/basics.ts";
 import type { Deps, RunHaiku } from "./deps.ts";
-import { createServer, densityFileOf, readConfig, realFetch, TOOLS } from "./serve.ts";
+import { createMcpServer, densityFileOf, readConfig, realFetch } from "./serve.ts";
 import { newKnowledge } from "./size/knowledge.ts";
+import { SPEC } from "./tools.ts";
+import { serveStdio } from "./vendor.ts";
 
 const ANSWER = { answers: { q0: { type: "noul", noul: 0.5 } } };
 const ARGS = { state: "Hello", questions: [{ type: "noul", instructions: "A greeting?" }] };
-const MODERN = { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } };
+const META = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" }, "io.modelcontextprotocol/clientCapabilities": {} };
 
 function rpc(deps: Partial<Deps> = {}) {
-  const sent: Array<JSONRPCResultResponse | JSONRPCErrorResponse> = [];
+  const sent: Array<JSONRPCMessage> = [];
   const full: Deps = { fetch: async () => ({ status: 500, text: "" }), runHaiku: async () => ANSWER, now: () => 0, densityFile: undefined, ...deps };
-  const server = createServer({}, newKnowledge(), full, (m) => void sent.push(m));
+
+  const transport: Transport = {
+    start: async () => undefined,
+    close: async () => undefined,
+    send: async (message) => void sent.push(message),
+  };
+
+  serveStdio(() => createMcpServer({}, newKnowledge(), full), { transport, legacy: "reject" });
+
+  const push = (message: JSONRPCMessage) => transport.onmessage?.(message);
+  const modern = (id: number, method: string, params: Record<string, JsonValue> = {}) => push({ jsonrpc: "2.0", id, method, params: { ...params, _meta: META } });
+  const reply = (id: number) => sent.find((m) => "id" in m && m.id === id);
 
   const resultOf = (id: number) => {
-    const m = sent.find((x) => x.id === id);
+    const m = reply(id);
 
     return m && "result" in m ? m.result : undefined;
   };
 
   const errorOf = (id: number) => {
-    const m = sent.find((x) => x.id === id);
+    const m = reply(id);
 
     return m && "error" in m ? m.error : undefined;
   };
 
-  return { ...server, sent, resultOf, errorOf };
+  return { sent, push, modern, reply, resultOf, errorOf };
 }
 
 describe("the request tool", () => {
   it("is the only tool, model-visible, with the code defaults in its descriptions", async () => {
     const t = rpc();
 
-    await t.handle({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    t.modern(1, "tools/list");
 
-    expect(t.resultOf(1)).toEqual({ tools: TOOLS });
-    expect(TOOLS).toHaveLength(1);
-    expect(TOOLS).toMatchObject([{ name: "request", inputSchema: { properties: { timeout: { description: "Optional: the HTTP timeout of the request in seconds, at most 30. Default: 20." }, overflow: { description: expect.stringMatching(/Default: haiku\.$/) } } } }]);
-    expect(JSON.stringify(TOOLS)).not.toContain("the plugin's");
-    expect(JSON.stringify(TOOLS)).not.toContain("_meta");
-    expect(JSON.stringify(TOOLS)).not.toContain("cancel");
+    await vi.waitFor(() => expect(t.resultOf(1)).toBeDefined());
+
+    expect(t.resultOf(1)).toMatchObject({ resultType: "complete", tools: [{ name: "request", description: SPEC.description, inputSchema: { properties: { timeout: { description: "Optional: the HTTP timeout of the request in seconds, at most 30. Default: 20." }, overflow: { description: expect.stringMatching(/Default: haiku\.$/) } } } }] });
+    expect(t.resultOf(1)).toHaveProperty("tools.length", 1);
+    expect(JSON.stringify(SPEC)).not.toContain("the plugin's");
+    expect(JSON.stringify(SPEC)).not.toContain("cancel");
   });
 
   it("answers a valid call with the JSON array as text only", async () => {
     const t = rpc();
 
-    await t.handle({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "request", arguments: ARGS } });
+    t.modern(2, "tools/call", { name: "request", arguments: ARGS });
 
-    expect(t.resultOf(2)).toEqual({ content: [{ type: "text", text: JSON.stringify([{ type: "noul", noul: 0.5 }]) }] });
+    await vi.waitFor(() => expect(t.resultOf(2)).toBeDefined());
+
+    expect(t.resultOf(2)).toMatchObject({ content: [{ type: "text", text: JSON.stringify([{ type: "noul", noul: 0.5 }]) }] });
+    expect(t.resultOf(2)).not.toHaveProperty("structuredContent");
   });
 
   it("answers bad input with an isError text that starts with request:", async () => {
     const t = rpc();
 
-    await t.handle({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "request", arguments: { state: "" } } });
+    t.modern(3, "tools/call", { name: "request", arguments: { state: "" } });
 
-    expect(t.resultOf(3)).toEqual({ content: [{ type: "text", text: "request: state must be a non-empty string" }], isError: true });
+    await vi.waitFor(() => expect(t.resultOf(3)).toBeDefined());
+
+    expect(t.resultOf(3)).toMatchObject({ content: [{ type: "text", text: "request: state must be a non-empty string" }], isError: true });
   });
 
-  it("refuses the removed cancel tool and any other name with -32602", async () => {
+  it("refuses the removed cancel tool and any other name", async () => {
     const t = rpc();
 
-    await t.handle({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "cancel", arguments: { callId: "a" } } });
+    t.modern(4, "tools/call", { name: "cancel", arguments: { callId: "a" } });
 
-    await t.handle({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "requests", arguments: {} } });
+    t.modern(5, "tools/call", { name: "requests", arguments: {} });
 
-    expect(t.errorOf(4)).toMatchObject({ code: -32_602, message: "unknown tool: cancel" });
-    expect(t.errorOf(5)).toMatchObject({ code: -32_602 });
+    await vi.waitFor(() => expect(t.reply(4) && t.reply(5)).toBeTruthy());
+
+    expect(JSON.stringify(t.errorOf(4) ?? t.resultOf(4))).toContain("cancel");
+    expect(JSON.stringify(t.errorOf(5) ?? t.resultOf(5))).toContain("requests");
   });
 
   it("notifications/cancelled aborts the call, kills its work and sends no answer", async () => {
@@ -82,65 +103,38 @@ describe("the request tool", () => {
       });
 
     const t = rpc({ runHaiku });
-    const call = t.handle({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "request", arguments: ARGS } });
+
+    t.modern(7, "tools/call", { name: "request", arguments: ARGS });
 
     await vi.waitFor(() => expect(seen).toBeDefined());
 
-    await t.handle({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 7 } });
+    t.push({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 7 } });
 
-    await call;
+    await vi.waitFor(() => expect(seen?.aborted).toBe(true));
 
-    expect(seen?.aborted).toBe(true);
-    expect(t.sent.some((m) => m.id === 7)).toBe(false);
+    expect(t.sent.some((m) => "id" in m && m.id === 7)).toBe(false);
   });
 });
 
-describe("both protocol eras", () => {
-  it("initialize answers the 2025-11-25 shape", async () => {
+describe("the modern era only", () => {
+  it("server/discover names 2026-07-28 and the tools capability", async () => {
     const t = rpc();
 
-    await t.handle({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+    t.modern(1, "server/discover");
 
-    expect(t.resultOf(1)).toMatchObject({ protocolVersion: "2025-11-25", capabilities: { tools: {} }, serverInfo: { name: "jev-api" } });
+    await vi.waitFor(() => expect(t.resultOf(1)).toBeDefined());
+
+    expect(t.resultOf(1)).toMatchObject({ resultType: "complete", supportedVersions: ["2026-07-28"], capabilities: { tools: {} } });
   });
 
-  it("server/discover and a modern tools/list carry resultType and the cache hint", async () => {
+  it("a 2025-era initialize is refused with the supported revisions", async () => {
     const t = rpc();
 
-    await t.handle({ jsonrpc: "2.0", id: 1, method: "server/discover", params: {} });
+    t.push({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "old", version: "1" } } });
 
-    await t.handle({ jsonrpc: "2.0", id: 2, method: "tools/list", params: MODERN });
+    await vi.waitFor(() => expect(t.errorOf(1)).toBeDefined());
 
-    expect(t.resultOf(1)).toMatchObject({ resultType: "complete", supportedVersions: ["2026-07-28"], capabilities: { tools: {} }, ttlMs: 3_600_000, cacheScope: "public" });
-    expect(t.resultOf(2)).toMatchObject({ resultType: "complete", tools: TOOLS, ttlMs: 3_600_000 });
-  });
-
-  it("an unsupported version and an unknown method are errors; a notification gets no answer", async () => {
-    const t = rpc();
-
-    await t.handle({ jsonrpc: "2.0", id: 1, method: "tools/list", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2099-01-01" } } });
-
-    await t.handle({ jsonrpc: "2.0", id: 2, method: "nope" });
-
-    await t.handle({ jsonrpc: "2.0", method: "notifications/initialized" });
-
-    expect(t.errorOf(1)).toMatchObject({ code: -32_022 });
-    expect(t.errorOf(2)).toMatchObject({ code: -32_601 });
-    expect(t.sent).toHaveLength(2);
-  });
-
-  it("onLine ignores blank and non-JSON lines and answers a JSON line", async () => {
-    const t = rpc();
-
-    t.onLine("   ");
-
-    t.onLine("{nope");
-
-    t.onLine(JSON.stringify({ jsonrpc: "2.0", id: 9, method: "ping" }));
-
-    await vi.waitFor(() => expect(t.resultOf(9)).toEqual({}));
-
-    expect(t.sent).toHaveLength(1);
+    expect(JSON.stringify(t.errorOf(1))).toContain("2026-07-28");
   });
 });
 
