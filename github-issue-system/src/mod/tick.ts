@@ -1,0 +1,220 @@
+import { handleClaimed } from "./claimed.js";
+import { ghJson, graphqlArgv } from "./github/gh.js";
+import { eligible, order, readClosedClaims, readIssues } from "./github/issues.js";
+import type { Issue } from "./github/issues.js";
+import type { Repo } from "./github/json.js";
+import type { PrStatus } from "./github/pr.js";
+import { CLOSED_QUERY, ISSUES_QUERY } from "./github/queries.js";
+import type { Io, Memory } from "./io.js";
+import { LIMITS } from "./limits.js";
+import { cleanupSession, retryCleanups } from "./merge.js";
+import { ticketsMarkdown } from "./pane.js";
+import type { TicketRow } from "./pane.js";
+import { ticketPhase } from "./phase.js";
+import type { TicketState } from "./phase.js";
+import { priorityOf, priorityRequest } from "./rating/priority.js";
+import { parseAgents } from "./session/agents.js";
+import { dispatchIssue } from "./session/launch.js";
+import { cut, messageOf } from "./text.js";
+import { capMap } from "./tracked.js";
+
+async function readSessions(io: Io) {
+  const r = await io.run(["claude", "agents", "--json"], { timeoutMs: LIMITS.CALL_TIMEOUT_MS });
+
+  const sessions = r.code === 0 ? parseAgents(r.stdout) : null;
+
+  if (sessions === null) {
+    io.log(`claude agents --json gave no session list (exit ${String(r.code)}): session state unknown this tick`);
+  }
+
+  return sessions;
+}
+
+const rowOf = (issue: Issue, rank: number, state: TicketState, pr?: PrStatus) => ({ number: issue.number, title: issue.title, url: issue.url, phase: state.phase, detail: state.detail, prNumber: pr?.number, prUrl: pr?.url, rank }) satisfies TicketRow;
+
+function mergedRows(mem: Memory) {
+  const rows: Array<TicketRow> = [];
+
+  for (const [id, m] of mem.merged) {
+    const failed = !mem.removed.has(id) && (mem.cleanupTries.get(id) ?? 0) >= LIMITS.MAX_CLEANUP_TRIES;
+
+    rows.push({ number: m.issue, title: m.title, url: m.url, phase: failed ? "attention" : "merged", detail: failed ? `cleanup failed: run claude rm ${id}` : undefined, prNumber: m.prNumber, prUrl: m.prUrl, rank: Number.MAX_SAFE_INTEGER });
+  }
+
+  return rows;
+}
+
+async function sweep(io: Io, mem: Memory, repo: Repo) {
+  const closed = readClosedClaims(await ghJson(io, graphqlArgv(CLOSED_QUERY, { owner: repo.owner, name: repo.name, login: mem.viewer })), mem.viewer);
+
+  for (const c of closed) {
+    const id = c.claim.sessionId;
+
+    if (mem.sessions?.has(id) === true && !mem.removed.has(id) && !mem.cleanupTries.has(id)) {
+      await cleanupSession(io, mem, id);
+    }
+  }
+}
+
+async function rate(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, rows: ReadonlyArray<TicketRow>) {
+  const listed = new Set(rows.flatMap((r) => (r.phase === "merged" || r.phase === "stuck" ? [] : [r.number])));
+  let asked = 0;
+
+  for (const issue of issues) {
+    if (asked >= LIMITS.PRIORITY_PER_TICK) {
+      break;
+    }
+
+    if (!listed.has(issue.number) || mem.priorities.has(issue.number)) {
+      continue;
+    }
+
+    asked += 1;
+
+    capMap(mem.priorities, issue.number, priorityOf(issue, await io.jev(priorityRequest(issue), ["choice"])));
+  }
+}
+
+function fresh(mem: Memory, gen: number) {
+  if (mem.gen !== gen) {
+    throw new Error("stopped during the tick");
+  }
+}
+
+async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now: number, reviews: Array<Promise<void>>, gen: number) {
+  const rows: Array<TicketRow> = [];
+  let active = 0;
+
+  for (const [rank, issue] of issues.entries()) {
+    if (issue.claim === undefined) {
+      continue;
+    }
+
+    fresh(mem, gen);
+
+    const r = await handleClaimed(io, mem, issue, issue.claim, now);
+
+    fresh(mem, gen);
+
+    if (r.review !== undefined) {
+      reviews.push(r.review);
+    }
+
+    if (r.state.phase !== "merged" && r.state.phase !== "stuck") {
+      active += 1;
+    }
+
+    rows.push(rowOf(issue, rank, r.state, r.pr));
+  }
+
+  for (const [rank, issue] of issues.entries()) {
+    if (issue.claim !== undefined) {
+      continue;
+    }
+
+    fresh(mem, gen);
+
+    const failed = mem.failedDispatch.get(issue.number);
+
+    if (issue.stuck !== undefined) {
+      rows.push(rowOf(issue, rank, ticketPhase("stuck", issue.stuck)));
+    } else if (failed !== undefined) {
+      rows.push(rowOf(issue, rank, ticketPhase("attention", failed)));
+    } else if (eligible(issue) && active < LIMITS.MAX_SESSIONS) {
+      const d = await dispatchIssue(io, mem, issue);
+
+      fresh(mem, gen);
+
+      active += d.claimed ? 1 : 0;
+
+      rows.push(rowOf(issue, rank, d.state));
+    } else if (eligible(issue)) {
+      rows.push(rowOf(issue, rank, ticketPhase("queued")));
+    }
+  }
+
+  return rows;
+}
+
+function draw(io: Io, mem: Memory) {
+  mem.paneText = ticketsMarkdown({ repo: mem.repo?.nameWithOwner ?? "", on: mem.timerCancel !== undefined, lastTick: mem.lastTick, error: mem.lastError }, mem.rows);
+
+  io.draw();
+}
+
+/**
+ * One orchestrator pass: session list (3), pending cleanups (0), issues (1), claimed tickets with their PRs (2, 4),
+ * dispatch (5), sweep (6), priorities (7), draw (8). A failing `gh` call ends the pass with `mem.lastError` set; the
+ * previous rows stay. Never runs twice at once.
+ *
+ * @param io - The io.
+ * @param mem - The memory.
+ * @returns The review jobs started in this pass (they run on after it).
+ */
+export async function runTick(io: Io, mem: Memory) {
+  const reviews: Array<Promise<void>> = [];
+  const repo = mem.repo;
+
+  if (mem.ticking || repo === undefined) {
+    return { reviews };
+  }
+
+  mem.ticking = true;
+
+  const gen = mem.gen;
+
+  try {
+    const now = await io.now();
+
+    fresh(mem, gen);
+
+    mem.lastTick = now;
+
+    const sessions = await readSessions(io);
+
+    fresh(mem, gen);
+
+    mem.sessions = sessions;
+
+    await retryCleanups(io, mem);
+
+    fresh(mem, gen);
+
+    const issues = readIssues(await ghJson(io, graphqlArgv(ISSUES_QUERY, { owner: repo.owner, name: repo.name, login: mem.viewer })), mem.viewer).sort(order);
+
+    fresh(mem, gen);
+
+    const rows = await ticketRows(io, mem, issues, now, reviews, gen);
+
+    if (mem.sessions !== null) {
+      await sweep(io, mem, repo);
+    }
+
+    fresh(mem, gen);
+
+    await rate(io, mem, issues, rows);
+
+    fresh(mem, gen);
+
+    const mergedIssues = new Set([...mem.merged.values()].map((m) => m.issue));
+
+    mem.rows = [...rows.filter((r) => !mergedIssues.has(r.number)), ...mergedRows(mem)].map((r) => ({ ...r, priority: r.phase === "merged" ? undefined : mem.priorities.get(r.number) }));
+    mem.lastError = undefined;
+  } catch (error) {
+    if (mem.gen !== gen) {
+      io.log("tick abandoned: the module was stopped or restarted");
+
+      return { reviews };
+    }
+
+    mem.lastError = cut(messageOf(error), 300);
+
+    io.log(`tick stopped: ${mem.lastError}`);
+  }
+
+  mem.ticking = false;
+
+  draw(io, mem);
+
+  return { reviews };
+}

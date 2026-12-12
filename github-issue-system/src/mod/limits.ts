@@ -1,0 +1,19 @@
+/** The orchestrator's fixed limits (no settings: the spec makes every tunable a constant). */
+export const LIMITS = {
+  TICK_MS: 60_000,
+  MAX_SESSIONS: 2,
+  MAX_REVIEWS: 2,
+  MAX_ROUNDS: 3,
+  STUCK_AFTER_MS: 7_200_000,
+  NO_PR_GRACE_MS: 900_000,
+  REVIEW_TIMEOUT_MS: 1_200_000,
+  MAX_TRACKED: 512,
+  MAX_CLEANUP_TRIES: 3,
+  JEV_WAIT_MS: 10_000,
+  JEV_PAUSE_MS: 60_000,
+  PRIORITY_PER_TICK: 2,
+  CALL_TIMEOUT_MS: 30_000,
+  DISPATCH_TIMEOUT_MS: 60_000,
+  REVIEW_OUTPUT_MAX: 1_048_576,
+  MAX_REVIEW_FAILURES: 2,
+} as const;
