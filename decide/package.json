@@ -30,7 +30,7 @@
       "topbar": {
         "type": "boolean",
         "title": "Headless bar",
-        "description": "Show a bar above the prompt that says whether headless mode is on, with a button to switch it. Off: no bar. In claude -p headless is always on and the bar has no button.",
+        "description": "Show a bar above the prompt that says whether headless mode is on, with a button to switch it. Off: no bar. Never shown in claude -p.",
         "default": true
       }
     }

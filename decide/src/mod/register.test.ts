@@ -820,14 +820,14 @@ test("the bar says headless is off and its button switches it on and back", asyn
   await ui.unmount();
 });
 
-test("the bar in claude -p says ON and has no button", async ($, on) => {
+test("claude -p: no bar at all", async ($, on) => {
   setup(on);
 
   await $.session.start(PRINT_START);
 
   const ui = await $.ui.mount(BAR);
 
-  expect(await ui.find({ type: "Text", text: /headless ON/ })).toBeDefined();
+  expect(await ui.find({ type: "Text", text: /headless/ })).toBeUndefined();
 
   expect(await ui.find({ type: "Button", key: BAR_BUTTON })).toBeUndefined();
 

@@ -15,36 +15,34 @@ export type BarDeps = {
  * What the bar shows.
  *
  * @param isOn - Whether headless is on.
- * @param batch - Whether the session is `claude -p`, where headless is always on and cannot be switched.
- * @returns The status text, the button label (undefined: no button) and the status color.
+ * @returns The status text, the button label and the status color.
  */
-export function barView(isOn: boolean, batch: boolean) {
+export function barView(isOn: boolean) {
   return {
     text: isOn ? "decide: headless ON" : "decide: headless OFF",
-    label: batch ? undefined : isOn ? "turn off" : "turn on",
+    label: isOn ? "turn off" : "turn on",
     color: isOn ? ("green" as const) : undefined,
   };
 }
 
 /**
- * Registers the headless bar: a row above the prompt (`AbovePrompt`) with the mode and a button that switches it.
+ * Registers the headless bar: a row above the prompt (`AbovePrompt`) with the mode and a button that switches it; none in `claude -p`.
  *
  * @param on - The engine's hook registrar.
  * @param deps - What the bar takes from the mod.
  */
 export function registerBar(on: On, deps: BarDeps) {
   on("ui.render", { component: "AbovePrompt" }, async function onRenderBar($, e, next) {
-    if (e.props.hasSurvey) {
+    if (e.props.hasSurvey || deps.isBatch()) {
       return next(e);
     }
 
     try {
       const { Box, Text, Button } = $.ui.resolve(e);
-      const batch = deps.isBatch();
 
-      const isOn = batch || (await $.state.get({ plugin: "decide", key: "headless" })).value === true;
+      const isOn = (await $.state.get({ plugin: "decide", key: "headless" })).value === true;
 
-      const view = barView(isOn, batch);
+      const view = barView(isOn);
 
       const rest = await next(e);
 
@@ -65,7 +63,7 @@ export function registerBar(on: On, deps: BarDeps) {
         children: [
           Box({
             flexDirection: "row",
-            children: [Text({ ...(view.color ? { color: view.color } : { dimColor: true }), children: [`${view.text} `] }), ...(view.label === undefined ? [] : [Button({ key: BAR_BUTTON, label: view.label, onPress: press })])],
+            children: [Text({ ...(view.color ? { color: view.color } : { dimColor: true }), children: [`${view.text} `] }), Button({ key: BAR_BUTTON, label: view.label, onPress: press })],
           }),
           rest,
         ],
