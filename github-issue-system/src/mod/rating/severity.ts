@@ -1,10 +1,8 @@
 import type { JevAnswer } from "../jev/answer.js";
+import { topChoice } from "../jev/answer.js";
 import { jevInput } from "../jev/request.js";
 import type { Finding } from "../review/verdict.js";
 import { cut } from "../text.js";
-
-/** The probability a jev choice needs, as the highest option, to count. */
-export const JEV_TOP = 0.7;
 
 /** At most this many `major`/`minor` findings are rated per review. */
 export const MAX_RATED = 10;
@@ -20,23 +18,6 @@ const CRITERIA = {
 const ratable = (f: Finding) => f.severity !== "blocker";
 
 const where = (f: Finding) => (f.line === null ? f.path : `${f.path}:${String(f.line)}`);
-
-/**
- * jev's choice when its probability is at least `JEV_TOP` and the highest of all options.
- *
- * @param a - One jev answer.
- * @returns The confident choice, or undefined.
- */
-export function topChoice(a: JevAnswer | undefined) {
-  if (a?.type !== "choice") {
-    return undefined;
-  }
-
-  const p = a.probabilities[a.choice];
-  const highest = Object.entries(a.probabilities).every(([k, v]) => k === a.choice || v < p);
-
-  return p !== undefined && p >= JEV_TOP && highest ? a.choice : undefined;
-}
 
 /**
  * One jev request rating the first `MAX_RATED` `major`/`minor` findings blocking or minor.

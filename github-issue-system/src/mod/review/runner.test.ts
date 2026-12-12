@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseReviewMarker } from "../github/markers.ts";
+import { LIMITS } from "../limits.ts";
 import type { RatedFinding } from "../rating/severity.ts";
 import { findingList, reviewBody, reviewerArgv, statusArgv, verdictOf } from "./runner.ts";
 
@@ -8,9 +9,9 @@ const BLOCKING: RatedFinding = { path: "a.ts", line: 3, severity: "major", body:
 const NOTE: RatedFinding = { path: "b.ts", line: null, severity: "minor", body: "rename x", blocking: false, source: "jev" };
 
 describe("reviewerArgv", () => {
-  it("copilot when it is installed, else claude -p", () => {
-    expect(reviewerArgv(true)).toEqual(["copilot", "--silent"]);
-    expect(reviewerArgv(false)).toEqual(["claude", "-p", "--output-format", "text"]);
+  it("copilot reads the prompt from stdin without asking or updating; claude -p otherwise", () => {
+    expect(reviewerArgv("copilot")).toEqual(["copilot", "--silent", "--no-ask-user", "--no-auto-update"]);
+    expect(reviewerArgv("claude")).toEqual(["claude", "-p", "--output-format", "text"]);
   });
 });
 
@@ -52,5 +53,15 @@ describe("statusArgv", () => {
 
   it("blocking findings", () => {
     expect(statusArgv("o/r", HEAD, [BLOCKING, NOTE])).toEqual(argv("failure", "1 blocking findings"));
+  });
+});
+
+describe("reviewBody size", () => {
+  it("never exceeds REVIEW_BODY_MAX and keeps the marker as its first line, however many findings", () => {
+    const many = Array.from({ length: 400 }, (_, i): RatedFinding => ({ path: `f${String(i)}.ts`, line: i, severity: "major", body: "x".repeat(900), blocking: true, source: "jev" }));
+    const body = reviewBody(many, "s".repeat(5000), HEAD);
+
+    expect([...body].length).toBeLessThanOrEqual(LIMITS.REVIEW_BODY_MAX + 1);
+    expect(body.startsWith(`<!-- github-issue-system:review head=${HEAD} verdict=findings -->`)).toBe(true);
   });
 });

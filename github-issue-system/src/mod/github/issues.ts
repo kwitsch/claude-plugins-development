@@ -16,6 +16,8 @@ export type Issue = {
   stuck?: string;
   help: boolean;
   openPrs: Array<number>;
+  /** The comment list was longer than one page: a claim may be out of sight. */
+  partial: boolean;
 };
 
 function viewerComments(node: unknown, viewer: string) {
@@ -30,7 +32,8 @@ function claimOf(comments: ReadonlyArray<{ body: string; createdAt: string }>) {
   for (const c of comments) {
     const parsed = parseClaim(c.body);
 
-    if (parsed !== undefined) {
+    // WARNING: the earliest claim wins: two loops that both dispatched leave two claims, and the later one removes its own session.
+    if (parsed !== undefined && claim === undefined) {
       claim = { ...parsed, at: c.createdAt };
     }
   }
@@ -78,6 +81,7 @@ export function readIssues(json: unknown, viewer: string) {
       claim: claimOf(comments),
       stuck: stuckOf(comments),
       help: labels.has("help wanted"),
+      partial: at(n, "comments", "pageInfo", "hasPreviousPage") === true,
       openPrs: nodes(at(n, "closedByPullRequestsReferences")).flatMap((p) => {
         const pr = num(at(p, "number"));
 
@@ -123,9 +127,10 @@ const rank = (i: Pick<Issue, "kind">) => (i.kind === "bug" ? 0 : 1);
 export const order = (a: Pick<Issue, "kind" | "createdAt">, b: Pick<Issue, "kind" | "createdAt">) => rank(a) - rank(b) || a.createdAt.localeCompare(b.createdAt);
 
 /**
- * Whether an unclaimed issue may be dispatched: no help wanted label, no open closing PR, no claim, no stuck marker.
+ * Whether an unclaimed issue may be dispatched: no help wanted label, no open closing PR, no claim, no stuck marker,
+ * and a comment list read completely (a claim may hide beyond one page).
  *
  * @param issue - The issue.
  * @returns True when eligible.
  */
-export const eligible = (issue: Issue) => !issue.help && issue.openPrs.length === 0 && issue.claim === undefined && issue.stuck === undefined;
+export const eligible = (issue: Issue) => !issue.help && issue.openPrs.length === 0 && issue.claim === undefined && issue.stuck === undefined && !issue.partial;

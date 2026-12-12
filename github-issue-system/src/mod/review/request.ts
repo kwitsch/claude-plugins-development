@@ -1,9 +1,8 @@
+import { LIMITS } from "../limits.js";
 import { cut, printable } from "../text.js";
 
 /** The largest diff the reviewer gets, in UTF-8 bytes; a larger one marks the ticket stuck. */
 export const REVIEW_DIFF_MAX = 400_000;
-
-const ISSUE_BODY_MAX = 8000;
 
 function utf8Bytes(text: string) {
   let n = 0;
@@ -38,7 +37,7 @@ export function reviewPrompt(issue: { number: number; title: string; body: strin
     `You review pull request #${String(pr.number)} (head ${pr.headOid}) for GitHub issue #${String(issue.number)}: ${printable(issue.title, false)}`,
     "",
     "Issue text:",
-    cut(issue.body, ISSUE_BODY_MAX),
+    cut(issue.body, LIMITS.ISSUE_BODY_MAX),
     "",
     "Report only findings: correctness bugs, security problems, unmet issue requirements and broken tests. Style nits are not findings. Severity blocker means the change is wrong or unsafe to merge; major is a real problem that must be fixed; minor is a small problem.",
     "",

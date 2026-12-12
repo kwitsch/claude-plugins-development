@@ -64,7 +64,8 @@ export function printable(text: string, keepLines: boolean) {
 export const mdEscape = (text: string) => text.replaceAll(MARKDOWN, (c) => `\\${c}`);
 
 /**
- * Whether a value is a plain object (not null, not an array).
+ * Whether a value is a plain object (not null, not an array). The `Value` typing assumes the input is parsed JSON: a
+ * class instance or an object holding `undefined` passes at runtime without being JSON.
  *
  * @param v - The value.
  * @returns True for a record.

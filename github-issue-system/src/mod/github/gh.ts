@@ -1,5 +1,6 @@
 import { LIMITS } from "../limits.js";
 import { cut, messageOf, printable } from "../text.js";
+import { at } from "./json.js";
 
 /** What one `gh`/`claude` run answers (the `Io.run` result). */
 export type RunResult = { code: number; stdout: string; stderr: string };
@@ -73,4 +74,16 @@ export async function postComment(io: Runner, issue: number, body: string) {
   const r = await io.run(["gh", "issue", "comment", String(issue), "--body-file", "-"], { stdin: body, timeoutMs: LIMITS.CALL_TIMEOUT_MS });
 
   return r.code === 0;
+}
+
+/**
+ * Reads a connection's `pageInfo`: whether another page follows and the cursor for it.
+ *
+ * @param connection - A parsed GraphQL connection.
+ * @returns The next cursor, or undefined for the last page.
+ */
+export function nextCursor(connection: unknown) {
+  const next = at(connection, "pageInfo", "hasNextPage") === true ? at(connection, "pageInfo", "endCursor") : undefined;
+
+  return typeof next === "string" && next !== "" ? next : undefined;
 }

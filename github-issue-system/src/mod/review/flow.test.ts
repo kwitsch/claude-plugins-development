@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeWorld } from "../../../test/support/fake-io.ts";
 import { FX, issueOf, prStatus } from "../../../test/support/ticket.fixture.ts";
+import { LIMITS } from "../limits.ts";
 import { startReview } from "./flow.ts";
 import { REVIEW_DIFF_MAX, reviewPrompt } from "./request.ts";
 
@@ -41,7 +42,7 @@ describe("startReview", () => {
 
     await review(f);
 
-    expect(f.reviews[0]).toEqual({ argv: ["copilot", "--silent"], input: reviewPrompt(issueOf(7), UNREVIEWED, f.w.diff) });
+    expect(f.reviews[0]).toEqual({ argv: ["copilot", "--silent", "--no-ask-user", "--no-auto-update"], input: reviewPrompt(issueOf(7), UNREVIEWED, f.w.diff) });
     expect(f.runs.filter((r) => r.argv[0] === "copilot").length).toBe(1);
   });
 
@@ -100,17 +101,44 @@ describe("startReview", () => {
 
     await review(f);
 
-    expect(f.mem.reviewFailures.get(`5:${FX.HEAD}`)).toBe(2);
+    expect(f.mem.reviewFailures.get(`5:${FX.HEAD}:answer`)).toBe(2);
     expect(f.runs.filter((r) => r.argv[2] === "comment").map((r) => r.stdin)).toEqual(["<!-- github-issue-system:stuck -->\ngithub-issue-system stopped working on this issue: reviewer gave no usable answer. Delete this comment and the claim comment to retry."]);
     expect(status(f)).toBeUndefined();
   });
 
-  it("a reviewer error counts as a failure", async () => {
+  it("a reviewer that crashed is no failure of the answer: nothing is counted, the head is retried after REVIEW_RETRY_MS", async () => {
     const f = fakeWorld({ reviewer: { error: "timed out" } });
 
     await review(f);
 
-    expect(f.mem.reviewFailures.get(`5:${FX.HEAD}`)).toBe(1);
+    expect(f.mem.reviewFailures.size).toBe(0);
+    expect(f.mem.reviewBackoff.get(`5:${FX.HEAD}`)).toBe(FX.T0 + LIMITS.REVIEW_RETRY_MS);
+    expect(f.runs.some((r) => r.argv[2] === "comment")).toBe(false);
+
+    const runs = f.reviews.length;
+
+    f.w.now += LIMITS.REVIEW_RETRY_MS - 1;
+
+    await review(f);
+
+    expect(f.reviews.length).toBe(runs);
+
+    f.w.now += 1;
+    f.w.reviewer = { stdout: FX.APPROVE };
+
+    await review(f);
+
+    expect(status(f)).toContain("state=success");
+  });
+
+  it("a non-zero exit of claude is a crash too, however much it printed", async () => {
+    const f = fakeWorld({ reviewer: { stdout: FX.APPROVE, code: 1, stderr: "overloaded" } });
+
+    await review(f);
+
+    expect(f.mem.reviewFailures.size).toBe(0);
+    expect(status(f)).toBeUndefined();
+    expect(f.mem.reviewBackoff.has(`5:${FX.HEAD}`)).toBe(true);
   });
 
   it("a diff over REVIEW_DIFF_MAX posts the stuck marker without a reviewer run", async () => {
@@ -120,5 +148,132 @@ describe("startReview", () => {
 
     expect(f.reviews).toEqual([]);
     expect(f.runs.find((r) => r.argv[2] === "comment")?.stdin).toContain("diff too large for the reviewer");
+  });
+});
+
+const limited = (argv: ReadonlyArray<string>) => (argv[0] === "copilot" ? { stdout: "", code: 1, stderr: "You have exceeded your premium request allowance." } : undefined);
+
+describe("startReview: Copilot, its usage limit and the claude -p fallback", () => {
+  it("a Copilot usage limit falls back to claude -p in the same attempt; the verdict is published; Copilot is paused for an hour", async () => {
+    const f = fakeWorld({ reviewerFor: limited });
+
+    await review(f);
+
+    expect(f.reviews.map((r) => r.argv[0])).toEqual(["copilot", "claude"]);
+    expect(status(f)).toContain("state=success");
+    expect(f.mem.reviewFailures.size).toBe(0);
+    expect(f.mem.tools).toMatchObject({ copilot: "limited", copilotUntil: FX.T0 + LIMITS.COPILOT_LIMIT_PAUSE_MS });
+    expect(f.logs.some((l) => l.includes("hit a usage limit"))).toBe(true);
+  });
+
+  it("while paused only claude -p runs; after the pause Copilot is tried again and a good answer marks it available", async () => {
+    const f = fakeWorld({ reviewerFor: limited });
+
+    await review(f);
+
+    await review(f);
+
+    expect(f.reviews.map((r) => r.argv[0])).toEqual(["copilot", "claude", "claude"]);
+
+    f.w.now += LIMITS.COPILOT_LIMIT_PAUSE_MS;
+    f.w.reviewerFor = undefined;
+
+    await review(f);
+
+    expect(f.reviews.map((r) => r.argv[0])).toEqual(["copilot", "claude", "claude", "copilot"]);
+    expect(f.mem.tools.copilot).toBe("ok");
+  });
+
+  it("the edge of the pause: one millisecond before it claude runs, at it Copilot does", async () => {
+    const f = fakeWorld({ reviewerFor: limited });
+
+    await review(f);
+
+    f.w.now += LIMITS.COPILOT_LIMIT_PAUSE_MS - 1;
+
+    await review(f);
+
+    expect(f.reviews.map((r) => r.argv[0])).toEqual(["copilot", "claude", "claude"]);
+
+    f.w.now += 1;
+
+    await review(f);
+
+    expect(f.reviews.slice(-2).map((r) => r.argv[0])).toEqual(["copilot", "claude"]);
+  });
+
+  it("another Copilot failure (a crash, or output without a verdict) pauses it for 15 minutes only", async () => {
+    const f = fakeWorld({ reviewerFor: (a) => (a[0] === "copilot" ? { stdout: "Sorry, something broke.", code: 0 } : undefined) });
+
+    await review(f);
+
+    expect(f.reviews.map((r) => r.argv[0])).toEqual(["copilot", "claude"]);
+    expect(f.mem.tools).toMatchObject({ copilot: "failing", copilotUntil: FX.T0 + LIMITS.COPILOT_FAIL_PAUSE_MS });
+    expect(status(f)).toContain("state=success");
+  });
+
+  it("a Copilot limit text on stdout with exit 0 is read as a limit too", async () => {
+    const f = fakeWorld({ reviewerFor: (a) => (a[0] === "copilot" ? { stdout: "Rate limit reached, try again later.", code: 0 } : undefined) });
+
+    await review(f);
+
+    expect(f.mem.tools.copilot).toBe("limited");
+  });
+
+  it("copilot not installed: claude -p, no pause bookkeeping", async () => {
+    const f = fakeWorld({ fails: (a) => a[0] === "copilot" });
+
+    await review(f);
+
+    expect(f.mem.tools.copilot).toBe("missing");
+    expect(f.reviews.map((r) => r.argv[0])).toEqual(["claude"]);
+  });
+});
+
+describe("startReview: publishing failures are counted", () => {
+  it("a failing status post counts per head; MAX_PUBLISH_FAILURES posts the stuck marker, one less does not", async () => {
+    const f = fakeWorld({ fails: (a) => a[3] === "POST" });
+
+    for (let i = 0; i < LIMITS.MAX_PUBLISH_FAILURES - 1; i++) {
+      await review(f);
+    }
+
+    expect(f.runs.some((r) => r.argv[2] === "comment")).toBe(false);
+
+    await review(f);
+
+    expect(f.runs.find((r) => r.argv[2] === "comment")?.stdin).toContain("the review could not be published");
+  });
+
+  it("a failing gh pr review counts the same way", async () => {
+    const f = fakeWorld({ fails: (a) => a[1] === "pr" && a[2] === "review" });
+
+    for (let i = 0; i < LIMITS.MAX_PUBLISH_FAILURES; i++) {
+      await review(f);
+    }
+
+    expect(f.mem.reviewFailures.get(`5:${FX.HEAD}:publish`)).toBe(LIMITS.MAX_PUBLISH_FAILURES);
+    expect(f.runs.find((r) => r.argv[2] === "comment")?.stdin).toContain("the review could not be published");
+  });
+
+  it("a failing gh pr diff counts and ends in the stuck marker with its own reason", async () => {
+    const f = fakeWorld({ fails: (a) => a[2] === "diff" });
+
+    for (let i = 0; i < LIMITS.MAX_PUBLISH_FAILURES; i++) {
+      await review(f);
+    }
+
+    expect(f.reviews).toEqual([]);
+    expect(f.runs.find((r) => r.argv[2] === "comment")?.stdin).toContain("the PR diff could not be read");
+  });
+
+  it("the counts are per head: a new push starts again", async () => {
+    const f = fakeWorld({ fails: (a) => a[3] === "POST" });
+
+    await review(f);
+
+    await startReview(f.io, f.mem, issueOf(7), { ...UNREVIEWED, headOid: "c".repeat(40) });
+
+    expect([...f.mem.reviewFailures.values()]).toEqual([1, 1]);
   });
 });

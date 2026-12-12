@@ -13,7 +13,7 @@ export const PANE_TITLE = "GitHub issues";
 export type TicketRow = { number: number; title: string; url: string; phase: Phase; detail?: string; priority?: Priority; prNumber?: number; prUrl?: string; rank: number };
 
 /** The pane's header line. */
-export type PaneHeader = { repo: string; on: boolean; lastTick: number | undefined; error: string | undefined };
+export type PaneHeader = { repo: string; on: boolean; lastTick: number | undefined; error: string | undefined; tools: string };
 
 const PANE_MAX = 100_000;
 
@@ -21,7 +21,7 @@ const GITHUB = "https://github.com/";
 
 const LEVEL = { high: 0, normal: 1, low: 2 };
 
-const safe = (text: string) => cut(mdEscape(printable(text, false)), 80);
+const safe = (text: string) => mdEscape(cut(printable(text, false), 80));
 
 const link = (label: string, url: string | undefined) => (url !== undefined && url.startsWith(GITHUB) && !/[\s()<>]/.test(url) ? `[${label}](${url})` : label);
 
@@ -43,7 +43,7 @@ function sortRows(rows: ReadonlyArray<TicketRow>) {
  * @returns The markdown, at most 100,000 code points.
  */
 export function ticketsMarkdown(header: PaneHeader, rows: ReadonlyArray<TicketRow>) {
-  const head = `**${mdEscape(printable(header.repo, false))}** · ${header.on ? "on" : "off"} · last tick ${clock(header.lastTick)}${header.error === undefined ? "" : ` · error: ${safe(header.error)}`}`;
+  const head = `**${mdEscape(printable(header.repo, false))}** · ${header.on ? "on" : "off"} · last tick ${clock(header.lastTick)}${header.error === undefined ? "" : ` · error: ${safe(header.error)}`}\n\n${mdEscape(printable(header.tools, false))}`;
 
   const bullets = sortRows(rows).map((r) => {
     const parts = [link(`#${String(r.number)} ${safe(r.title)}`, r.url)];

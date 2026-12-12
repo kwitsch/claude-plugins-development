@@ -14,14 +14,16 @@ const json = (v: unknown) => ok(JSON.stringify(v));
 /** The fake GitHub / Claude Code / jev world of one test; tests change it between ticks. */
 export type World = {
   now: number;
-  issues: Array<{ number: number; comments: { nodes: Array<NodeComment> } }>;
+  issues: Array<{ number: number; comments: { nodes: Array<NodeComment>; pageInfo?: { hasPreviousPage: boolean } } }>;
+  issuePages: Array<Array<unknown>> | undefined;
   closed: Array<unknown>;
   viewComments: Record<number, Array<NodeComment>>;
   branches: Record<string, number>;
   prs: Partial<Record<number, ReturnType<typeof prNode>>>;
   agents: string | null;
   fails: (argv: ReadonlyArray<string>) => boolean;
-  reviewer: { stdout: string } | { error: string };
+  reviewer: Awaited<ReturnType<Io["review"]>>;
+  reviewerFor: ((argv: ReadonlyArray<string>) => Awaited<ReturnType<Io["review"]>> | undefined) | undefined;
   reviewGate: Promise<void>;
   jev: Array<ReadonlyArray<JevAnswer> | undefined>;
   delivered: boolean;
@@ -42,6 +44,7 @@ export function fakeWorld(over: Partial<World> = {}) {
   const w: World = {
     now: FX.T0,
     issues: [],
+    issuePages: undefined,
     closed: [],
     viewComments: {},
     branches: {},
@@ -49,6 +52,7 @@ export function fakeWorld(over: Partial<World> = {}) {
     agents: "[]",
     fails: () => false,
     reviewer: { stdout: FX.APPROVE },
+    reviewerFor: undefined,
     reviewGate: Promise.resolve(),
     jev: [],
     delivered: true,
@@ -82,6 +86,13 @@ export function fakeWorld(over: Partial<World> = {}) {
 
       if (query.includes("pullRequest(number")) {
         return json({ data: { repository: { pullRequest: w.prs[Number(argv.find((a) => a.startsWith("n="))?.slice(2))] ?? null } } });
+      }
+
+      if (w.issuePages !== undefined && !query.includes("states:CLOSED")) {
+        const cursor = argv.find((a) => a.startsWith("after="))?.slice(6);
+        const i = cursor === undefined ? 0 : Number(cursor.slice(1));
+
+        return json({ data: { repository: { issues: { pageInfo: { hasNextPage: i + 1 < w.issuePages.length, endCursor: `c${String(i + 1)}` }, nodes: w.issuePages[i] ?? [] } } } });
       }
 
       return json({ data: { repository: { issues: { nodes: query.includes("states:CLOSED") ? w.closed : w.issues } } } });
@@ -121,7 +132,7 @@ export function fakeWorld(over: Partial<World> = {}) {
 
       await w.reviewGate;
 
-      return w.reviewer;
+      return w.reviewerFor?.(argv) ?? w.reviewer;
     },
     send: async (sessionId, text) => {
       sent.push({ sessionId, text });

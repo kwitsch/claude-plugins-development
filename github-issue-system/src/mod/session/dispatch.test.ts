@@ -16,9 +16,10 @@ describe("slugOf", () => {
 });
 
 describe("branchName", () => {
-  it("fix/ for a bug, feat/ otherwise", () => {
-    expect(branchName({ number: 7, kind: "bug", title: "Fix crash" })).toBe("fix/issue-7-fix-crash");
-    expect(branchName({ number: 8, kind: "enhancement", title: "Add docs" })).toBe("feat/issue-8-add-docs");
+  it("fix/ for a bug, feat/ otherwise, with the dispatch's suffix so a retried issue gets a new branch", () => {
+    expect(branchName({ number: 7, kind: "bug", title: "Fix crash" }, "1796126400")).toBe("fix/issue-7-fix-crash-1796126400");
+    expect(branchName({ number: 8, kind: "enhancement", title: "Add docs" }, "5")).toBe("feat/issue-8-add-docs-5");
+    expect(branchName({ number: 7, kind: "bug", title: "Fix crash" }, "1")).not.toBe(branchName({ number: 7, kind: "bug", title: "Fix crash" }, "2"));
   });
 });
 

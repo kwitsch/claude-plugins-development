@@ -223,12 +223,18 @@ describe("stuck rules", () => {
     expect(g.sent.length).toBe(1);
   });
 
-  it("a head older than STUCK_AFTER_MS on a PR that is not ready is stuck; at the limit it waits", async () => {
-    const f = world({ 5: approvedPr({}, [ctx.check("ci", "IN_PROGRESS")]) }, { now: FX.T0 + LIMITS.STUCK_AFTER_MS });
+  it("a PR that is not ready for STUCK_AFTER_MS since the loop first saw its head is stuck; at the limit it waits", async () => {
+    const f = world({ 5: approvedPr({}, [ctx.check("ci", "IN_PROGRESS")]) });
 
     await tick(f);
 
     expect(rowOf(f, 7)).toMatchObject({ phase: "waiting", detail: "checks running: ci" });
+
+    f.w.now = FX.T0 + LIMITS.STUCK_AFTER_MS;
+
+    await tick(f);
+
+    expect(rowOf(f, 7)?.phase).toBe("waiting");
 
     f.w.now += 1;
 
@@ -237,8 +243,36 @@ describe("stuck rules", () => {
     expect(calls(f, "gh", "issue", "comment")[0]?.stdin).toContain("no progress for 2 h: checks running: ci");
   });
 
-  it("no PR and the session gone: stuck only past NO_PR_GRACE_MS", async () => {
-    const f = fakeWorld({ issues: [claimedNode(7)], agents: "[]", now: FX.T0 + LIMITS.NO_PR_GRACE_MS });
+  it("an old head commit alone is no reason: a restarted loop gives the PR its 2 h from its first sight", async () => {
+    const f = world({ 5: approvedPr({}, [ctx.check("ci", "IN_PROGRESS")]) }, { now: FX.T0 + 10 * LIMITS.STUCK_AFTER_MS });
+
+    await tick(f);
+
+    expect(calls(f, "gh", "issue", "comment")).toEqual([]);
+    expect(rowOf(f, 7)?.phase).toBe("waiting");
+  });
+
+  it("mergeable UNKNOWN never counts toward the stuck rule", async () => {
+    const f = world({ 5: prNode(5, B7, { mergeable: "UNKNOWN" }, [ctx.status("SUCCESS")], [reviewNode(reviewMarker(FX.HEAD, "approved"))]) });
+
+    await tick(f);
+
+    f.w.now += 10 * LIMITS.STUCK_AFTER_MS;
+
+    await tick(f);
+
+    expect(calls(f, "gh", "issue", "comment")).toEqual([]);
+    expect(rowOf(f, 7)?.phase).toBe("waiting");
+  });
+
+  it("no PR and the session gone: stuck only past NO_PR_GRACE_MS after it was first seen missing", async () => {
+    const f = fakeWorld({ issues: [claimedNode(7)], agents: "[]", now: FX.T0 });
+
+    await tick(f);
+
+    expect(rowOf(f, 7)?.phase).toBe("building");
+
+    f.w.now = FX.T0 + LIMITS.NO_PR_GRACE_MS;
 
     await tick(f);
 
@@ -249,6 +283,75 @@ describe("stuck rules", () => {
     await tick(f);
 
     expect(calls(f, "gh", "issue", "comment")[0]?.stdin).toContain("session ended without a PR");
+  });
+
+  it("a session that is listed but finished its turn (state done) without a PR has ended: the short grace applies", async () => {
+    const done = JSON.stringify([{ id: "s", sessionId: FX.SESSION, status: "idle", state: "done" }]);
+    const f = fakeWorld({ issues: [claimedNode(7)], agents: done, now: FX.T0 });
+
+    await tick(f);
+
+    f.w.now = FX.T0 + LIMITS.NO_PR_GRACE_MS;
+
+    await tick(f);
+
+    expect(rowOf(f, 7)).toMatchObject({ phase: "building", detail: "session ended, waiting for a PR" });
+
+    f.w.now += 1;
+
+    await tick(f);
+
+    expect(calls(f, "gh", "issue", "comment")[0]?.stdin).toContain("session ended without a PR");
+  });
+
+  it("the grace starts when the session is first missing, not at the claim: a long-running session that ends gets the full grace", async () => {
+    const f = fakeWorld({ issues: [claimedNode(7)], agents: JSON.stringify([{ id: FX.SESSION, status: "busy" }]), now: FX.T0 });
+
+    await tick(f);
+
+    f.w.now = FX.T0 + 5 * LIMITS.NO_PR_GRACE_MS;
+    f.w.agents = "[]";
+
+    await tick(f);
+
+    expect(calls(f, "gh", "issue", "comment")).toEqual([]);
+    expect(rowOf(f, 7)).toMatchObject({ phase: "building", detail: "session ended, waiting for a PR" });
+  });
+
+  it("an idle listed session without a PR holds its slot, then goes stuck after STUCK_AFTER_MS; a busy turn resets it", async () => {
+    const idle = JSON.stringify([{ id: FX.SESSION, status: "idle" }]);
+    const f = fakeWorld({ issues: [claimedNode(7)], agents: idle, now: FX.T0 });
+
+    await tick(f);
+
+    f.w.now = FX.T0 + LIMITS.STUCK_AFTER_MS;
+
+    await tick(f);
+
+    expect(calls(f, "gh", "issue", "comment")).toEqual([]);
+    expect(rowOf(f, 7)).toMatchObject({ phase: "building", detail: "session idle, no PR yet" });
+
+    f.w.agents = JSON.stringify([{ id: FX.SESSION, status: "busy" }]);
+    f.w.now += 1;
+
+    await tick(f);
+
+    f.w.agents = idle;
+    f.w.now += 1;
+
+    await tick(f);
+
+    f.w.now += LIMITS.STUCK_AFTER_MS;
+
+    await tick(f);
+
+    expect(calls(f, "gh", "issue", "comment")).toEqual([]);
+
+    f.w.now += 1;
+
+    await tick(f);
+
+    expect(calls(f, "gh", "issue", "comment")[0]?.stdin).toContain("session idle without a PR");
   });
 
   for (
@@ -476,5 +579,86 @@ describe("tick guard", () => {
     await tick(f);
 
     expect(f.runs).toEqual([]);
+  });
+});
+
+const two = (over: Parameters<typeof fakeWorld>[0] = {}) =>
+  fakeWorld({
+    issues: [claimedNode(7), claimedNode(8, FX.T0, S2)],
+    branches: { [B7]: 5, [branchOf(8)]: 6 },
+    prs: { 5: approvedPr(), 6: prNode(6, branchOf(8), {}, [ctx.status("SUCCESS")], [reviewNode(reviewMarker(FX.HEAD, "approved"))]) },
+    agents: listed(FX.SESSION, S2),
+    ...over,
+  });
+
+const stuckNode = (n: number, sid: string) => {
+  const node = claimedNode(n, FX.T0, sid);
+
+  node.comments.nodes.push({ author: { login: FX.VIEWER }, body: "<!-- github-issue-system:stuck -->\nstuck: no progress", createdAt: iso(FX.T0) });
+
+  return node;
+};
+
+describe("one failing ticket, slots of stuck tickets, pages and the tool state", () => {
+  it("a ticket whose PR lookup throws shows needs attention with the error; the other tickets are handled; no stuck marker is posted", async () => {
+    const f = two({ fails: (a) => a[1] === "pr" && a[2] === "list" && a.includes(B7) });
+
+    await tick(f);
+
+    expect(rowOf(f, 7)).toMatchObject({ phase: "attention" });
+    expect(rowOf(f, 7)?.detail).toContain("error: ");
+    expect(rowOf(f, 8)?.phase).not.toBe("attention");
+    expect(calls(f, "gh", "issue", "comment")).toEqual([]);
+    expect(f.logs.some((l) => l.startsWith("ticket #7 failed:"))).toBe(true);
+    expect(f.mem.lastError).toBeUndefined();
+  });
+
+  it("a stuck ticket whose session is still listed keeps its slot; with the session gone the slot is free", async () => {
+    const extra = issueNode(9);
+    const f = fakeWorld({ issues: [stuckNode(7, FX.SESSION), stuckNode(8, S2), extra], agents: listed(FX.SESSION, S2), branches: {} });
+
+    await tick(f);
+
+    expect(calls(f, "claude", "--worktree")).toEqual([]);
+    expect(rowOf(f, 9)?.phase).toBe("queued");
+
+    const g = fakeWorld({ issues: [stuckNode(7, FX.SESSION), stuckNode(8, S2), issueNode(9)], agents: "[]", branches: {} });
+
+    await tick(g);
+
+    expect(calls(g, "claude", "--worktree").length).toBe(1);
+  });
+
+  it("issues are read page by page through the end cursor; an issue with an unreadable comment list is not dispatched", async () => {
+    const hidden = { ...issueNode(3), comments: { nodes: [], pageInfo: { hasPreviousPage: true } } };
+
+    const f = fakeWorld({ issuePages: [[issueNode(1)], [hidden], [issueNode(2)]] });
+
+    await tick(f);
+
+    const graphql = calls(f, "gh", "api", "graphql").filter((r) => !r.argv.some((a) => a.includes("states:CLOSED")) && r.argv.some((a) => a.includes("issues(states:OPEN")));
+
+    expect(graphql.map((r) => r.argv.find((a) => a.startsWith("after=")))).toEqual([undefined, "after=c1", "after=c2"]);
+    expect(rowOf(f, 3)).toMatchObject({ phase: "attention", detail: "too many comments to read the claim marker" });
+    expect(calls(f, "claude", "--worktree").map((r) => r.argv[2]?.startsWith("gis-3-"))).not.toContain(true);
+    expect(rowOf(f, 2)).toBeDefined();
+  });
+
+  it("the pane carries the tool line: gh, copilot and the reviewer in use", async () => {
+    const f = fakeWorld({});
+
+    await tick(f);
+
+    expect(f.mem.paneText).toContain("gh: available · copilot: available · reviewer: copilot");
+  });
+
+  it("gh unavailable ends the tick before any call, with the reason in the error and the tool line", async () => {
+    const f = fakeWorld({ fails: (a) => a[0] === "gh" && a[1] === "auth" });
+
+    await tick(f);
+
+    expect(f.mem.lastError).toContain("gh is unavailable");
+    expect(f.mem.paneText).toContain(String.raw`gh: unavailable \(gh auth status: boom\)`);
+    expect(calls(f, "claude")).toEqual([]);
   });
 });

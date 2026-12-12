@@ -1,15 +1,17 @@
 import { reviewMarker } from "../github/markers.js";
 import { REVIEW_CONTEXT } from "../github/pr.js";
+import { LIMITS } from "../limits.js";
 import type { RatedFinding } from "../rating/severity.js";
 import { cut, printable } from "../text.js";
+import type { Reviewer } from "../tools/state.js";
 
 /**
  * The reviewer command (prompt on stdin): Copilot CLI when installed, else `claude -p`.
  *
- * @param hasCopilot - Whether `copilot --version` exited 0.
+ * @param reviewer - The reviewer.
  * @returns The argv.
  */
-export const reviewerArgv = (hasCopilot: boolean) => (hasCopilot ? ["copilot", "--silent"] : ["claude", "-p", "--output-format", "text"]);
+export const reviewerArgv = (reviewer: Reviewer) => (reviewer === "copilot" ? ["copilot", "--silent", "--no-ask-user", "--no-auto-update"] : ["claude", "-p", "--output-format", "text"]);
 
 /**
  * The review verdict: findings when any finding is blocking.
@@ -40,7 +42,7 @@ export function reviewBody(rated: ReadonlyArray<RatedFinding>, summary: string, 
   const notes = rated.filter((f) => !f.blocking);
   const text = cut(printable(summary, true).trim(), 4000);
 
-  return [reviewMarker(head, verdictOf(rated)), text === "" ? "No summary." : text, "", "Blocking findings:", blocking.length === 0 ? "none" : findingList(blocking), "", "Notes (not blocking):", notes.length === 0 ? "none" : findingList(notes)].join("\n");
+  return cut([reviewMarker(head, verdictOf(rated)), text === "" ? "No summary." : text, "", "Blocking findings:", blocking.length === 0 ? "none" : findingList(blocking), "", "Notes (not blocking):", notes.length === 0 ? "none" : findingList(notes)].join("\n"), LIMITS.REVIEW_BODY_MAX);
 }
 
 /**

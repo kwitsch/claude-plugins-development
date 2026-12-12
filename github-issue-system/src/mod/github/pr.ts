@@ -26,6 +26,7 @@ export type PrStatus = {
   markerOnHead: "approved" | "findings" | undefined;
   statusOnHead: "success" | "failure" | "none";
   findingsRounds: number;
+  incomplete: boolean;
   blockers: Array<string>;
   ready: boolean;
 };
@@ -63,6 +64,10 @@ function blockersOf(p: Omit<PrStatus, "blockers" | "ready">) {
 
   if (p.changesRequestedBy.length > 0) {
     out.push(`changes requested by ${p.changesRequestedBy.join(", ")}`);
+  }
+
+  if (p.incomplete) {
+    out.push("more reviews or checks than one page: not read completely");
   }
 
   if (p.review !== "approved") {
@@ -137,6 +142,7 @@ export function readPr(json: unknown, viewer: string) {
     markerOnHead: onHead?.verdict,
     statusOnHead,
     findingsRounds: own.filter((m) => m.verdict === "findings").length,
+    incomplete: at(p, "reviews", "pageInfo", "hasPreviousPage") === true || at(commit, "statusCheckRollup", "contexts", "pageInfo", "hasNextPage") === true,
   };
 
   const blockers = blockersOf(base);

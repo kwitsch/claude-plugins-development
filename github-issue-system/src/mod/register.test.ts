@@ -5,6 +5,7 @@ import { ISSUES_BATCH_REFUSAL, OFF_ANSWER, onAnswer } from "./control.ts";
 import { JEV_TOOL } from "./jev/request.ts";
 import { LIMITS } from "./limits.ts";
 import { PANE_ID, PANE_TITLE } from "./pane.ts";
+import { ON_NOT_ASKED } from "./submit.ts";
 
 const TOOL = "mcp__github-issue-system__issues";
 const START = { cwd: "/proj", surface: "terminal" as const, isInteractive: true };
@@ -20,7 +21,7 @@ type Fixture = { repoGate?: Promise<void>; repoFails?: boolean; dispatch?: "ok" 
 
 function setup(on: On, fx: Fixture = {}) {
   const specs: Array<{ name: unknown; isDeferred: unknown }> = [];
-  const runs: Array<{ argv: Array<string>; stdin: string | undefined }> = [];
+  const runs: Array<{ argv: Array<string>; stdin: string | undefined; cwd: string | undefined }> = [];
   const jevInputs: Array<unknown> = [];
   const logs: Array<string> = [];
   const opened: Array<{ id: string; title: unknown }> = [];
@@ -39,7 +40,7 @@ function setup(on: On, fx: Fixture = {}) {
     const argv = [...e.argv];
     const [cmd, a1, a2] = argv;
 
-    runs.push({ argv, stdin: e.init?.stdin });
+    runs.push({ argv, stdin: e.init?.stdin, cwd: e.init?.cwd });
 
     if (cmd === "gh" && a1 === "repo") {
       await fx.repoGate;
@@ -104,6 +105,10 @@ function setup(on: On, fx: Fixture = {}) {
     return { value: undefined };
   });
 
+  on("prompt.submit", (_$, e) => ({ text: String(e.text) }));
+
+  on("session.cwd", () => ({ value: "/proj" }));
+
   on("session.start", async (_$, e) => ({ cwd: e.cwd }));
 
   on("session.end", (_$, e) => ({ sessionId: String(e.sessionId) }));
@@ -119,9 +124,21 @@ const answerOf = (v: unknown) => {
   return a;
 };
 
-const call = async ($: Engine, mode: unknown) => answerOf(await $.tool.call({ tool: TOOL, mode }));
+const typed = async ($: Engine) => {
+  await $.prompt.submit({ wait: false, text: "/github-issue-system:issues on", command: { name: "github-issue-system:issues", args: "on" }, origin: { kind: "composer" } });
+};
 
-const agentRuns = (w: ReturnType<typeof setup>) => w.runs.filter((r) => r.argv[0] === "claude" && r.argv[1] === "agents").length;
+const call = async ($: Engine, mode: unknown) => {
+  if (mode === "on") {
+    await typed($);
+  }
+
+  return answerOf(await $.tool.call({ tool: TOOL, mode }));
+};
+
+const agentRuns = (w: ReturnType<typeof setup>) => w.runs.filter((r) => r.argv[0] === "gh" && r.argv[1] === "auth").length;
+
+const TOOLS = "gh: available · copilot: available · reviewer: copilot";
 
 const FAILED = "#7 Fix crash · high* · needs attention · dispatch failed: boom\n#8 Add docs · normal* · needs attention · dispatch failed: boom";
 
@@ -170,11 +187,11 @@ test("on opens the pane and ticks at once (dispatch and claim), status lists the
   expect(w.runs.filter((r) => r.argv[1] === "--worktree").map((r) => r.argv[2])).toEqual(["gis-7-0", "gis-8-0"]);
 
   expect(w.runs.filter((r) => r.argv[2] === "comment").map((r) => r.stdin?.split("\n")[0])).toEqual([
-    `<!-- github-issue-system:claimed session=${SID} name=gis-7-0 branch=fix/issue-7-fix-crash -->`,
-    `<!-- github-issue-system:claimed session=${SID} name=gis-8-0 branch=feat/issue-8-add-docs -->`,
+    `<!-- github-issue-system:claimed session=${SID} name=gis-7-0 branch=fix/issue-7-fix-crash-0 -->`,
+    `<!-- github-issue-system:claimed session=${SID} name=gis-8-0 branch=feat/issue-8-add-docs-0 -->`,
   ]);
 
-  expect(await call($, "status")).toEqual({ result: "#7 Fix crash · high* · building\n#8 Add docs · normal* · building" });
+  expect(await call($, "status")).toEqual({ result: `${TOOLS}\n#7 Fix crash · high* · building\n#8 Add docs · normal* · building` });
 
   expect(await call($, "off")).toEqual({ result: OFF_ANSWER });
 
@@ -215,7 +232,7 @@ test("jev missing (deny): priorities fall back to the rule and the debug log say
   expect(w.jevInputs.length).toBe(2);
   expect(w.logs.some((l) => l.startsWith("jev-api gave no usable answer"))).toBe(true);
 
-  expect(await call($, "status")).toEqual({ result: FAILED });
+  expect(await call($, "status")).toEqual({ result: `${TOOLS}\n${FAILED}` });
 });
 
 test("jev answering: the rated priority shows without the rule marker", async ($, on) => {
@@ -228,7 +245,7 @@ test("jev answering: the rated priority shows without the rule marker", async ($
 
   await w.clock.settle();
 
-  expect(answerOf(await call($, "status")).result?.split("\n")[0]).toBe("#7 Fix crash · low · needs attention · dispatch failed: boom");
+  expect(answerOf(await call($, "status")).result?.split("\n")[1]).toBe("#7 Fix crash · low · needs attention · dispatch failed: boom");
 });
 
 test("jev hanging: cut at JEV_WAIT_MS, then paused, so the second rating uses the rule without a call", async ($, on) => {
@@ -245,7 +262,7 @@ test("jev hanging: cut at JEV_WAIT_MS, then paused, so the second rating uses th
   expect(w.jevInputs.length).toBe(1);
   expect(w.logs.some((l) => l.startsWith("jev-api timed out"))).toBe(true);
 
-  expect(await call($, "status")).toEqual({ result: FAILED });
+  expect(await call($, "status")).toEqual({ result: `${TOOLS}\n${FAILED}` });
 });
 
 test("a bad mode is refused", async ($, on) => {
@@ -267,7 +284,9 @@ test("off while on is resolving the repository starts no timer, pane or tick", a
 
   await $.session.start(START);
 
-  const pending = call($, "on");
+  await typed($);
+
+  const pending = $.tool.call({ tool: TOOL, mode: "on" });
 
   await call($, "off");
 
@@ -279,4 +298,95 @@ test("off while on is resolving the repository starts no timer, pane or tick", a
 
   expect(w.opened).toEqual([]);
   expect(agentRuns(w)).toBe(0);
+});
+
+const direct = async ($: Engine) => answerOf(await $.tool.call({ tool: TOOL, mode: "on" }));
+
+test("the model cannot start the loop: on without the user's typed command is refused and starts nothing", async ($, on) => {
+  const w = setup(on, { dispatch: "ok" });
+
+  await $.session.start(START);
+
+  expect(await direct($)).toEqual({ deny: ON_NOT_ASKED });
+
+  expect(w.runs).toEqual([]);
+  expect(w.opened).toEqual([]);
+});
+
+const NOT_TYPED = [
+  { name: "a plugin's own prompt", submit: { text: "/github-issue-system:issues on", command: { name: "github-issue-system:issues", args: "on" }, origin: { kind: "plugin" as const, name: "decide" } } },
+  { name: "an agent's hand-back", submit: { text: "/github-issue-system:issues on", command: { name: "github-issue-system:issues", args: "on" }, origin: { kind: "peer" as const }, isMeta: true as const } },
+  { name: "another command", submit: { text: "/other on", command: { name: "other", args: "on" }, origin: { kind: "composer" as const } } },
+  { name: "free text mentioning the command", submit: { text: "please run /github-issue-system:issues on", origin: { kind: "composer" as const } } },
+];
+
+for (const c of NOT_TYPED) {
+  test(`${c.name} is not the user typing the command: on is refused`, async ($, on) => {
+    setup(on);
+
+    await $.session.start(START);
+
+    await $.prompt.submit({ wait: false, ...c.submit });
+
+    expect(await direct($)).toEqual({ deny: ON_NOT_ASKED });
+  });
+}
+
+test("the typed command is good for USER_ASK_MS: at the limit on works, one millisecond later it does not", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await typed($);
+
+  await w.clock.advance(LIMITS.USER_ASK_MS + 1);
+
+  expect(await direct($)).toEqual({ deny: ON_NOT_ASKED });
+});
+
+test("the typed command is good right until USER_ASK_MS", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await typed($);
+
+  await w.clock.advance(LIMITS.USER_ASK_MS);
+
+  expect(await direct($)).toEqual({ result: onAnswer("o/r") });
+});
+
+test("/clear (session.end without a session.start after it) keeps the interactive flag: on still works", async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  await $.session.end({ sessionId: "s1", reason: "clear", resume: { id: "s2" } });
+
+  expect(await call($, "on")).toEqual({ result: onAnswer("o/r") });
+});
+
+test("every gh and claude call runs in the directory the loop was started in", async ($, on) => {
+  const w = setup(on, { dispatch: "ok" });
+
+  await $.session.start(START);
+
+  await call($, "on");
+
+  await w.clock.settle();
+
+  expect(w.runs.length).toBeGreaterThan(5);
+  expect(w.runs.filter((r) => r.cwd !== "/proj")).toEqual([]);
+});
+
+test("status starts with the tool line", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await call($, "on");
+
+  await w.clock.settle();
+
+  expect(answerOf(await call($, "status")).result?.split("\n")[0]).toBe(TOOLS);
 });

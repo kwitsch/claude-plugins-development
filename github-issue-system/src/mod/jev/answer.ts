@@ -103,3 +103,23 @@ export function readJev(r: unknown, types: ReadonlyArray<JevAnswer["type"]>) {
 
   return answers === undefined ? { answers, error: read.error ?? `wrong shape: ${read.text ?? ""}` } : { answers, error: "" };
 }
+
+/** The probability a jev choice needs to count: at least this, and the highest of all options. */
+export const JEV_TOP = 0.7;
+
+/**
+ * jev's choice when its probability is at least `JEV_TOP` and the highest of all options.
+ *
+ * @param a - One jev answer.
+ * @returns The confident choice, or undefined.
+ */
+export function topChoice(a: JevAnswer | undefined) {
+  if (a?.type !== "choice") {
+    return undefined;
+  }
+
+  const p = a.probabilities[a.choice];
+  const highest = Object.entries(a.probabilities).every(([k, v]) => k === a.choice || v < p);
+
+  return p !== undefined && p >= JEV_TOP && highest ? a.choice : undefined;
+}

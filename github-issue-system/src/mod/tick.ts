@@ -1,7 +1,8 @@
 import { handleClaimed } from "./claimed.js";
-import { ghJson, graphqlArgv } from "./github/gh.js";
+import { ghJson, graphqlArgv, nextCursor } from "./github/gh.js";
 import { eligible, order, readClosedClaims, readIssues } from "./github/issues.js";
-import type { Issue } from "./github/issues.js";
+import type { Claim, Issue } from "./github/issues.js";
+import { at } from "./github/json.js";
 import type { Repo } from "./github/json.js";
 import type { PrStatus } from "./github/pr.js";
 import { CLOSED_QUERY, ISSUES_QUERY } from "./github/queries.js";
@@ -16,6 +17,8 @@ import { priorityOf, priorityRequest } from "./rating/priority.js";
 import { parseAgents } from "./session/agents.js";
 import { dispatchIssue } from "./session/launch.js";
 import { cut, messageOf } from "./text.js";
+import { probeCopilot, probeGh } from "./tools/probe.js";
+import { toolsLine } from "./tools/state.js";
 import { capMap } from "./tracked.js";
 
 async function readSessions(io: Io) {
@@ -81,6 +84,40 @@ function fresh(mem: Memory, gen: number) {
   }
 }
 
+async function readAllIssues(io: Io, mem: Memory, repo: Repo) {
+  const all: Array<Issue> = [];
+  let after: string | undefined;
+
+  for (let page = 0; page < LIMITS.MAX_ISSUE_PAGES; page++) {
+    const base = { owner: repo.owner, name: repo.name, login: mem.viewer };
+
+    const json = await ghJson(io, graphqlArgv(ISSUES_QUERY, after === undefined ? base : { ...base, after }));
+
+    all.push(...readIssues(json, mem.viewer));
+
+    after = nextCursor(at(json, "data", "repository", "issues"));
+
+    if (after === undefined) {
+      break;
+    }
+  }
+
+  return all;
+}
+
+async function claimedOne(io: Io, mem: Memory, issue: Issue, claim: Claim, now: number) {
+  try {
+    return await handleClaimed(io, mem, issue, claim, now);
+  } catch (error) {
+    // WARNING: one failing ticket must not stop the others, and a failure is never a reason to post a stuck marker.
+    const text = cut(messageOf(error), 200);
+
+    io.log(`ticket #${String(issue.number)} failed: ${text}`);
+
+    return { state: ticketPhase("attention", `error: ${text}`), pr: undefined as PrStatus | undefined, review: undefined as Promise<void> | undefined };
+  }
+}
+
 async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now: number, reviews: Array<Promise<void>>, gen: number) {
   const rows: Array<TicketRow> = [];
   let active = 0;
@@ -92,7 +129,7 @@ async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now
 
     fresh(mem, gen);
 
-    const r = await handleClaimed(io, mem, issue, issue.claim, now);
+    const r = await claimedOne(io, mem, issue, issue.claim, now);
 
     fresh(mem, gen);
 
@@ -100,7 +137,7 @@ async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now
       reviews.push(r.review);
     }
 
-    if (r.state.phase !== "merged" && r.state.phase !== "stuck") {
+    if (r.state.phase !== "merged" && (r.state.phase !== "stuck" || mem.sessions?.has(issue.claim.sessionId) === true)) {
       active += 1;
     }
 
@@ -118,6 +155,8 @@ async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now
 
     if (issue.stuck !== undefined) {
       rows.push(rowOf(issue, rank, ticketPhase("stuck", issue.stuck)));
+    } else if (issue.partial) {
+      rows.push(rowOf(issue, rank, ticketPhase("attention", "too many comments to read the claim marker")));
     } else if (failed !== undefined) {
       rows.push(rowOf(issue, rank, ticketPhase("attention", failed)));
     } else if (eligible(issue) && active < LIMITS.MAX_SESSIONS) {
@@ -137,7 +176,7 @@ async function ticketRows(io: Io, mem: Memory, issues: ReadonlyArray<Issue>, now
 }
 
 function draw(io: Io, mem: Memory) {
-  mem.paneText = ticketsMarkdown({ repo: mem.repo?.nameWithOwner ?? "", on: mem.timerCancel !== undefined, lastTick: mem.lastTick, error: mem.lastError }, mem.rows);
+  mem.paneText = ticketsMarkdown({ repo: mem.repo?.nameWithOwner ?? "", on: mem.timerCancel !== undefined, lastTick: mem.lastTick, error: mem.lastError, tools: toolsLine(mem.tools, mem.lastTick ?? 0) }, mem.rows);
 
   io.draw();
 }
@@ -170,6 +209,14 @@ export async function runTick(io: Io, mem: Memory) {
 
     mem.lastTick = now;
 
+    await probeCopilot(io, mem);
+
+    if (!(await probeGh(io, mem))) {
+      throw new Error(`gh is unavailable${mem.tools.ghDetail === "" ? "" : `: ${mem.tools.ghDetail}`}`);
+    }
+
+    fresh(mem, gen);
+
     const sessions = await readSessions(io);
 
     fresh(mem, gen);
@@ -180,7 +227,7 @@ export async function runTick(io: Io, mem: Memory) {
 
     fresh(mem, gen);
 
-    const issues = readIssues(await ghJson(io, graphqlArgv(ISSUES_QUERY, { owner: repo.owner, name: repo.name, login: mem.viewer })), mem.viewer).sort(order);
+    const issues = (await readAllIssues(io, mem, repo)).sort(order);
 
     fresh(mem, gen);
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gh, ghJson, graphqlArgv, postComment } from "./gh.ts";
+import { gh, ghJson, graphqlArgv, nextCursor, postComment } from "./gh.ts";
 import type { RunResult } from "./gh.ts";
 
 type Call = { argv: ReadonlyArray<string>; init: { stdin?: string; timeoutMs?: number } | undefined };
@@ -53,5 +53,16 @@ describe("postComment", () => {
 
   it("answers false when gh fails", async () => {
     expect(await postComment(runner({ code: 1, stdout: "", stderr: "x" }), 7, "hello")).toBe(false);
+  });
+});
+
+describe("nextCursor", () => {
+  it("answers the end cursor only while another page follows", () => {
+    expect(nextCursor({ pageInfo: { hasNextPage: true, endCursor: "c9" } })).toBe("c9");
+    expect(nextCursor({ pageInfo: { hasNextPage: false, endCursor: "c9" } })).toBeUndefined();
+    expect(nextCursor({ pageInfo: { hasNextPage: true, endCursor: "" } })).toBeUndefined();
+    expect(nextCursor({ pageInfo: { hasNextPage: true } })).toBeUndefined();
+    expect(nextCursor({})).toBeUndefined();
+    expect(nextCursor(undefined)).toBeUndefined();
   });
 });

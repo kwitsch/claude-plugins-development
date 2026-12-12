@@ -35,7 +35,7 @@ export const branchOf = (n: number) => `fix/issue-${String(n)}-b`;
  * @param over - Field overrides.
  * @returns The issue.
  */
-export const issueOf = (n = 7, over: Partial<Issue> = {}): Issue => ({ number: n, title: `Issue ${String(n)}`, url: `https://github.com/o/r/issues/${String(n)}`, body: "It is broken.", createdAt: iso(FX.T0), kind: "bug", help: false, openPrs: [], ...over });
+export const issueOf = (n = 7, over: Partial<Issue> = {}): Issue => ({ number: n, title: `Issue ${String(n)}`, url: `https://github.com/o/r/issues/${String(n)}`, body: "It is broken.", createdAt: iso(FX.T0), kind: "bug", partial: false, help: false, openPrs: [], ...over });
 
 /**
  * The fake claim of issue `n`.
@@ -70,6 +70,7 @@ export const prStatus = (over: Partial<PrStatus> = {}): PrStatus => ({
   markerOnHead: "approved",
   statusOnHead: "success",
   findingsRounds: 0,
+  incomplete: false,
   blockers: [],
   ready: true,
   ...over,

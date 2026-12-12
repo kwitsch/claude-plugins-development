@@ -56,3 +56,10 @@ describe("messageOf", () => {
     expect(messageOf(3)).toBe("3");
   });
 });
+
+describe("cut at a surrogate pair", () => {
+  it("drops a lone surrogate left at the cut (a split pair must not reach the API)", () => {
+    expect(cut("ab\uD800c", 3)).toBe("ab…");
+    expect(cut("a😀b", 2)).toBe("a😀…");
+  });
+});

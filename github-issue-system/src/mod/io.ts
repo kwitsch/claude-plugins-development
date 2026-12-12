@@ -4,14 +4,16 @@ import type { JevAnswer } from "./jev/answer.js";
 import type { JevInput } from "./jev/request.js";
 import type { TicketRow } from "./pane.js";
 import type { Priority } from "./rating/priority.js";
+import { freshTools } from "./tools/state.js";
+import type { ToolState } from "./tools/state.js";
 
 /** A background session's status word as `claude agents --json` prints it. */
-export type SessionStatus = "busy" | "waiting" | "idle";
+export type SessionStatus = "busy" | "waiting" | "idle" | "done";
 
 /** What the orchestrator needs of the engine, handed over by `register.ts` as closures (only it touches `$`). */
 export type Io = {
   run(argv: ReadonlyArray<string>, init?: { stdin?: string; timeoutMs?: number }): Promise<RunResult>;
-  review(argv: ReadonlyArray<string>, input: string): Promise<{ stdout: string } | { error: string }>;
+  review(argv: ReadonlyArray<string>, input: string): Promise<{ stdout: string; code?: number | null; stderr?: string } | { error: string }>;
   send(sessionId: string, text: string): Promise<{ isDelivered: true } | { isDelivered: false; reason: string }>;
   jev(input: JevInput, types: ReadonlyArray<JevAnswer["type"]>): Promise<ReadonlyArray<JevAnswer> | undefined>;
   now(): Promise<number>;
@@ -24,7 +26,13 @@ export type Memory = {
   repo: Repo | undefined;
   viewer: string;
   interactive: boolean;
-  hasCopilot: boolean | undefined;
+  tools: ToolState;
+  /** Time of the user's last typed `issues` command: the tool's `on` needs one (the model may not start the loop). */
+  askedOn: number;
+  cwd: string | undefined;
+  headSeen: Map<string, number>;
+  sessionGone: Map<string, number>;
+  reviewBackoff: Map<string, number>;
   timerCancel: (() => void) | undefined;
   paneOpen: boolean;
   ticking: boolean;
@@ -57,7 +65,12 @@ export function freshMemory() {
     repo: undefined,
     viewer: "",
     interactive: false,
-    hasCopilot: undefined,
+    tools: freshTools(),
+    askedOn: Number.NEGATIVE_INFINITY,
+    cwd: undefined,
+    headSeen: new Map(),
+    sessionGone: new Map(),
+    reviewBackoff: new Map(),
     timerCancel: undefined,
     paneOpen: false,
     ticking: false,
@@ -83,14 +96,17 @@ export function freshMemory() {
 }
 
 /**
- * Resets a memory in place (`session.start`, `session.end`).
+ * Resets a memory in place (`session.start`, `session.end`); the interactive flag survives, a following `session.start` sets it.
  *
  * @param mem - The memory.
  */
 export function resetMemory(mem: Memory) {
   const gen = mem.gen + 1;
+  const interactive = mem.interactive;
 
   Object.assign(mem, freshMemory());
 
   mem.gen = gen;
+  // WARNING: /clear and an in-process /resume raise session.end without a session.start after it; only session.start knows whether the session is interactive.
+  mem.interactive = interactive;
 }

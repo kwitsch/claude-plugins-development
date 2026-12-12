@@ -59,19 +59,27 @@ async function noPr(io: Io, mem: Memory, issue: Issue, claim: Claim, now: number
     return ticketPhase("building", "session state unknown");
   }
 
-  const status = mem.sessions.get(claim.sessionId);
+  const id = claim.sessionId;
+  const status = mem.sessions.get(id);
 
-  if (status !== undefined) {
-    return status === "waiting" ? ticketPhase("attention", `the session waits for input: claude attach ${claim.sessionId}`) : ticketPhase("building");
+  if (status === "busy" || status === "waiting") {
+    mem.sessionGone.delete(id);
+
+    return status === "waiting" ? ticketPhase("attention", `the session waits for input: claude attach ${id}`) : ticketPhase("building");
   }
 
-  const claimedAt = Date.parse(claim.at);
+  const since = mem.sessionGone.get(id) ?? now;
 
-  if (Number.isFinite(claimedAt) && now - claimedAt > LIMITS.NO_PR_GRACE_MS) {
-    return markStuck(io, issue, "session ended without a PR");
+  capMap(mem.sessionGone, id, since);
+
+  const ended = status === undefined || status === "done";
+
+  // WARNING: a listed idle session may be waiting for a background workflow of its own, so it gets the long grace of a quiet PR; an unlisted or finished (state done) one has ended.
+  if (now - since > (ended ? LIMITS.NO_PR_GRACE_MS : LIMITS.STUCK_AFTER_MS)) {
+    return markStuck(io, issue, ended ? "session ended without a PR" : "session idle without a PR");
   }
 
-  return ticketPhase("building");
+  return ticketPhase("building", ended ? "session ended, waiting for a PR" : "session idle, no PR yet");
 }
 
 async function signalOnce(io: Io, mem: Memory, pr: PrStatus, claim: Claim, signal: { kind: string; text: string; phase: Phase }) {
@@ -121,9 +129,11 @@ async function repostStatus(io: Io, mem: Memory, pr: PrStatus) {
 }
 
 async function gate(io: Io, mem: Memory, issue: Issue, claim: Claim, pr: PrStatus, now: number) {
-  const age = now - Date.parse(pr.headCommittedAt);
+  const seen = mem.headSeen.get(pr.headOid) ?? now;
 
-  if (!pr.ready && Number.isFinite(age) && age > LIMITS.STUCK_AFTER_MS) {
+  capMap(mem.headSeen, pr.headOid, seen);
+
+  if (!pr.ready && pr.mergeable !== "UNKNOWN" && now - seen > LIMITS.STUCK_AFTER_MS) {
     return markStuck(io, issue, `no progress for 2 h: ${pr.blockers.join("; ")}`);
   }
 

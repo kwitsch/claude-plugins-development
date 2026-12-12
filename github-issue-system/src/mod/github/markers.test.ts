@@ -56,3 +56,18 @@ describe("review marker", () => {
     expect(parseReviewMarker(body)).toBeUndefined();
   });
 });
+
+const quoted = (marker: string) => `> ${marker}\nAs I said above.`;
+
+describe("markers must head the body", () => {
+  it("a marker quoted in a reply or placed later in a body is not read", () => {
+    expect(parseClaim(quoted(claimBody("s", "n", "b").split("\n")[0] ?? ""))).toBeUndefined();
+    expect(parseClaim(`Hello\n${claimBody("abc-1", "n", "b")}`)).toBeUndefined();
+    expect(parseReviewMarker(`Summary\n${reviewMarker(HEAD, "approved")}`)).toBeUndefined();
+    expect(parseStuck(`quote: ${stuckBody("x")}`)).toBeUndefined();
+  });
+
+  it("a stuck reason that itself holds the closing phrase is read up to the last one", () => {
+    expect(parseStuck(stuckBody("it said. Delete this comment and then died"))).toBe("it said. Delete this comment and then died");
+  });
+});

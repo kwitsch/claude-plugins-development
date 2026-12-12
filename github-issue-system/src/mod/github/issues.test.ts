@@ -28,7 +28,7 @@ const one = (over: Over) => readIssues(wrap([node(1, over)]), VIEWER)[0];
 
 describe("readIssues", () => {
   it("reads the plain fields; no claim, no stuck, no help, no open PR", () => {
-    expect(readIssues(wrap([node(1)]), VIEWER)).toEqual([{ number: 1, title: "Issue 1", url: "https://github.com/o/r/issues/1", body: "text", createdAt: "2026-01-02T00:00:00Z", kind: "enhancement", claim: undefined, stuck: undefined, help: false, openPrs: [] }]);
+    expect(readIssues(wrap([node(1)]), VIEWER)).toEqual([{ number: 1, title: "Issue 1", url: "https://github.com/o/r/issues/1", body: "text", createdAt: "2026-01-02T00:00:00Z", kind: "enhancement", claim: undefined, stuck: undefined, help: false, openPrs: [], partial: false }]);
   });
 
   it("a bug label makes kind bug; help wanted sets help", () => {
@@ -39,10 +39,17 @@ describe("readIssues", () => {
     expect(one({ closedByPullRequestsReferences: { nodes: [{ number: 9, state: "OPEN" }, { number: 8, state: "MERGED" }] } })?.openPrs).toEqual([9]);
   });
 
-  it("reads the viewer's latest claim with its branch and comment time", () => {
+  it("reads the viewer's earliest claim with its branch and comment time: the later claim of a second loop loses", () => {
     const issue = one({ comments: { nodes: [comment(claimBody("old-id", "gis-1-1", "fix/issue-1-a"), VIEWER, "2026-01-03T00:00:00Z"), comment(claimBody(SID, "gis-1-2", "fix/issue-1-b"), VIEWER, "2026-01-04T00:00:00Z")] } });
 
-    expect(issue?.claim).toEqual({ sessionId: SID, name: "gis-1-2", branch: "fix/issue-1-b", at: "2026-01-04T00:00:00Z" });
+    expect(issue?.claim).toEqual({ sessionId: "old-id", name: "gis-1-1", branch: "fix/issue-1-a", at: "2026-01-03T00:00:00Z" });
+  });
+
+  it("a comment list longer than one page is partial; a claim on the visible page still counts", () => {
+    const comments = { pageInfo: { hasPreviousPage: true }, nodes: [comment(claimBody(SID, "gis-1-2", "fix/issue-1-b"))] };
+
+    expect(one({ comments: { pageInfo: { hasPreviousPage: true }, nodes: [] } })).toMatchObject({ partial: true });
+    expect(one({ comments })).toMatchObject({ partial: true, claim: { sessionId: SID } });
   });
 
   it("claim and stuck markers from another author are ignored", () => {
@@ -83,11 +90,12 @@ describe("order", () => {
 });
 
 describe("eligible", () => {
-  const base: Issue = { number: 1, title: "t", url: "u", body: "", createdAt: "2026-01-01", kind: "bug", help: false, openPrs: [] };
+  const base: Issue = { number: 1, title: "t", url: "u", body: "", createdAt: "2026-01-01", kind: "bug", help: false, openPrs: [], partial: false };
 
   it.each([
     ["plain", base, true],
     ["help wanted", { ...base, help: true }, false],
+    ["comment list longer than one page", { ...base, partial: true }, false],
     ["an open closing PR", { ...base, openPrs: [9] }, false],
     ["claimed", { ...base, claim: { sessionId: SID, name: "n", branch: "b", at: "t" } }, false],
     ["stuck", { ...base, stuck: "x" }, false],

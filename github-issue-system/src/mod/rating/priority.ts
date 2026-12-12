@@ -1,7 +1,7 @@
+import { topChoice } from "../jev/answer.js";
 import type { JevAnswer } from "../jev/answer.js";
 import { jevInput } from "../jev/request.js";
 import { cut } from "../text.js";
-import { topChoice } from "./severity.js";
 
 /** A ticket's priority for the pane, rated by jev or by rule. */
 export type Priority = { level: "high" | "normal" | "low"; source: "jev" | "rule" };

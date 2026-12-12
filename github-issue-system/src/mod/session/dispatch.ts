@@ -50,12 +50,14 @@ export function slugOf(title: string) {
 }
 
 /**
- * The branch of an issue: `fix/issue-<N>-<slug>` for a bug, else `feat/issue-<N>-<slug>`.
+ * The branch of an issue: `fix/issue-<N>-<slug>-<suffix>` for a bug, else `feat/issue-<N>-<slug>-<suffix>`; the suffix
+ * (the dispatch's epoch seconds) keeps a retried issue off the old, closed or merged PR of its earlier branch.
  *
  * @param issue - The issue.
+ * @param suffix - The dispatch's epoch seconds.
  * @returns The branch name.
  */
-export const branchName = (issue: { number: number; kind: "bug" | "enhancement"; title: string }) => `${issue.kind === "bug" ? "fix" : "feat"}/issue-${String(issue.number)}-${slugOf(issue.title)}`;
+export const branchName = (issue: { number: number; kind: "bug" | "enhancement"; title: string }, suffix: string) => `${issue.kind === "bug" ? "fix" : "feat"}/issue-${String(issue.number)}-${slugOf(issue.title)}-${suffix}`;
 
 /**
  * The prompt of the background session: create the branch, then run build-task headless on the issue.

@@ -61,6 +61,7 @@ describe("readPr: a ready PR", () => {
       markerOnHead: "approved",
       statusOnHead: "success",
       findingsRounds: 0,
+      incomplete: false,
       blockers: [],
       ready: true,
     });
@@ -83,6 +84,37 @@ describe("readPr: each blocker on its own", () => {
   it.each(rows)("%s", (_name, pr, blockers) => {
     expect(pr?.blockers).toEqual(blockers);
     expect(pr?.ready).toBe(false);
+  });
+});
+
+type Page = { pageInfo: { hasPreviousPage?: boolean; hasNextPage?: boolean } };
+
+function withPages(reviewsPage: Partial<Page>, contextsPage: Partial<Page>) {
+  const json = prJson();
+  const pr = json.data.repository.pullRequest;
+
+  pr.reviews = { ...pr.reviews, ...reviewsPage };
+
+  const commit = pr.commits.nodes[0]?.commit;
+
+  if (commit !== undefined) {
+    commit.statusCheckRollup.contexts = { ...commit.statusCheckRollup.contexts, ...contextsPage };
+  }
+
+  return readPr(json, VIEWER);
+}
+
+describe("readPr: an incomplete read fails closed", () => {
+  it("more reviews than one page: not ready", () => {
+    expect(withPages({ pageInfo: { hasPreviousPage: true } }, {})).toMatchObject({ incomplete: true, ready: false, blockers: ["more reviews or checks than one page: not read completely"] });
+  });
+
+  it("more check contexts than one page: not ready (a failing check may hide beyond it)", () => {
+    expect(withPages({}, { pageInfo: { hasNextPage: true } })).toMatchObject({ incomplete: true, ready: false });
+  });
+
+  it("complete pages are ready", () => {
+    expect(withPages({ pageInfo: { hasPreviousPage: false } }, { pageInfo: { hasNextPage: false } })).toMatchObject({ incomplete: false, ready: true });
   });
 });
 
@@ -137,7 +169,8 @@ describe("readPr: input", () => {
 describe("PR_QUERY and REVIEW_CONTEXT", () => {
   it("fetch no review threads; review nodes carry body and url; the author and head commit date are read", () => {
     expect(PR_QUERY.includes("reviewThreads")).toBe(false);
-    expect(PR_QUERY).toContain("reviews(last:100){nodes{author{login} state body url commit{oid}}}");
+    expect(PR_QUERY).toContain("reviews(last:100){pageInfo{hasPreviousPage} nodes{author{login} state body url commit{oid}}}");
+    expect(PR_QUERY).toContain("contexts(first:100){pageInfo{hasNextPage} nodes{");
     expect(PR_QUERY).toContain("author{login} closingIssuesReferences");
     expect(PR_QUERY).toContain("commit{committedDate statusCheckRollup");
   });

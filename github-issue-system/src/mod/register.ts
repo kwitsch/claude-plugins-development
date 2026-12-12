@@ -9,12 +9,18 @@ import { JEV_TOOL, ownJevCheck } from "./jev/request.js";
 import type { JevInput } from "./jev/request.js";
 import { LIMITS } from "./limits.js";
 import { PANE_ID, PANE_TITLE, statusLines } from "./pane.js";
+import { ON_NOT_ASKED, typedIssuesCommand } from "./submit.js";
 import { cut, messageOf } from "./text.js";
 import { runTick } from "./tick.js";
+import { toolsLine } from "./tools/state.js";
 
 const TOOL = `mcp__github-issue-system__${CONTROL_TOOL}`;
 
-type RunInit = { stdin?: string; timeoutMs?: number };
+type RunRequest = { timeoutMs: number; stdin?: string; cwd?: string };
+
+type SpawnRequest = { argv: ReadonlyArray<string>; input: string; cwd?: string };
+
+type RunInit = { stdin?: string; timeoutMs?: number; cwd?: string | undefined };
 
 function debug($: EngineInterface, text: string) {
   try {
@@ -45,7 +51,17 @@ async function run($: EngineInterface, argv: ReadonlyArray<string>, init: RunIni
   const timeoutMs = init.timeoutMs ?? LIMITS.CALL_TIMEOUT_MS;
 
   try {
-    const r = await $.process.run(argv, init.stdin === undefined ? { timeoutMs } : { stdin: init.stdin, timeoutMs });
+    const request: RunRequest = { timeoutMs };
+
+    if (init.stdin !== undefined) {
+      request.stdin = init.stdin;
+    }
+
+    if (init.cwd !== undefined) {
+      request.cwd = init.cwd;
+    }
+
+    const r = await $.process.run(argv, request);
 
     return { code: r.exitCode, stdout: r.stdout, stderr: r.stderr };
   } catch (error) {
@@ -53,8 +69,14 @@ async function run($: EngineInterface, argv: ReadonlyArray<string>, init: RunIni
   }
 }
 
-async function review($: EngineInterface, argv: ReadonlyArray<string>, input: string) {
-  const stream = $.process.spawn({ argv, input });
+async function review($: EngineInterface, argv: ReadonlyArray<string>, input: string, cwd: string | undefined) {
+  const spawnRequest: SpawnRequest = { argv, input };
+
+  if (cwd !== undefined) {
+    spawnRequest.cwd = cwd;
+  }
+
+  const stream = $.process.spawn(spawnRequest);
   let timer: { cancel(): void } | undefined;
 
   const deadline = new Promise<"timeout">((resolve) => {
@@ -62,6 +84,7 @@ async function review($: EngineInterface, argv: ReadonlyArray<string>, input: st
   });
 
   let stdout = "";
+  let stderr = "";
 
   try {
     for (;;) {
@@ -75,11 +98,13 @@ async function review($: EngineInterface, argv: ReadonlyArray<string>, input: st
       }
 
       if (piece.done === true) {
-        return { stdout };
+        return { stdout, code: piece.value.code, stderr };
       }
 
       if (piece.value.stream === "stdout" && stdout.length < LIMITS.REVIEW_OUTPUT_MAX) {
         stdout += piece.value.text;
+      } else if (piece.value.stream === "stderr" && stderr.length < 4000) {
+        stderr += piece.value.text;
       }
     }
   } catch (error) {
@@ -132,8 +157,8 @@ async function askJev($: EngineInterface, mem: Memory, input: JevInput, types: R
 
 function engineIo($: EngineInterface, mem: Memory) {
   return {
-    run: async (argv, init) => run($, argv, init),
-    review: async (argv, input) => review($, argv, input),
+    run: async (argv, init) => run($, argv, { ...init, cwd: mem.cwd }),
+    review: async (argv, input) => review($, argv, input, mem.cwd),
     send: async (sessionId, text) => send($, sessionId, text),
     jev: async (input, types) => askJev($, mem, input, types),
     now: async () => $.clock.now(),
@@ -193,8 +218,8 @@ async function closePane($: EngineInterface, mem: Memory) {
   }
 }
 
-async function resolveRepo($: EngineInterface) {
-  const view = await run($, ["gh", "repo", "view", "--json", "nameWithOwner,url,defaultBranchRef"]);
+async function resolveRepo($: EngineInterface, cwd: string) {
+  const view = await run($, ["gh", "repo", "view", "--json", "nameWithOwner,url,defaultBranchRef"], { cwd });
 
   if (view.code !== 0) {
     return { error: `gh repo view failed: ${cut(view.stderr.trim(), 300)}` };
@@ -214,7 +239,7 @@ async function resolveRepo($: EngineInterface) {
     return { error: "gh repo view named no repository" };
   }
 
-  const user = await run($, ["gh", "api", "user", "--jq", ".login"]);
+  const user = await run($, ["gh", "api", "user", "--jq", ".login"], { cwd });
 
   const viewer = user.stdout.trim();
 
@@ -238,7 +263,13 @@ async function turnOn($: EngineInterface, mem: Memory) {
 
   const gen = mem.gen;
 
-  const found = await resolveRepo($);
+  if ((await $.clock.now()) - mem.askedOn > LIMITS.USER_ASK_MS) {
+    return { deny: ON_NOT_ASKED };
+  }
+
+  const cwd = await $.session.cwd();
+
+  const found = await resolveRepo($, cwd);
 
   if (mem.gen !== gen) {
     return { deny: `${CONTROL_TOOL}: stopped or restarted while starting` };
@@ -250,6 +281,7 @@ async function turnOn($: EngineInterface, mem: Memory) {
 
   mem.repo = found.repo;
   mem.viewer = found.viewer;
+  mem.cwd = cwd;
 
   await openPane($, mem);
 
@@ -320,6 +352,14 @@ export function register(on: On) {
     return next(e);
   });
 
+  on("prompt.submit", async function onPromptSubmit($, e, next) {
+    if (typedIssuesCommand(e)) {
+      mem.askedOn = await $.clock.now();
+    }
+
+    return next(e);
+  });
+
   on("turn.start", async function onTurnStart($, e, next) {
     await registerTool($, reg);
 
@@ -352,7 +392,7 @@ export function register(on: On) {
         return { result: OFF_ANSWER };
       }
 
-      return { result: statusLines(mem.rows) };
+      return { result: `${toolsLine(mem.tools, await $.clock.now())}\n${statusLines(mem.rows)}` };
     } catch (error) {
       return { deny: `${CONTROL_TOOL}: ${messageOf(error)}` };
     }

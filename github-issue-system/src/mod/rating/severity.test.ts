@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { JevAnswer } from "../jev/answer.ts";
+import { JEV_TOP, topChoice } from "../jev/answer.ts";
 import type { Finding } from "../review/verdict.ts";
-import { JEV_TOP, MAX_RATED, rateFindings, severityRequest, topChoice } from "./severity.ts";
+import { MAX_RATED, rateFindings, severityRequest } from "./severity.ts";
 
 const f = (severity: Finding["severity"], body = "b", line: number | null = 1): Finding => ({ path: "a.ts", line, severity, body });
 const pick = (c: string, p: number, other: string, q = 1 - p): JevAnswer => ({ type: "choice", choice: c, probabilities: { [c]: p, [other]: q } });
@@ -74,7 +75,7 @@ describe("rateFindings", () => {
 });
 
 describe("topChoice", () => {
-  it("answers nothing for a noul answer or none", () => {
+  it("answers nothing for a noul answer or for none", () => {
     expect(topChoice({ type: "noul", noul: 0.9 })).toBeUndefined();
     expect(topChoice(undefined)).toBeUndefined();
   });

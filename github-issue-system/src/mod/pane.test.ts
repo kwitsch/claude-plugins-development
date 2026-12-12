@@ -3,7 +3,8 @@ import { PANE_ID, PANE_TITLE, statusLines, ticketsMarkdown } from "./pane.ts";
 import type { PaneHeader, TicketRow } from "./pane.ts";
 import { PHASE_TEXT } from "./phase.ts";
 
-const HEADER: PaneHeader = { repo: "o/r", on: true, lastTick: Date.parse("2026-12-01T12:34:56Z"), error: undefined };
+const TOOLS = "gh: available · copilot: usage limit until 14:05 · reviewer: claude";
+const HEADER: PaneHeader = { repo: "o/r", on: true, lastTick: Date.parse("2026-12-01T12:34:56Z"), error: undefined, tools: TOOLS };
 const row = (over: Partial<TicketRow> = {}): TicketRow => ({ number: 7, title: "Fix crash", url: "https://github.com/o/r/issues/7", phase: "building", rank: 0, ...over });
 const lines = (rows: Array<TicketRow>, header = HEADER) => ticketsMarkdown(header, rows).split("\n");
 
@@ -21,21 +22,21 @@ describe("pane constants and phase texts", () => {
 describe("ticketsMarkdown", () => {
   it("draws the header and a linked row with priority, phase, PR link and detail", () => {
     expect(ticketsMarkdown(HEADER, [row({ title: "Fix [crash]", phase: "fixing", priority: { level: "high", source: "jev" }, prNumber: 5, prUrl: "https://github.com/o/r/pull/5", detail: "round 2" })])).toBe(
-      "**o/r** · on · last tick 12:34:56\n\n- [#7 Fix \\[crash\\]](https://github.com/o/r/issues/7) · high · fixing review findings · [PR #5](https://github.com/o/r/pull/5) · round 2",
+      "**o/r** · on · last tick 12:34:56\n\ngh: available · copilot: usage limit until 14:05 · reviewer: claude\n\n- [#7 Fix \\[crash\\]](https://github.com/o/r/issues/7) · high · fixing review findings · [PR #5](https://github.com/o/r/pull/5) · round 2",
     );
   });
 
   it("marks a rule priority with * and an unrated ticket as unrated", () => {
-    expect(lines([row({ priority: { level: "normal", source: "rule" } })])[2]).toContain(" · normal* · ");
-    expect(lines([row()])[2]).toContain(" · unrated · ");
+    expect(lines([row({ priority: { level: "normal", source: "rule" } })])[4]).toContain(" · normal* · ");
+    expect(lines([row()])[4]).toContain(" · unrated · ");
   });
 
   it("shows a non-GitHub URL as plain text", () => {
-    expect(lines([row({ url: "http://evil.example/x" })])[2]).toBe("- #7 Fix crash · unrated · building");
+    expect(lines([row({ url: "http://evil.example/x" })])[4]).toBe("- #7 Fix crash · unrated · building");
   });
 
   it("cuts a title to 80 code points after escaping", () => {
-    expect(lines([row({ title: "x".repeat(100) })])[2]).toContain(`${"x".repeat(80)}…`);
+    expect(lines([row({ title: "x".repeat(100) })])[4]).toContain(`${"x".repeat(80)}…`);
   });
 
   it("orders active, then queued by priority, then merged and stuck", () => {
@@ -47,16 +48,22 @@ describe("ticketsMarkdown", () => {
       row({ number: 5, phase: "stuck", rank: 4 }),
     ];
 
-    expect(lines(rows).slice(2).map((l) => /#(\d+)/.exec(l)?.[1])).toEqual(["4", "3", "2", "1", "5"]);
+    expect(lines(rows).slice(4).map((l) => /#(\d+)/.exec(l)?.[1])).toEqual(["4", "3", "2", "1", "5"]);
   });
 
   it("a merged row shows no priority; a cleanup failure shows its command", () => {
-    expect(lines([row({ phase: "merged", priority: { level: "high", source: "jev" } })])[2]).toBe("- [#7 Fix crash](https://github.com/o/r/issues/7) · merged");
-    expect(lines([row({ phase: "attention", detail: "cleanup failed: run claude rm s1" })])[2]).toContain("needs attention · cleanup failed: run claude rm s1");
+    expect(lines([row({ phase: "merged", priority: { level: "high", source: "jev" } })])[4]).toBe("- [#7 Fix crash](https://github.com/o/r/issues/7) · merged");
+    expect(lines([row({ phase: "attention", detail: "cleanup failed: run claude rm s1" })])[4]).toContain("needs attention · cleanup failed: run claude rm s1");
+  });
+
+  it("cuts a title before escaping: an escaped character stays whole and the ellipsis follows it", () => {
+    const cutLine = lines([row({ title: `${"x".repeat(79)}*tail` })])[4] ?? "";
+
+    expect(cutLine).toContain(`${"x".repeat(79)}${String.raw`\*`}…](`);
   });
 
   it("shows off, the error and an empty list", () => {
-    expect(lines([], { repo: "o/r", on: false, lastTick: undefined, error: "gh api graphql failed (exit 1): HTTP 502" })).toEqual([String.raw`**o/r** · off · last tick never · error: gh api graphql failed \(exit 1\): HTTP 502`, "", "No tickets."]);
+    expect(lines([], { repo: "o/r", on: false, lastTick: undefined, error: "gh api graphql failed (exit 1): HTTP 502", tools: "gh: unavailable (not logged in) · copilot: not installed · reviewer: claude" })).toEqual([String.raw`**o/r** · off · last tick never · error: gh api graphql failed \(exit 1\): HTTP 502`, "", String.raw`gh: unavailable \(not logged in\) · copilot: not installed · reviewer: claude`, "", "No tickets."]);
   });
 });
 
