@@ -232,8 +232,8 @@ catalogs:
       specifier: 0.20.2
       version: 0.20.2
     sh-syntax:
-      specifier: 0.7.0
-      version: 0.7.0
+      specifier: 0.8.7
+      version: 0.8.7
     tsdown:
       specifier: 0.23.10
       version: 0.23.10
@@ -426,7 +426,7 @@ importers:
         version: 0.20.2(prettier@3.10.2)
       sh-syntax:
         specifier: 'catalog:'
-        version: 0.7.0
+        version: 0.8.7
       tsdown:
         specifier: 'catalog:'
         version: 0.23.10
@@ -2084,6 +2084,10 @@ packages:
     resolution: {integrity: sha512-sgMyAxpHiGgAaNg+gD3ad41vha24CzIjjghD4mdiON1lUafZPLJNYknyjcXmU4geilPstd69zCKkpccY0YvajA==}
     engines: {node: '>=16.0.0'}
 
+  sh-syntax@0.8.7:
+    resolution: {integrity: sha512-zaJUdXFCbDFgtREm3KiqvX3dBlngGY0tumPzHvC5RqX67UuaBLIIZqb16MCbYLGyk5rPYrM+5FlghF+w6WdVUw==}
+    engines: {node: '>=18.0.0'}
+
   shebang-command@2.0.0:
     resolution: {integrity: sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA==}
     engines: {node: '>=8'}
@@ -3535,6 +3539,8 @@ snapshots:
   setprototypeof@1.2.0: {}
 
   sh-syntax@0.7.0: {}
+
+  sh-syntax@0.8.7: {}
 
   shebang-command@2.0.0:
     dependencies:
