@@ -962,7 +962,8 @@ const hintRows: Array<[string, string]> = [
   ["(shift+tab to cycle)", ""],
   ["1 shell \u00B7 (shift+tab to cycle) \u00B7 \u2193 to manage", "1 shell \u00B7 \u2193 to manage"],
   ["1 shell \u00B7 \u2193 to manage", "1 shell \u00B7 \u2193 to manage"],
-  ["esc to interrupt", "esc to interrupt"],
+  ["esc to interrupt", ""],
+  ["1 shell \u00B7 esc to interrupt \u00B7 \u2193 to manage", "1 shell \u00B7 \u2193 to manage"],
 ];
 
 for (const [given, expected] of hintRows) {
