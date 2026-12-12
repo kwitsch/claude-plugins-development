@@ -1,16 +1,32 @@
 {
   "name": "smart-compact",
   "version": "0.1.0",
+  "private": true,
   "description": "Compacts the conversation at the right moment: before a cold prompt cache, at a turn end, on demand from a skill, and warns while the built-in auto-compact is on.",
+  "keywords": [
+    "compact",
+    "context",
+    "cache"
+  ],
   "author": {
     "name": "Kwitsch"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@kwitsch/tsdown-preset-claude-code": "catalog:",
+    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
+    "tsdown": "catalog:"
   },
   "claudePlugin": {
     "userConfig": {
       "cold_cache": {
         "type": "number",
         "title": "Cold-cache compaction from context fill (%)",
-        "description": "When the prompt cache has 10 minutes left (1-hour cache) or has gone cold (5-minute cache) and the context is at least this full, the idle chat is compacted. 0 turns it off.",
+        "description": "When the prompt cache has 10 minutes left (only the 1-hour cache counts) and the context is at least this full, the idle chat is compacted. 0 turns it off.",
         "min": 0,
         "max": 100,
         "default": 20
@@ -32,21 +48,5 @@
         "default": 95
       }
     }
-  },
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "build": "tsdown",
-    "test": "vitest run"
-  },
-  "devDependencies": {
-    "@kwitsch/tsdown-preset-claude-code": "catalog:",
-    "tsdown": "catalog:",
-    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:"
-  },
-  "keywords": [
-    "compact",
-    "context",
-    "cache"
-  ]
+  }
 }

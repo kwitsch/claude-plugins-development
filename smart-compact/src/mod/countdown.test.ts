@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { COMPACTED_TEXT, countdownView } from "./countdown.ts";
 
 const MIN = 60_000;
-const hour = (left: number) => ({ expiresAt: left * MIN, ttl: "1h" as const, compacted: false });
+const hour = (left: number) => ({ expiresAt: left * MIN, compacted: false });
 
 describe("countdownView", () => {
   test("nothing before the first response", () => {
@@ -18,10 +18,6 @@ describe("countdownView", () => {
     expect(countdownView(hour(19.5), 0)?.color).toBe("rgb(255, 206, 12)");
     expect(countdownView(hour(15), 0)).toEqual({ text: "cache 15m", color: "rgb(255, 137, 29)" });
     expect(countdownView(hour(10), 0)).toEqual({ text: "cache 10m", color: "rgb(255, 59, 48)" });
-  });
-
-  test("a 5-minute cache has its compaction when it is cold, so it is orange to red from the start", () => {
-    expect(countdownView({ expiresAt: 5 * MIN, ttl: "5m", compacted: false }, 0)).toEqual({ text: "cache 5m", color: "rgb(255, 137, 29)" });
   });
 
   test("under a minute left reads <1m", () => {

@@ -205,20 +205,24 @@ test("a 1-hour cache below the fill limit is left alone", async ($, on) => {
   expect(state.compacts).toEqual([]);
 });
 
-test("a 5-minute cache compacts once it is cold", async ($, on) => {
-  const { state, clock } = setup(on, { percent: 25, ttl: "5m", expiresAt: 300_000 });
+test("a 5-minute cache gets no countdown and no cold-cache compaction", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 90, ttl: "5m", expiresAt: 300_000 });
+
+  on("ui.render", () => BENEATH);
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
 
-  await $.session.measure({ context: { window: 100, percent: 25 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 300_000, ttl: "5m" }, changed: ["promptCache"] });
+  const ui = await $.ui.mount(BAND);
 
-  await clock.advance(299_000);
+  await $.session.measure({ context: { window: 100, percent: 90 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 300_000, ttl: "5m" }, changed: ["promptCache"] });
+
+  await clock.advance(6 * 60_000);
 
   expect(state.compacts).toEqual([]);
 
-  await clock.advance(2000);
+  expect(await find(ui)).toBeUndefined();
 
-  expect(state.compacts).toEqual([undefined]);
+  await ui.unmount();
 });
 
 test("a running turn holds the cold-cache compaction back", async ($, on) => {

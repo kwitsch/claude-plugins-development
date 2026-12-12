@@ -137,7 +137,7 @@ async function coldCacheCheck($: EngineInterface, mem: Memory, limits: Limits) {
 
   const cache = usage.promptCache;
 
-  if (cache?.expiresAt === undefined || cache.expiresAt === mem.compactedFor) {
+  if (cache?.expiresAt === undefined || cache.ttl !== "1h" || cache.expiresAt === mem.compactedFor) {
     return;
   }
 
@@ -149,12 +149,12 @@ async function coldCacheCheck($: EngineInterface, mem: Memory, limits: Limits) {
     return;
   }
 
-  if (coldCacheDue(cache.expiresAt, now, cache.ttl, percent, limits)) {
+  if (coldCacheDue(cache.expiresAt, now, percent, limits)) {
     mem.compactedFor = cache.expiresAt;
 
     compactNow($, mem, "cold cache");
   } else if (percent >= limits.coldCache) {
-    armTimer($, mem, limits, cache.expiresAt, now, cache.ttl);
+    armTimer($, mem, limits, cache.expiresAt, now);
   }
 }
 
@@ -182,14 +182,14 @@ function refreshQuietly($: EngineInterface, mem: Memory) {
   refreshView($, mem).catch((error: unknown) => debug($, `countdown refresh failed: ${messageOf(error)}`));
 }
 
-function armTimer($: EngineInterface, mem: Memory, limits: Limits, expiresAt: number, now: number, ttl: "5m" | "1h") {
+function armTimer($: EngineInterface, mem: Memory, limits: Limits, expiresAt: number, now: number) {
   mem.timer?.cancel();
 
   if (limits.coldCache <= 0) {
     return;
   }
 
-  mem.timer = $.clock.after(coldCacheDelay(expiresAt, now, ttl), () => {
+  mem.timer = $.clock.after(coldCacheDelay(expiresAt, now), () => {
     coldCacheCheck($, mem, limits).catch((error: unknown) => debug($, `cold-cache check failed: ${messageOf(error)}`));
   });
 }
@@ -197,8 +197,8 @@ function armTimer($: EngineInterface, mem: Memory, limits: Limits, expiresAt: nu
 async function armFromUsage($: EngineInterface, mem: Memory, limits: Limits) {
   const cache = (await $.session.usage()).promptCache;
 
-  if (cache?.expiresAt !== undefined && !mem.running) {
-    armTimer($, mem, limits, cache.expiresAt, await $.clock.now(), cache.ttl);
+  if (cache?.expiresAt !== undefined && cache.ttl === "1h" && !mem.running) {
+    armTimer($, mem, limits, cache.expiresAt, await $.clock.now());
   }
 }
 
@@ -319,13 +319,17 @@ export function register(on: On, options: PluginOptions) {
   on("session.measure", async function onMeasure($, e, next) {
     const cache = e.promptCache;
 
-    if (e.changed.includes("promptCache") && cache?.expiresAt !== undefined) {
-      mem.countdown = { expiresAt: cache.expiresAt, ttl: cache.ttl, compacted: false };
+    if (e.changed.includes("promptCache")) {
+      const hour = cache?.expiresAt !== undefined && cache.ttl === "1h";
+
+      mem.countdown = hour ? { expiresAt: cache.expiresAt, compacted: false } : undefined;
 
       await refreshView($, mem);
 
-      if (!mem.running) {
-        armTimer($, mem, limits, cache.expiresAt, await $.clock.now(), cache.ttl);
+      if (hour && !mem.running) {
+        armTimer($, mem, limits, cache.expiresAt, await $.clock.now());
+      } else if (!hour) {
+        mem.timer?.cancel();
       }
     }
 

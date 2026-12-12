@@ -22,18 +22,16 @@ export function turnEndTrigger(percent: number, background: boolean, limits: Lim
 }
 
 /**
- * When the cold-cache compaction is due. A 1-hour cache has a 10-minute window before it expires; a 5-minute cache is
- * shorter than that window, so it is due once cold.
+ * When the cold-cache compaction is due: the 1-hour cache has 10 minutes left or less.
  *
  * @param expiresAt - When the cache goes cold, in `$.clock.now()`'s milliseconds.
  * @param now - The time now.
- * @param ttl - The cache lifetime.
  * @param percent - The context fill.
  * @param limits - The thresholds.
  * @returns True when the idle chat should be compacted now.
  */
-export function coldCacheDue(expiresAt: number, now: number, ttl: "5m" | "1h", percent: number, limits: Limits) {
-  return reached(percent, limits.coldCache) && expiresAt - now <= (ttl === "1h" ? CACHE_WINDOW_MS : 0);
+export function coldCacheDue(expiresAt: number, now: number, percent: number, limits: Limits) {
+  return reached(percent, limits.coldCache) && expiresAt - now <= CACHE_WINDOW_MS;
 }
 
 /**
@@ -41,9 +39,8 @@ export function coldCacheDue(expiresAt: number, now: number, ttl: "5m" | "1h", p
  *
  * @param expiresAt - When the cache goes cold.
  * @param now - The time now.
- * @param ttl - The cache lifetime.
  * @returns Milliseconds, at least one second.
  */
-export function coldCacheDelay(expiresAt: number, now: number, ttl: "5m" | "1h") {
-  return Math.max(1000, expiresAt - (ttl === "1h" ? CACHE_WINDOW_MS : 0) - now);
+export function coldCacheDelay(expiresAt: number, now: number) {
+  return Math.max(1000, expiresAt - CACHE_WINDOW_MS - now);
 }
