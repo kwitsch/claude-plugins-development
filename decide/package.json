@@ -1,6 +1,6 @@
 {
   "name": "decide",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "private": true,
   "description": "Asks you about Claude's open questions and tells you when a turn ends, or decides them for you while you are away.",
   "keywords": [
@@ -25,7 +25,15 @@
     "dependencies": [
       "jev-api"
     ],
-    "types": "./types/decide.d.ts"
+    "types": "./types/decide.d.ts",
+    "userConfig": {
+      "topbar": {
+        "type": "boolean",
+        "title": "Headless bar",
+        "description": "Show a bar above the prompt that says whether headless mode is on, with a button to switch it. Off: no bar. In claude -p headless is always on and the bar has no button.",
+        "default": true
+      }
+    }
   },
   "pluginBuild": {
     "assets": [

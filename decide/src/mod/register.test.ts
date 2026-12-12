@@ -1,7 +1,8 @@
-import { expect, mock, test } from "claude-code/testing";
 import type { On } from "claude-code";
+import { expect, mock, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
 import { INCIDENT } from "../../test/fixtures/incident.ts";
+import { BAR_BUTTON } from "./bar.ts";
 import { MAX_FOLLOW_UPS } from "./flow.ts";
 import { ASK_DENY, HEADLESS_ON_LINE } from "./headless.ts";
 import { JEV_TOOL } from "./jev/request.ts";
@@ -25,8 +26,6 @@ const [ANSWERS_HEAD, , ANSWERS_TAIL] = answersPrompt([]).split("\n\n");
 const [DECISIONS_HEAD, , DECISIONS_TAIL] = decisionsPrompt([]).split("\n\n");
 
 type Notice = { text: string; title: unknown };
-
-
 
 type Fixture = {
   jev?: Array<string>;
@@ -787,3 +786,70 @@ test("a subagent's own background work, a typed lookalike notification and an ag
   expect(w.pushed.at(-1)).toBe(`${NOTICE.turnDone}Third done.`);
 });
 
+const BAR = { plugin: "decide", component: "AbovePrompt", props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} }, surface: "terminal" } as const;
+
+test("the bar says headless is off and its button switches it on and back", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(BAR);
+
+  expect((await ui.find({ type: "Text", text: /headless OFF/ }))?.props).toBeDefined();
+
+  expect((await ui.find({ type: "Button", key: BAR_BUTTON }))?.props["label"]).toBe("turn on");
+
+  await ui.press({ key: BAR_BUTTON });
+
+  await w.clock.settle();
+
+  expect(w.writes).toEqual([{ value: true, lasts: "transcript" }]);
+
+  expect(await ui.find({ type: "Text", text: /headless ON/ })).toBeDefined();
+
+  expect((await ui.find({ type: "Button", key: BAR_BUTTON }))?.props["label"]).toBe("turn off");
+
+  expect((await headless($, "status")).result).toContain("headless: on");
+
+  await ui.press({ key: BAR_BUTTON });
+
+  await w.clock.settle();
+
+  expect(await ui.find({ type: "Text", text: /headless OFF/ })).toBeDefined();
+
+  await ui.unmount();
+});
+
+test("the bar in claude -p says ON and has no button", async ($, on) => {
+  setup(on);
+
+  await $.session.start(PRINT_START);
+
+  const ui = await $.ui.mount(BAR);
+
+  expect(await ui.find({ type: "Text", text: /headless ON/ })).toBeDefined();
+
+  expect(await ui.find({ type: "Button", key: BAR_BUTTON })).toBeUndefined();
+
+  await ui.unmount();
+});
+
+test("a switch from the bar does not silence the next turn end", async ($, on) => {
+  const w = setup(on, { jev: [verdict("done")] });
+
+  await $.session.start(START);
+
+  const ui = await $.ui.mount(BAR);
+
+  await ui.press({ key: BAR_BUTTON });
+
+  await w.clock.settle();
+
+  await userTurn($);
+
+  await endTurn($, w, "PR #2 is open.");
+
+  expect(w.pushed).toEqual([`${NOTICE.taskDone}PR #2 is open.`]);
+
+  await ui.unmount();
+});

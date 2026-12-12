@@ -1,5 +1,6 @@
-import type { EngineInterface, On } from "claude-code";
+import type { EngineInterface, On, Register } from "claude-code";
 import { watchBackground } from "./background.js";
+import { registerBar } from "./bar.js";
 import { ASK_DENY, HEADLESS_ON_LINE, HEADLESS_SPEC, HEADLESS_TOOL, parseHeadlessInput } from "./headless.js";
 import { readJev } from "./jev/answer.js";
 import type { JevAnswer } from "./jev/answer.js";
@@ -343,13 +344,23 @@ async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, r
  * Registers the module's hooks.
  *
  * @param on - The engine's hook registrar.
+ * @param options - The manifest's `userConfig` values (`topbar`: the headless bar, on unless false).
  */
-export function register(on: On) {
+export function register(on: On, options: Parameters<Register>[1] = {}) {
   const headlessSt: RegState = freshRegState();
   const mem: Memory = freshMemory();
   const run: Run = { batch: false };
 
   watchBackground(on, () => mem.background);
+
+  if (options["topbar"] !== false) {
+    registerBar(on, {
+      isBatch: () => run.batch,
+      switched: () => {
+        mem.switchedOn = false;
+      },
+    });
+  }
 
   on("session.start", async function onSessionStart($, e, next) {
     resetMemory(mem);
