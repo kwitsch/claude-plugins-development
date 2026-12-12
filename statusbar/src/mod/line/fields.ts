@@ -1,5 +1,5 @@
-import type { Field, FieldColor, LineInput } from "./types.ts";
 import { lastSep, stripSep } from "./path.ts";
+import type { Field, FieldColor, LineInput } from "./types.ts";
 
 const RED = "\u001b[0;31m";
 const GREEN = "\u001b[0;32m";
@@ -86,31 +86,4 @@ export function statusFields(input: LineInput) {
  */
 export function statusLine(input: LineInput) {
   return statusFields(input).map((f) => paint(f.color === undefined ? undefined : CODES[f.color], f.text)).join(" | ");
-}
-
-function width(text: string) {
-  let n = 0;
-
-  for (const ch of text) {
-    n += (ch.codePointAt(0) ?? 0) >= 0x11_00 ? 2 : 1;
-  }
-
-  return n;
-}
-
-/**
- * The columns a row of bordered boxes needs: each text's width plus 2 border columns per box (a spacer adds 0).
- * Over-estimates: every code point from U+1100 up (CJK, Hangul, full-width forms, emoji, variation selectors, `⎇`) counts as 2 columns, so the guard never lets a wide folder or branch name wrap; narrow symbols above U+1100 only switch to the text line a few columns early.
- *
- * @param texts - The texts of the boxes, without escapes.
- * @returns The columns the row needs.
- */
-export function boxesWidth(texts: ReadonlyArray<string>) {
-  let sum = 0;
-
-  for (const text of texts) {
-    sum += width(text) + 2;
-  }
-
-  return sum;
 }

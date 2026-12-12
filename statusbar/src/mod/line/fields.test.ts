@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { boxesWidth, statusFields, statusLine } from "./fields.ts";
+import { statusFields, statusLine } from "./fields.ts";
 import type { Field, LineInput } from "./types.ts";
 
 const R = "\u001b[0;31m";
@@ -143,21 +143,5 @@ for (const [label, value, shown, color] of quotaFieldRows) {
 
   test(`fields: 7d ${label}`, () => {
     expect(statusFields({ ...BASE, sevenDay: value })[4]).toStrictEqual(color === undefined ? { text: `${D7} ${shown}` } : { text: `${D7} ${shown}`, color });
-  });
-}
-
-const widthRows: Array<[string, Array<string>, number]> = [
-  ["no boxes", [], 0],
-  ["ASCII text plus 2 border columns", ["proj"], 6],
-  ["U+10FF counts 1", ["\u{10FF}"], 3],
-  ["U+1100 counts 2", ["\u{1100}"], 4],
-  ["emoji and CJK count 2", ["\u{1F4C2} \u{65E5}\u{672C}"], 9],
-  ["variation selector counts 2", ["\u{1F5C3}\u{FE0F} 42%"], 10],
-  ["sum over several boxes", ["proj", "\u{1100}", "\u{1F5C3}\u{FE0F} 42%"], 20],
-];
-
-for (const [label, texts, width] of widthRows) {
-  test(`boxesWidth: ${label}`, () => {
-    expect(boxesWidth(texts)).toBe(width);
   });
 }
