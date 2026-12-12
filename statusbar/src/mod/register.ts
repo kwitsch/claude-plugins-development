@@ -2,7 +2,6 @@ import type { EngineInterface, Register } from "claude-code";
 import { binaryCandidates, reviewsRemaining } from "./coderabbit.js";
 import { statusLine } from "./line/fields.js";
 import { gitBranch } from "./line/git.js";
-import { withoutHints } from "./line/hint.js";
 
 type RunResult = Awaited<ReturnType<EngineInterface["process"]["run"]>>;
 
@@ -340,11 +339,5 @@ export const register: Register = (on) => {
     } catch {
       return left;
     }
-  });
-
-  on("ui.render", { component: "PromptHint" }, function promptHint(_$, e, next) {
-    const hint = withoutHints(e.props.hint);
-
-    return next(hint === e.props.hint ? e : { ...e, props: { ...e.props, hint } });
   });
 };
