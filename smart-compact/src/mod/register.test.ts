@@ -7,19 +7,25 @@ const BENEATH = { type: "Text", props: {}, children: ["beneath"] } satisfies Ren
 
 const TOOL = "mcp__smart-compact__compact";
 
-type Fx = { percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; background?: boolean; skip?: boolean };
+type Fx = { percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; background?: boolean; skip?: boolean; lockAutoCompact?: boolean };
 
 // WARNING: the kit answers a `$.session.compact` call from a `{ value }`, though the hook type says SessionCompactResult.
 const compacted = (value: SessionCompactResult) => Object.assign({ messages: [] }, { value });
 
 function setup(on: On, fx: Fx = {}) {
-  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0 };
+  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, sets: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0 };
   const clock = mock.clock(on);
 
   on("tool.register", (_$, e) => {
     state.registered.push(e.name);
 
     return { value: { tool: TOOL } };
+  });
+
+  on("config.set", (_$, e) => {
+    state.sets.push(e.value);
+
+    return fx.lockAutoCompact === true ? { deny: "managed by policy" } : { value: e.value };
   });
 
   on("config.list", () => ({ value: [{ key: "autoCompact", label: "Auto-compact", kind: "boolean" as const, value: fx.autoCompact ?? false, provider: { plugin: "engine", tier: "core" as const }, isLocked: false as const }] }));
@@ -66,6 +72,8 @@ function setup(on: On, fx: Fx = {}) {
 
   return { state, clock };
 }
+
+const row = (value: boolean) => ({ key: "autoCompact", value, previous: !value, provider: { plugin: "engine", tier: "core" as const }, origin: { kind: "composer" as const } });
 
 const END = { turnId: "t", reason: "answer", answer: "Done.", durationMs: 1, isAborted: false } as const;
 
@@ -161,20 +169,52 @@ test("the tool is registered at session start", async ($, on) => {
   expect(state.registered).toEqual(["compact"]);
 });
 
-test("a session start with built-in auto-compact on toasts a warning", async ($, on) => {
+test("a session start switches the built-in auto-compact off without a toast", async ($, on) => {
   const { state } = setup(on, { autoCompact: true });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
 
-  expect(state.toasts).toEqual(["smart-compact: built-in auto-compact is on and can compact at a bad moment. Turn it off in /config."]);
+  expect(state.sets).toEqual([false]);
+  expect(state.toasts).toEqual([]);
 });
 
-test("a session start with auto-compact off toasts nothing", async ($, on) => {
+test("a session start whose auto-compact row is locked falls back to the toast", async ($, on) => {
+  const { state } = setup(on, { autoCompact: true, lockAutoCompact: true });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(state.toasts).toEqual(["smart-compact: built-in auto-compact is on and could not be switched off. It can compact at a bad moment: turn it off in /config."]);
+});
+
+test("a session start with auto-compact off sets nothing and toasts nothing", async ($, on) => {
   const { state } = setup(on, { autoCompact: false });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
 
+  expect(state.sets).toEqual([]);
   expect(state.toasts).toEqual([]);
+});
+
+test("turning auto-compact on in /config is answered with off", async ($, on) => {
+  const { state } = setup(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  const r = await $.config.set(row(true));
+
+  expect(r.value).toBe(false);
+  expect(state.sets).toEqual([false]);
+  expect(state.toasts).toEqual([]);
+});
+
+test("turning auto-compact off in /config passes through", async ($, on) => {
+  const { state } = setup(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.config.set(row(false));
+
+  expect(state.sets).toEqual([false]);
 });
 
 test("a 1-hour cache compacts once 10 minutes are left and the context is 20 % full", async ($, on) => {

@@ -202,15 +202,33 @@ async function armFromUsage($: EngineInterface, mem: Memory, limits: Limits) {
   }
 }
 
-async function warnWhenAutoCompact($: EngineInterface) {
+function warnAutoCompact($: EngineInterface) {
+  $.ui.toast(AUTO_COMPACT_WARNING, { timeoutMs: TOAST_MS });
+}
+
+async function switchAutoCompactOff($: EngineInterface) {
   try {
     const row = (await $.config.list()).find((r) => r.key === "autoCompact");
 
-    if (row?.value === true) {
-      $.ui.toast(AUTO_COMPACT_WARNING, { timeoutMs: TOAST_MS });
+    if (row?.value !== true) {
+      return;
+    }
+
+    const r = await $.config.set({ key: "autoCompact", value: false });
+
+    if (r.deny !== undefined) {
+      debug($, `switching autoCompact off was denied: ${r.deny}`);
+
+      warnAutoCompact($);
     }
   } catch (error) {
-    debug($, `reading the autoCompact setting failed: ${messageOf(error)}`);
+    debug($, `switching autoCompact off failed: ${messageOf(error)}`);
+
+    try {
+      warnAutoCompact($);
+    } catch (toastError) {
+      debug($, `the autoCompact warning failed: ${messageOf(toastError)}`);
+    }
   }
 }
 
@@ -245,7 +263,7 @@ export function register(on: On, options: PluginOptions) {
 
     await ensureTool($, mem);
 
-    await warnWhenAutoCompact($);
+    await switchAutoCompactOff($);
 
     return next(e);
   });
@@ -259,10 +277,14 @@ export function register(on: On, options: PluginOptions) {
   });
 
   on("config.set", { key: "autoCompact" }, async function onConfigSet($, e, next) {
-    const r = await next(e);
+    if (e.value !== true) {
+      return next(e);
+    }
 
-    if (e.value === true) {
-      $.ui.toast(AUTO_COMPACT_WARNING, { timeoutMs: TOAST_MS });
+    const r = await next({ ...e, value: false });
+
+    if (r.deny !== undefined) {
+      warnAutoCompact($);
     }
 
     return r;
