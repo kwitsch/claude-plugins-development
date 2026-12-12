@@ -367,12 +367,4 @@ export const register: Register = (on) => {
       return left;
     }
   });
-
-  on("ui.render", { component: "PromptHint" }, function hidePromptHint($, e, next) {
-    try {
-      return $.ui.resolve(e).Box({});
-    } catch {
-      return next(e);
-    }
-  });
 };

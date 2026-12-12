@@ -1,10 +1,10 @@
 import { expect, test } from "claude-code/testing";
+import { cell, FIELDS, SITE_TEXT, SPACER, W, WR } from "../../test/support/boxes.ts";
 import { G, R, X, Y } from "../../test/support/colors.ts";
-import { FIELDS, SITE_TEXT, SPACER, W, WR, cell } from "../../test/support/boxes.ts";
 import { drawn, rabbit } from "../../test/support/draw.ts";
-import { ALL_REASONS, DONE, MEASURED, OTHER_REASONS, START, endOf } from "../../test/support/inputs.ts";
-import { BOXED, SITE, hintSite, sized } from "../../test/support/sites.ts";
-import { NO7, line, line7 } from "../../test/support/status.ts";
+import { ALL_REASONS, DONE, endOf, MEASURED, OTHER_REASONS, START } from "../../test/support/inputs.ts";
+import { BOXED, hintSite, SITE, sized } from "../../test/support/sites.ts";
+import { line, line7, NO7 } from "../../test/support/status.ts";
 import { BOXED_STATE, FILES, usage, world } from "../../test/support/world.ts";
 import type { Answer, State } from "../../test/support/world.ts";
 
@@ -1035,65 +1035,16 @@ for (const [name, props, answer, shape, children] of edgeRows) {
   });
 }
 
-// WARNING: the resolve-throw fallback (`next(e)` when `$.ui.resolve(e)` throws) is untested: the kit cannot make it throw
-const hintRows: Array<[string, boolean, boolean, "terminal" | "desktop"]> = [
-  ["idle, terminal", false, false, "terminal"],
-  ["typing a draft, terminal", true, false, "terminal"],
-  ["a turn is running, terminal", false, true, "terminal"],
-  ["idle, desktop", false, false, "desktop"],
-  ["a turn is running, desktop", false, true, "desktop"],
-];
-
-for (const [name, isDraft, isWorking, surface] of hintRows) {
-  test(`PromptHint: the hint row is an empty Box before any status line exists (${name})`, async ($, on) => {
-    const w = world(on, { ...BOXED_STATE });
-
-    const ui = await $.ui.mount(hintSite(isDraft, isWorking, surface));
-
-    await w.clock.settle();
-
-    expect(await drawn(ui)).toEqual({ type: "Box" });
-
-    expect(w.seen).toEqual([]);
-
-    await ui.unmount();
-  });
-}
-
-for (const [name, isDraft, isWorking, surface] of hintRows) {
-  test(`PromptHint: the hint row is an empty Box after session.start too (${name})`, async ($, on) => {
-    const w = world(on, { ...BOXED_STATE });
-
-    await $.session.start(START);
-
-    const ui = await $.ui.mount(hintSite(isDraft, isWorking, surface));
-
-    await w.clock.settle();
-
-    expect(await drawn(ui)).toEqual({ type: "Box" });
-
-    expect(w.seen).toEqual([]);
-
-    await ui.unmount();
-  });
-}
-
-test("PromptHint: hiding the hint row leaves the StatusLine site drawing the mod's line", async ($, on) => {
-  const w = world(on, { ...BOXED_STATE });
+test("PromptHint: the plugin no longer replaces the hint row", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85 });
 
   await $.session.start(START);
 
   const hint = await $.ui.mount(hintSite(false, false, "terminal"));
 
-  const ui = await $.ui.mount(BOXED);
-
   await w.clock.settle();
 
-  expect(await drawn(hint)).toEqual({ type: "Box" });
-
-  expect((await drawn(ui))?.children).toEqual(FIELDS);
+  expect(await drawn(hint)).toEqual(SITE_TEXT);
 
   await hint.unmount();
-
-  await ui.unmount();
 });
