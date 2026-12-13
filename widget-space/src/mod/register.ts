@@ -389,7 +389,7 @@ export function register(on: On) {
     try {
       const { Box, Text } = ui;
 
-      return statusTree<RenderElement>(top, split, { text: (part) => Text({ ...part.style, children: [part.text] }), filler: () => Box({ flexGrow: 1 }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }) });
+      return statusTree<RenderElement>(top, split, { text: (part) => Text({ ...part.style, wrap: "truncate-end", children: [part.text] }), filler: () => Box({ flexGrow: 1 }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }) });
     } catch (error) {
       debug($, `drawing the status line failed: ${messageOf(error)}`);
 
