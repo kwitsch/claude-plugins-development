@@ -1,0 +1,32 @@
+{
+  "name": "widget-space",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Adds a row above the prompt where other plugins show status text and buttons, each one hideable through /widgets.",
+  "keywords": [
+    "interaction",
+    "ui"
+  ],
+  "author": {
+    "name": "Kwitsch"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@kwitsch/tsdown-preset-claude-code": "catalog:",
+    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
+    "tsdown": "catalog:"
+  },
+  "claudePlugin": {
+    "types": "./types/widget-space.d.ts"
+  },
+  "pluginBuild": {
+    "assets": [
+      "README.md",
+      "types/widget-space.d.ts"
+    ]
+  }
+}
