@@ -173,3 +173,25 @@ Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50:
 - (e) `claude -p "hi"` (the prompt must come before `--debug`, which takes an optional filter): the debug log has 0 widget-space `ui.render` runs and 0 status or hint renders, and no `drawing` line; the consumer's `set_widget` calls were answered `ok`.
 
 One stray `Enter` during (d) pressed another plugin's button; it was restored at once.
+
+## Live check: renamed places and render switches (acceptance 6)
+
+Procedure: as above. A scratch consumer (scratchpad, not committed) registers one widget per place:
+
+- `toolbar`: a statustext `row-a` green;
+- `statusbar`: a statustext `load ` red, then `plain` unstyled;
+- `infobar`: an infotext `a` (`Hint A`).
+
+Checks:
+
+- (a) `/widgets` shows `[ Toolbar ][ Statusbar ][ Infobar ]`, then `✔️ Show Toolbar`.
+- (b) Fresh store: the toolbar row and the infobar tail draw; no statusbar line.
+- (c) Checking `Show Statusbar` makes the statusbar line appear (or it still does not draw, as in the earlier check (b)); unchecking `Show Toolbar` removes the row; both choices survive a new session.
+- (d) Hiding every infobar widget while infobar is enabled leaves no widget-space tail.
+
+Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50, two interactive sessions with the user's settings:
+
+- (a) `/widgets` opened the pane with `[ Toolbar ][ Statusbar ][ Infobar ]`, then `[ ✔️ Show Toolbar ]`, `[ ✔️ Row (ws-consumer) ][ ↑ ][ ↓ ]` and `[ Close ]`. The Statusbar tab read `[ ✖️ Show Statusbar ]`, so the store held the defaults. Keys: `C-x Tab` until the pane border turns bright (256-color 153), then `Tab` moves the inverted focus, `Enter` presses.
+- (b) The consumer's three `set_widget` calls were answered `{"result":"ok","text":"ok"}`. The row drew `row-a` in 256-color 72 (green); the hint tail drew `a` (246, dim) before smart-compact's `context 0%`; no `load` or `plain` anywhere on screen.
+- (c) After `Show Statusbar` the label read `✔️ Show Statusbar`, but the statusbar line still did not draw: the StatusLine hook chain (`widget-space`, `jevfort`, `decide`, `smart-compact`, `statusbar`) settled again after the press, and no capture showed `load` or `plain`. The user's `statusbar` plugin runs after widget-space in that chain and may replace the line (not verified). After `Show Toolbar` the label read `✖️ Show Toolbar` and the row `row-a` disappeared. Session 2 (new process, same command): no `row-a`; `/widgets` showed `✖️ Show Toolbar` and `✔️ Show Statusbar`.
+- (d) Session 2, Infobar tab `[ ✔️ Show Infobar ]`: pressing `Hint A` turned it to `✖️ Hint A (ws-consumer)` and the hint line read `PR #249 · context 0%`, with no widget-space tail and no stray separator. Afterwards `Hint A`, `Show Statusbar` (off) and `Show Toolbar` (on) were set back to the defaults; `row-a` and the tail `a` returned.
