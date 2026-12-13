@@ -274,7 +274,7 @@ test("/widgets in claude -p answers with a line and opens nothing", async ($, on
 
   const r = await $.command.run(RUN_MENU);
 
-  expect(r.text).toBe("widget-space: the widget menu needs an interactive session.");
+  expect(r.text).toBe("the widget menu needs an interactive session.");
   expect(w.opened).toEqual([]);
 });
 

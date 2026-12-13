@@ -12,7 +12,7 @@ const REASON_MAX = 200;
 
 const MENU_TITLE = "Widgets";
 
-const MENU_BATCH_TEXT = "widget-space: the widget menu needs an interactive session.";
+const MENU_BATCH_TEXT = "the widget menu needs an interactive session.";
 
 const NO_WIDGETS = "No widgets registered.";
 
