@@ -66,7 +66,7 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
   - Three areas in a column, each a `Box` with a round dim border (`borderStyle: "round"`, `borderDimColor`, `paddingX: 1`) whose first line is a bold `Text` title (`area` maker; the titles are `TABS_TITLE`, `SETTINGS_TITLE`, `WIDGETS_TITLE` in `layout/areas.ts`).
   - Tabs: a row of three Buttons (key `t:<category>`, label = the category with its first letter uppercased: `Toolbar`, `Statusbar`, `Infobar`). The active one has `variant: "primary"`, the others `dimColor`. The derived `menuView` gives the active tab (atom `tab`, initial `toolbar`) and its `menuItems`.
   - Settings: the active tab's checkbox Button (key `c:<category>`, `ENABLE_LABEL` `Show`): `✔️ Show <Label>` when the place is enabled, `✖️ Show <Label>` when not.
-  - Widgets: per entry of the active tab (`menuItems`, saved order: its widgets and, in the Toolbar and Statusbar tabs, the place's spacer), one row of three `column` Boxes, so the layout aligns the arrows (each column is as wide as its widest Button):
+  - Widgets: per entry of the active tab (`menuItems`, saved order: its widgets and, in the Toolbar and Statusbar tabs, the place's spacer), one row `Box` per entry (so an arrow can never sit beside another entry's toggle), whose toggle sits in a fixed-width `cell` (`Box({ width, flexShrink: 0 })`, width = the longest toggle label in code points + 4), so the arrows align:
     - toggles (`✔️`/`✖️ <title> (<plugin>)`, key `m:<plugin>/<id>`; the spacer's is `✔️`/`✖️ Spacer (widget-space)`, on or off from `spacers`, not `hidden`);
     - `↑` (key `u:<ref>`), dim when the widget is first;
     - `↓` (key `d:<ref>`), dim when the widget is last.
@@ -96,7 +96,7 @@ widget-space owns five `statusbar` statustexts and one infobar infotext (plugin 
 - `registry/validate.ts`: `parseSetInput` and every deny text.
 - `render/atoms.ts`: the `claude-code` atoms of the six `$.state` keys (initials = the old fallbacks) and the derived draw values `rowView`, `statusView` (`line` + `split`), `hintView`, `menuView` (`tab` + `items`); exports only the derived values, which re-check the stored values (`readEnabled`, `readSpacers`, `isCategory`) like the old readers. Pure descriptions: `register.ts` reads them with `read($, …)`.
 - `render/view.ts`: `rowItems` (with the `spacer` item), `menuItems` (with the spacer rows), `statusText` (SGR), `statusSplit` (the parts before and after the statusbar spacer), `hintText`.
-- `render/pane.ts`: `PaneMakers` (button, note, row, column, area), `paneTree`: the pane tree over closures `register.ts` builds.
+- `render/pane.ts`: `PaneMakers` (button, note, row, column, area, cell), `paneTree`: the pane tree over closures `register.ts` builds.
 - `render/draw.ts`: `Makers`, `rowTree`, `statusTree`: the tree builders, over closures `register.ts` builds from the resolved factories (no `claude-code` import).
 - `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef` (both generic over `{ plugin, id }` entries, so the spacers sort and move like widgets).
 - `layout/keys.ts`: `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey` (kinds `tab`, `enable`, `row`, `menu`, `move`).
@@ -163,7 +163,7 @@ Folders by responsibility: `registry/` (registering, checking and writing widget
   - the spacer refs `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`, their `Spacer` title and the `spacers` default in `layout/spacer.test.ts`;
   - the spacer labels `✔️ Spacer (widget-space)` / `✖️ Spacer (widget-space)` in `render/view.test.ts`.
 - `render/draw.test.ts`: the tree builders over plain-object makers.
-- `render/pane.test.ts`: `paneTree` over plain-object makers (the three areas, the three-column table, the empty note, no Close).
+- `render/pane.test.ts`: `paneTree` over plain-object makers (the three areas, the one-row-per-entry table, the empty note, no Close).
 - `layout/areas.test.ts`: the three area titles pinned as literals (the only place they are).
 - `register.test.ts`: kit tests on `claude-code/testing` (`portable: "error"`), excluded from the root `vitest.config.mts`.
   - The kit's test `$` has no `$.state` noun, so widgets are seeded through the real path: inline kit plugins (`decide`, `jevfort`, `taskflow`) call `set_widget` with literal widgets from their `turn.start`.

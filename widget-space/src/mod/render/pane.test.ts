@@ -6,7 +6,7 @@ import { NO_WIDGETS } from "../layout/texts.js";
 import { paneTree } from "./pane.js";
 import type { PaneMakers } from "./pane.js";
 
-type Node = { t: "button"; key: string; label: string; variant?: "primary"; dimColor?: true } | { t: "note"; text: string } | { t: "row" | "column"; children: Array<Node> } | { t: "area"; title: string; children: Array<Node> };
+type Node = { t: "button"; key: string; label: string; variant?: "primary"; dimColor?: true } | { t: "note"; text: string } | { t: "row" | "column"; children: Array<Node> } | { t: "area"; title: string; children: Array<Node> } | { t: "cell"; width: number; child: Node };
 
 type AreaNode = Extract<Node, { t: "area" }>;
 
@@ -16,6 +16,7 @@ const make: PaneMakers<Node> = {
   row: (children) => ({ t: "row", children }),
   column: (children) => ({ t: "column", children }),
   area: (title, children) => ({ t: "area", title, children }),
+  cell: (width, child) => ({ t: "cell", width, child }),
 };
 
 const ENTRIES = [
@@ -84,40 +85,16 @@ describe("paneTree", () => {
     expect(onBox).not.toEqual(offBox);
   });
 
-  it("holds the entries in the Widgets area as one row of three columns whose i-th children are entry i's toggle, up and down", () => {
+  it("holds one row per entry in the Widgets area: a fixed-width toggle cell, then up and down", () => {
     const widgets = areasOf(paneTree({ tab: "toolbar", items: ENTRIES, enabled: ["toolbar"] }, make))[2];
 
-    expect(widgets?.children).toEqual([
-      {
-        t: "row",
-        children: [
-          {
-            t: "column",
-            children: [
-              { t: "button", key: menuKey("a/one"), label: "✔️ One (a)" },
-              { t: "button", key: menuKey("b/two"), label: "✖️ Two (b)" },
-              { t: "button", key: menuKey("c/three"), label: "✔️ Three (c)" },
-            ],
-          },
-          {
-            t: "column",
-            children: [
-              { t: "button", key: moveKey("a/one", -1), label: "↑", dimColor: true },
-              { t: "button", key: moveKey("b/two", -1), label: "↑" },
-              { t: "button", key: moveKey("c/three", -1), label: "↑" },
-            ],
-          },
-          {
-            t: "column",
-            children: [
-              { t: "button", key: moveKey("a/one", 1), label: "↓" },
-              { t: "button", key: moveKey("b/two", 1), label: "↓" },
-              { t: "button", key: moveKey("c/three", 1), label: "↓", dimColor: true },
-            ],
-          },
-        ],
-      },
-    ]);
+    const width = Array.from("✔️ Three (c)").length + 4;
+
+    const arrow = (ref: string, by: -1 | 1, dim: boolean): Node => (dim ? { t: "button", key: moveKey(ref, by), label: by === -1 ? "↑" : "↓", dimColor: true } : { t: "button", key: moveKey(ref, by), label: by === -1 ? "↑" : "↓" });
+
+    const rowOf = (ref: string, label: string, up: boolean, down: boolean): Node => ({ t: "row", children: [{ t: "cell", width, child: { t: "button", key: menuKey(ref), label } }, arrow(ref, -1, up), arrow(ref, 1, down)] });
+
+    expect(widgets?.children).toEqual([{ t: "column", children: [rowOf("a/one", "✔️ One (a)", true, false), rowOf("b/two", "✖️ Two (b)", false, false), rowOf("c/three", "✔️ Three (c)", false, true)] }]);
   });
 
   it("holds only the note in the Widgets area when there are no entries", () => {

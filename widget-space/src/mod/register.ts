@@ -484,7 +484,7 @@ export function register(on: On) {
 
       const closure = (what: string) => () => debug($, `press reached the closure: ${what}`);
 
-      return paneTree<RenderElement>({ tab, items, enabled }, { button: (props) => Button({ ...props, onPress: closure(props.key) }), note: (text) => Text({ dimColor: true, children: [text] }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }), area: (title, children) => Box({ flexDirection: "column", borderStyle: "round", borderDimColor: true, paddingX: 1, children: [Text({ bold: true, children: [title] }), ...children] }) });
+      return paneTree<RenderElement>({ tab, items, enabled }, { button: (props) => Button({ ...props, onPress: closure(props.key) }), note: (text) => Text({ dimColor: true, children: [text] }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }), cell: (width, child) => Box({ width, flexShrink: 0, children: [child] }), area: (title, children) => Box({ flexDirection: "column", borderStyle: "round", borderDimColor: true, paddingX: 1, children: [Text({ bold: true, children: [title] }), ...children] }) });
     } catch (error) {
       debug($, `drawing the widget menu failed: ${messageOf(error)}`);
 

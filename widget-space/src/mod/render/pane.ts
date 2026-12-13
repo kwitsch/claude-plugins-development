@@ -10,11 +10,11 @@ type Entry = { ref: string; label: string; isFirst: boolean; isLast: boolean };
 
 type ButtonProps = { key: string; label: string; variant?: "primary"; dimColor?: true };
 
-/** The node makers the pane is drawn with: closures over the host's `Box`, `Text` and `Button` factories, built in `register.ts`; `area` is a bordered column whose first line is the bold title. */
-export type PaneMakers<N> = { button: (props: ButtonProps) => N; note: (text: string) => N; row: (children: Array<N>) => N; column: (children: Array<N>) => N; area: (title: string, children: Array<N>) => N };
+/** The node makers the pane is drawn with: closures over the host's `Box`, `Text` and `Button` factories, built in `register.ts`; `area` is a bordered column whose first line is the bold title; `cell` is a fixed-width, non-shrinking box around one node. */
+export type PaneMakers<N> = { button: (props: ButtonProps) => N; note: (text: string) => N; row: (children: Array<N>) => N; column: (children: Array<N>) => N; area: (title: string, children: Array<N>) => N; cell: (width: number, child: N) => N };
 
 /**
- * The `/widgets` pane: the three areas Tabs (the tab row), Settings (the active place's checkbox) and Widgets (a table of toggle, up and down columns, or the empty note).
+ * The `/widgets` pane: the three areas Tabs (the tab row), Settings (the active place's checkbox) and Widgets (a table with one row per entry: a fixed-width toggle cell, then up and down, or the empty note).
  *
  * @param view - The active tab, its entries and the enabled places.
  * @param make - The node makers.
@@ -39,7 +39,11 @@ export function paneTree<N>(view: { tab: Category; items: ReadonlyArray<Entry>; 
 
   const toggle = (entry: Entry) => make.button({ key: menuKey(entry.ref), label: entry.label });
 
-  const table = items.length === 0 ? make.note(NO_WIDGETS) : make.row([make.column(items.map(toggle)), make.column(items.map((e) => arrow(e, -1))), make.column(items.map((e) => arrow(e, 1)))]);
+  const width = Math.max(0, ...items.map((e) => Array.from(e.label).length)) + 4;
+
+  const rowOf = (entry: Entry) => make.row([make.cell(width, toggle(entry)), arrow(entry, -1), arrow(entry, 1)]);
+
+  const table = items.length === 0 ? make.note(NO_WIDGETS) : make.column(items.map(rowOf));
 
   return make.column([make.area(TABS_TITLE, [tabs]), make.area(SETTINGS_TITLE, [check]), make.area(WIDGETS_TITLE, [table])]);
 }
