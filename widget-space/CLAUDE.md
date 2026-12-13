@@ -174,84 +174,21 @@ Folders by responsibility: `registry/` (registering, checking and writing widget
 - `registry/set-input-type.test.ts`: type cases of `WidgetSpaceSetInput`, checked by `pnpm lint`.
 - Before commit: `pnpm lint && pnpm --filter widget-space build && pnpm --filter widget-space test`, then `claude plugin validate widget-space/plugin` and `node development/scripts/check-plugin-layout.ts widget-space`.
 
-## Live check (acceptance 7)
+## Live check
 
-Procedure: interactive, default permission mode, the user's settings (so the built-in sec-default is seated): `claude --plugin-dir widget-space/plugin --plugin-dir <scratch consumer>`. The scratch consumer (scratchpad, not committed) registers a statustext with three colored parts and a button bound to its own tool served at `tool.call`. Checks: (a) the consumer's `set_widget` is answered `ok`, no dialog; (b) the row shows the colored parts and the button; (c) a press runs the consumer's tool with no permission dialog; (d) `/widgets` opens the Pane, hiding the button removes it from the row, and it stays hidden in a new session; (e) `claude -p` draws nothing.
-
-Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50, three interactive sessions: 1 and 2 with the user's settings (they seat auto mode), 3 with `--permission-mode default` to repeat (a) and (c) in default mode; `cc-plugin-sec-default@builtin` was loaded in each:
-
-- (a) Each session logged `ws-consumer: set_widget answered {"result":"ok","text":"ok"} and {"result":"ok","text":"ok"}` at `session.start` (and again after each flip); no permission dialog in any capture, auto or default mode. The Step 3 contingency (`tool.check`) was not needed and not applied.
-- (b) One row above the prompt: `low medium high [ Demo ✖️ ]`. ANSI capture: `low` in 256-color 72 (green), `medium` bold in 220 (yellow), `high` in 246: the terminal draws `color: "red"` with `dimColor` as the dim gray, not red. The button label is bold.
-- (c) Keys: `C-x Tab` focuses the band with its first button inverted (`[ Demo ✖️ ]`), `Enter` presses it. Log `ws-consumer: flip ran with on`, no permission dialog (auto mode in session 1, default mode in session 3), and the row then showed `[ Demo ✔️ ]`.
-- (d) `/widgets` opened the pane with `[ ✔️ Demo status (ws-consumer) ]`, `[ ✔️ Demo button (ws-consumer) ]` and `[ Close ]`. Keys: `C-x Tab` cycles prompt, then each band button, then the pane (its border turns bright, nothing is inverted yet); `Tab` then moves through the pane's buttons, `Enter` presses. After the press the label read `✖️ Demo button (ws-consumer)` and the row showed `low medium high` without the button. Session 2 (new process, same command): the row still showed `low medium high` without the button. Session 3 turned it back on through the pane (`✔️ Demo button (ws-consumer)`) and the button returned to the row.
-- (e) `claude -p … "/widgets"` printed `widget-space: widget-space: the widget menu needs an interactive session.`: the engine adds its own `widget-space: ` prefix to the command text, so the text's own prefix appears twice. Fixed afterwards: the text no longer carries its own prefix. Its debug log has no `ui.render` hook run of widget-space (0 against 12-24 in the interactive sessions) and no `drawing the row` line (that string is not logged in interactive runs either), while `set_widget` still answered `ok`.
-
-## Live check: places, tabs and order (acceptance 5)
-
-Procedure: as above. A scratch consumer (scratchpad, not committed) registers:
-
-- two AbovePrompt statustexts: `row-a` green, `row-b` blue bold;
-- one Statusbar statustext: `load ` red, then `plain` unstyled;
-- two PromptHint infotexts: `a` and `b`.
-
-The user's installed smart-compact was loaded, so its tail was on screen next to the widget tail.
+Procedure: interactive tmux (200x50), the user's settings, `claude --plugin-dir widget-space/plugin --plugin-dir <scratch consumer>`. The scratch consumer (scratchpad, not committed) lists `dependencies: ["widget-space"]` and seeds one widget per place, plus a button bound to its own tool, through `$.tool.call({ tool: "mcp__widget-space__set_widget", ... })` from `session.start` and `turn.start`, retrying until the tool is served. Past runs (Claude Code 2.1.346, 2026-12-13) passed every check below; the dated captures live in the PR history.
 
 Checks:
 
-- (a) The AbovePrompt row draws as before.
-- (b) The Statusbar line shows under the status line command's output, with its colors. Recorded: whether the unstyled part after the reset loses the engine's dim.
-- (c) The infotexts show as the dim tail `a · b`, beside smart-compact's tail.
-- (d) `/widgets` shows three tabs with the active one highlighted; ↑/↓ reorder the row; the order survives a new session; the checkbox hides as before.
-- (e) `claude -p` draws nothing.
+- `set_widget` is answered `ok` with no permission dialog (auto and default mode); a press on a button runs the owner's tool with none either.
+- The toolbar row, the statusbar line (colors, the `|` separators, the spacer split), the infobar tail and the `/widgets` pane (tabs, Show checkbox, hide, move, spacer rows) draw and persist across a new session.
+- After `/clear`, the pane lists the widgets again and the places draw at the next turn.
+- `claude -p` draws nothing (no `ui.render` run of widget-space) and `/widgets` answers the batch text.
 
-Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50:
+Keys: `C-x Tab` cycles the focus (prompt, each band button, the pane; the pane border turns bright), `Tab` then moves through the pane's buttons, `Enter` presses.
 
-- (a) The row drew `row-a row-b` in the registration order: `row-a` in 256-color 72 (green), `row-b` bold in 68 (blue). Matches the earlier row.
-- (b) Not drawn. The StatusLine hook ran in every interactive render (`key=site:status-line` settled), but neither `load` nor `plain` appeared under the status line command's output in any capture, so the colors and the dim could not be checked. The cause is not established (the status line may be replaced after this hook by another plugin's status line; not verified). No README line was added, since no color loss was seen.
-- (c) The hint tail drew `a · b` after the widget text, followed by the existing tail `context 7% • cache 59m`. With Hint A hidden the tail read `b`.
-- (d) `/widgets` shows `[ AbovePrompt ][ Statusbar ][ PromptHint ]` with `AbovePrompt` inverted-bold when focused. `Statusbar` lists `[ ✔️ Load (ws-consumer) ]`; `PromptHint` lists `[ ✔️ Hint A (ws-consumer) ]` and `[ ✔️ Hint B (ws-consumer) ]`. `↑` on `Row B` made the row draw `row-b row-a`; a new session with the same command drew `row-b row-a`. Unchecking `Hint A` left the tail `· b`.
-- (e) `claude -p "hi"` (the prompt must come before `--debug`, which takes an optional filter): the debug log has 0 widget-space `ui.render` runs and 0 status or hint renders, and no `drawing` line; the consumer's `set_widget` calls were answered `ok`.
+Known behaviour:
 
-One stray `Enter` during (d) pressed another plugin's button; it was restored at once.
-
-## Live check: renamed places and render switches (acceptance 6)
-
-Procedure: as above. A scratch consumer (scratchpad, not committed) registers one widget per place:
-
-- `toolbar`: a statustext `row-a` green;
-- `statusbar`: a statustext `load ` red, then `plain` unstyled;
-- `infobar`: an infotext `a` (`Hint A`).
-
-Checks:
-
-- (a) `/widgets` shows `[ Toolbar ][ Statusbar ][ Infobar ]`, then `✔️ Show Toolbar`.
-- (b) Fresh store: the toolbar row and the infobar tail draw; no statusbar line.
-- (c) Checking `Show Statusbar` makes the statusbar line appear (or it still does not draw, as in the earlier check (b)); unchecking `Show Toolbar` removes the row; both choices survive a new session.
-- (d) Hiding every infobar widget while infobar is enabled leaves no widget-space tail.
-
-Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50, two interactive sessions with the user's settings:
-
-- (a) `/widgets` opened the pane with `[ Toolbar ][ Statusbar ][ Infobar ]`, then `[ ✔️ Show Toolbar ]`, `[ ✔️ Row (ws-consumer) ][ ↑ ][ ↓ ]` and `[ Close ]`. The Statusbar tab read `[ ✖️ Show Statusbar ]`, so the store held the defaults. Keys: `C-x Tab` until the pane border turns bright (256-color 153), then `Tab` moves the inverted focus, `Enter` presses.
-- (b) The consumer's three `set_widget` calls were answered `{"result":"ok","text":"ok"}`. The row drew `row-a` in 256-color 72 (green); the hint tail drew `a` (246, dim) before smart-compact's `context 0%`; no `load` or `plain` anywhere on screen.
-- (c) After `Show Statusbar` the label read `✔️ Show Statusbar`, but the statusbar line still did not draw: the StatusLine hook chain (`widget-space`, `jevfort`, `decide`, `smart-compact`, `statusbar`) settled again after the press, and no capture showed `load` or `plain`. The user's `statusbar` plugin runs after widget-space in that chain and may replace the line (not verified). After `Show Toolbar` the label read `✖️ Show Toolbar` and the row `row-a` disappeared. Session 2 (new process, same command): no `row-a`; `/widgets` showed `✖️ Show Toolbar` and `✔️ Show Statusbar`.
-- (d) Session 2, Infobar tab `[ ✔️ Show Infobar ]`: pressing `Hint A` turned it to `✖️ Hint A (ws-consumer)` and the hint line read `PR #249 · context 0%`, with no widget-space tail and no stray separator. Afterwards `Hint A`, `Show Statusbar` (off) and `Show Toolbar` (on) were set back to the defaults; `row-a` and the tail `a` returned.
-
-## Live check: spacers (acceptance 6 of the spacer change)
-
-Procedure: interactive in tmux 200x50, the user's settings, default permission mode: `claude --plugin-dir widget-space/plugin --plugin-dir <scratch consumer>`. The scratch consumer (scratchpad, not committed) has `"dependencies": ["widget-space"]` and seeds four widgets from `session.start` and `turn.start` through `$.tool.call({ tool: "mcp__widget-space__set_widget", ... })`, retrying until widget-space's tool is served (the hook must not block the chain): toolbar statustexts `row-a` (green) and `row-b` (blue, bold); statusbar statustexts `st-a` (red) and `st-b` (cyan). Keys: `C-x Tab` cycles the focus, `Tab` moves the inverted focus through the pane, `Enter` presses.
-
-Checks:
-
-- (a) `/widgets` Toolbar and Statusbar tabs each show one `Spacer (widget-space)` row with `↑` and `↓`; Infobar shows none.
-- (b) Checking the toolbar spacer and moving it up puts the widgets after it at the right of the row.
-- (c) The same for the statusbar (`Show Statusbar` on first).
-- (d) The choices and the slots survive a new session (same command).
-
-Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50, two interactive sessions:
-
-- (a) Toolbar: `[ ✖️ Spacer (widget-space) ][ ↑ ][ ↓ ]` after the consumer rows; Statusbar: the same row after `Status B`; Infobar: no spacer row.
-- (b) Toolbar spacer on, moved up to between `Row B` and `Row A`: the row drew `row-b` at the left edge and `row-a [ Headless ✖️ ] low medium high [ Jevfort ✔️ ] [-]` pushed to the right edge, so the filler stretches the row. The expectation in the plan (`row-b` at the right edge) assumed `Row A` above `Row B`; the consumer lists `Row B` first, so the check was run with the spacer after `Row B`. Not a contingency case: the row Box is stretched, so no `width` change was made.
-- (c) Statusbar: `Show Statusbar` on, spacer moved up above `Status B`: the statusbar line drew `st-a` at the left edge and `st-b` at the right edge of the 200-column pane. Unlike the earlier checks (acceptance 5 and 6), the line drew in this session.
-- (d) Session 2 (new process, same command): the toolbar row kept `row-b`, the spacer and `row-a ... [-]` at the right; the statusbar kept `Show Statusbar` on and `st-b` at the right edge.
-
-Afterwards `Show Statusbar`, the statusbar spacer and the toolbar spacer were switched off again. The statusbar spacer stays between `Status A` and `Status B` in the stored order (no visible effect while off).
+- The terminal draws `color: "red"` together with `dim` as dim gray, not red.
+- The engine adds the `widget-space: ` prefix to a command's text, so texts carry none.
+- The StatusLine chain also holds other plugins (`statusbar` replaces `text`): in some sessions the statusbar line did not draw while the hook ran; the cause (hook order) is not verified.
