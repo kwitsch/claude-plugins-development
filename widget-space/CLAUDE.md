@@ -32,7 +32,7 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
 - `ui.render` on `AbovePrompt`:
   - Draws only when `e.plugin === "widget-space"`, with no survey and not in batch.
   - Reads the derived `rowView` (`atoms.ts`) over the atoms `widgets`, `hidden`, `order` and `spacers`. The read subscribes the row to every source, so every write redraws it without `$.ui.invalidate` (host types L4920); `rowItems` runs again only when a source's version moved.
-  - Reads `$.state` `enabled` first (`readEnabledPlaces`, `read($, enabledAtom)`; a missing value is the atom's initial, `readEnabled`'s default). Without `toolbar` it passes to `next`. A throw is the debug line `drawing the row failed: …` and `next(e)`.
+  - Reads `$.state` `enabled` first (`readEnabledPlaces`, the derived `enabledView` = `readEnabled` over the atom; a missing or invalid value is the default). Without `toolbar` it passes to `next`. A throw is the debug line `drawing the row failed: …` and `next(e)`.
   - `rowItems` gives the toolbar widgets in the saved order, plus a `spacer` item at the toolbar spacer's slot when `$.state` `spacers` holds `toolbar` (a source of `rowView`); a row whose only item would be the spacer is empty and draws nothing.
   - `rowTree` (`draw.ts`) builds the row through closures over the resolved factories: one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, a `Box({ flexGrow: 1 })` per `spacer` item, and a `Text(" ")` between items.
   - No `$` writes while drawing.
@@ -92,7 +92,7 @@ widget-space owns five `statusbar` statustexts and one infobar infotext (plugin 
 - `json.ts`: `Json`, `isObject`, `isPlainObject`.
 - `registry.ts`: `Widget`, `refOf` (takes any `{ plugin, id }`), `upsert`, `toggleHidden`, `readHidden`.
 - `validate.ts`: `parseSetInput` and every deny text.
-- `atoms.ts`: the `claude-code` atoms of the six `$.state` keys (initials = the old fallbacks) and the derived draw values `rowView`, `statusView` (`line` + `split`), `hintView`, `menuView` (`tab` + `items`); exports only `enabledAtom` and the derived values. Pure descriptions: `register.ts` reads them with `read($, …)`.
+- `atoms.ts`: the `claude-code` atoms of the six `$.state` keys (initials = the old fallbacks) and the derived draw values `rowView`, `statusView` (`line` + `split`), `hintView`, `menuView` (`tab` + `items`); exports only the derived values, which re-check the stored values (`readEnabled`, `readSpacers`, `isCategory`) like the old readers. Pure descriptions: `register.ts` reads them with `read($, …)`.
 - `view.ts`: `rowItems` (with the `spacer` item), `menuItems` (with the spacer rows), `statusText` (SGR), `statusSplit` (the parts before and after the statusbar spacer), `hintText`.
 - `draw.ts`: `Makers`, `rowTree`, `statusTree`: the tree builders, over closures `register.ts` builds from the resolved factories (no `claude-code` import).
 - `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef` (both generic over `{ plugin, id }` entries, so the spacers sort and move like widgets).

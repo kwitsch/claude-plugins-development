@@ -1,6 +1,6 @@
 import { read } from "claude-code";
 import type { EngineInterface, McpToolName, On, RenderElement, RenderNode } from "claude-code";
-import { enabledAtom, hintView, menuView, rowView, statusView } from "./atoms.js";
+import { enabledView, hintView, menuView, rowView, statusView } from "./atoms.js";
 import { rowTree, statusTree } from "./draw.js";
 import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
 import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
@@ -147,7 +147,7 @@ async function readHiddenRefs($: EngineInterface) {
 }
 
 async function readEnabledPlaces($: EngineInterface) {
-  return read($, enabledAtom);
+  return read($, enabledView);
 }
 
 const isMcpName = (tool: string): tool is McpToolName => tool.startsWith("mcp__");
