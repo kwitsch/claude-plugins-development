@@ -37,6 +37,8 @@ declare module "claude-code" {
       hidden: Array<string>;
       /** Refs in the user's order; mirrors $.store "order". */
       order: Array<string>;
+      /** Places the user renders; mirrors $.store "enabled". */
+      enabled: Array<WidgetSpaceCategory>;
       /** The /widgets pane's active tab (session only). */
       tab: WidgetSpaceCategory;
     };

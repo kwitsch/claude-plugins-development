@@ -41,8 +41,8 @@ export const tabKey = (category: (typeof CATEGORIES)[number]) => `t:${category}`
  * Reads a pressed element's key.
  *
  * @param element - `e.element` of `ui.press`.
- * @returns `{ kind: "close" }`, `{ kind: "tab", category }`, `{ kind: "row" | "menu", ref }`,
- *   `{ kind: "move", ref, by }`, or undefined for a key that is not widget-space's.
+ * @returns `{ kind: "close" }`, `{ kind: "tab", category }`, `{ kind: "enable", category }`,
+ *   `{ kind: "row" | "menu", ref }`, `{ kind: "move", ref, by }`, or undefined for a key that is not widget-space's.
  */
 export function readKey(element: string) {
   if (element === CLOSE_KEY) {
@@ -53,6 +53,10 @@ export function readKey(element: string) {
 
   if (element.startsWith("t:")) {
     return isCategory(rest) ? { kind: "tab" as const, category: rest } : undefined;
+  }
+
+  if (element.startsWith("c:")) {
+    return isCategory(rest) ? { kind: "enable" as const, category: rest } : undefined;
   }
 
   if (!rest.includes("/")) {

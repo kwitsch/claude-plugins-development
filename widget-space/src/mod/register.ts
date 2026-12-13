@@ -1,4 +1,5 @@
 import type { EngineInterface, McpToolName, On, RenderNode } from "claude-code";
+import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
 import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
 import { CATEGORIES, isCategory, moveRef, readOrder } from "./layout/places.js";
 import { readHidden, refOf, toggleHidden, upsert } from "./registry.js";
@@ -17,6 +18,8 @@ const MENU_TITLE = "Widgets";
 const MENU_BATCH_TEXT = "the widget menu needs an interactive session.";
 
 const NO_WIDGETS = "No widgets registered.";
+
+const ENABLE_LABEL = "Show";
 
 const TAIL_GAP = "  ";
 
@@ -70,7 +73,7 @@ async function ensureRegistered($: EngineInterface, reg: Reg) {
   });
 }
 
-async function restoreRefs($: EngineInterface, key: "hidden" | "order", read: (v: unknown) => Array<string>) {
+async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled", apply: (stored: unknown) => Promise<void>) {
   let stored: unknown;
 
   try {
@@ -81,10 +84,8 @@ async function restoreRefs($: EngineInterface, key: "hidden" | "order", read: (v
     return false;
   }
 
-  const refs = read(stored);
-
   try {
-    await (key === "hidden" ? $.state.set({ plugin: "widget-space", key: "hidden" }, refs) : $.state.set({ plugin: "widget-space", key: "order" }, refs));
+    await apply(stored);
   } catch (error) {
     debug($, `restoring the saved ${key} failed: ${messageOf(error)}`);
 
@@ -94,15 +95,25 @@ async function restoreRefs($: EngineInterface, key: "hidden" | "order", read: (v
   return true;
 }
 
-type Restored = { hidden: boolean; order: boolean };
+type Restored = { hidden: boolean; order: boolean; enabled: boolean };
 
 async function ensureRestored($: EngineInterface, restored: Restored) {
   if (!restored.hidden) {
-    restored.hidden = await restoreRefs($, "hidden", readHidden);
+    restored.hidden = await restoreKey($, "hidden", async (v) => {
+      await $.state.set({ plugin: "widget-space", key: "hidden" }, readHidden(v));
+    });
   }
 
   if (!restored.order) {
-    restored.order = await restoreRefs($, "order", readOrder);
+    restored.order = await restoreKey($, "order", async (v) => {
+      await $.state.set({ plugin: "widget-space", key: "order" }, readOrder(v));
+    });
+  }
+
+  if (!restored.enabled) {
+    restored.enabled = await restoreKey($, "enabled", async (v) => {
+      await $.state.set({ plugin: "widget-space", key: "enabled" }, readEnabled(v));
+    });
   }
 }
 
@@ -159,6 +170,10 @@ async function readHiddenRefs($: EngineInterface) {
 
 async function readOrderRefs($: EngineInterface) {
   return (await $.state.get({ plugin: "widget-space", key: "order" })).value ?? [];
+}
+
+async function readEnabledPlaces($: EngineInterface) {
+  return readEnabled((await $.state.get({ plugin: "widget-space", key: "enabled" })).value);
 }
 
 async function readTab($: EngineInterface) {
@@ -227,16 +242,28 @@ async function switchTab($: EngineInterface, category: Category) {
   }
 }
 
+async function switchEnabled($: EngineInterface, category: Category) {
+  try {
+    const next = flipEnabled(readEnabled(await $.store.get("enabled")), category);
+
+    await $.store.set("enabled", next);
+
+    await $.state.set({ plugin: "widget-space", key: "enabled" }, next);
+  } catch (error) {
+    log($, `widget-space: saving the choice failed: ${messageOf(error)}`);
+  }
+}
+
 /**
  * Registers widget-space's hooks: the hidden `set_widget` tool, the `/widgets` command, the row above the prompt,
- * the status line text, the prompt hint tail, the widget menu and the presses on the row and the menu.
+ * the status line text, the prompt hint tail, the widget menu with its Show checkboxes and the presses on the row and the menu.
  *
  * @param on - The engine's hook registrar.
  */
 export function register(on: On) {
   const run: Run = { batch: false };
   const memory: Memory = { list: undefined, version: 0, chain: Promise.resolve() };
-  const restored: Restored = { hidden: false, order: false };
+  const restored: Restored = { hidden: false, order: false, enabled: false };
   const reg: Reg = { tool: { isDone: false, isLogged: false }, command: { isDone: false, isLogged: false } };
 
   on("session.start", async function onSessionStart($, e, next) {
@@ -283,6 +310,10 @@ export function register(on: On) {
     }
 
     try {
+      if (!(await readEnabledPlaces($)).includes("toolbar")) {
+        return await next(e);
+      }
+
       const { Box, Text, Button } = $.ui.resolve(e);
 
       const items = rowItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($));
@@ -323,7 +354,7 @@ export function register(on: On) {
     let line: string | undefined;
 
     try {
-      line = statusText(await readWidgets($), await readHiddenRefs($), await readOrderRefs($));
+      line = (await readEnabledPlaces($)).includes("statusbar") ? statusText(await readWidgets($), await readHiddenRefs($), await readOrderRefs($)) : undefined;
     } catch (error) {
       debug($, `drawing the status line failed: ${messageOf(error)}`);
     }
@@ -345,7 +376,7 @@ export function register(on: On) {
     let tail: string | undefined;
 
     try {
-      tail = hintText(await readWidgets($), await readHiddenRefs($), await readOrderRefs($));
+      tail = (await readEnabledPlaces($)).includes("infobar") ? hintText(await readWidgets($), await readHiddenRefs($), await readOrderRefs($)) : undefined;
     } catch (error) {
       debug($, `drawing the prompt hint failed: ${messageOf(error)}`);
     }
@@ -373,6 +404,8 @@ export function register(on: On) {
         await switchTab($, key.category);
       } else if (key.kind === "move") {
         await move($, key.ref, key.by);
+      } else if (key.kind === "enable") {
+        await switchEnabled($, key.category);
       } else {
         await $.ui.close({ id: MENU_ID });
       }
@@ -403,9 +436,13 @@ export function register(on: On) {
 
       const tab = await readTab($);
 
+      const enabled = await readEnabledPlaces($);
+
       const closure = (what: string) => () => debug($, `press reached the closure: ${what}`);
 
       const tabs = Box({ flexDirection: "row", children: CATEGORIES.map((c) => (c === tab ? Button({ key: tabKey(c), label: tabLabel(c), variant: "primary", onPress: closure(c) }) : Button({ key: tabKey(c), label: tabLabel(c), dimColor: true, onPress: closure(c) }))) });
+
+      const check = Button({ key: enableKey(tab), label: `${enabled.includes(tab) ? "✔️" : "✖️"} ${ENABLE_LABEL} ${tabLabel(tab)}`, onPress: closure(`enable ${tab}`) });
 
       const arrow = (ref: string, by: -1 | 1, isEdge: boolean) => {
         const label = by === -1 ? "↑" : "↓";
@@ -419,7 +456,7 @@ export function register(on: On) {
         ? [Text({ dimColor: true, children: [NO_WIDGETS] })]
         : items.map((item) => Box({ flexDirection: "row", children: [Button({ key: menuKey(item.ref), label: item.label, onPress: closure(item.ref) }), arrow(item.ref, -1, item.isFirst), arrow(item.ref, 1, item.isLast)] }));
 
-      return Box({ flexDirection: "column", children: [tabs, ...rows, Button({ key: CLOSE_KEY, label: "Close", role: "dismiss", onPress: closure("close") })] });
+      return Box({ flexDirection: "column", children: [tabs, check, ...rows, Button({ key: CLOSE_KEY, label: "Close", role: "dismiss", onPress: closure("close") })] });
     } catch (error) {
       debug($, `drawing the widget menu failed: ${messageOf(error)}`);
 
