@@ -1,9 +1,9 @@
 import type { On } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
+import { CLOSE_KEY, menuKey, rowKey } from "./layout/keys.ts";
 import { readHidden } from "./registry.ts";
 import { MENU_COMMAND, MENU_ID, SET_TOOL_FULL } from "./spec.ts";
-import { CLOSE_KEY, menuKey, rowKey } from "./view.ts";
 
 const START = { cwd: "/proj", surface: "terminal" as const, isInteractive: true };
 
