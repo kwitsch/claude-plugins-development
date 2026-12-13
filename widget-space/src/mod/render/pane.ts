@@ -1,5 +1,6 @@
+import { SETTINGS_TITLE, TABS_TITLE, WIDGETS_TITLE } from "../layout/areas.js";
 import { enableKey } from "../layout/enabled.js";
-import { CLOSE_KEY, menuKey, moveKey, tabKey } from "../layout/keys.js";
+import { menuKey, moveKey, tabKey } from "../layout/keys.js";
 import { CATEGORIES } from "../layout/places.js";
 import { ENABLE_LABEL, NO_WIDGETS } from "../layout/texts.js";
 
@@ -7,13 +8,13 @@ type Category = (typeof CATEGORIES)[number];
 
 type Entry = { ref: string; label: string; isFirst: boolean; isLast: boolean };
 
-type ButtonProps = { key: string; label: string; variant?: "primary"; dimColor?: true; role?: "dismiss" };
+type ButtonProps = { key: string; label: string; variant?: "primary"; dimColor?: true };
 
-/** The node makers the pane is drawn with: closures over the host's `Box`, `Text` and `Button` factories, built in `register.ts`. */
-export type PaneMakers<N> = { button: (props: ButtonProps) => N; note: (text: string) => N; row: (children: Array<N>) => N; column: (children: Array<N>) => N };
+/** The node makers the pane is drawn with: closures over the host's `Box`, `Text` and `Button` factories, built in `register.ts`; `area` is a bordered column whose first line is the bold title. */
+export type PaneMakers<N> = { button: (props: ButtonProps) => N; note: (text: string) => N; row: (children: Array<N>) => N; column: (children: Array<N>) => N; area: (title: string, children: Array<N>) => N };
 
 /**
- * The `/widgets` pane: the tab row, the active place's checkbox, one row per entry (toggle, up, down) and Close.
+ * The `/widgets` pane: the three areas Tabs (the tab row), Settings (the active place's checkbox) and Widgets (a table of toggle, up and down columns, or the empty note).
  *
  * @param view - The active tab, its entries and the enabled places.
  * @param make - The node makers.
@@ -36,7 +37,9 @@ export function paneTree<N>(view: { tab: Category; items: ReadonlyArray<Entry>; 
     return (by === -1 ? entry.isFirst : entry.isLast) ? make.button({ key, label, dimColor: true }) : make.button({ key, label });
   };
 
-  const rows = items.length === 0 ? [make.note(NO_WIDGETS)] : items.map((entry) => make.row([make.button({ key: menuKey(entry.ref), label: entry.label }), arrow(entry, -1), arrow(entry, 1)]));
+  const toggle = (entry: Entry) => make.button({ key: menuKey(entry.ref), label: entry.label });
 
-  return make.column([tabs, check, ...rows, make.button({ key: CLOSE_KEY, label: "Close", role: "dismiss" })]);
+  const table = items.length === 0 ? make.note(NO_WIDGETS) : make.row([make.column(items.map(toggle)), make.column(items.map((e) => arrow(e, -1))), make.column(items.map((e) => arrow(e, 1)))]);
+
+  return make.column([make.area(TABS_TITLE, [tabs]), make.area(SETTINGS_TITLE, [check]), make.area(WIDGETS_TITLE, [table])]);
 }

@@ -1,8 +1,9 @@
 import type { On, RenderElement } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { Engine, MountTarget } from "claude-code/testing";
+import { SETTINGS_TITLE, TABS_TITLE, WIDGETS_TITLE } from "./layout/areas.js";
 import { enableKey, readEnabled } from "./layout/enabled.js";
-import { CLOSE_KEY, menuKey, moveKey, rowKey, tabKey } from "./layout/keys.js";
+import { menuKey, moveKey, rowKey, tabKey } from "./layout/keys.js";
 import { readOrder } from "./layout/places.js";
 import { readSpacers } from "./layout/spacer.js";
 import { readHidden } from "./registry/registry.js";
@@ -449,7 +450,7 @@ test("a choice stored in an earlier session hides the widget from the start", { 
   await row.unmount();
 });
 
-test("with no widget registered the Toolbar tab lists only its spacer, the Infobar tab says so, and Close is offered", async ($, on) => {
+test("with no widget registered the Toolbar tab lists only its spacer, the Infobar tab says so, and no Close button is drawn", async ($, on) => {
   setup(on);
 
   await $.session.start(START);
@@ -460,7 +461,7 @@ test("with no widget registered the Toolbar tab lists only its spacer, the Infob
 
   expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeUndefined();
 
-  expect((await pane.find({ type: "Button", key: CLOSE_KEY }))?.props["label"]).toBe("Close");
+  expect(await pane.find({ type: "Button", key: "m:close" })).toBeUndefined();
 
   await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
 
@@ -469,16 +470,20 @@ test("with no widget registered the Toolbar tab lists only its spacer, the Infob
   await pane.unmount();
 });
 
-test("Close closes the menu pane", async ($, on) => {
-  const w = setup(on);
+test("the menu pane draws three round-bordered areas titled by the area constants", async ($, on) => {
+  setup(on);
 
   await $.session.start(START);
 
   const pane = await $.ui.mount(PANE);
 
-  await pane.press({ plugin: "widget-space", key: CLOSE_KEY });
+  const boxes = (await pane.findAll({ type: "Box" })).filter((box) => box.props["borderStyle"] === "round");
 
-  expect(w.closed).toEqual([MENU_ID]);
+  expect(boxes).toHaveLength(3);
+
+  for (const title of [TABS_TITLE, SETTINGS_TITLE, WIDGETS_TITLE]) {
+    expect(await pane.find({ type: "Text", text: new RegExp(`^${title}$`) })).toBeDefined();
+  }
 
   await pane.unmount();
 });
