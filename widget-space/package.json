@@ -1,0 +1,32 @@
+{
+  "name": "widget-space",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Adds widgets from other plugins above the prompt, in the status line and in the prompt hint, each one hideable and movable through /widgets.",
+  "keywords": [
+    "interaction",
+    "ui"
+  ],
+  "author": {
+    "name": "Kwitsch"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@kwitsch/tsdown-preset-claude-code": "catalog:",
+    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
+    "tsdown": "catalog:"
+  },
+  "claudePlugin": {
+    "types": "./types/widget-space.d.ts"
+  },
+  "pluginBuild": {
+    "assets": [
+      "README.md",
+      "types/widget-space.d.ts"
+    ]
+  }
+}

@@ -34,6 +34,7 @@ export default defineConfig({
     "jevfort/src/mod/own-call-check.test.ts",
     "taskflow/src/mod/abandoned.test.ts",
     "taskflow/src/mod/own-call-check.test.ts",
+    "widget-space/src/mod/set-call.test.ts",
     "**/claude-tests/**",
     "development/types/claude-code.d.ts",
   ],

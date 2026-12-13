@@ -1,0 +1,863 @@
+import type { On, RenderElement } from "claude-code";
+import { expect, test } from "claude-code/testing";
+import type { Engine, MountTarget } from "claude-code/testing";
+import { enableKey, readEnabled } from "./layout/enabled.ts";
+import { CLOSE_KEY, menuKey, moveKey, rowKey, tabKey } from "./layout/keys.ts";
+import { readOrder } from "./layout/places.ts";
+import { readHidden } from "./registry.ts";
+import { MENU_COMMAND, MENU_ID, SET_TOOL_FULL } from "./spec.ts";
+
+const START = { cwd: "/proj", surface: "terminal" as const, isInteractive: true };
+
+const PRINT_START = { cwd: "/proj", surface: null, isInteractive: false };
+
+const ROW = { plugin: "widget-space", component: "AbovePrompt", props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} }, surface: "terminal" } as const;
+
+const PANE = { plugin: "widget-space", component: "Pane", requestId: MENU_ID, props: { title: "Widgets", isFocused: true, bodyColumns: 60, placement: "dock", scroll: { offset: 0, bodyRows: 20 }, view: {} }, surface: "terminal" } as const;
+
+const STATUS: MountTarget<"terminal", "StatusLine"> = { plugin: "widget-space", component: "StatusLine", props: { text: "cmd out", isManaged: false, isWorking: false, maxRows: 5, columns: 80 }, surface: "terminal" };
+
+const HINT: MountTarget<"terminal", "PromptHint"> = { plugin: "widget-space", component: "PromptHint", props: { isDraft: false, isWorking: false, hint: "? for shortcuts" }, surface: "terminal" };
+
+const LOAD_SGR = "\u001b[32mload \u001b[0mok";
+
+const RUN_MENU = { command: MENU_COMMAND, args: "", origin: { kind: "composer" as const }, presentation: { isFullscreen: false, columns: 80 } };
+
+const HEADLESS_REF = "decide/headless";
+
+const EFFORT_REF = "jevfort/effort";
+
+const LOAD_REF = "taskflow/load";
+
+const ALL = ["toolbar", "statusbar", "infobar"];
+
+const EFFORT = {
+  name: "jevfort",
+  tier: "user" as const,
+  register(on: On) {
+    on("turn.start", async ($, e, next) => {
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "effort", title: "Effort band", category: "toolbar", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "medium ", dim: true }, { text: "high", dim: true }] });
+
+      return next(e);
+    });
+  },
+};
+
+const HEADLESS = {
+  name: "decide",
+  tier: "user" as const,
+  register(on: On) {
+    on("turn.start", async ($, e, next) => {
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } });
+
+      return next(e);
+    });
+  },
+};
+
+const PLACES = {
+  name: "taskflow",
+  tier: "user" as const,
+  register(on: On) {
+    on("turn.start", async ($, e, next) => {
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "load", title: "Load", category: "statusbar", kind: "statustext", parts: [{ text: "load ", color: "green" }, { text: "ok" }] });
+
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "a", title: "Hint A", category: "infobar", kind: "infotext", text: "a" });
+
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "b", title: "Hint B", category: "infobar", kind: "infotext", text: "b" });
+
+      return next(e);
+    });
+  },
+};
+
+async function seed($: Engine) {
+  await $.turn.start({ text: "Go.", turnId: "seed" });
+}
+
+type Fixture = { deny?: boolean; stored?: Array<string>; order?: Array<string>; enabled?: Array<string>; failOrderSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
+
+function readSaved(key: string, value: unknown) {
+  if (key === "hidden") {
+    return readHidden(value);
+  }
+
+  return key === "enabled" ? readEnabled(value) : readOrder(value);
+}
+
+function setup(on: On, fx: Fixture = {}) {
+  const registered: Array<unknown> = [];
+  const commands: Array<unknown> = [];
+  const descriptions: Array<string> = [];
+  const calls: Array<unknown> = [];
+  const logs: Array<string> = [];
+  const opened: Array<{ id: string; title: unknown }> = [];
+  const closed: Array<string> = [];
+  const stored: Array<{ key: string; value: unknown }> = [];
+  const lines: Array<string | null> = [];
+  const tails: Array<string | undefined> = [];
+
+  on("tool.register", (_$, e) => {
+    registered.push(e.name);
+
+    return fx.failFirstRegister === true && registered.length === 1 ? { deny: "the session is not bound yet" } : { value: { tool: SET_TOOL_FULL } };
+  });
+
+  on("command.register", (_$, e) => {
+    commands.push(e.name);
+
+    descriptions.push(String(e.description));
+
+    return { value: { command: String(e.name) } };
+  });
+
+  on("tool.call", (_$, e, next) => {
+    if (e.tool !== "mcp__decide__headless") {
+      return next(e);
+    }
+
+    calls.push(e["mode"]);
+
+    return fx.deny === true ? { deny: "decide is busy" } : { result: "headless: off" };
+  });
+
+  on("ui.log", (_$, e) => {
+    logs.push(String(e.text));
+
+    return { value: undefined };
+  });
+
+  on("ui.open", (_$, e) => {
+    opened.push({ id: String(e.id), title: e.title });
+
+    return { value: { isPlaced: true } };
+  });
+
+  on("ui.close", (_$, e) => {
+    closed.push(String(e.id));
+
+    return { value: undefined };
+  });
+
+  const saved = new Map<string, Array<string> | undefined>([
+    ["hidden", fx.stored],
+    ["order", fx.order],
+    ["enabled", fx.enabled],
+  ]);
+
+  let gets = 0;
+
+  on("store.get", (_$, e) => {
+    gets += 1;
+
+    if (fx.failFirstGet === true && gets === 1) {
+      throw new Error("store busy");
+    }
+
+    return { value: saved.get(e.key) };
+  });
+
+  on("store.set", (_$, e) => {
+    if (fx.failOrderSave === true && e.key === "order") {
+      throw new Error("disk full");
+    }
+
+    saved.set(e.key, readSaved(e.key, e.value));
+
+    stored.push({ key: e.key, value: e.value });
+
+    return { value: undefined };
+  });
+
+  on("ui.render", { component: "StatusLine" }, (_$, e) => {
+    lines.push(e.props.text);
+
+    return { type: "Text", props: {}, children: ["status"] } satisfies RenderElement;
+  });
+
+  on("ui.render", { component: "PromptHint" }, (_$, e) => {
+    tails.push(e.props.tail);
+
+    return { type: "Text", props: {}, children: ["hint"] } satisfies RenderElement;
+  });
+
+  on("session.start", async (_$, e) => ({ cwd: e.cwd }));
+
+  on("turn.start", (_$, e) => ({ turnId: e.turnId }));
+
+  return { registered, commands, descriptions, calls, logs, opened, closed, stored, lines, tails };
+}
+
+test("set_widget is kept out of the model's tool list", async ($) => {
+  expect(await $.tool.offer({ tool: SET_TOOL_FULL, provider: { plugin: "widget-space", tier: "user" }, for: "list" })).toEqual({ isOffered: false });
+});
+
+test("session.start registers the set_widget tool and the /widgets command", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  expect(w.registered).toEqual(["set_widget"]);
+  expect(w.commands).toEqual(["widgets"]);
+  expect(w.descriptions).toEqual(["Show, hide and order the widgets"]);
+});
+
+test("a failed tool registration is retried at the next turn start, once it succeeded no more", async ($, on) => {
+  const w = setup(on, { failFirstRegister: true });
+
+  await $.session.start(START);
+
+  expect(w.registered).toEqual(["set_widget"]);
+
+  await $.turn.start({ text: "Go.", turnId: "t1" });
+
+  expect(w.registered).toEqual(["set_widget", "set_widget"]);
+
+  await $.turn.start({ text: "Go on.", turnId: "t2" });
+
+  expect(w.registered).toEqual(["set_widget", "set_widget"]);
+  expect(w.commands).toEqual(["widgets"]);
+});
+
+test("a set_widget call the engine raises (no plugin origin) is denied", async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  expect(await $.tool.call({ tool: SET_TOOL_FULL, id: "x", title: "X", category: "toolbar", kind: "statustext", parts: [] })).toEqual({ deny: "set_widget: only plugins can set widgets" });
+});
+
+test("the row shows each part as its own styled text and the button", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(ROW);
+
+  const low = await ui.find({ type: "Text", text: /^low $/ });
+
+  expect(low?.props["color"]).toBe("blue");
+  expect(low?.props["bold"]).toBe(true);
+
+  expect((await ui.find({ type: "Text", text: /^medium $/ }))?.props["dimColor"]).toBe(true);
+
+  expect((await ui.find({ type: "Button", key: rowKey(HEADLESS_REF) }))?.props["label"]).toBe("Headless ✔️");
+
+  await ui.unmount();
+});
+
+test("a hidden widget is not drawn, the others are", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on, { stored: [HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(ROW);
+
+  expect(await ui.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
+
+  expect(await ui.find({ type: "Text", text: /^low $/ })).toBeDefined();
+
+  await ui.unmount();
+});
+
+test("while a survey holds the band the row passes", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount({ ...ROW, props: { ...ROW.props, hasSurvey: true } });
+
+  expect(await ui.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
+
+  expect(await ui.find({ type: "Text", text: /^low $/ })).toBeUndefined();
+
+  await ui.unmount();
+});
+
+test("claude -p draws no row", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on);
+
+  await $.session.start(PRINT_START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(ROW);
+
+  expect(await ui.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
+
+  expect(await ui.find({ type: "Text", text: /^low $/ })).toBeUndefined();
+
+  await ui.unmount();
+});
+
+test("a press on a button calls the owner's tool with its input", { plugins: [HEADLESS] }, async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(ROW);
+
+  await ui.press({ plugin: "widget-space", key: rowKey(HEADLESS_REF) });
+
+  expect(w.calls).toEqual(["off"]);
+  expect(w.logs.filter((l) => l.startsWith("widget-space:"))).toEqual([]);
+
+  await ui.unmount();
+});
+
+test("a press whose tool denies writes one transcript line naming the widget", { plugins: [HEADLESS] }, async ($, on) => {
+  const w = setup(on, { deny: true });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(ROW);
+
+  await ui.press({ plugin: "widget-space", key: rowKey(HEADLESS_REF) });
+
+  expect(w.calls).toEqual(["off"]);
+  expect(w.logs).toContain("widget-space: Headless failed: decide is busy");
+
+  await ui.unmount();
+});
+
+test("/widgets opens the menu pane and prints nothing", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  const r = await $.command.run(RUN_MENU);
+
+  expect(r.text).toBeUndefined();
+  expect(w.opened).toEqual([{ id: MENU_ID, title: "Widgets" }]);
+});
+
+test("/widgets in claude -p answers with a line and opens nothing", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(PRINT_START);
+
+  const r = await $.command.run(RUN_MENU);
+
+  expect(r.text).toBe("the widget menu needs an interactive session.");
+  expect(w.opened).toEqual([]);
+});
+
+test("the menu lists each widget; a toggle hides and shows the widget and persists the choice", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: menuKey("jevfort/effort") }))?.props["label"]).toBe("✔️ Effort band (jevfort)");
+
+  expect((await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) }))?.props["label"]).toBe("✔️ Headless (decide)");
+
+  await pane.press({ plugin: "widget-space", key: menuKey(HEADLESS_REF) });
+
+  expect(w.stored).toEqual([{ key: "hidden", value: [HEADLESS_REF] }]);
+
+  expect(await row.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
+
+  expect((await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) }))?.props["label"]).toBe("✖️ Headless (decide)");
+
+  await pane.press({ plugin: "widget-space", key: menuKey(HEADLESS_REF) });
+
+  expect(w.stored.at(-1)).toEqual({ key: "hidden", value: [] });
+
+  expect((await row.find({ type: "Button", key: rowKey(HEADLESS_REF) }))?.props["label"]).toBe("Headless ✔️");
+
+  await row.unmount();
+
+  await pane.unmount();
+});
+
+test("a read of the saved choices that fails at session.start is retried at the next turn.start", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on, { stored: [HEADLESS_REF], failFirstGet: true });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect(await row.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
+
+  await row.unmount();
+});
+
+test("a choice stored in an earlier session hides the widget from the start", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on, { stored: [HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect(await row.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
+
+  expect((await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) }))?.props["label"]).toBe("✖️ Headless (decide)");
+
+  await pane.unmount();
+
+  await row.unmount();
+});
+
+test("with no widget registered the menu says so and still offers Close", async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeDefined();
+
+  expect((await pane.find({ type: "Button", key: CLOSE_KEY }))?.props["label"]).toBe("Close");
+
+  await pane.unmount();
+});
+
+test("Close closes the menu pane", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: CLOSE_KEY });
+
+  expect(w.closed).toEqual([MENU_ID]);
+
+  await pane.unmount();
+});
+
+test("the menu shows three capitalized tabs, the active one primary, and a tab press switches the list to that place", { plugins: [EFFORT, HEADLESS, PLACES] }, async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: tabKey("toolbar") }))?.props["label"]).toBe("Toolbar");
+
+  expect((await pane.find({ type: "Button", key: tabKey("toolbar") }))?.props["variant"]).toBe("primary");
+
+  expect((await pane.find({ type: "Button", key: tabKey("statusbar") }))?.props["label"]).toBe("Statusbar");
+
+  expect((await pane.find({ type: "Button", key: tabKey("statusbar") }))?.props["dimColor"]).toBe(true);
+
+  expect((await pane.find({ type: "Button", key: tabKey("infobar") }))?.props["label"]).toBe("Infobar");
+
+  expect((await pane.find({ type: "Button", key: tabKey("infobar") }))?.props["dimColor"]).toBe(true);
+
+  expect((await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) }))?.props["label"]).toBe("✔️ Headless (decide)");
+
+  expect(await pane.find({ type: "Button", key: menuKey(LOAD_REF) })).toBeUndefined();
+
+  await pane.press({ plugin: "widget-space", key: tabKey("statusbar") });
+
+  expect((await pane.find({ type: "Button", key: tabKey("statusbar") }))?.props["variant"]).toBe("primary");
+
+  expect((await pane.find({ type: "Button", key: menuKey(LOAD_REF) }))?.props["label"]).toBe("✔️ Load (taskflow)");
+
+  expect(await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) })).toBeUndefined();
+
+  await pane.unmount();
+});
+
+test("a tab without widgets says so", { plugins: [EFFORT] }, async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
+
+  expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeDefined();
+
+  await pane.unmount();
+});
+
+test("an arrow press saves the new order and redraws the row and the menu in it", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { order: [EFFORT_REF, HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect(JSON.stringify(await row.drawn())).toMatch(/low .*Headless ✔️/s);
+
+  expect((await pane.find({ type: "Button", key: moveKey(EFFORT_REF, -1) }))?.props["dimColor"]).toBe(true);
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, -1) }))?.props["label"]).toBe("↑");
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, -1) }))?.props["dimColor"]).toBeUndefined();
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, 1) }))?.props["label"]).toBe("↓");
+
+  await pane.press({ plugin: "widget-space", key: moveKey(HEADLESS_REF, -1) });
+
+  expect(w.stored).toEqual([{ key: "order", value: [HEADLESS_REF, EFFORT_REF] }]);
+
+  expect(JSON.stringify(await row.drawn())).toMatch(/Headless ✔️.*low /s);
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, -1) }))?.props["dimColor"]).toBe(true);
+
+  await pane.unmount();
+
+  await row.unmount();
+});
+
+test("an order saved in an earlier session applies from the start", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on, { order: [HEADLESS_REF, EFFORT_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect(JSON.stringify(await row.drawn())).toMatch(/Headless ✔️.*low /s);
+
+  await row.unmount();
+});
+
+test("an arrow at the edge of its place saves nothing", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { order: [EFFORT_REF, HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: moveKey(EFFORT_REF, -1) });
+
+  await pane.press({ plugin: "widget-space", key: moveKey(HEADLESS_REF, 1) });
+
+  expect(w.stored).toEqual([]);
+
+  await pane.unmount();
+});
+
+test("a failed save of the order writes one transcript line", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { order: [EFFORT_REF, HEADLESS_REF], failOrderSave: true });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: moveKey(HEADLESS_REF, -1) });
+
+  expect(w.logs.filter((l) => l.startsWith("widget-space: saving the order failed: "))).toHaveLength(1);
+
+  await pane.unmount();
+});
+
+const statusRows: Array<[string, MountTarget<"terminal", "StatusLine">, string | null]> = [
+  ["is added under the command's output", STATUS, `cmd out\n${LOAD_SGR}`],
+  ["stands alone without command output", { ...STATUS, props: { ...STATUS.props, text: null } }, LOAD_SGR],
+  ["is left out where no row is to spare", { ...STATUS, props: { ...STATUS.props, maxRows: 0 } }, "cmd out"],
+];
+
+for (const [name, target, want] of statusRows) {
+  test(`the statusbar line ${name}`, { plugins: [PLACES] }, async ($, on) => {
+    const w = setup(on, { enabled: ALL });
+
+    await $.session.start(START);
+
+    await seed($);
+
+    const ui = await $.ui.mount(target);
+
+    expect(w.lines.at(-1)).toBe(want);
+
+    await ui.unmount();
+  });
+}
+
+const hintRows: Array<[string, typeof HINT, string]> = [
+  ["after an earlier tail, two spaces apart", { ...HINT, props: { ...HINT.props, tail: "context 5%" } }, "context 5%  a · b"],
+  ["as the only tail", HINT, "  a · b"],
+];
+
+for (const [name, target, want] of hintRows) {
+  test(`the infobar infotexts are added ${name}`, { plugins: [PLACES] }, async ($, on) => {
+    const w = setup(on);
+
+    await $.session.start(START);
+
+    await seed($);
+
+    const ui = await $.ui.mount(target);
+
+    expect(w.tails.at(-1)).toBe(want);
+
+    await ui.unmount();
+  });
+}
+
+test("a hidden infotext is left out of the hint tail", { plugins: [PLACES] }, async ($, on) => {
+  const w = setup(on, { stored: ["taskflow/a"] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(HINT);
+
+  expect(w.tails.at(-1)).toBe("  b");
+
+  await ui.unmount();
+});
+
+test("claude -p adds nothing to the status line and the prompt hint", { plugins: [PLACES] }, async ($, on) => {
+  const w = setup(on, { enabled: ALL });
+
+  await $.session.start(PRINT_START);
+
+  await seed($);
+
+  const status = await $.ui.mount(STATUS);
+
+  const hint = await $.ui.mount(HINT);
+
+  expect(w.lines.length).toBeGreaterThan(0);
+  expect(w.lines.at(-1)).toBe("cmd out");
+  expect(w.tails.length).toBeGreaterThan(0);
+  expect(w.tails.at(-1)).toBeUndefined();
+
+  await hint.unmount();
+
+  await status.unmount();
+});
+
+test("by default the toolbar row and the infobar tail draw, the statusbar line does not", { plugins: [EFFORT, PLACES] }, async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect(await row.find({ type: "Text", text: /^low $/ })).toBeDefined();
+
+  const status = await $.ui.mount(STATUS);
+
+  expect(w.lines.length).toBeGreaterThan(0);
+  expect(w.lines.at(-1)).toBe("cmd out");
+
+  const hint = await $.ui.mount(HINT);
+
+  expect(w.tails.at(-1)).toBe("  a · b");
+
+  await hint.unmount();
+
+  await status.unmount();
+
+  await row.unmount();
+});
+
+test("with every place switched off nothing is drawn", { plugins: [EFFORT, PLACES] }, async ($, on) => {
+  const w = setup(on, { enabled: [] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect(await row.find({ type: "Text", text: /^low $/ })).toBeUndefined();
+
+  const status = await $.ui.mount(STATUS);
+
+  expect(w.lines.length).toBeGreaterThan(0);
+  expect(w.lines.at(-1)).toBe("cmd out");
+
+  const hint = await $.ui.mount(HINT);
+
+  expect(w.tails.length).toBeGreaterThan(0);
+  expect(w.tails.at(-1)).toBeUndefined();
+
+  await hint.unmount();
+
+  await status.unmount();
+
+  await row.unmount();
+});
+
+test("an enabled toolbar whose only widget is hidden draws no row", { plugins: [HEADLESS] }, async ($, on) => {
+  setup(on, { stored: [HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect(await row.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
+
+  await row.unmount();
+});
+
+test("an enabled infobar whose widgets are all hidden adds no tail", { plugins: [PLACES] }, async ($, on) => {
+  const w = setup(on, { stored: ["taskflow/a", "taskflow/b"] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const hint = await $.ui.mount(HINT);
+
+  expect(w.tails.length).toBeGreaterThan(0);
+  expect(w.tails.at(-1)).toBeUndefined();
+
+  await hint.unmount();
+});
+
+test("the active tab shows its Show checkbox with the capitalized place", async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: enableKey("toolbar") }))?.props["label"]).toBe("✔️ Show Toolbar");
+
+  expect(await pane.find({ type: "Button", key: enableKey("statusbar") })).toBeUndefined();
+
+  await pane.press({ plugin: "widget-space", key: tabKey("statusbar") });
+
+  expect((await pane.find({ type: "Button", key: enableKey("statusbar") }))?.props["label"]).toBe("✖️ Show Statusbar");
+
+  expect(await pane.find({ type: "Button", key: enableKey("toolbar") })).toBeUndefined();
+
+  await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
+
+  expect((await pane.find({ type: "Button", key: enableKey("infobar") }))?.props["label"]).toBe("✔️ Show Infobar");
+
+  await pane.unmount();
+});
+
+test("the Show checkbox switches a place on and off and saves the choice", { plugins: [PLACES] }, async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: tabKey("statusbar") });
+
+  await pane.press({ plugin: "widget-space", key: enableKey("statusbar") });
+
+  expect(w.stored).toEqual([{ key: "enabled", value: ["toolbar", "statusbar", "infobar"] }]);
+
+  expect((await pane.find({ type: "Button", key: enableKey("statusbar") }))?.props["label"]).toBe("✔️ Show Statusbar");
+
+  const beforeOn = w.lines.length;
+
+  const statusOn = await $.ui.mount(STATUS);
+
+  expect(w.lines.length).toBeGreaterThan(beforeOn);
+  expect(w.lines.at(-1)).toBe(`cmd out\n${LOAD_SGR}`);
+
+  await statusOn.unmount();
+
+  await pane.press({ plugin: "widget-space", key: enableKey("statusbar") });
+
+  expect(w.stored.at(-1)).toEqual({ key: "enabled", value: ["toolbar", "infobar"] });
+
+  expect((await pane.find({ type: "Button", key: enableKey("statusbar") }))?.props["label"]).toBe("✖️ Show Statusbar");
+
+  const beforeOff = w.lines.length;
+
+  const statusOff = await $.ui.mount(STATUS);
+
+  expect(w.lines.length).toBeGreaterThan(beforeOff);
+  expect(w.lines.at(-1)).toBe("cmd out");
+
+  await statusOff.unmount();
+
+  await pane.unmount();
+});
+
+test("enabled places saved in an earlier session apply from the start", { plugins: [EFFORT, PLACES] }, async ($, on) => {
+  const w = setup(on, { enabled: ["statusbar"] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect(await row.find({ type: "Text", text: /^low $/ })).toBeUndefined();
+
+  const status = await $.ui.mount(STATUS);
+
+  expect(w.lines.at(-1)).toBe(`cmd out\n${LOAD_SGR}`);
+
+  const hint = await $.ui.mount(HINT);
+
+  expect(w.tails.length).toBeGreaterThan(0);
+  expect(w.tails.at(-1)).toBeUndefined();
+
+  await hint.unmount();
+
+  await status.unmount();
+
+  await row.unmount();
+});
+
+test("a Show press switches no tab, toggles no widget and keeps the menu open", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: enableKey("toolbar") });
+
+  expect(w.stored).toEqual([{ key: "enabled", value: ["infobar"] }]);
+  expect(w.closed).toEqual([]);
+
+  expect((await pane.find({ type: "Button", key: tabKey("toolbar") }))?.props["variant"]).toBe("primary");
+
+  expect((await pane.find({ type: "Button", key: enableKey("toolbar") }))?.props["label"]).toBe("✖️ Show Toolbar");
+
+  expect((await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) }))?.props["label"]).toBe("✔️ Headless (decide)");
+
+  await pane.unmount();
+});
