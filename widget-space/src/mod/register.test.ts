@@ -72,7 +72,7 @@ async function seed($: Engine) {
   await $.turn.start({ text: "Go.", turnId: "seed" });
 }
 
-type Fixture = { deny?: boolean; stored?: Array<string>; order?: Array<string>; failOrderSave?: boolean; failFirstRegister?: boolean };
+type Fixture = { deny?: boolean; stored?: Array<string>; order?: Array<string>; failOrderSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
 
 function setup(on: On, fx: Fixture = {}) {
   const registered: Array<unknown> = [];
@@ -133,7 +133,17 @@ function setup(on: On, fx: Fixture = {}) {
     ["order", fx.order],
   ]);
 
-  on("store.get", (_$, e) => ({ value: saved.get(e.key) }));
+  let gets = 0;
+
+  on("store.get", (_$, e) => {
+    gets += 1;
+
+    if (fx.failFirstGet === true && gets === 1) {
+      throw new Error("store busy");
+    }
+
+    return { value: saved.get(e.key) };
+  });
 
   on("store.set", (_$, e) => {
     if (fx.failOrderSave === true && e.key === "order") {
@@ -362,6 +372,20 @@ test("the menu lists each widget; a toggle hides and shows the widget and persis
   await row.unmount();
 
   await pane.unmount();
+});
+
+test("a read of the saved choices that fails at session.start is retried at the next turn.start", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on, { stored: [HEADLESS_REF], failFirstGet: true });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect(await row.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
+
+  await row.unmount();
 });
 
 test("a choice stored in an earlier session hides the widget from the start", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {

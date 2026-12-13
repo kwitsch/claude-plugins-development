@@ -13,15 +13,15 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
 - `session.start`:
   - Sets `run.batch = e.isInteractive === false`.
   - Registers the tool (`$.tool.register(SET_SPEC)`) and the command (`$.command.register({ name: "widgets", immediate: true })`). Each is tracked in `reg` and retried at every `turn.start` until it succeeds; the first failure writes one debug line.
-  - `restoreRefs` copies two `$.store` keys into `$.state`:
+  - `ensureRestored` (also run at every `turn.start` until both keys are restored) calls `restoreRefs`, which copies two `$.store` keys into `$.state`:
     - `hidden` (`readHidden`: array of strings, newest 256, else `[]`) into `widget-space.hidden`.
     - `order` (`readOrder`: array of strings, first 256, else `[]`) into `widget-space.order`.
-  - A failed read leaves that key unknown (nothing seeded). The debug lines are `reading the saved <key> failed, it stays unknown: …` and `restoring the saved <key> failed: …`.
+  - A failed read leaves that key unknown (nothing seeded) until the next `turn.start` retries it. The debug lines are `reading the saved <key> failed, it stays unknown: …` and `restoring the saved <key> failed: …`.
 - `tool.offer` on `mcp__widget-space__set_widget`: `{ isOffered: false }`.
 - `tool.call` on `mcp__widget-space__set_widget`:
   - Runs `parseSetInput(e, next.origin?.plugin)`, then `saveWidget`.
-  - Writes are serialized through a promise chain over an in-memory copy of the registry, seeded once from `$.state`. One dispatch reads one snapshot, so a re-read cannot see an earlier write.
-  - Each `upsert` result is written with `$.state.set`.
+  - Writes are serialized through a promise chain over an in-memory copy of the registry, seeded from `$.state` at the first write. One dispatch reads one snapshot, so a re-read in the same dispatch cannot see an earlier write.
+  - Each `upsert` result is written with `$.state.set` as a compare-and-set (`ifVersion` = the version of the copy). On a miss (`isSet: false`) the copy is dropped and the call is denied at once with `the widgets changed under the write, try again`; the next dispatch re-reads and retries.
   - Never calls `next`. A throw is a debug line and a deny.
 - `ui.render` on `AbovePrompt`:
   - Draws only when `e.plugin === "widget-space"`, with no survey and not in batch.

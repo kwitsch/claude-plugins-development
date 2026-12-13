@@ -30,16 +30,23 @@ function hookOf(event: string) {
   return hook;
 }
 
-function fakeEngine() {
+function fakeEngine(misses = 0) {
   const values = new Map<string, unknown>();
   const snapshot = new Map<string, unknown>();
   const w = { sets: 0, values };
+  let missed = 0;
 
   const $ = {
     state: {
       get: async (ref: Ref) => ({ value: snapshot.get(ref.key), version: 0 }),
       set: async (ref: Ref, value: unknown) => {
         w.sets += 1;
+
+        if (missed < misses) {
+          missed += 1;
+
+          return { isSet: false, version: 9 };
+        }
 
         values.set(ref.key, value);
 
@@ -87,4 +94,19 @@ it("writes of one dispatch snapshot keep each other: the engine's reads stay sta
   expect(answers).toEqual([{ result: "ok" }, { result: "ok" }]);
   expect(w.sets).toBe(2);
   expect(w.values.get("widgets")).toHaveLength(2);
+});
+
+it("a missed compare-and-set denies at once and the next dispatch re-reads and lands", async () => {
+  const { $, w } = fakeEngine(1);
+  const hook = hookOf("tool.call");
+  const next = Object.assign(async () => ({ deny: "beneath" }), { origin: { plugin: "jevfort" } });
+
+  const first = await hook($, { tool: SET_TOOL_FULL, ...EFFORT }, next);
+
+  expect(first.deny).toContain("the widgets changed under the write, try again");
+  expect(w.sets).toBe(1);
+  expect(w.values.has("widgets")).toBe(false);
+
+  expect(await hook($, { tool: SET_TOOL_FULL, ...EFFORT }, next)).toEqual({ result: "ok" });
+  expect(w.sets).toBe(2);
 });

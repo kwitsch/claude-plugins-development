@@ -106,38 +106,34 @@ async function ensureRestored($: EngineInterface, restored: Restored) {
 
 type Memory = { list: ReadonlyArray<Widget> | undefined; version: number; chain: Promise<unknown> };
 
-const WRITE_TRIES = 3;
-
 async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
-  for (let attempt = 0; attempt < WRITE_TRIES; attempt += 1) {
-    if (memory.list === undefined) {
-      const read = await $.state.get({ plugin: "widget-space", key: "widgets" });
+  if (memory.list === undefined) {
+    const read = await $.state.get({ plugin: "widget-space", key: "widgets" });
 
-      memory.list = read.value ?? [];
+    memory.list = read.value ?? [];
 
-      memory.version = read.version;
-    }
-
-    const up = upsert(memory.list, widget);
-
-    if ("error" in up) {
-      return { deny: `${SET_TOOL}: ${String(up.error)}` };
-    }
-
-    const set = await $.state.set({ plugin: "widget-space", key: "widgets" }, up.list, { ifVersion: memory.version });
-
-    if (set.isSet) {
-      memory.list = up.list;
-
-      memory.version = set.version;
-
-      return { result: "ok" };
-    }
-
-    memory.list = undefined;
+    memory.version = read.version;
   }
 
-  throw new Error("the widgets changed under the write, try again");
+  const up = upsert(memory.list, widget);
+
+  if ("error" in up) {
+    return { deny: `${SET_TOOL}: ${String(up.error)}` };
+  }
+
+  const set = await $.state.set({ plugin: "widget-space", key: "widgets" }, up.list, { ifVersion: memory.version });
+
+  if (!set.isSet) {
+    memory.list = undefined;
+
+    throw new Error("the widgets changed under the write, try again");
+  }
+
+  memory.list = up.list;
+
+  memory.version = set.version;
+
+  return { result: "ok" };
 }
 
 function saveWidget($: EngineInterface, memory: Memory, widget: Widget) {
