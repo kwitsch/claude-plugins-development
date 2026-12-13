@@ -23,7 +23,7 @@ paths:
 - Hooks per event:
   `tool.call` has one unmatched hook (outcome of Jev's own calls, skill
   blocklist) plus one with the matcher `{ tool: "Agent" }`; `turn.step`, `tool.check`, `turn.complete`,
-  `session.start`, `session.end` and `agent.offer` have one each (no `session.compact`: jevfort registers none, see below); `ui.render` has one matcher hook (`{ component: "AbovePrompt" }` for the effort band).
+  `session.start`, `session.end` and `agent.offer` have one each (no `session.compact`: jevfort registers none, see below); `tool.offer` and `tool.call` have one matcher hook each for the `auto` tool (the toolbar button).
 - `askJev` raises one
   `$.tool.call({ tool: "mcp__plugin_jev-api_jev__request", state, questions, timeout: apiTimeoutS })` (`state` is `JSON.stringify` text, `questions` the
   `Question` objects in id order, `timeout` in seconds equal to the budget, 14 s just under 15 s on the Haiku path), raced against the budget (`TIMEOUT_MS` 4 s, `HAIKU_TIMEOUT_MS` 15 s without Jev access); a `{ deny }`, `isError` (the result is read by `resultText`: `text`, a string `result`, then the text parts of an array `result`; error texts keep jev-api's `request: ` prefix), a rejection, a result that is not
@@ -38,11 +38,9 @@ paths:
   concurrent hooks: a main-loop `turn.complete` (no `agentId`, or a subagent's while no main-loop turn runs) drops it after its own guard listing (no engine event reports a changed tool
   list), `session.start` drops it right after `next(e)` and lists the session's baseline (a jevfort hook raised inside
   `next(e)` may have cached a listing from before jev-api registered). A rejected or malformed listing counts as the
-  tool missing. `jevApply` applies a listing whose missing set differs from `jevState` once (or any listing while `bandStale`): it calls
-  `$.ui.invalidate("ui.render")`. `jevState` is unset from the start of `session.start` until its baseline, so a
+  tool missing. `jevApply` applies a listing whose missing set differs from `jevState` once (it stores the set; the widgets follow at the next `syncWidgets`). `jevState` is unset from the start of `session.start` until its baseline, so a
   listing raised beneath `next(e)` applies nothing. A new hook needs the guard too; `session.start` must not start with
-  it (beneath it, jev-api has not registered request yet). The render hooks read `jevState` instead (no `$.tool`, `$.store` or `jevMissing` call while
-  drawing).
+  it (beneath it, jev-api has not registered request yet). `syncWidgets` reads `jevState` instead (no `jevMissing` call).
 - A listing that lacks jev-api's request tool lives at most `JEV_MISSING_TTL_MS` (5000 ms on jevfort's clock, `$.clock.now`): the next `jevMissing` after that lists again (jev-api's MCP server connects after `session.start`, so the baseline listing can miss the tool and would otherwise cost the first turn its step 0). A listing that has the tool keeps its one-turn life; `jevMissingAt` is reset by `dropTurnReads`.
 - `tool.check` allows jevfort's own `$.tool.call` of the request tool (`next.origin.plugin === "jevfort"`) over a bare `ask`: jev-api's tool is an MCP tool (jev-api >= 0.8.0) and goes through Claude Code's permission check. A `deny`, an `allow` or a rule's `ask` is never loosened, and a call of any other origin (a model call included) keeps Claude Code's verdict.
 - Turn reads: `jevTools` shares its life with `toolListing` (the whole listing; step 0 offers its deferred tools from
@@ -52,17 +50,11 @@ paths:
   step when a background subagent read them between turns (`readBetweenTurns`, not set by the `session.start`
   baseline); a subagent completion mid-turn keeps them. So jev-api appearing or going away takes effect from the next
   turn.
-- Effort band: the `ui.render` hook with matcher `{ component: "AbovePrompt" }` draws `Box`/`Text`/`Button` from
-  `$.ui.resolve(e)` (detached factories) out of the closure state `band` (written at main-loop step 0 in `turn.step`:
-  `configured` = step-0 `e.effort`, `chosen` = the estimate of any source or the held Haiku/Fable effort; `stepRouted` also writes it at k > 0) and `autoOff`
-  (flipped by the Button `key: "auto"`, reset at `session.start`, `session.end` and by a reload, never stored). Drawn
-  in terminal and desktop only: one row of the efforts from `minEffort` to `maxEffort` (plus the session or chosen
-  effort when outside that range), session effort bold, chosen blue, the rest dim, then the `Jevfort ✔️/✖️` Button.
-  Subagent turns do not update it; `autoOff` also stops Jev taking steps and the bypass (no candidates, no `next_action` question; a press during Jev's answer drops its pick). The effort row is hidden with `routing: false` and while
-  `jevState !== ""`; then the hook passes; it always passes while `e.props.hasSurvey`. With
-  the effort row it does not call `next(e)`: the row takes the whole site and a band of a plugin beneath is not drawn.
-  `onPress` only flips the flag and calls `$.ui.invalidate` (no storage call; it runs after the frame, so a throw sets `bandStale` and the next applied listing redraws). While `autoOff`,
-  the step-0 effort block (first-turn record, estimate, hold) is skipped; the flag is read again after Jev's answer, so a press during the wait keeps the session effort and the band's choice.
+- Effort band: two widgets in widget-space's toolbar (`band/widgets.ts`, `band/sync.ts`), sent with `$.tool.call({ tool: "mcp__widget-space__set_widget", ... })` through `io.widget`. The effort row (id `effort`, `statustext`) has a part per level from `minEffort` to `maxEffort` (plus the session or chosen effort when outside that range): session effort `bold`, chosen `color: "blue"`, the rest `dim`, from the closure state `band` (written at main-loop step 0 in `turn.step`: `configured` = step-0 `e.effort`, `chosen` = the estimate of any source or the held Haiku/Fable effort; `stepRouted` also writes it at k > 0). The button (id `auto`, `button`) is `Jevfort ✔️` / `Jevfort ✖️` for `autoOff`, with `press` = the hidden tool `mcp__jevfort__auto` and `{ mode: "off" }` (on) / `{ mode: "on" }` (off). `autoOff` is reset at `session.start`, `session.end` and by a reload, never stored.
+  - `syncWidgets(io, cfg, ses)` (serialized through `ui.chain`) sends a widget only when its JSON differs from `ui.sent`. It does nothing with `routing: false`, nor before jev-api is ready (`jevState === ""`) unless the effort row was sent before (then it is sent with no parts, which draws nothing; the button stays). It registers the `auto` tool first (`ses.isToolReady`, `io.registerAuto()`; kept across `session.start`, since a tool registration outlives it). Any failure (the tool or widget-space is not there yet, a deny) is one debug line `sending the toolbar widgets failed, retrying at the next sync: <reason>` until the next success; the next sync tries again.
+  - Every call is awaited inside a hook (a `$.tool.call` from an unawaited chain skips the plugin's hooks): `syncWidgets` runs at the end of `session.start` (after the baseline), in `session.end` (after `forgetConversation`), in `turn.complete`, before every `next` of `runTurnStep` (so the estimate of step 0 is on screen before the model runs) and in the `auto` tool. `resetUi()` at `session.start` forgets what was sent.
+  - The `auto` tool is hidden from the model (`tool.offer` answers `{ isOffered: false }`) and served at `tool.call`: `mode` `on`/`off` sets `autoOff`, syncs, answers `{ result: "jevfort: on|off" }`; another mode is `{ deny: "auto: mode must be on or off" }`. Subagent turns do not update the band; `autoOff` also stops Jev taking steps and the bypass (no candidates, no `next_action` question; a press during Jev's answer drops its pick). While `autoOff`,
+    the step-0 effort block (first-turn record, estimate, hold) is skipped; the flag is read again after Jev's answer, so a press during the wait keeps the session effort and the band's choice.
 - No `session.compact` hook: jevfort registers none (removed in 0.16.0). The built-in `cc-plugin-sec-default` passes `session.compact` on past every user-tier hook, so a Jev keep/drop ranking or a Haiku summary there never ran. jevfort compacts nothing since 0.17.0 and no longer draws the prompt cache countdown (both moved to or replaced by the smart-compact plugin).
 - A `tool.call` result has no `exitCode` (failures: root `claude-code-hook-facts.md`).
 - `turn.step` `usage` may be `null`; `command.run` returning `{}` prints no row and records no model context.

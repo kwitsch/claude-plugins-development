@@ -1,4 +1,5 @@
 import type { EngineInterface as Engine } from "claude-code";
+import type { WidgetCall } from "../band/widgets.js";
 import type { Question } from "../jev/types.js";
 import type { CommandInfo, CompleteRequest, SessionMessages, ToolInfo, ToolResult } from "./data.js";
 
@@ -39,8 +40,10 @@ export type Io = {
   exists(path: string): Promise<boolean>;
   read(path: string): Promise<string | undefined>;
   stat(path: string): Promise<Stat | undefined>;
-  /** Asks the render hooks to draw again; false when the engine refused. */
-  invalidate(): boolean;
+  /** Calls widget-space's `set_widget` with these fields (in-frame); a deny or an error is a failure. */
+  widget(input: WidgetCall): Promise<{ deny?: string; isError?: boolean }>;
+  /** Registers the `auto` tool (the toolbar button's press), once the session accepts it. */
+  registerAuto(): Promise<void>;
   /** One debug-log line; false when the engine refused. */
   log(text: string): boolean;
 };

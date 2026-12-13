@@ -1,28 +1,32 @@
-import type { On, RenderElement, SessionCompactResult } from "claude-code";
+import type { On, SessionCompactResult } from "claude-code";
 import { expect, mock, test } from "claude-code/testing";
-import type { MountTarget } from "claude-code/testing";
-
-const HINT: MountTarget<"terminal", "PromptHint"> = { plugin: "smart-compact", component: "PromptHint", props: { isDraft: false, isWorking: false, hint: "? for shortcuts" }, surface: "terminal" };
-
-const hintLine = (on: On) => {
-  on("ui.render", { component: "PromptHint" }, (_$, e) => ({ type: "Text", props: {}, children: [`${e.props.hint}${e.props.tail ?? ""}`] }) satisfies RenderElement);
-};
+import { WIDGET_TOOL } from "./widget.ts";
 
 const TOOL = "mcp__smart-compact__compact";
 
-type Fx = { percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; background?: boolean; skip?: boolean; lockAutoCompact?: boolean };
+type Fx = { widgetDenials?: number; percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; background?: boolean; skip?: boolean; lockAutoCompact?: boolean };
 
 // WARNING: the kit answers a `$.session.compact` call from a `{ value }`, though the hook type says SessionCompactResult.
 const compacted = (value: SessionCompactResult) => Object.assign({ messages: [] }, { value });
 
 function setup(on: On, fx: Fx = {}) {
-  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, sets: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0 };
+  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, logs: [] as Array<string>, widgets: [] as Array<{ id: unknown; category: unknown; kind: unknown; text: unknown }>, widgetDenials: fx.widgetDenials ?? 0, sets: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0 };
   const clock = mock.clock(on);
 
   on("tool.register", (_$, e) => {
     state.registered.push(e.name);
 
     return { value: { tool: TOOL } };
+  });
+
+  on("tool.call", (_$, e) => {
+    if (e.tool !== WIDGET_TOOL) {
+      return { result: "tool output" };
+    }
+
+    state.widgets.push({ id: e["id"], category: e["category"], kind: e["kind"], text: e["text"] });
+
+    return state.widgets.length <= state.widgetDenials ? { deny: "widget-space is not registered yet" } : { result: "ok" };
   });
 
   on("config.set", (_$, e) => {
@@ -49,7 +53,7 @@ function setup(on: On, fx: Fx = {}) {
 
   on("session.waitUntil", () => ({ value: undefined }));
 
-  on("ui.log", () => ({ value: undefined }));
+  on("ui.log", (_$, e) => (state.logs.push(String(e.text)), { value: undefined }));
 
   on("session.measure", (_$, e) => ({ changed: e.changed }));
 
@@ -248,14 +252,10 @@ test("a 1-hour cache below the fill limit is left alone", async ($, on) => {
   expect(state.compacts).toEqual([]);
 });
 
-test("a 5-minute cache gets no cache part in the tail and no cold-cache compaction", async ($, on) => {
+test("a 5-minute cache gets an empty cache widget and no cold-cache compaction", async ($, on) => {
   const { state, clock } = setup(on, { percent: 90, ttl: "5m", expiresAt: 300_000 });
 
-  hintLine(on);
-
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
-
-  const ui = await $.ui.mount(HINT);
 
   await $.session.measure({ context: { window: 100, percent: 90 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 300_000, ttl: "5m" }, changed: ["promptCache"] });
 
@@ -263,9 +263,7 @@ test("a 5-minute cache gets no cache part in the tail and no cold-cache compacti
 
   expect(state.compacts).toEqual([]);
 
-  expect(await line(ui)).toBe("? for shortcuts  context 90%");
-
-  await ui.unmount();
+  expect(texts(state)).toEqual([""]);
 });
 
 test("a running turn holds the cold-cache compaction back", async ($, on) => {
@@ -377,70 +375,58 @@ test("a fill of exactly 100 % compacts at the hard limit", async ($, on) => {
 
 const MEASURE = (expiresAt: number, ttl: "5m" | "1h" = "1h") => ({ context: { window: 100, percent: 25 }, rateLimits: [], promptCache: { isWarm: true, expiresAt, ttl }, changed: ["promptCache" as const] });
 
-const find = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ children: Array<unknown> } | undefined> }) => ui.find({ type: "Text", text: /context|compacted|cache/ });
+const texts = (state: { widgets: Array<{ text: unknown }> }) => state.widgets.map((w) => w.text);
 
-const line = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ children: Array<unknown> } | undefined> }) => (await find(ui))?.children[0];
+const last = (state: { widgets: Array<{ text: unknown }> }) => state.widgets.at(-1)?.text;
 
-test("the hint line shows context 0% from session start and then gets the context fill and the cache countdown as its tail", async ($, on) => {
-  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
-
-  hintLine(on);
+test("session start sends the infobar widget empty, the cache measure then the countdown; unchanged text is not sent again", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
 
-  const ui = await $.ui.mount(HINT);
-
   await clock.settle();
 
-  expect(await line(ui)).toBe("? for shortcuts  context 0%");
+  expect(state.widgets).toEqual([{ id: "cache", category: "infobar", kind: "infotext", text: "" }]);
 
   await $.session.measure(MEASURE(3_600_000));
 
   await clock.settle();
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 60m");
+  expect(texts(state)).toEqual(["", "cache 60m"]);
 
-  await ui.unmount();
+  await $.session.measure(MEASURE(3_600_000));
+
+  expect(texts(state)).toEqual(["", "cache 60m"]);
 });
 
-test("the tail's minutes move with the ticker and read cache cold once the cache lapsed", async ($, on) => {
-  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
-
-  hintLine(on);
+test("the widget's minutes move with the ticker and read cache cold once the cache lapsed", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
-
-  const ui = await $.ui.mount(HINT);
 
   await $.session.measure(MEASURE(3_600_000));
 
   await clock.settle();
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 60m");
+  expect(last(state)).toBe("cache 60m");
 
   await clock.advance(41 * 60_000);
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 19m");
+  expect(last(state)).toBe("cache 19m");
 
   await clock.advance(18 * 60_000 + 30_000);
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 0m");
+  expect(last(state)).toBe("cache 0m");
 
   await clock.advance(90_000);
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache cold");
-
-  await ui.unmount();
+  expect(last(state)).toBe("cache cold");
 });
 
-test("after the cold-cache compaction the tail says compacted instead of the time", async ($, on) => {
+test("after the cold-cache compaction the widget says compacted instead of the time", async ($, on) => {
   const { state, clock } = setup(on, { percent: 25, expiresAt: 3_600_000 });
 
-  hintLine(on);
-
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
-
-  const ui = await $.ui.mount(HINT);
 
   await $.session.measure(MEASURE(3_600_000));
 
@@ -448,25 +434,19 @@ test("after the cold-cache compaction the tail says compacted instead of the tim
 
   expect(state.compacts).toEqual([undefined]);
 
-  expect(await line(ui)).toBe("? for shortcuts  context 0% · compacted");
+  expect(last(state)).toBe("compacted");
 
   await $.session.measure(MEASURE(7_200_000));
 
   await clock.settle();
 
-  expect(await line(ui)).toMatch(/ · cache \d+m$/);
-
-  await ui.unmount();
+  expect(last(state)).toMatch(/^cache \d+m$/);
 });
 
 test("any completed compaction replaces the cache part with compacted until the next cache measure", async ($, on) => {
   const { state, clock } = setup(on, { percent: 100, expiresAt: 3_600_000 });
 
-  hintLine(on);
-
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
-
-  const ui = await $.ui.mount(HINT);
 
   await $.session.measure(MEASURE(3_600_000));
 
@@ -476,51 +456,39 @@ test("any completed compaction replaces the cache part with compacted until the 
 
   expect(state.compacts).toEqual([undefined]);
 
-  expect(await line(ui)).toBe("? for shortcuts  context 0% · compacted");
+  expect(last(state)).toBe("compacted");
 
   await $.session.measure(MEASURE(7_200_000));
 
   await clock.settle();
 
-  expect(await line(ui)).toMatch(/^\? for shortcuts {2}context 25% \u00b7 cache \d+m$/);
-
-  await ui.unmount();
+  expect(last(state)).toMatch(/^cache \d+m$/);
 });
 
-test("a session end removes the tail", async ($, on) => {
-  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
-
-  hintLine(on);
+test("a session end that is no clear sends no widget call (at shutdown the tool call is unavailable)", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
-
-  const ui = await $.ui.mount(HINT);
 
   await $.session.measure(MEASURE(3_600_000));
 
   await clock.settle();
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 60m");
+  expect(last(state)).toBe("cache 60m");
+
+  const before = state.widgets.length;
 
   await $.session.end({ reason: "logout", sessionId: "s1", resume: { id: "s1" } });
 
   await clock.settle();
 
-  expect(await find(ui)).toBeUndefined();
-
-  expect(await ui.find({ type: "Text", text: "? for shortcuts" })).toBeDefined();
-
-  await ui.unmount();
+  expect(state.widgets.length).toBe(before);
 });
 
-test("a clear keeps the context figure and the ticker running", async ($, on) => {
-  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
-
-  hintLine(on);
+test("a clear empties the widget and keeps the ticker running", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
-
-  const ui = await $.ui.mount(HINT);
 
   await $.session.measure(MEASURE(3_600_000));
 
@@ -530,50 +498,25 @@ test("a clear keeps the context figure and the ticker running", async ($, on) =>
 
   await clock.settle();
 
-  expect(await line(ui)).toBe("? for shortcuts  context 0%");
+  expect(last(state)).toBe("");
 
-  await ui.unmount();
+  const before = state.reads;
+
+  await clock.advance(30_000);
+
+  expect(state.reads).toBe(before);
 });
 
-test("the fill comes from tokens and window when the engine sends no percent", async ($, on) => {
-  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
-
-  hintLine(on);
+test("a refused widget call is retried at the next refresh and logged once", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 5, expiresAt: 3_600_000, widgetDenials: 2 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
-
-  const ui = await $.ui.mount(HINT);
-
-  await $.session.measure({ context: { window: 100, tokens: 40 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: "1h" }, changed: ["context", "promptCache"] });
-
-  await clock.settle();
-
-  expect(await line(ui)).toBe("? for shortcuts  context 40% · cache 60m");
-
-  await ui.unmount();
-});
-
-test("a context-only measure updates the tail's fill without a cache change", async ($, on) => {
-  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
-
-  hintLine(on);
-
-  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
-
-  const ui = await $.ui.mount(HINT);
 
   await $.session.measure(MEASURE(3_600_000));
 
-  await clock.settle();
+  await clock.advance(30_000);
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 60m");
+  expect(texts(state)).toEqual(["", "cache 60m", "cache 59m"]);
 
-  // WARNING: do not advance the clock here; the 15 s ticker would redraw and hide a missing context refresh.
-  await $.session.measure({ context: { window: 100, percent: 40 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: "1h" }, changed: ["context"] });
-
-  await clock.settle();
-
-  expect(await line(ui)).toBe("? for shortcuts  context 40% · cache 60m");
-
-  await ui.unmount();
+  expect(state.logs.filter((l) => l.includes("sending the cache widget failed"))).toEqual(["sending the cache widget failed, retrying at the next refresh: widget-space is not registered yet"]);
 });

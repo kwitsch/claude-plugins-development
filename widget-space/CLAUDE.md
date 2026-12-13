@@ -14,6 +14,7 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
 
 - `session.start`:
   - Sets `run.batch = e.isInteractive === false`.
+  - Outside batch, `runnerOf($).start()` (see "Built-in statusbar widgets" below), after the restore.
   - Registers the tool (`$.tool.register(SET_SPEC)`) and the command (`$.command.register({ name: "widgets", immediate: true })`). Each is tracked in `reg` and retried at every `turn.start` until it succeeds; the first failure writes one debug line.
   - `ensureRestored` (also run at every `turn.start` until all four keys are restored) calls `restoreKey` once per key with a state-write closure; it copies four `$.store` keys into `$.state`:
     - `hidden` (`readHidden`: array of strings, newest 256, else `[]`) into `widget-space.hidden`.
@@ -21,6 +22,7 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
     - `enabled` (`readEnabled`: an array of only place names, in `CATEGORIES` order without duplicates; anything else is the default `["toolbar", "infobar"]`; `[]` stays `[]`) into `widget-space.enabled`.
     - `spacers` (`readSpacers`: an array of only `toolbar`/`statusbar`, in `SPACER_PLACES` order without duplicates; anything else is `[]`, all spacers off) into `widget-space.spacers`.
   - A failed read leaves that key unknown (nothing seeded) until the next `turn.start` retries it. The debug lines are `reading the saved <key> failed, it stays unknown: …` and `restoring the saved <key> failed: …`.
+- `turn.complete`, and `session.measure` when `changed` holds `context` or `rateLimits`: outside batch `runnerOf($).tick()` (arms the timer when none runs, then refreshes); `next(e)` always.
 - `tool.offer` on `mcp__widget-space__set_widget`: `{ isOffered: false }`.
 - `tool.call` on `mcp__widget-space__set_widget`:
   - Runs `parseSetInput(e, next.origin?.plugin)`, then `saveWidget`.
@@ -69,6 +71,18 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
   - `No widgets registered.` when the tab has none (only the Infobar tab can: the other two always list their spacer).
   - Then `Close` (`role: "dismiss"`, key `m:close`).
 
+## Built-in statusbar widgets
+
+widget-space owns five `statusbar` statustexts and one infobar infotext (plugin `widget-space`, ids `folder`, `branch`, `context`, `five-hour`, `seven-day`), ported from the repo's `statusbar` plugin without its CodeRabbit segment and without its `hideContext` switch. They are written straight into the registry through `saveWidget` (the owner check of `set_widget` does not apply), so they use the same CAS chain and count towards the 8 per plugin and 32 in all (six built-ins).
+
+- `register.ts` has the top-level `runnerOf($, memory, status)` (the engine passes `$` only to top-level functions of the file): `statusRunner(status, closures)` over `$.session.cwd`, `$.session.usage`, `$.fs.exists`/`$.fs.read`, `saveWidget`, `$.clock.every` and the debug log. `status` (cache, timer, busy flag) lives in `register`'s closure.
+- `start` (session start): cancels the old timer, clears the cache (every widget is sent again), refreshes, arms the 10 s timer. `tick` (`turn.complete`, `session.measure`): arms the timer when none runs, then refreshes. Nothing runs in batch. The timer callback only calls the refresh. There is no `session.end` hook: no session end is followed by another one without a `session.start`.
+- `refreshStatus` reads cwd, git (`gitBranch` over `$.fs`) and usage, builds `statusWidgets` and saves only the widgets whose JSON differs from the cache (an unchanged widget writes no state, so nothing redraws). A save that is denied or rejects is not cached; the other saves still run and the refresh then throws the first failure. A failed refresh is the debug line `refreshing the statusbar widgets failed: <reason>`, a rejected timer arming `arming the statusbar timer failed: <reason>`. A refresh asked while one runs sets `isDirty` and the running one reads again when it ends (its first read may belong to the old session or cwd).
+- Texts and colors are the `statusbar` plugin's (`status/widgets.ts`): `📂 folder` (red outside git), `⎇ branch` (`🌳 ` prefix in a linked worktree; no parts outside git), `🗃️ n%` (green ≤ 60, yellow ≤ 80, red), `🕔 n%` and `🗓️ n%` (green < 80, yellow ≥ 80, red ≥ 90; `0%` without a figure; round half to even).
+- A sixth built-in widget is the infobar infotext `context-info` ("Context (infobar)", `contextInfo` in `status/widgets.ts`): `💾 n%` (same rounding, `💾 0%` without a figure, no color), refreshed with the others.
+- Default hidden: `DEFAULT_HIDDEN` (`status/seed.ts`) lists refs that start hidden (`widget-space/context-info`). `seedDefaults` runs at the start of a refresh with an empty cache (the first one after `start`, and again after a failed one). A ref not in the `$.store` `seeded` list is appended to `hidden` (`$.store` and `$.state`, written first) and then to `seeded` (written second); a ref already in `seeded` is left alone, so showing the widget again persists. Any store failure rejects the refresh before a widget is saved (debug line `refreshing the statusbar widgets failed: …`), so nothing is drawn unseeded and the next tick retries. `seeded` is only read here, never restored into `$.state`.
+- The `statusbar` plugin stays untouched; its line and these widgets are independent.
+
 ## Modules (`src/mod/`, all `$`-free)
 
 - `spec.ts`: tool, command and pane names, `SET_SPEC`, `COLORS`.
@@ -82,6 +96,8 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
 - `draw.ts`: `Makers`, `rowTree`, `statusTree`: the tree builders, over closures `register.ts` builds from the resolved factories (no `claude-code` import).
 - `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef` (both generic over `{ plugin, id }` entries, so the spacers sort and move like widgets).
 - `layout/keys.ts`: `CLOSE_KEY`, `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey` (kinds `close`, `tab`, `enable`, `row`, `menu`, `move`).
+- `status/`: `path.ts`, `git.ts` (`gitBranch`, copied from `statusbar`), `types.ts`, `widgets.ts` (`statusWidgets`, `contextInfo`), `refresh.ts` (`refreshStatus`, `contextPercent`), `seed.ts` (`seedDefaults`, `DEFAULT_HIDDEN`), `run.ts` (`statusRunner`, `newStatusState`, `TICK_MS`).
+- `layout/texts.ts`: the menu, pane, batch, empty-tab, checkbox and tail-gap texts.
 - `layout/enabled.ts`: `enableKey`, `readEnabled`, `flipEnabled`.
 - `layout/spacer.ts`: `Spacer`, `SPACER_PLACES`, `withSpacers`, `readSpacers`, `flipSpacer`, `spacerPlace`.
 

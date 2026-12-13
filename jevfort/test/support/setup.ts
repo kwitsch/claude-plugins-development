@@ -4,6 +4,7 @@ import { overridable } from "./behaviors.ts";
 import { CWD, JEV_TOOLS, SID } from "./constants.ts";
 import { isRecord } from "./records.ts";
 import type { Asked, Jev, Msg, On } from "./types.ts";
+import { toolLog, widgetLog } from "./ui.ts";
 import { NEUTRAL, questionId, REQUEST_TOOL } from "./world.ts";
 import type { Dict } from "./world.ts";
 
@@ -70,7 +71,19 @@ export function setup(testOn: On, opts: SetupOpts) {
 
   on("tool.list", () => (opts.tools === null ? { deny: "tool.list failed" } : { value: opts.tools ?? JEV_TOOLS }));
 
+  widgetLog.length = 0;
+
+  toolLog.length = 0;
+
+  on("tool.register", (_$, e) => (toolLog.push(e.name), { value: { tool: `mcp__jevfort__${String(e.name)}` } }));
+
   on("tool.call", async (_$, e) => {
+    if (e.tool === "mcp__widget-space__set_widget") {
+      widgetLog.push({ ...e });
+
+      return { result: "ok" };
+    }
+
     if (e.tool !== REQUEST_TOOL) {
       return { result: "tool output" };
     }

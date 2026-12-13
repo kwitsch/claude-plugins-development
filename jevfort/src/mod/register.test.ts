@@ -9,7 +9,7 @@ import { keysOf } from "../../test/support/records.ts";
 import { setup } from "../../test/support/setup.ts";
 import { answered, decision, drain, step, stepAt, toolId, turnStep, user } from "../../test/support/turns.ts";
 import type { Asked, Msg, On, Runner } from "../../test/support/types.ts";
-import { autoLabel, BAND, BENEATH, levelProps } from "../../test/support/ui.ts";
+import { autoLabel, levelProps, mountBand, toolLog, widgetLog } from "../../test/support/ui.ts";
 import { REQUEST_TOOL } from "../../test/support/world.ts";
 
 type Verdict = EventResult<"tool.check">;
@@ -827,7 +827,7 @@ test("Jevfort off (the band button) takes no step and asks no take question", as
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   await ui.press({ key: "auto" });
 
@@ -1122,18 +1122,28 @@ test("There is no mode: a stored legacy mode is ignored", async ($, on) => {
   expect(seen.length).toBe(1);
 });
 
-test("session.start registers no tool", async ($, on) => {
+test("session.start registers only the hidden auto tool", async ($, on) => {
   setup(on, { messages: [], jev: () => undefined });
-
-  const registered: Array<unknown> = [];
-
-  on("tool.register", async (_$, e) => (registered.push(e), { value: { tool: `mcp__jevfort__${String(e.name)}` } }));
 
   on("session.start", async () => ({ cwd: CWD }));
 
   await $.session.start(START);
 
-  expect(registered).toEqual([]);
+  expect(toolLog).toEqual(["auto"]);
+});
+
+test("a second session.start does not register the auto tool again, and still sends the widgets", async ($, on) => {
+  setup(on, { messages: [], jev: () => undefined });
+
+  sessionStubs(on);
+
+  await $.session.start(START);
+
+  await $.session.start(START);
+
+  expect(toolLog).toEqual(["auto"]);
+
+  expect(widgetLog.map((w) => w["id"])).toEqual(["effort", "auto", "effort", "auto"]);
 });
 
 test("Effort routing does not ask Jev the difficulty question", async ($, on) => {
@@ -1782,7 +1792,7 @@ test("stepEffort without a step-0 estimate falls back to the session effort", { 
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   await ui.press({ key: "auto" });
 
@@ -1859,7 +1869,7 @@ test("Jev auto off with stepEffort asks no step_effort", { options: { stepEffort
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   await ui.press({ key: "auto" });
 
@@ -1915,7 +1925,7 @@ test("stepEffort draws a main-loop step's effort blue and leaves the band alone 
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   await drain($.turn.step(stepAt(0)));
 
@@ -2015,22 +2025,20 @@ test("jev-api registering request inside session.start's next(e) makes jevfort a
 
   claudeBeneath(on, []);
 
-  let redraws = 0, before = 0, beneath = 0;
-
-  on("ui.invalidate", () => (redraws++, { value: undefined }));
+  let before = 0, beneath = 0;
 
   over("tool.call", (_$, e, next) => (e.tool === "Read" ? { deny: "not here" } : next(e)));
 
   on("session.start", async ($2) => {
     await clock.settle();
 
-    before = redraws;
+    before = widgetLog.length;
 
     await $2.tool.call({ tool: "Read", file_path: `${CWD}/README.md` }).catch(() => undefined);
 
     await clock.settle();
 
-    beneath = redraws - before;
+    beneath = widgetLog.length - before;
 
     tools.push(...JEV_TOOLS);
 
@@ -2042,7 +2050,7 @@ test("jev-api registering request inside session.start's next(e) makes jevfort a
   await clock.settle();
 
   expect(beneath).toBe(0);
-  expect(redraws > before).toBe(true);
+  expect(widgetLog.length > before).toBe(true);
 
   await drain($.turn.step(step));
 
@@ -2086,7 +2094,7 @@ test("The jev-api lookup is repeated after each turn", async ($, on) => {
   expect(seen.map((s) => s.effort)).toEqual(["high", "high", "low", "high"]);
 });
 
-test("The band draws the effort row from the turn after jev-api appears and passes again after it goes away", async ($, on) => {
+test("The effort row is sent from the turn after jev-api appears and emptied after it goes away; the button stays", async ($, on) => {
   const tools: typeof JEV_TOOLS = [];
   const { clock } = setup(on, { messages: [user("what does this project do?")], tools, jev: byId({ effort: easy }) });
 
@@ -2096,9 +2104,7 @@ test("The band draws the effort row from the turn after jev-api appears and pass
 
   sessionStubs(on);
 
-  on("ui.render", () => BENEATH);
-
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   await $.session.start(START);
 
@@ -2124,7 +2130,9 @@ test("The band draws the effort row from the turn after jev-api appears and pass
 
   await clock.settle();
 
-  expect(await autoLabel(ui)).toBeUndefined();
+  expect(await levelProps(ui, "low")).toBeUndefined();
+
+  expect(await autoLabel(ui)).toBe("Jevfort ✔️");
 
   await ui.unmount();
 });
@@ -2204,7 +2212,7 @@ test("A subagent's turn.complete with jev-api listed keeps the turn's listing fo
 
   await drain($.turn.step({ ...step, turnId: "t2b" }));
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   expect(await levelProps(ui, "low")).toBeDefined();
 });
@@ -2220,7 +2228,7 @@ test("The band shows the session effort bold and Jev's choice blue", async ($, o
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   for (const level of ["low", "medium", "high", "xhigh"]) {
     expect(await levelProps(ui, level)).toEqual({ dimColor: true });
@@ -2264,7 +2272,7 @@ test("The band draws a held Haiku effort blue on a later turn", async ($, on) =>
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   await drain($.turn.step(turnStep("t1", "claude-haiku-5-5", "high")));
 
@@ -2291,7 +2299,7 @@ for (const model of ["claude-opus-5-5", "claude-haiku-5-5"]) {
 
     await $.session.start(START);
 
-    const ui = await $.ui.mount(BAND);
+    const ui = mountBand($);
 
     await drain($.turn.step(step));
 
@@ -2323,7 +2331,7 @@ test("A main-loop turn without a request clears the last turn's choice from the 
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   await drain($.turn.step(step));
 
@@ -2355,7 +2363,7 @@ test("The band shows only the configured range plus a session effort outside it"
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   for (const level of ["low", "xhigh", "max"]) {
     expect(await levelProps(ui, level)).toBeUndefined();
@@ -2386,7 +2394,7 @@ test("The Auto button turns the effort choice off until pressed again", async ($
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   await ui.press({ key: "auto" });
 
@@ -2451,7 +2459,7 @@ test("Auto pressed off while step 0 waits for Jev keeps the session effort", asy
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   const run = drain($.turn.step(turnStep("t1", "claude-opus-5-5", "high")));
 
@@ -2504,7 +2512,7 @@ test("Auto pressed off while a held Haiku turn waits for Jev drops the held effo
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  const ui = mountBand($);
 
   await drain($.turn.step(turnStep("t1", "claude-haiku-5-5", "high")));
 
@@ -2532,16 +2540,12 @@ test("Auto pressed off while a held Haiku turn waits for Jev drops the held effo
   await ui.unmount();
 });
 
-test("The band passes before the session baseline and while jevfort is inactive", async ($, on) => {
-  const { clock } = setup(on, { messages: [], tools: SINGLE_TOOLS, jev: () => undefined });
+test("No widget is sent before the session baseline and while jevfort is inactive", async ($, on) => {
+  const { clock } = setup(on, { messages: [], tools: [], jev: () => undefined });
 
   sessionStubs(on);
 
-  on("ui.render", () => BENEATH);
-
-  const ui = await $.ui.mount(BAND);
-
-  expect(await ui.find({ type: "Text", text: "beneath" })).toBeDefined();
+  const ui = mountBand($);
 
   expect(await autoLabel(ui)).toBeUndefined();
 
@@ -2549,53 +2553,99 @@ test("The band passes before the session baseline and while jevfort is inactive"
 
   await clock.settle();
 
-  expect(await ui.find({ type: "Text", text: "beneath" })).toBeDefined();
+  expect(widgetLog).toEqual([]);
 
   expect(await autoLabel(ui)).toBeUndefined();
-
-  await ui.unmount();
 });
 
-test("The band passes while a survey holds it", async ($, on) => {
+test("With jev-api present the session start sends the effort row first and the Jevfort button second", async ($, on) => {
   setup(on, { messages: [], jev: () => undefined });
 
   sessionStubs(on);
 
-  on("ui.render", () => BENEATH);
+  await $.session.start(START);
+
+  expect(widgetLog.map((w) => [w["id"], w["title"], w["category"], w["kind"]])).toEqual([["effort", "Effort", "toolbar", "statustext"], ["auto", "Jevfort", "toolbar", "button"]]);
+
+  expect(widgetLog[1]).toMatchObject({ label: "Jevfort ✔️", press: { tool: "mcp__jevfort__auto", input: { mode: "off" } } });
+});
+
+test("An unchanged widget is not sent again", async ($, on) => {
+  const { clock } = setup(on, { messages: [user("what does this project do?")], jev: byId({ effort: easy }) });
+
+  claudeBeneath(on, []);
+
+  followUps(on);
+
+  sessionStubs(on);
 
   await $.session.start(START);
 
-  const survey = await $.ui.mount({ ...BAND, props: { ...BAND.props, hasSurvey: true } });
+  await $.turn.complete(answered("t1", "Done."));
 
-  expect(await survey.find({ type: "Text", text: "beneath" })).toBeDefined();
+  await $.turn.complete(answered("t2", "Done."));
 
-  expect(await autoLabel(survey)).toBeUndefined();
+  await clock.settle();
 
-  await survey.unmount();
-
-  const ui = await $.ui.mount(BAND);
-
-  expect(await autoLabel(ui)).toBe("Jevfort ✔️");
-
-  await ui.unmount();
+  expect(widgetLog.map((w) => w["id"])).toEqual(["effort", "auto"]);
 });
 
-test("With routing off the band passes", { options: { routing: false } }, async ($, on) => {
+test("A refused widget call is retried at the next sync and logged once", async ($, on) => {
+  const { clock, over } = setup(on, { messages: [], jev: () => undefined, wrapMocks: true });
+
+  const logged: Array<string> = [];
+
+  let refuse = 2;
+
+  on("ui.log", (_$, e) => (logged.push(String(e.text)), { value: undefined }));
+
+  followUps(on);
+
+  over("tool.call", (_$, e, next) => (e.tool === "mcp__widget-space__set_widget" && refuse-- > 0 ? { deny: "widget-space is not registered yet" } : next(e)));
+
+  sessionStubs(on);
+
+  await $.session.start(START);
+
+  await $.turn.complete(answered("t1", "Done."));
+
+  await $.turn.complete(answered("t2", "Done."));
+
+  await clock.settle();
+
+  expect(widgetLog.map((w) => w["id"])).toEqual(["effort", "auto"]);
+
+  expect(logged.filter((l) => l.includes("sending the toolbar widgets failed"))).toEqual(["sending the toolbar widgets failed, retrying at the next sync: widget-space is not registered yet"]);
+});
+
+test("The Auto tool is hidden from the model and refuses a bad mode", async ($, on) => {
+  const offers: Array<unknown> = [];
+
+  setup(on, { messages: [], jev: () => undefined });
+
+  on("tool.offer", (_$, e) => (offers.push(e.tool), { isOffered: true }));
+
+  sessionStubs(on);
+
+  await $.session.start(START);
+
+  expect(await $.tool.call({ tool: "mcp__jevfort__auto", mode: "maybe" })).toMatchObject({ deny: "auto: mode must be on or off" });
+
+  expect(await $.tool.call({ tool: "mcp__jevfort__auto", mode: "off" })).toMatchObject({ result: "jevfort: off" });
+
+  expect(widgetLog.at(-1)).toMatchObject({ id: "auto", label: "Jevfort ✖️", press: { input: { mode: "on" } } });
+});
+
+test("With routing off no widget is sent and no tool is registered", { options: { routing: false } }, async ($, on) => {
   setup(on, { messages: [], jev: () => undefined });
 
   sessionStubs(on);
 
-  on("ui.render", () => BENEATH);
-
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAND);
+  expect(widgetLog).toEqual([]);
 
-  expect(await ui.find({ type: "Text", text: "beneath" })).toBeDefined();
-
-  expect(await autoLabel(ui)).toBeUndefined();
-
-  await ui.unmount();
+  expect(toolLog).toEqual([]);
 });
 
 test("With routing off step 0 asks no effort questions and keeps Claude's effort", { options: { routing: false } }, async ($, on) => {
