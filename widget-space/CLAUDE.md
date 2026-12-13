@@ -39,9 +39,9 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
   - Sets only `tail`, never `hint`. Calls `next` exactly once and makes no `$` writes. A throw is the debug line `drawing the prompt hint failed: …`.
 - `ui.press` (no matcher: widget-space's own presses):
   - `w:` keys call the owner's tool in-frame (`$.tool.call({ ...press.input, tool })`). A deny, an error or a rejection is the transcript line `widget-space: <title> failed: <reason cut to 200>`.
-  - `m:` keys run `toggle`: it reads `$.state` `hidden`, applies `toggleHidden`, then calls `$.store.set` and `$.state.set` so the row and the Pane redraw. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
+  - `m:` keys run `toggle`: it reads `$.store` `hidden`, applies `toggleHidden`, then calls `$.store.set` and `$.state.set` so the row and the Pane redraw. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
   - `t:<category>` keys write `$.state` `tab` (`switchTab`). A failure is a debug line; a lost tab switch loses no data.
-  - `u:` and `d:` keys run `move`: it reads `$.state` `order` and applies `moveRef`. At an edge there is no write; otherwise it calls `$.store.set` and `$.state.set` on `order`. A failure is the transcript line `widget-space: saving the order failed: <reason>`.
+  - `u:` and `d:` keys run `move`: it reads `$.store` `order` and applies `moveRef`. At an edge there is no write; otherwise it calls `$.store.set` and `$.state.set` on `order`. A failure is the transcript line `widget-space: saving the order failed: <reason>`.
   - `m:close` closes the Pane; other keys pass to `next`.
   - The Buttons' `onPress` closures only write a debug line: the hook answers `{ element }`, so core never reaches them.
 - `command.run` on `widgets`:
