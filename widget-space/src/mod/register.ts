@@ -1,12 +1,15 @@
-import type { EngineInterface, On } from "claude-code";
+import type { EngineInterface, McpToolName, On, RenderNode } from "claude-code";
 import { WRITE_TRIES } from "./counts.js";
-import { readHidden, upsert } from "./registry.js";
+import { readHidden, refOf, upsert } from "./registry.js";
 import type { Widget } from "./registry.js";
 import { MENU_COMMAND, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
-import { messageOf } from "./text.js";
+import { clean, messageOf } from "./text.js";
 import { parseSetInput } from "./validate.js";
+import { readKey, rowItems, rowKey } from "./view.js";
 
 const MENU_DESCRIPTION = "Show or hide the widgets above the prompt";
+
+const REASON_MAX = 200;
 
 type Run = { batch: boolean };
 
@@ -90,6 +93,38 @@ async function saveWidget($: EngineInterface, widget: Widget) {
   return { deny: `${SET_TOOL}: busy, try again` };
 }
 
+async function readWidgets($: EngineInterface) {
+  return (await $.state.get({ plugin: "widget-space", key: "widgets" })).value ?? [];
+}
+
+async function readHiddenRefs($: EngineInterface) {
+  return (await $.state.get({ plugin: "widget-space", key: "hidden" })).value ?? [];
+}
+
+const isMcpName = (tool: string): tool is McpToolName => tool.startsWith("mcp__");
+
+async function pressRow($: EngineInterface, ref: string) {
+  const widget = (await readWidgets($)).find((w) => refOf(w) === ref);
+
+  const hidden = await readHiddenRefs($);
+
+  if (widget?.kind !== "button" || hidden.includes(ref) || !isMcpName(widget.press.tool)) {
+    debug($, `a press on ${ref} found no shown button`);
+
+    return;
+  }
+
+  try {
+    const r = await $.tool.call({ ...widget.press.input, tool: widget.press.tool });
+
+    if (r.deny !== undefined || r.isError === true) {
+      log($, `widget-space: ${widget.title} failed: ${clean(r.deny ?? "the tool reported an error", REASON_MAX)}`);
+    }
+  } catch (error) {
+    log($, `widget-space: ${widget.title} failed: ${clean(messageOf(error), REASON_MAX)}`);
+  }
+}
+
 /**
  * Registers widget-space's hooks: the hidden `set_widget` tool, the `/widgets` command, the row above the prompt,
  * the widget menu and the presses on both.
@@ -134,5 +169,59 @@ export function register(on: On) {
 
       return { deny: `${SET_TOOL}: ${messageOf(error)}` };
     }
+  });
+
+  on("ui.render", { component: "AbovePrompt" }, async function onRenderRow($, e, next) {
+    if (e.plugin !== "widget-space" || e.props.hasSurvey || run.batch) {
+      return next(e);
+    }
+
+    try {
+      const { Box, Text, Button } = $.ui.resolve(e);
+
+      const items = rowItems(await readWidgets($), await readHiddenRefs($));
+
+      if (items.length === 0) {
+        return await next(e);
+      }
+
+      const children: Array<RenderNode> = [];
+
+      for (const item of items) {
+        if (children.length > 0) {
+          children.push(Text({ children: [" "] }));
+        }
+
+        if (item.kind === "button") {
+          children.push(Button({ key: rowKey(item.ref), label: item.label, onPress: () => debug($, `press reached the closure: ${item.ref}`) }));
+        } else {
+          for (const part of item.parts) {
+            children.push(Text({ ...part.style, children: [part.text] }));
+          }
+        }
+      }
+
+      return Box({ flexDirection: "row", children });
+    } catch (error) {
+      debug($, `drawing the row failed: ${messageOf(error)}`);
+
+      return next(e);
+    }
+  });
+
+  on("ui.press", async function onPress($, e, next) {
+    const key = readKey(e.element);
+
+    if (key?.kind !== "row") {
+      return next(e);
+    }
+
+    try {
+      await pressRow($, key.ref);
+    } catch (error) {
+      debug($, `handling the press on ${e.element} failed: ${messageOf(error)}`);
+    }
+
+    return { element: e.element };
   });
 }
