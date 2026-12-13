@@ -31,9 +31,9 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
   - Never calls `next`. A throw is a debug line and a deny.
 - `ui.render` on `AbovePrompt`:
   - Draws only when `e.plugin === "widget-space"`, with no survey and not in batch.
-  - Reads the three state keys `widgets`, `hidden` and `order`. The read subscribes the row, so every write redraws it without `$.ui.invalidate` (host types L4920).
-  - Reads `$.state` `enabled` first (`readEnabledPlaces`; a missing value is the default). Without `toolbar` it passes to `next`. A throw is the debug line `drawing the row failed: …` and `next(e)`.
-  - `rowItems` gives the toolbar widgets in the saved order, plus a `spacer` item at the toolbar spacer's slot when `$.state` `spacers` holds `toolbar` (`readSpacerPlaces`; the read subscribes the row like the others); a row whose only item would be the spacer is empty and draws nothing.
+  - Reads the derived `rowView` (`atoms.ts`) over the atoms `widgets`, `hidden`, `order` and `spacers`. The read subscribes the row to every source, so every write redraws it without `$.ui.invalidate` (host types L4920); `rowItems` runs again only when a source's version moved.
+  - Reads `$.state` `enabled` first (`readEnabledPlaces`, `read($, enabledAtom)`; a missing value is the atom's initial, `readEnabled`'s default). Without `toolbar` it passes to `next`. A throw is the debug line `drawing the row failed: …` and `next(e)`.
+  - `rowItems` gives the toolbar widgets in the saved order, plus a `spacer` item at the toolbar spacer's slot when `$.state` `spacers` holds `toolbar` (a source of `rowView`); a row whose only item would be the spacer is empty and draws nothing.
   - `rowTree` (`draw.ts`) builds the row through closures over the resolved factories: one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, a `Box({ flexGrow: 1 })` per `spacer` item, and a `Text(" ")` between items.
   - No `$` writes while drawing.
 - `ui.render` on `StatusLine`:
@@ -62,7 +62,7 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
   - In batch it answers `the widget menu needs an interactive session.`; the engine adds the `widget-space: ` prefix.
   - Otherwise it calls `$.ui.open({ id: "widget-space-menu", title: "Widgets" })` and answers `{}`.
 - `ui.render` on the Pane `widget-space-menu`:
-  - A tab row of three Buttons (key `t:<category>`, label = the category with its first letter uppercased: `Toolbar`, `Statusbar`, `Infobar`). The active one has `variant: "primary"`, the others `dimColor`. `readTab` reads the active tab from `$.state` `tab`, default `toolbar`.
+  - A tab row of three Buttons (key `t:<category>`, label = the category with its first letter uppercased: `Toolbar`, `Statusbar`, `Infobar`). The active one has `variant: "primary"`, the others `dimColor`. The derived `menuView` gives the active tab (atom `tab`, initial `toolbar`) and its `menuItems`.
   - Under the tab row, the active tab's checkbox Button (key `c:<category>`, `ENABLE_LABEL` `Show`): `✔️ Show <Label>` when the place is enabled, `✖️ Show <Label>` when not.
   - Per entry of the active tab (`menuItems`, saved order: its widgets and, in the Toolbar and Statusbar tabs, the place's spacer), a row of three Buttons:
     - the toggle (`✔️`/`✖️ <title> (<plugin>)`, key `m:<plugin>/<id>`; the spacer's is `✔️`/`✖️ Spacer (widget-space)`, on or off from `spacers`, not `hidden`);
@@ -92,6 +92,7 @@ widget-space owns five `statusbar` statustexts and one infobar infotext (plugin 
 - `json.ts`: `Json`, `isObject`, `isPlainObject`.
 - `registry.ts`: `Widget`, `refOf` (takes any `{ plugin, id }`), `upsert`, `toggleHidden`, `readHidden`.
 - `validate.ts`: `parseSetInput` and every deny text.
+- `atoms.ts`: the `claude-code` atoms of the six `$.state` keys (initials = the old fallbacks) and the derived draw values `rowView`, `statusView` (`line` + `split`), `hintView`, `menuView` (`tab` + `items`); exports only `enabledAtom` and the derived values. Pure descriptions: `register.ts` reads them with `read($, …)`.
 - `view.ts`: `rowItems` (with the `spacer` item), `menuItems` (with the spacer rows), `statusText` (SGR), `statusSplit` (the parts before and after the statusbar spacer), `hintText`.
 - `draw.ts`: `Makers`, `rowTree`, `statusTree`: the tree builders, over closures `register.ts` builds from the resolved factories (no `claude-code` import).
 - `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef` (both generic over `{ plugin, id }` entries, so the spacers sort and move like widgets).
@@ -140,6 +141,7 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
 - The pane keeps listing a disabled place's widgets (they can still be hidden and ordered).
 - The spacers are built in and never stored in `widgets`: two constant entries (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) appended in memory (`withSpacers`), so plugins cannot register, replace, hide or count them. `NOT_PLUGINS` already denies the owner `widget-space` and the kind check denies `spacer` (pinned in `validate.test.ts`). One per place by construction; none in the infobar (`tail` is a string).
 - A spacer's slot is its ref in the existing `order` list, moved with the existing ↑/↓. Its default slot is the end of its place, so switching it on changes nothing visible until it is moved up. A place whose only shown item is the spacer does not draw.
+- Draw hooks read state through `claude-code` atoms and `derive` (`atoms.ts`, since 0.5.0; vitest kit 0.53.0 aliases the bare `claude-code` import). The `enabled` gate stays its own read before the derived one, so a disabled place subscribes to `enabled` only. Writes keep `$.state.set`: the `widget-write.ts` CAS chain (several writes per dispatch) and the `$.store` → `$.state` mirrors do not fit `update`.
 - `register.ts` stays under the 500-line cap by keeping the tree builders in the `$`-free `draw.ts`.
 - A spacer's on/off is its own key `spacers` (`$.store`, mirrored to `$.state`, default `[]`), not `enabled` (its reader is all-or-nothing) and not `hidden` (its inverted default would make "hidden" mean "shown" for two refs). The spacer row reuses the `m:<ref>` key; `onPress` routes spacer refs to `switchSpacer`. No new key kind.
 - Known risks (follow-ups):

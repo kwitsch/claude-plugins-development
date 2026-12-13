@@ -1,8 +1,10 @@
+import { read } from "claude-code";
 import type { EngineInterface, McpToolName, On, RenderElement, RenderNode } from "claude-code";
+import { enabledAtom, hintView, menuView, rowView, statusView } from "./atoms.js";
 import { rowTree, statusTree } from "./draw.js";
 import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
 import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
-import { CATEGORIES, isCategory, moveRef, readOrder } from "./layout/places.js";
+import { CATEGORIES, moveRef, readOrder } from "./layout/places.js";
 import { flipSpacer, readSpacers, spacerPlace, withSpacers } from "./layout/spacer.js";
 import { ENABLE_LABEL, MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, NO_WIDGETS, TAIL_GAP } from "./layout/texts.js";
 import { readHidden, refOf, toggleHidden } from "./registry.js";
@@ -11,7 +13,7 @@ import { newStatusState, statusRunner } from "./status/run.js";
 import type { StatusState } from "./status/run.js";
 import { clean, messageOf } from "./text.js";
 import { parseSetInput } from "./validate.js";
-import { hintText, menuItems, rowItems, statusSplit, statusText } from "./view.js";
+import type { statusSplit } from "./view.js";
 import { saveWidget } from "./widget-write.js";
 import type { Memory } from "./widget-write.js";
 
@@ -144,22 +146,8 @@ async function readHiddenRefs($: EngineInterface) {
   return (await $.state.get({ plugin: "widget-space", key: "hidden" })).value ?? [];
 }
 
-async function readOrderRefs($: EngineInterface) {
-  return (await $.state.get({ plugin: "widget-space", key: "order" })).value ?? [];
-}
-
 async function readEnabledPlaces($: EngineInterface) {
-  return readEnabled((await $.state.get({ plugin: "widget-space", key: "enabled" })).value);
-}
-
-async function readSpacerPlaces($: EngineInterface) {
-  return readSpacers((await $.state.get({ plugin: "widget-space", key: "spacers" })).value);
-}
-
-async function readTab($: EngineInterface) {
-  const tab: unknown = (await $.state.get({ plugin: "widget-space", key: "tab" })).value;
-
-  return isCategory(tab) ? tab : "toolbar";
+  return read($, enabledAtom);
 }
 
 const isMcpName = (tool: string): tool is McpToolName => tool.startsWith("mcp__");
@@ -329,7 +317,7 @@ export function register(on: On) {
       if ((await readEnabledPlaces($)).includes("toolbar")) {
         const ui = $.ui.resolve(e);
 
-        const items = rowItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), await readSpacerPlaces($));
+        const items = await read($, rowView);
 
         if (items.length > 0) {
           row = rowTree<RenderElement>(items, { text: (part) => ui.Text({ ...part.style, children: [part.text] }), button: (ref, label) => ui.Button({ key: rowKey(ref), label, onPress: () => debug($, `press reached the closure: ${ref}`) }), filler: () => ui.Box({ flexGrow: 1 }), row: (children) => ui.Box({ flexDirection: "row", children }) });
@@ -353,11 +341,11 @@ export function register(on: On) {
 
     try {
       if ((await readEnabledPlaces($)).includes("statusbar")) {
-        const [widgets, hidden, order] = [await readWidgets($), await readHiddenRefs($), await readOrderRefs($)];
+        const view = await read($, statusView);
 
-        line = statusText(widgets, hidden, order);
+        line = view.line;
 
-        split = e.props.maxRows === 0 ? undefined : statusSplit(widgets, hidden, order, await readSpacerPlaces($));
+        split = e.props.maxRows === 0 ? undefined : view.split;
 
         ui = split === undefined ? undefined : $.ui.resolve(e);
       }
@@ -394,7 +382,7 @@ export function register(on: On) {
     let tail: string | undefined;
 
     try {
-      tail = (await readEnabledPlaces($)).includes("infobar") ? hintText(await readWidgets($), await readHiddenRefs($), await readOrderRefs($)) : undefined;
+      tail = (await readEnabledPlaces($)).includes("infobar") ? await read($, hintView) : undefined;
     } catch (error) {
       debug($, `drawing the prompt hint failed: ${messageOf(error)}`);
     }
@@ -454,7 +442,7 @@ export function register(on: On) {
     try {
       const { Box, Text, Button } = $.ui.resolve(e);
 
-      const tab = await readTab($);
+      const { tab, items } = await read($, menuView);
 
       const enabled = await readEnabledPlaces($);
 
@@ -469,8 +457,6 @@ export function register(on: On) {
 
         return isEdge ? Button({ key: moveKey(ref, by), label, dimColor: true, onPress: closure(ref) }) : Button({ key: moveKey(ref, by), label, onPress: closure(ref) });
       };
-
-      const items = menuItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), tab, await readSpacerPlaces($));
 
       const rows: Array<RenderNode> = items.length === 0
         ? [Text({ dimColor: true, children: [NO_WIDGETS] })]
