@@ -191,7 +191,7 @@ async function pressRow($: EngineInterface, ref: string) {
 
 async function toggle($: EngineInterface, ref: string) {
   try {
-    const next = toggleHidden(readHidden(await $.store.get("hidden")), ref);
+    const next = toggleHidden(await readHiddenRefs($), ref);
 
     await $.store.set("hidden", next);
 
@@ -203,7 +203,7 @@ async function toggle($: EngineInterface, ref: string) {
 
 async function move($: EngineInterface, ref: string, by: -1 | 1) {
   try {
-    const next = moveRef(await readWidgets($), readOrder(await $.store.get("order")), ref, by);
+    const next = moveRef(await readWidgets($), await readOrderRefs($), ref, by);
 
     if (next === undefined) {
       return;
