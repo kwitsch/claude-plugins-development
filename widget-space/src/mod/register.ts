@@ -76,7 +76,7 @@ async function restoreRefs($: EngineInterface, key: "hidden" | "order", read: (v
   } catch (error) {
     debug($, `reading the saved ${key} failed, it stays unknown: ${messageOf(error)}`);
 
-    return;
+    return false;
   }
 
   const refs = read(stored);
@@ -85,25 +85,59 @@ async function restoreRefs($: EngineInterface, key: "hidden" | "order", read: (v
     await (key === "hidden" ? $.state.set({ plugin: "widget-space", key: "hidden" }, refs) : $.state.set({ plugin: "widget-space", key: "order" }, refs));
   } catch (error) {
     debug($, `restoring the saved ${key} failed: ${messageOf(error)}`);
+
+    return false;
+  }
+
+  return true;
+}
+
+type Restored = { hidden: boolean; order: boolean };
+
+async function ensureRestored($: EngineInterface, restored: Restored) {
+  if (!restored.hidden) {
+    restored.hidden = await restoreRefs($, "hidden", readHidden);
+  }
+
+  if (!restored.order) {
+    restored.order = await restoreRefs($, "order", readOrder);
   }
 }
 
-type Memory = { list: ReadonlyArray<Widget> | undefined; chain: Promise<unknown> };
+type Memory = { list: ReadonlyArray<Widget> | undefined; version: number; chain: Promise<unknown> };
+
+const WRITE_TRIES = 3;
 
 async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
-  memory.list ??= (await $.state.get({ plugin: "widget-space", key: "widgets" })).value ?? [];
+  for (let attempt = 0; attempt < WRITE_TRIES; attempt += 1) {
+    if (memory.list === undefined) {
+      const read = await $.state.get({ plugin: "widget-space", key: "widgets" });
 
-  const up = upsert(memory.list, widget);
+      memory.list = read.value ?? [];
 
-  if ("error" in up) {
-    return { deny: `${SET_TOOL}: ${String(up.error)}` };
+      memory.version = read.version;
+    }
+
+    const up = upsert(memory.list, widget);
+
+    if ("error" in up) {
+      return { deny: `${SET_TOOL}: ${String(up.error)}` };
+    }
+
+    const set = await $.state.set({ plugin: "widget-space", key: "widgets" }, up.list, { ifVersion: memory.version });
+
+    if (set.isSet) {
+      memory.list = up.list;
+
+      memory.version = set.version;
+
+      return { result: "ok" };
+    }
+
+    memory.list = undefined;
   }
 
-  await $.state.set({ plugin: "widget-space", key: "widgets" }, up.list);
-
-  memory.list = up.list;
-
-  return { result: "ok" };
+  throw new Error("the widgets changed under the write, try again");
 }
 
 function saveWidget($: EngineInterface, memory: Memory, widget: Widget) {
@@ -203,7 +237,8 @@ async function switchTab($: EngineInterface, category: Category) {
  */
 export function register(on: On) {
   const run: Run = { batch: false };
-  const memory: Memory = { list: undefined, chain: Promise.resolve() };
+  const memory: Memory = { list: undefined, version: 0, chain: Promise.resolve() };
+  const restored: Restored = { hidden: false, order: false };
   const reg: Reg = { tool: { isDone: false, isLogged: false }, command: { isDone: false, isLogged: false } };
 
   on("session.start", async function onSessionStart($, e, next) {
@@ -211,9 +246,7 @@ export function register(on: On) {
 
     await ensureRegistered($, reg);
 
-    await restoreRefs($, "hidden", readHidden);
-
-    await restoreRefs($, "order", readOrder);
+    await ensureRestored($, restored);
 
     return next(e);
   });
@@ -222,6 +255,8 @@ export function register(on: On) {
     if (!reg.tool.isDone || !reg.command.isDone) {
       await ensureRegistered($, reg);
     }
+
+    await ensureRestored($, restored);
 
     return next(e);
   });
