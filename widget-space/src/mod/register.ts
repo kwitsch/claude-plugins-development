@@ -135,9 +135,9 @@ async function toggle($: EngineInterface, ref: string) {
   const toggled = toggleHidden(await readHiddenRefs($), ref);
 
   try {
-    await $.store.set("hidden", toggled);
-
     await $.state.set({ plugin: "widget-space", key: "hidden" }, toggled);
+
+    await $.store.set("hidden", toggled);
   } catch (error) {
     log($, `widget-space: saving the choice failed: ${messageOf(error)}`);
   }

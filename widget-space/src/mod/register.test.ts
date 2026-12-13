@@ -95,12 +95,12 @@ function setup(on: On, fx: Fixture = {}) {
     return { value: undefined };
   });
 
-  on("store.get", (_$, e, next) => (e.key === "hidden" && fx.stored !== undefined ? { value: fx.stored } : next(e)));
+  on("store.get", (_$, e) => ({ value: e.key === "hidden" ? fx.stored : undefined }));
 
-  on("store.set", (_$, e, next) => {
+  on("store.set", (_$, e) => {
     stored.push({ key: e.key, value: e.value });
 
-    return next(e);
+    return { value: undefined };
   });
 
   on("session.start", async (_$, e) => ({ cwd: e.cwd }));
@@ -273,7 +273,7 @@ test("/widgets in claude -p answers with a line and opens nothing", async ($, on
   expect(w.opened).toEqual([]);
 });
 
-test("the menu lists each widget; a toggle persists the choice to the store", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+test("the menu lists each widget; a toggle hides and shows the widget and persists the choice", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
   const w = setup(on);
 
   await $.session.start(START);
@@ -291,6 +291,16 @@ test("the menu lists each widget; a toggle persists the choice to the store", { 
   await pane.press({ plugin: "widget-space", key: menuKey(HEADLESS_REF) });
 
   expect(w.stored).toEqual([{ key: "hidden", value: [HEADLESS_REF] }]);
+
+  expect(await row.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
+
+  expect((await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) }))?.props["label"]).toBe("✖️ Headless (decide)");
+
+  await pane.press({ plugin: "widget-space", key: menuKey(HEADLESS_REF) });
+
+  expect(w.stored.at(-1)).toEqual({ key: "hidden", value: [] });
+
+  expect((await row.find({ type: "Button", key: rowKey(HEADLESS_REF) }))?.props["label"]).toBe("Headless ✔️");
 
   await row.unmount();
 
