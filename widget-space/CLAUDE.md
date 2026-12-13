@@ -22,6 +22,7 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
     - `enabled` (`readEnabled`: an array of only place names, in `CATEGORIES` order without duplicates; anything else is the default `["toolbar", "infobar"]`; `[]` stays `[]`) into `widget-space.enabled`.
     - `spacers` (`readSpacers`: an array of only `toolbar`/`statusbar`, in `SPACER_PLACES` order without duplicates; anything else is `[]`, all spacers off) into `widget-space.spacers`.
   - A failed read leaves that key unknown (nothing seeded) until the next `turn.start` retries it. The debug lines are `reading the saved <key> failed, it stays unknown: …` and `restoring the saved <key> failed: …`.
+- `session.end` with reason `clear`: `/clear` raises no `session.start` and empties `$.state`, while this module's closures survive. The hook keeps the registry (`memory.carry`, read from `$.state` while it is still there), drops the write chain's copy (`memory.list`, whose version no longer fits) and the four `restored` flags, and sets `run.isCleared`. At the next `turn.start`, outside batch, `afterClear` writes the carried widgets back (`reseedWidgets`: widgets a plugin registered again meanwhile win), then runs `runnerOf($).start()` (the statusbar cache is stale). A failure is the debug line `restoring the widgets after /clear failed, retrying at the next turn: …`; `isCleared` stays set, so the next turn retries.
 - `turn.complete`, and `session.measure` when `changed` holds `context` or `rateLimits`: outside batch `runnerOf($).tick()` (arms the timer when none runs, then refreshes); `next(e)` always.
 - `tool.offer` on `mcp__widget-space__set_widget`: `{ isOffered: false }`.
 - `tool.call` on `mcp__widget-space__set_widget`:
@@ -94,6 +95,7 @@ widget-space owns five `statusbar` statustexts and one infobar infotext (plugin 
 - `registry/validate.ts`: `parseSetInput` and every deny text.
 - `render/atoms.ts`: the `claude-code` atoms of the six `$.state` keys (initials = the old fallbacks) and the derived draw values `rowView`, `statusView` (`line` + `split`), `hintView`, `menuView` (`tab` + `items`); exports only the derived values, which re-check the stored values (`readEnabled`, `readSpacers`, `isCategory`) like the old readers. Pure descriptions: `register.ts` reads them with `read($, …)`.
 - `render/view.ts`: `rowItems` (with the `spacer` item), `menuItems` (with the spacer rows), `statusText` (SGR), `statusSplit` (the parts before and after the statusbar spacer), `hintText`.
+- `render/pane.ts`: `PaneMakers`, `paneTree`: the pane tree over closures `register.ts` builds (button, note, row, column).
 - `render/draw.ts`: `Makers`, `rowTree`, `statusTree`: the tree builders, over closures `register.ts` builds from the resolved factories (no `claude-code` import).
 - `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef` (both generic over `{ plugin, id }` entries, so the spacers sort and move like widgets).
 - `layout/keys.ts`: `CLOSE_KEY`, `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey` (kinds `close`, `tab`, `enable`, `row`, `menu`, `move`).

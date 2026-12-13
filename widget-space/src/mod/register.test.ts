@@ -1091,3 +1091,63 @@ for (const [name, fx, target, want] of sgrKept) {
     await ui.unmount();
   });
 }
+
+function wipeOnSessionEnd(on: On) {
+  const held = new Map<string, { value: unknown; version: number }>();
+
+  on("state.get", (_$, e) => ({ value: held.get(`${e.plugin}/${e.key}`) ?? { value: undefined, version: 0 } }));
+
+  on("state.set", (_$, e) => {
+    const key = `${e.plugin}/${e.key}`;
+
+    const version = held.get(key)?.version ?? 0;
+
+    if (e.ifVersion !== undefined && e.ifVersion !== version) {
+      return { value: { isSet: false, version } };
+    }
+
+    held.set(key, { value: e.value, version: version + 1 });
+
+    return { value: { isSet: true, version: version + 1 } };
+  });
+
+  on("session.end", (_$, e) => {
+    held.clear();
+
+    return { sessionId: e.sessionId };
+  });
+}
+
+const CLEAR = { reason: "clear" as const, sessionId: "s1", resume: { id: "s1" } };
+
+test("after /clear the widgets and the saved choices are back at the next turn", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { stored: [HEADLESS_REF] });
+
+  wipeOnSessionEnd(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  await $.session.end(CLEAR);
+
+  const before = w.stored.length;
+
+  await $.turn.start({ text: "Go.", turnId: "after-clear" });
+
+  const row = await $.ui.mount(ROW);
+
+  expect(await row.find({ type: "Text", text: /^low $/ })).toBeDefined();
+
+  expect(await row.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
+
+  const pane = await $.ui.mount(PANE);
+
+  expect(await pane.find({ type: "Button", key: menuKey(EFFORT_REF) })).toBeDefined();
+
+  expect(w.stored.length).toBe(before);
+
+  await pane.unmount();
+
+  await row.unmount();
+});

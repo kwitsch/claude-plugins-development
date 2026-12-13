@@ -1,16 +1,18 @@
 import { read } from "claude-code";
-import type { EngineInterface, McpToolName, On, RenderElement, RenderNode } from "claude-code";
-import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
-import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
-import { CATEGORIES, moveRef, readOrder } from "./layout/places.js";
+import type { EngineInterface, McpToolName, On, RenderElement } from "claude-code";
+import { flipEnabled, readEnabled } from "./layout/enabled.js";
+import { readKey, rowKey } from "./layout/keys.js";
+import { moveRef, readOrder } from "./layout/places.js";
+import type { CATEGORIES } from "./layout/places.js";
 import { flipSpacer, readSpacers, spacerPlace, withSpacers } from "./layout/spacer.js";
-import { ENABLE_LABEL, MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, NO_WIDGETS, TAIL_GAP } from "./layout/texts.js";
+import { MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, TAIL_GAP } from "./layout/texts.js";
 import { readHidden, refOf, toggleHidden } from "./registry/registry.js";
 import { parseSetInput } from "./registry/validate.js";
-import { saveWidget } from "./registry/widget-write.js";
+import { reseedWidgets, saveWidget } from "./registry/widget-write.js";
 import type { Memory } from "./registry/widget-write.js";
 import { enabledView, hintView, menuView, rowView, statusView } from "./render/atoms.js";
 import { rowTree, statusTree } from "./render/draw.js";
+import { paneTree } from "./render/pane.js";
 import type { statusSplit } from "./render/view.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
 import { newStatusState, statusRunner } from "./status/run.js";
@@ -19,15 +21,13 @@ import { clean, messageOf } from "./text.js";
 
 const REASON_MAX = 200;
 
-type Run = { batch: boolean };
+type Run = { batch: boolean; isCleared: boolean };
 
 type RegItem = { isDone: boolean; isLogged: boolean };
 
 type Reg = { tool: RegItem; command: RegItem };
 
 type Category = (typeof CATEGORIES)[number];
-
-const tabLabel = (c: Category) => `${c[0].toUpperCase()}${c.slice(1)}`;
 
 function log($: EngineInterface, text: string, to: "transcript" | "debug" = "transcript") {
   try {
@@ -234,6 +234,18 @@ async function switchEnabled($: EngineInterface, category: Category) {
   }
 }
 
+async function afterClear($: EngineInterface, memory: Memory, status: StatusState, run: Run) {
+  try {
+    await reseedWidgets($, memory);
+
+    await runnerOf($, memory, status).start();
+
+    run.isCleared = false;
+  } catch (error) {
+    debug($, `restoring the widgets after /clear failed, retrying at the next turn: ${messageOf(error)}`);
+  }
+}
+
 /**
  * Registers widget-space's hooks: the hidden `set_widget` tool, the `/widgets` command, the row above the prompt,
  * the status line text, the prompt hint tail, the widget menu with its Show checkboxes and spacer rows, and the presses
@@ -242,8 +254,8 @@ async function switchEnabled($: EngineInterface, category: Category) {
  * @param on - The engine's hook registrar.
  */
 export function register(on: On) {
-  const run: Run = { batch: false };
-  const memory: Memory = { list: undefined, version: 0, chain: Promise.resolve() };
+  const run: Run = { batch: false, isCleared: false };
+  const memory: Memory = { list: undefined, version: 0, chain: Promise.resolve(), carry: undefined };
   const restored: Restored = { hidden: false, order: false, enabled: false, spacers: false };
   const reg: Reg = { tool: { isDone: false, isLogged: false }, command: { isDone: false, isLogged: false } };
   const status = newStatusState();
@@ -278,12 +290,40 @@ export function register(on: On) {
     return next(e);
   });
 
+  on("session.end", async function onSessionEnd($, e, next) {
+    if (e.reason === "clear") {
+      try {
+        memory.carry = await readWidgets($);
+
+        memory.list = undefined;
+
+        restored.hidden = false;
+
+        restored.order = false;
+
+        restored.enabled = false;
+
+        restored.spacers = false;
+
+        run.isCleared = true;
+      } catch (error) {
+        debug($, `keeping the widgets across /clear failed: ${messageOf(error)}`);
+      }
+    }
+
+    return next(e);
+  });
+
   on("turn.start", async function onTurnStart($, e, next) {
     if (!reg.tool.isDone || !reg.command.isDone) {
       await ensureRegistered($, reg);
     }
 
     await ensureRestored($, restored);
+
+    if (run.isCleared && !run.batch) {
+      await afterClear($, memory, status, run);
+    }
 
     return next(e);
   });
@@ -448,21 +488,7 @@ export function register(on: On) {
 
       const closure = (what: string) => () => debug($, `press reached the closure: ${what}`);
 
-      const tabs = Box({ flexDirection: "row", children: CATEGORIES.map((c) => (c === tab ? Button({ key: tabKey(c), label: tabLabel(c), variant: "primary", onPress: closure(c) }) : Button({ key: tabKey(c), label: tabLabel(c), dimColor: true, onPress: closure(c) }))) });
-
-      const check = Button({ key: enableKey(tab), label: `${enabled.includes(tab) ? "✔️" : "✖️"} ${ENABLE_LABEL} ${tabLabel(tab)}`, onPress: closure(`enable ${tab}`) });
-
-      const arrow = (ref: string, by: -1 | 1, isEdge: boolean) => {
-        const label = by === -1 ? "↑" : "↓";
-
-        return isEdge ? Button({ key: moveKey(ref, by), label, dimColor: true, onPress: closure(ref) }) : Button({ key: moveKey(ref, by), label, onPress: closure(ref) });
-      };
-
-      const rows: Array<RenderNode> = items.length === 0
-        ? [Text({ dimColor: true, children: [NO_WIDGETS] })]
-        : items.map((item) => Box({ flexDirection: "row", children: [Button({ key: menuKey(item.ref), label: item.label, onPress: closure(item.ref) }), arrow(item.ref, -1, item.isFirst), arrow(item.ref, 1, item.isLast)] }));
-
-      return Box({ flexDirection: "column", children: [tabs, check, ...rows, Button({ key: CLOSE_KEY, label: "Close", role: "dismiss", onPress: closure("close") })] });
+      return paneTree<RenderElement>({ tab, items, enabled }, { button: (props) => Button({ ...props, onPress: closure(props.key) }), note: (text) => Text({ dimColor: true, children: [text] }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }) });
     } catch (error) {
       debug($, `drawing the widget menu failed: ${messageOf(error)}`);
 

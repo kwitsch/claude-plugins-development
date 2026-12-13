@@ -1,9 +1,10 @@
 import type { EngineInterface } from "claude-code";
-import { upsert } from "./registry.js";
-import type { Widget } from "./registry.js";
 import { SET_TOOL } from "../spec.js";
+import { refOf, upsert } from "./registry.js";
+import type { Widget } from "./registry.js";
 
-export type Memory = { list: ReadonlyArray<Widget> | undefined; version: number; chain: Promise<unknown> };
+/** The registry copy of the write chain: `carry` holds the widgets a `/clear` took out of `$.state`, until `reseedWidgets` writes them back. */
+export type Memory = { list: ReadonlyArray<Widget> | undefined; version: number; chain: Promise<unknown>; carry: ReadonlyArray<Widget> | undefined };
 
 async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
   if (memory.list === undefined) {
@@ -35,8 +36,32 @@ async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
   return { result: "ok" };
 }
 
-export function saveWidget($: EngineInterface, memory: Memory, widget: Widget) {
-  const run = memory.chain.then(() => writeWidget($, memory, widget));
+async function reseed($: EngineInterface, memory: Memory) {
+  if (memory.carry === undefined) {
+    return;
+  }
+
+  const read = await $.state.get({ plugin: "widget-space", key: "widgets" });
+
+  const have = new Set((read.value ?? []).map((w) => refOf(w)));
+
+  const missing = memory.carry.filter((w) => !have.has(refOf(w)));
+
+  if (missing.length > 0) {
+    const set = await $.state.set({ plugin: "widget-space", key: "widgets" }, [...missing, ...(read.value ?? [])], { ifVersion: read.version });
+
+    if (!set.isSet) {
+      throw new Error("the widgets changed under the reseed, try again");
+    }
+  }
+
+  memory.list = undefined;
+
+  memory.carry = undefined;
+}
+
+function chained<T>(memory: Memory, step: () => Promise<T>) {
+  const run = memory.chain.then(step);
 
   memory.chain = run.then(
     () => undefined,
@@ -45,3 +70,14 @@ export function saveWidget($: EngineInterface, memory: Memory, widget: Widget) {
 
   return run;
 }
+
+export const saveWidget = ($: EngineInterface, memory: Memory, widget: Widget) => chained(memory, () => writeWidget($, memory, widget));
+
+/**
+ * Writes the widgets a `/clear` took out of `$.state` back, those a plugin has not registered again since. A no-op without `carry`; a failure keeps `carry` for the next try.
+ *
+ * @param $ - The engine.
+ * @param memory - The write chain's state.
+ * @returns A promise that settles when the write is done.
+ */
+export const reseedWidgets = ($: EngineInterface, memory: Memory) => chained(memory, () => reseed($, memory));
