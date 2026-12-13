@@ -1,21 +1,21 @@
 import type { EngineInterface, On, PluginOptions } from "claude-code";
 import { dropEndedAgents, watchBackground } from "./background.js";
 import type { Background } from "./background.js";
-import { hintTail } from "./countdown.js";
+import { cacheText } from "./countdown.js";
 import type { Countdown } from "./countdown.js";
 import { limitsFrom } from "./limits.js";
 import type { Limits } from "./limits.js";
 import { coldCacheDelay, coldCacheDue, turnEndTrigger } from "./policy.js";
 import { AUTO_COMPACT_WARNING, CONTINUE_AFTER_COMPACT, QUEUED_TEXT } from "./texts.js";
 import { COMPACT_SPEC, COMPACT_TOOL, parseCompactInput } from "./tool.js";
+import { freshWidgetState, sendCache } from "./widget.js";
+import type { WidgetState } from "./widget.js";
 
 const TOAST_MS = 10_000;
 
 const TICK_MS = 15_000;
 
-const TAIL_GAP = "  ";
-
-type Memory = {
+type Memory = WidgetState & {
   background: Background;
   running: boolean;
   registered: boolean;
@@ -24,14 +24,12 @@ type Memory = {
   requested: { instructions: string | undefined } | undefined;
   compactedFor: number;
   countdown: Countdown | undefined;
-  percent: number | undefined;
-  shown: string | undefined;
   ticker: { cancel(): void } | undefined;
   timer: { cancel(): void } | undefined;
 };
 
 const freshMemory = () => {
-  const fresh: Memory = { background: new Map(), running: false, registered: false, queued: false, epoch: 0, requested: undefined, compactedFor: 0, countdown: undefined, percent: undefined, shown: undefined, ticker: undefined, timer: undefined };
+  const fresh: Memory = { background: new Map(), running: false, registered: false, queued: false, epoch: 0, requested: undefined, compactedFor: 0, countdown: undefined, ...freshWidgetState(), ticker: undefined, timer: undefined };
 
   return fresh;
 };
@@ -86,8 +84,6 @@ function compactNow($: EngineInterface, mem: Memory, why: string, instructions?:
       if (r.skip !== undefined) {
         debug($, `compaction (${why}) skipped: ${String(r.skip)}`);
       } else {
-        mem.percent = undefined;
-
         if (mem.countdown !== undefined) {
           mem.countdown.compacted = true;
         }
@@ -165,28 +161,12 @@ async function coldCacheCheck($: EngineInterface, mem: Memory, limits: Limits) {
   }
 }
 
-function redraw($: EngineInterface) {
-  try {
-    $.ui.invalidate("ui.render");
-  } catch (error) {
-    debug($, `redrawing the tail failed: ${messageOf(error)}`);
-  }
-}
-
 async function refreshView($: EngineInterface, mem: Memory) {
-  const tail = hintTail(mem.percent, mem.countdown, await $.clock.now());
-
-  if (tail === mem.shown) {
-    return;
-  }
-
-  mem.shown = tail;
-
-  redraw($);
+  await sendCache(mem, cacheText(mem.countdown, await $.clock.now()), { send: (input) => $.tool.call(input), log: (text) => debug($, text) });
 }
 
 function refreshQuietly($: EngineInterface, mem: Memory) {
-  refreshView($, mem).catch((error: unknown) => debug($, `tail refresh failed: ${messageOf(error)}`));
+  refreshView($, mem).catch((error: unknown) => debug($, `cache widget refresh failed: ${messageOf(error)}`));
 }
 
 function armTimer($: EngineInterface, mem: Memory, limits: Limits, expiresAt: number, now: number) {
@@ -268,25 +248,23 @@ export function register(on: On, options: PluginOptions) {
 
     mem.ticker = $.clock.every(TICK_MS, () => refreshQuietly($, mem));
 
-    refreshQuietly($, mem);
-
     await ensureTool($, mem);
+
+    await refreshView($, mem);
 
     await switchAutoCompactOff($);
 
     return next(e);
   });
 
-  on("session.end", function onSessionEnd($, e, next) {
+  on("session.end", async function onSessionEnd($, e, next) {
     reset();
 
     if (e.reason === "clear") {
       mem.ticker = $.clock.every(TICK_MS, () => refreshQuietly($, mem));
-
-      refreshQuietly($, mem);
     }
 
-    redraw($);
+    await refreshView($, mem);
 
     return next(e);
   });
@@ -355,22 +333,14 @@ export function register(on: On, options: PluginOptions) {
 
   on("session.measure", async function onMeasure($, e, next) {
     const cache = e.promptCache;
-    const context = e.context;
-    const percent = context.percent ?? (context.window ? ((context.tokens ?? 0) / context.window) * 100 : undefined);
     const cacheChanged = e.changed.includes("promptCache");
     const hour = cache?.expiresAt !== undefined && cache.ttl === "1h";
 
-    mem.percent = typeof percent === "number" && Number.isFinite(percent) ? percent : undefined;
-
     if (cacheChanged) {
       mem.countdown = hour ? { expiresAt: cache.expiresAt, compacted: false } : undefined;
-    }
 
-    if (cacheChanged || e.changed.includes("context")) {
       await refreshView($, mem);
-    }
 
-    if (cacheChanged) {
       if (hour && !mem.running) {
         armTimer($, mem, limits, cache.expiresAt, await $.clock.now());
       } else if (!hour) {
@@ -379,11 +349,5 @@ export function register(on: On, options: PluginOptions) {
     }
 
     return next(e);
-  });
-
-  on("ui.render", { component: "PromptHint" }, function onRenderHint(_$, e, next) {
-    const shown = mem.shown;
-
-    return next(shown === undefined ? e : { ...e, props: { ...e.props, tail: `${e.props.tail ?? ""}${TAIL_GAP}${shown}` } });
   });
 }
