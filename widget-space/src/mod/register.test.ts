@@ -29,6 +29,10 @@ const EFFORT_REF = "jevfort/effort";
 
 const LOAD_REF = "taskflow/load";
 
+const TOOLBAR_SPACER_REF = "widget-space/toolbar-spacer";
+
+const STATUSBAR_SPACER_REF = "widget-space/statusbar-spacer";
+
 const ALL = ["toolbar", "statusbar", "infobar"];
 
 const EFFORT = {
@@ -420,16 +424,22 @@ test("a choice stored in an earlier session hides the widget from the start", { 
   await row.unmount();
 });
 
-test("with no widget registered the menu says so and still offers Close", async ($, on) => {
+test("with no widget registered the Toolbar tab lists only its spacer, the Infobar tab says so, and Close is offered", async ($, on) => {
   setup(on);
 
   await $.session.start(START);
 
   const pane = await $.ui.mount(PANE);
 
-  expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeDefined();
+  expect((await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) }))?.props["label"]).toBe("✖️ Spacer (widget-space)");
+
+  expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeUndefined();
 
   expect((await pane.find({ type: "Button", key: CLOSE_KEY }))?.props["label"]).toBe("Close");
+
+  await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
+
+  expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeDefined();
 
   await pane.unmount();
 });
@@ -523,7 +533,7 @@ test("an arrow press saves the new order and redraws the row and the menu in it"
 
   await pane.press({ plugin: "widget-space", key: moveKey(HEADLESS_REF, -1) });
 
-  expect(w.stored).toEqual([{ key: "order", value: [HEADLESS_REF, EFFORT_REF] }]);
+  expect(w.stored).toEqual([{ key: "order", value: [HEADLESS_REF, EFFORT_REF, TOOLBAR_SPACER_REF, STATUSBAR_SPACER_REF] }]);
 
   expect(JSON.stringify(await row.drawn())).toMatch(/Headless ✔️.*low /s);
 
@@ -559,9 +569,31 @@ test("an arrow at the edge of its place saves nothing", { plugins: [EFFORT, HEAD
 
   await pane.press({ plugin: "widget-space", key: moveKey(EFFORT_REF, -1) });
 
-  await pane.press({ plugin: "widget-space", key: moveKey(HEADLESS_REF, 1) });
+  await pane.press({ plugin: "widget-space", key: moveKey(TOOLBAR_SPACER_REF, 1) });
 
   expect(w.stored).toEqual([]);
+
+  await pane.unmount();
+});
+
+test("an arrow press on the spacer row moves the spacer and saves the order", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { order: [EFFORT_REF, HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: moveKey(TOOLBAR_SPACER_REF, 1) }))?.props["dimColor"]).toBe(true);
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, 1) }))?.props["dimColor"]).toBeUndefined();
+
+  await pane.press({ plugin: "widget-space", key: moveKey(TOOLBAR_SPACER_REF, -1) });
+
+  expect(w.stored).toEqual([{ key: "order", value: [EFFORT_REF, TOOLBAR_SPACER_REF, HEADLESS_REF, STATUSBAR_SPACER_REF] }]);
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, 1) }))?.props["dimColor"]).toBe(true);
 
   await pane.unmount();
 });

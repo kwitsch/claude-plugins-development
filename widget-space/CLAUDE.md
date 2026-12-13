@@ -46,7 +46,7 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
   - `m:` keys run `toggle`: it reads `$.store` `hidden`, applies `toggleHidden`, then calls `$.store.set` and `$.state.set` so the row and the Pane redraw. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
   - `t:<category>` keys write `$.state` `tab` (`switchTab`). A failure is a debug line; a lost tab switch loses no data.
   - `c:<category>` keys run `switchEnabled`: it reads `$.store` `enabled`, applies `flipEnabled`, then calls `$.store.set` and `$.state.set` on `enabled`, so the checkbox and the affected draw hook redraw. It switches no tab and toggles no widget. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
-  - `u:` and `d:` keys run `move`: it reads `$.store` `order` and applies `moveRef`. At an edge there is no write; otherwise it calls `$.store.set` and `$.state.set` on `order`. A failure is the transcript line `widget-space: saving the order failed: <reason>`.
+  - `u:` and `d:` keys run `move`: it reads `$.store` `order` and applies `moveRef` over the registry plus the two spacers (`withSpacers`), so a widget can swap with its place's spacer. At an edge there is no write; otherwise it calls `$.store.set` and `$.state.set` on `order`. A failure is the transcript line `widget-space: saving the order failed: <reason>`.
   - `m:close` closes the Pane; other keys pass to `next`.
   - The Buttons' `onPress` closures only write a debug line: the hook answers `{ element }`, so core never reaches them.
 - `command.run` on `widgets`:
@@ -55,11 +55,11 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
 - `ui.render` on the Pane `widget-space-menu`:
   - A tab row of three Buttons (key `t:<category>`, label = the category with its first letter uppercased: `Toolbar`, `Statusbar`, `Infobar`). The active one has `variant: "primary"`, the others `dimColor`. `readTab` reads the active tab from `$.state` `tab`, default `toolbar`.
   - Under the tab row, the active tab's checkbox Button (key `c:<category>`, `ENABLE_LABEL` `Show`): `✔️ Show <Label>` when the place is enabled, `✖️ Show <Label>` when not.
-  - Per widget of the active tab (`menuItems`, saved order), a row of three Buttons:
-    - the toggle (`✔️`/`✖️ <title> (<plugin>)`, key `m:<plugin>/<id>`);
+  - Per entry of the active tab (`menuItems`, saved order: its widgets and, in the Toolbar and Statusbar tabs, the place's spacer), a row of three Buttons:
+    - the toggle (`✔️`/`✖️ <title> (<plugin>)`, key `m:<plugin>/<id>`; the spacer's is `✔️`/`✖️ Spacer (widget-space)`, on or off from `spacers`, not `hidden`);
     - `↑` (key `u:<ref>`), dim when the widget is first;
     - `↓` (key `d:<ref>`), dim when the widget is last.
-  - `No widgets registered.` when the tab has none.
+  - `No widgets registered.` when the tab has none (only the Infobar tab can: the other two always list their spacer).
   - Then `Close` (`role: "dismiss"`, key `m:close`).
 
 ## Modules (`src/mod/`, all `$`-free)
@@ -71,7 +71,7 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
 - `json.ts`: `Json`, `isObject`, `isPlainObject`.
 - `registry.ts`: `Widget`, `refOf` (takes any `{ plugin, id }`), `upsert`, `toggleHidden`, `readHidden`.
 - `validate.ts`: `parseSetInput` and every deny text.
-- `view.ts`: `rowItems`, `menuItems`, `statusText` (SGR), `hintText`.
+- `view.ts`: `rowItems` (with the `spacer` item), `menuItems` (with the spacer rows), `statusText` (SGR), `statusSplit` (the parts before and after the statusbar spacer), `hintText`.
 - `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef` (both generic over `{ plugin, id }` entries, so the spacers sort and move like widgets).
 - `layout/keys.ts`: `CLOSE_KEY`, `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey` (kinds `close`, `tab`, `enable`, `row`, `menu`, `move`).
 - `layout/enabled.ts`: `enableKey`, `readEnabled`, `flipEnabled`.
@@ -115,6 +115,7 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
 - The enabled places persist in `$.store` `enabled`, mirrored to `$.state` `enabled`, like `hidden` and `order`. Missing or invalid is the default `["toolbar", "infobar"]`; `[]` is a valid "all off". The gate sits in the three draw hooks; "has shown widgets" is the builders' existing empty result.
 - The pane keeps listing a disabled place's widgets (they can still be hidden and ordered).
 - The spacers are built in and never stored in `widgets`: two constant entries (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) appended in memory (`withSpacers`), so plugins cannot register, replace, hide or count them. `NOT_PLUGINS` already denies the owner `widget-space` and the kind check denies `spacer` (pinned in `validate.test.ts`). One per place by construction; none in the infobar (`tail` is a string).
+- A spacer's slot is its ref in the existing `order` list, moved with the existing ↑/↓. Its default slot is the end of its place, so switching it on changes nothing visible until it is moved up. A place whose only shown item is the spacer does not draw.
 - Known risks (follow-ups):
   - The repo's `statusbar` plugin replaces `text`. If its hook runs after widget-space's, the statusbar widgets vanish.
   - The tail order between smart-compact and widget-space follows the hook chain.
@@ -127,7 +128,8 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
   - the keys in `layout/keys.test.ts`;
   - the SGR codes in `view.test.ts`;
   - the `c:` key and the enabled default in `layout/enabled.test.ts`;
-  - the spacer refs `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`, their `Spacer` title and the `spacers` default in `layout/spacer.test.ts`.
+  - the spacer refs `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`, their `Spacer` title and the `spacers` default in `layout/spacer.test.ts`;
+  - the spacer labels `✔️ Spacer (widget-space)` / `✖️ Spacer (widget-space)` in `view.test.ts`.
 - `register.test.ts`: kit tests on `claude-code/testing` (`portable: "error"`), excluded from the root `vitest.config.mts`.
   - The kit's test `$` has no `$.state` noun, so widgets are seeded through the real path: inline kit plugins (`decide`, `jevfort`, `taskflow`) call `set_widget` with literal widgets from their `turn.start`.
   - Hidden refs, the order and the enabled places are seeded through the fixture's `store.get` answers (`setup(on, { stored, order, enabled })`).

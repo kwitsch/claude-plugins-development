@@ -2,6 +2,7 @@ import type { EngineInterface, McpToolName, On, RenderElement, RenderNode } from
 import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
 import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
 import { CATEGORIES, isCategory, moveRef, readOrder } from "./layout/places.js";
+import { withSpacers } from "./layout/spacer.js";
 import { readHidden, refOf, toggleHidden, upsert } from "./registry.js";
 import type { Widget } from "./registry.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
@@ -220,7 +221,7 @@ async function toggle($: EngineInterface, ref: string) {
 
 async function move($: EngineInterface, ref: string, by: -1 | 1) {
   try {
-    const next = moveRef(await readWidgets($), readOrder(await $.store.get("order")), ref, by);
+    const next = moveRef(withSpacers(await readWidgets($)), readOrder(await $.store.get("order")), ref, by);
 
     if (next === undefined) {
       return;
@@ -315,7 +316,7 @@ export function register(on: On) {
       if ((await readEnabledPlaces($)).includes("toolbar")) {
         const ui = $.ui.resolve(e);
 
-        const items = rowItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($));
+        const items = rowItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), []);
 
         if (items.length > 0) {
           const children: Array<RenderNode> = [];
@@ -327,6 +328,8 @@ export function register(on: On) {
 
             if (item.kind === "button") {
               children.push(ui.Button({ key: rowKey(item.ref), label: item.label, onPress: () => debug($, `press reached the closure: ${item.ref}`) }));
+            } else if (item.kind === "spacer") {
+              children.push(ui.Box({ flexGrow: 1 }));
             } else {
               for (const part of item.parts) {
                 children.push(ui.Text({ ...part.style, children: [part.text] }));
@@ -448,7 +451,7 @@ export function register(on: On) {
         return isEdge ? Button({ key: moveKey(ref, by), label, dimColor: true, onPress: closure(ref) }) : Button({ key: moveKey(ref, by), label, onPress: closure(ref) });
       };
 
-      const items = menuItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), tab);
+      const items = menuItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), tab, []);
 
       const rows: Array<RenderNode> = items.length === 0
         ? [Text({ dimColor: true, children: [NO_WIDGETS] })]
