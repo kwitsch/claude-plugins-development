@@ -118,6 +118,10 @@ async function readHiddenRefs($: EngineInterface) {
   return (await $.state.get({ plugin: "widget-space", key: "hidden" })).value ?? [];
 }
 
+async function readOrderRefs($: EngineInterface) {
+  return (await $.state.get({ plugin: "widget-space", key: "order" })).value ?? [];
+}
+
 const isMcpName = (tool: string): tool is McpToolName => tool.startsWith("mcp__");
 
 async function pressRow($: EngineInterface, ref: string) {
@@ -209,7 +213,7 @@ export function register(on: On) {
     try {
       const { Box, Text, Button } = $.ui.resolve(e);
 
-      const items = rowItems(await readWidgets($), await readHiddenRefs($));
+      const items = rowItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($));
 
       if (items.length === 0) {
         return await next(e);
@@ -279,7 +283,7 @@ export function register(on: On) {
     try {
       const { Box, Text, Button } = $.ui.resolve(e);
 
-      const items = menuItems(await readWidgets($), await readHiddenRefs($));
+      const items = menuItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), "AbovePrompt");
 
       const rows: Array<RenderNode> = items.length === 0 ? [Text({ dimColor: true, children: [NO_WIDGETS] })] : items.map((item) => Button({ key: menuKey(item.ref), label: item.label, onPress: () => debug($, `press reached the closure: ${item.ref}`) }));
 
