@@ -22,7 +22,7 @@ export type WidgetSpaceWidget =
   | { plugin: string; id: string; title: string; kind: "button"; label: string; press: WidgetSpacePress };
 
 /** The input of mcp__widget-space__set_widget: these fields at the top level of $.tool.call's argument, beside `tool`. */
-export type WidgetSpaceSetInput = Omit<WidgetSpaceWidget, "plugin">;
+export type WidgetSpaceSetInput = WidgetSpaceWidget extends infer W ? (W extends unknown ? Omit<W, "plugin"> : never) : never;
 
 declare module "claude-code" {
   interface PluginState {
