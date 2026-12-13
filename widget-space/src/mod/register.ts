@@ -5,6 +5,8 @@ import { CATEGORIES, isCategory, moveRef, readOrder } from "./layout/places.js";
 import { readHidden, refOf, toggleHidden, upsert } from "./registry.js";
 import type { Widget } from "./registry.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
+import { newStatusState, statusRunner } from "./status/run.js";
+import type { StatusState } from "./status/run.js";
 import { clean, messageOf } from "./text.js";
 import { parseSetInput } from "./validate.js";
 import { hintText, menuItems, rowItems, statusText } from "./view.js";
@@ -160,6 +162,10 @@ function saveWidget($: EngineInterface, memory: Memory, widget: Widget) {
   return run;
 }
 
+function runnerOf($: EngineInterface, memory: Memory, status: StatusState) {
+  return statusRunner(status, { cwd: () => $.session.cwd(), usage: () => $.session.usage(), exists: (path) => $.fs.exists(path), read: (path) => $.fs.read(path), save: (widget) => saveWidget($, memory, widget), every: (ms, fn) => $.clock.every(ms, fn), debug: (text) => debug($, text) });
+}
+
 async function readWidgets($: EngineInterface) {
   return (await $.state.get({ plugin: "widget-space", key: "widgets" })).value ?? [];
 }
@@ -265,6 +271,7 @@ export function register(on: On) {
   const memory: Memory = { list: undefined, version: 0, chain: Promise.resolve() };
   const restored: Restored = { hidden: false, order: false, enabled: false };
   const reg: Reg = { tool: { isDone: false, isLogged: false }, command: { isDone: false, isLogged: false } };
+  const status = newStatusState();
 
   on("session.start", async function onSessionStart($, e, next) {
     run.batch = e.isInteractive === false;
@@ -272,6 +279,26 @@ export function register(on: On) {
     await ensureRegistered($, reg);
 
     await ensureRestored($, restored);
+
+    if (!run.batch) {
+      await runnerOf($, memory, status).start();
+    }
+
+    return next(e);
+  });
+
+  on("turn.complete", async function onTurnComplete($, e, next) {
+    if (!run.batch) {
+      await runnerOf($, memory, status).tick();
+    }
+
+    return next(e);
+  });
+
+  on("session.measure", async function onMeasure($, e, next) {
+    if (!run.batch) {
+      await runnerOf($, memory, status).tick();
+    }
 
     return next(e);
   });
