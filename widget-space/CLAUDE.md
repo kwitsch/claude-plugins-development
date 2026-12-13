@@ -153,4 +153,4 @@ Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50:
 - (d) `/widgets` shows `[ AbovePrompt ][ Statusbar ][ PromptHint ]` with `AbovePrompt` inverted-bold when focused. `Statusbar` lists `[ ✔️ Load (ws-consumer) ]`; `PromptHint` lists `[ ✔️ Hint A (ws-consumer) ]` and `[ ✔️ Hint B (ws-consumer) ]`. `↑` on `Row B` made the row draw `row-b row-a`; a new session with the same command drew `row-b row-a`. Unchecking `Hint A` left the tail `· b`.
 - (e) `claude -p "hi"` (the prompt must come before `--debug`, which takes an optional filter): the debug log has 0 widget-space `ui.render` runs and 0 status or hint renders, and no `drawing` line; the consumer's `set_widget` calls were answered `ok`.
 
-One stray `Enter` during (d) pressed the user's jevfort `auto` button; it was pressed again at once, and the button read `✔️` as before.
+One stray `Enter` during (d) pressed another plugin's button; it was restored at once.
