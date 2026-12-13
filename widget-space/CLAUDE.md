@@ -35,14 +35,14 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
   - Reads the derived `rowView` (`render/atoms.ts`) over the atoms `widgets`, `hidden`, `order` and `spacers`. The read subscribes the row to every source, so every write redraws it without `$.ui.invalidate` (host types L4920); `rowItems` runs again only when a source's version moved.
   - Reads `$.state` `enabled` first (`readEnabledPlaces`, the derived `enabledView` = `readEnabled` over the atom; a missing or invalid value is the default). Without `toolbar` it passes to `next`. A throw is the debug line `drawing the row failed: …` and `next(e)`.
   - `rowItems` gives the toolbar widgets in the saved order, plus a `spacer` item at the toolbar spacer's slot when `$.state` `spacers` holds `toolbar` (a source of `rowView`); a row whose only item would be the spacer is empty and draws nothing.
-  - `rowTree` (`render/draw.ts`) builds the row through closures over the resolved factories: one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, a `Box({ flexGrow: 1 })` per `spacer` item, and a `Text(" ")` between items.
+  - `rowTree` (`render/draw.ts`) builds the row through closures over the resolved factories (the `row` closure in `register.ts` gives the frame: round dim border, `paddingX: 1`): one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, a `Box({ flexGrow: 1 })` per `spacer` item, and a `Text(" ")` between items.
   - No `$` writes while drawing.
 - `ui.render` on `StatusLine`:
   - Not in batch.
   - Draws only when `enabled` holds `statusbar` (off by default); otherwise `text` passes unchanged.
-  - `statusText` gives the statusbar statustexts that are not hidden and have parts, in the saved order. Each part is SGR-encoded: bold `1`, dim `2`, then the color 30-37 or gray 90, closed by the reset `\u001b[0m`. Widgets are a space apart.
+  - `statusText` gives the statusbar statustexts that are not hidden and have parts, in the saved order. Each part is SGR-encoded: bold `1`, dim `2`, then the color 30-37 or gray 90, closed by the reset `\u001b[0m`. Widgets are apart by a dim `|` (`\u001b[2m | \u001b[0m`); a spacer never has one next to it.
   - The spacer path: when `spacers` holds `statusbar`, at least one shown statustext with parts sits after the statusbar spacer (`statusSplit`) and `maxRows !== 0`, the hook resolves the factories inside the `try`, then calls `next(e)` with the props unchanged and returns `Box(column)[that node, Box(row)[left Texts, Box({ flexGrow: 1 }), right Texts]]` (`statusTree`; the row alone when `next` returns null or undefined). `text` is not touched on this path. A throw while reading `spacers` or from `$.ui.resolve` falls back to the SGR line; a throw while building the tree is the debug line `drawing the status line failed: …` and returns the `next(e)` node. The tree uses only props declared in `claude-code.d.ts`, never an `undefined` value.
-  - Every other case is the SGR path below, byte for byte as before the spacer.
+  - Every other case is the SGR path below (the `statusText` line).
   - The line is appended to `text` after a newline, or stands alone when `text` is null or empty. Nothing changes when there is nothing to show or when `maxRows === 0`.
   - The line, the split and the factories are computed inside `try`; `next` is called exactly once on every path, outside it. A throw is the debug line `drawing the status line failed: …`.
 - `ui.render` on `PromptHint`:

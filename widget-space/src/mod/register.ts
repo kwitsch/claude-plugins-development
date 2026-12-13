@@ -358,7 +358,7 @@ export function register(on: On) {
         const items = await read($, rowView);
 
         if (items.length > 0) {
-          row = rowTree<RenderElement>(items, { text: (part) => ui.Text({ ...part.style, children: [part.text] }), button: (ref, label) => ui.Button({ key: rowKey(ref), label, onPress: () => debug($, `press reached the closure: ${ref}`) }), filler: () => ui.Box({ flexGrow: 1 }), row: (children) => ui.Box({ flexDirection: "row", children }) });
+          row = rowTree<RenderElement>(items, { text: (part) => ui.Text({ ...part.style, children: [part.text] }), button: (ref, label) => ui.Button({ key: rowKey(ref), label, onPress: () => debug($, `press reached the closure: ${ref}`) }), filler: () => ui.Box({ flexGrow: 1 }), row: (children) => ui.Box({ flexDirection: "row", borderStyle: "round", borderDimColor: true, paddingX: 1, children }) });
         }
       }
     } catch (error) {

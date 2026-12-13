@@ -1173,3 +1173,25 @@ test("two /clear in a row keep the widgets", { plugins: [EFFORT, HEADLESS] }, as
 
   await pane.unmount();
 });
+
+test("the toolbar row sits in a round dim frame", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  const frame = await row.find({ type: "Box" });
+
+  expect(frame?.props["borderStyle"]).toBe("round");
+
+  expect(frame?.props["borderDimColor"]).toBe(true);
+
+  expect(frame?.props["paddingX"]).toBe(1);
+
+  expect(frame?.props["flexDirection"]).toBe("row");
+
+  await row.unmount();
+});
