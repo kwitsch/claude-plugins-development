@@ -6,7 +6,7 @@ import type { Widget } from "./registry.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
 import { clean, messageOf } from "./text.js";
 import { parseSetInput } from "./validate.js";
-import { menuItems, rowItems } from "./view.js";
+import { hintText, menuItems, rowItems, statusText } from "./view.js";
 
 const MENU_DESCRIPTION = "Show, hide and order the widgets";
 
@@ -17,6 +17,8 @@ const MENU_TITLE = "Widgets";
 const MENU_BATCH_TEXT = "the widget menu needs an interactive session.";
 
 const NO_WIDGETS = "No widgets registered.";
+
+const TAIL_GAP = "  ";
 
 type Run = { batch: boolean };
 
@@ -195,7 +197,7 @@ async function switchTab($: EngineInterface, category: Category) {
 
 /**
  * Registers widget-space's hooks: the hidden `set_widget` tool, the `/widgets` command, the row above the prompt,
- * the widget menu and the presses on both.
+ * the status line text, the prompt hint tail, the widget menu and the presses on the row and the menu.
  *
  * @param on - The engine's hook registrar.
  */
@@ -278,6 +280,48 @@ export function register(on: On) {
 
       return next(e);
     }
+  });
+
+  on("ui.render", { component: "StatusLine" }, async function onRenderStatus($, e, next) {
+    if (run.batch) {
+      return next(e);
+    }
+
+    let line: string | undefined;
+
+    try {
+      line = statusText(await readWidgets($), await readHiddenRefs($), await readOrderRefs($));
+    } catch (error) {
+      debug($, `drawing the status line failed: ${messageOf(error)}`);
+    }
+
+    if (line === undefined || e.props.maxRows === 0) {
+      return next(e);
+    }
+
+    const text = e.props.text === null || e.props.text === "" ? line : `${e.props.text}\n${line}`;
+
+    return next({ ...e, props: { ...e.props, text } });
+  });
+
+  on("ui.render", { component: "PromptHint" }, async function onRenderHint($, e, next) {
+    if (run.batch) {
+      return next(e);
+    }
+
+    let tail: string | undefined;
+
+    try {
+      tail = hintText(await readWidgets($), await readHiddenRefs($), await readOrderRefs($));
+    } catch (error) {
+      debug($, `drawing the prompt hint failed: ${messageOf(error)}`);
+    }
+
+    if (tail === undefined) {
+      return next(e);
+    }
+
+    return next({ ...e, props: { ...e.props, tail: `${e.props.tail ?? ""}${TAIL_GAP}${tail}` } });
   });
 
   on("ui.press", async function onPress($, e, next) {

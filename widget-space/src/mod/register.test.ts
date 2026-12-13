@@ -1,6 +1,6 @@
-import type { On } from "claude-code";
+import type { On, RenderElement } from "claude-code";
 import { expect, test } from "claude-code/testing";
-import type { Engine } from "claude-code/testing";
+import type { Engine, MountTarget } from "claude-code/testing";
 import { CLOSE_KEY, menuKey, moveKey, rowKey, tabKey } from "./layout/keys.ts";
 import { readOrder } from "./layout/places.ts";
 import { readHidden } from "./registry.ts";
@@ -13,6 +13,12 @@ const PRINT_START = { cwd: "/proj", surface: null, isInteractive: false };
 const ROW = { plugin: "widget-space", component: "AbovePrompt", props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} }, surface: "terminal" } as const;
 
 const PANE = { plugin: "widget-space", component: "Pane", requestId: MENU_ID, props: { title: "Widgets", isFocused: true, bodyColumns: 60, placement: "dock", scroll: { offset: 0, bodyRows: 20 }, view: {} }, surface: "terminal" } as const;
+
+const STATUS: MountTarget<"terminal", "StatusLine"> = { plugin: "widget-space", component: "StatusLine", props: { text: "cmd out", isManaged: false, isWorking: false, maxRows: 5, columns: 80 }, surface: "terminal" };
+
+const HINT: MountTarget<"terminal", "PromptHint"> = { plugin: "widget-space", component: "PromptHint", props: { isDraft: false, isWorking: false, hint: "? for shortcuts" }, surface: "terminal" };
+
+const LOAD_SGR = "\u001b[32mload \u001b[0mok";
 
 const RUN_MENU = { command: MENU_COMMAND, args: "", origin: { kind: "composer" as const }, presentation: { isFullscreen: false, columns: 80 } };
 
@@ -77,6 +83,8 @@ function setup(on: On, fx: Fixture = {}) {
   const opened: Array<{ id: string; title: unknown }> = [];
   const closed: Array<string> = [];
   const stored: Array<{ key: string; value: unknown }> = [];
+  const lines: Array<string | null> = [];
+  const tails: Array<string | undefined> = [];
 
   on("tool.register", (_$, e) => {
     registered.push(e.name);
@@ -139,11 +147,23 @@ function setup(on: On, fx: Fixture = {}) {
     return { value: undefined };
   });
 
+  on("ui.render", { component: "StatusLine" }, (_$, e) => {
+    lines.push(e.props.text);
+
+    return { type: "Text", props: {}, children: ["status"] } satisfies RenderElement;
+  });
+
+  on("ui.render", { component: "PromptHint" }, (_$, e) => {
+    tails.push(e.props.tail);
+
+    return { type: "Text", props: {}, children: ["hint"] } satisfies RenderElement;
+  });
+
   on("session.start", async (_$, e) => ({ cwd: e.cwd }));
 
   on("turn.start", (_$, e) => ({ turnId: e.turnId }));
 
-  return { registered, commands, descriptions, calls, logs, opened, closed, stored };
+  return { registered, commands, descriptions, calls, logs, opened, closed, stored, lines, tails };
 }
 
 test("set_widget is kept out of the model's tool list", async ($) => {
@@ -520,4 +540,82 @@ test("a failed save of the order writes one transcript line", { plugins: [EFFORT
   expect(w.logs.filter((l) => l.startsWith("widget-space: saving the order failed: "))).toHaveLength(1);
 
   await pane.unmount();
+});
+
+const statusRows: Array<[string, MountTarget<"terminal", "StatusLine">, string | null]> = [
+  ["is added under the command's output", STATUS, `cmd out\n${LOAD_SGR}`],
+  ["stands alone without command output", { ...STATUS, props: { ...STATUS.props, text: null } }, LOAD_SGR],
+  ["is left out where no row is to spare", { ...STATUS, props: { ...STATUS.props, maxRows: 0 } }, "cmd out"],
+];
+
+for (const [name, target, want] of statusRows) {
+  test(`the Statusbar line ${name}`, { plugins: [PLACES] }, async ($, on) => {
+    const w = setup(on);
+
+    await $.session.start(START);
+
+    await seed($);
+
+    const ui = await $.ui.mount(target);
+
+    expect(w.lines.at(-1)).toBe(want);
+
+    await ui.unmount();
+  });
+}
+
+const hintRows: Array<[string, MountTarget<"terminal", "PromptHint">, string]> = [
+  ["after an earlier tail, two spaces apart", { ...HINT, props: { ...HINT.props, tail: "context 5%" } }, "context 5%  a · b"],
+  ["as the only tail", HINT, "  a · b"],
+];
+
+for (const [name, target, want] of hintRows) {
+  test(`the PromptHint infotexts are added ${name}`, { plugins: [PLACES] }, async ($, on) => {
+    const w = setup(on);
+
+    await $.session.start(START);
+
+    await seed($);
+
+    const ui = await $.ui.mount(target);
+
+    expect(w.tails.at(-1)).toBe(want);
+
+    await ui.unmount();
+  });
+}
+
+test("a hidden infotext is left out of the hint tail", { plugins: [PLACES] }, async ($, on) => {
+  const w = setup(on, { stored: ["taskflow/a"] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(HINT);
+
+  expect(w.tails.at(-1)).toBe("  b");
+
+  await ui.unmount();
+});
+
+test("claude -p adds nothing to the status line and the prompt hint", { plugins: [PLACES] }, async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(PRINT_START);
+
+  await seed($);
+
+  const status = await $.ui.mount(STATUS);
+
+  const hint = await $.ui.mount(HINT);
+
+  expect(w.lines.length).toBeGreaterThan(0);
+  expect(w.lines.at(-1)).toBe("cmd out");
+  expect(w.tails.length).toBeGreaterThan(0);
+  expect(w.tails.at(-1)).toBeUndefined();
+
+  await hint.unmount();
+
+  await status.unmount();
 });
