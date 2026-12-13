@@ -1,12 +1,12 @@
 import { expect, test } from "claude-code/testing";
+import { SITE_TEXT, SPACER } from "../../test/support/boxes.ts";
 import { G, R, X, Y } from "../../test/support/colors.ts";
-import { FIELDS, SITE_TEXT, SPACER, W, WR, cell } from "../../test/support/boxes.ts";
 import { drawn, rabbit } from "../../test/support/draw.ts";
-import { ALL_REASONS, DONE, MEASURED, OTHER_REASONS, START, endOf } from "../../test/support/inputs.ts";
-import { BOXED, SITE, hintSite, sized } from "../../test/support/sites.ts";
-import { NO7, line, line7 } from "../../test/support/status.ts";
-import { BOXED_STATE, FILES, usage, world } from "../../test/support/world.ts";
-import type { Answer, State } from "../../test/support/world.ts";
+import { ALL_REASONS, DONE, endOf, MEASURED, OTHER_REASONS, START } from "../../test/support/inputs.ts";
+import { ROOMY, SITE } from "../../test/support/sites.ts";
+import { line, line7, lineNoContext, NO7 } from "../../test/support/status.ts";
+import { FILES, usage, world } from "../../test/support/world.ts";
+import type { State } from "../../test/support/world.ts";
 
 test("after session.start the StatusLine site shows the mod's line in place of the command's output", async ($, on) => {
   const w = world(on, { context: { percent: 42 }, five: 85 });
@@ -957,143 +957,157 @@ test("after a clear end usage() still reports both figures: the real 7-day figur
   expect(w.seen.at(-1)).toBe(line7(90, R, 95, R));
 });
 
-test("with 3 rows and the columns for them each field is drawn in its own outlined box, colored on text and border", async ($, on) => {
-  const w = world(on, { ...BOXED_STATE });
+test("a roomy view (maxRows 5, columns 200) still draws one plain text line", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, seven: 95 });
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BOXED);
+  const ui = await $.ui.mount(ROOMY);
 
   await w.clock.settle();
 
-  const row = await drawn(ui);
+  expect(await drawn(ui)).toEqual(SITE_TEXT);
 
-  expect(row).toMatchObject({ type: "Box", props: { flexDirection: "row" } });
-  expect(row?.children).toEqual(FIELDS);
+  expect(w.seen.at(-1)).toBe(line7(85, Y, 95, R));
 
   await ui.unmount();
 });
 
-const boxedRabbitRows: Array<[number, string | undefined]> = [
-  [0, "red"],
-  [2, undefined],
+const roomyRabbitRows: Array<[number, object]> = [
+  [0, { type: "Text", props: { color: "red" }, children: ["\u{1F407} 0"] }],
+  [2, { type: "Text", children: ["\u{1F407} 2"] }],
 ];
 
-for (const [remaining, color] of boxedRabbitRows) {
-  test(`boxed: the CodeRabbit value ${remaining} gets its own box at the right edge (color ${String(color)})`, async ($, on) => {
-    const w = world(on, { ...BOXED_STATE, rabbit: usage(remaining) });
+for (const [remaining, rabbitNode] of roomyRabbitRows) {
+  test(`a roomy view with the CodeRabbit value ${remaining} draws the text line, a spacer and the rabbit text in one row`, async ($, on) => {
+    const w = world(on, { context: { percent: 42 }, five: 85, seven: 95, rabbit: usage(remaining) });
 
     await $.session.start(START);
 
-    const ui = await $.ui.mount(BOXED);
+    const ui = await $.ui.mount(ROOMY);
 
     await w.clock.settle();
 
     const row = await drawn(ui);
 
     expect(row).toMatchObject({ type: "Box", props: { flexDirection: "row" } });
-    expect(row?.children).toEqual([...FIELDS, SPACER, cell(`\u{1F407} ${remaining}`, color)]);
+    expect(row?.children).toEqual([SITE_TEXT, SPACER, rabbitNode]);
 
     await ui.unmount();
   });
 }
 
-const ROW = { type: "Box", props: { flexDirection: "row" } };
-const PLAIN = { type: "Text" };
-const PLAIN_RABBIT = [SITE_TEXT, SPACER, { type: "Text", children: ["\u{1F407} 2"] }];
-const BOXED_RABBIT = [...FIELDS, SPACER, cell("\u{1F407} 2")];
+const CTX_GLYPH = "\u{1F5C3}\u{FE0F}";
+const FIVE_GLYPH = "\u{1F554}";
+const SEVEN_GLYPH = "\u{1F5D3}\u{FE0F}";
 
-const edgeRows: Array<[string, Record<string, number>, Answer | undefined, object, Array<unknown>]> = [
-  ["maxRows 2 draws the plain line", { maxRows: 2, columns: 200 }, undefined, PLAIN, ["site"]],
-  ["maxRows 3 draws the boxes", { maxRows: 3, columns: 200 }, undefined, ROW, FIELDS],
-  ["columns one short of the boxes draw the plain line", { maxRows: 5, columns: W - 1 }, undefined, PLAIN, ["site"]],
-  ["columns exactly the boxes' width draw the boxes", { maxRows: 5, columns: W }, undefined, ROW, FIELDS],
-  ["with CodeRabbit, columns one short draw the plain line and the rabbit row", { maxRows: 5, columns: WR - 1 }, usage(2), ROW, PLAIN_RABBIT],
-  ["with CodeRabbit, columns exactly the boxes' width draw the boxes", { maxRows: 5, columns: WR }, usage(2), ROW, BOXED_RABBIT],
-  ["maxRows 5 without columns draws the plain line", { maxRows: 5 }, undefined, PLAIN, ["site"]],
-  ["columns without maxRows draw the plain line", { columns: 200 }, undefined, PLAIN, ["site"]],
-  ["maxRows NaN draws the plain line", { maxRows: Number.NaN, columns: 200 }, undefined, PLAIN, ["site"]],
-  ["columns Infinity draw the plain line", { maxRows: 5, columns: Number.POSITIVE_INFINITY }, undefined, PLAIN, ["site"]],
-];
-
-for (const [name, props, answer, shape, children] of edgeRows) {
-  test(`boxed edge: ${name}`, async ($, on) => {
-    const w = world(on, { ...BOXED_STATE, rabbit: answer });
-
-    await $.session.start(START);
-
-    const ui = await $.ui.mount(sized(props));
-
-    await w.clock.settle();
-
-    const row = await drawn(ui);
-
-    expect(row).toMatchObject(shape);
-    expect(row?.children).toEqual(children);
-
-    await ui.unmount();
-  });
-}
-
-// WARNING: the resolve-throw fallback (`next(e)` when `$.ui.resolve(e)` throws) is untested: the kit cannot make it throw
-const hintRows: Array<[string, boolean, boolean, "terminal" | "desktop"]> = [
-  ["idle, terminal", false, false, "terminal"],
-  ["typing a draft, terminal", true, false, "terminal"],
-  ["a turn is running, terminal", false, true, "terminal"],
-  ["idle, desktop", false, false, "desktop"],
-  ["a turn is running, desktop", false, true, "desktop"],
-];
-
-for (const [name, isDraft, isWorking, surface] of hintRows) {
-  test(`PromptHint: the hint row is an empty Box before any status line exists (${name})`, async ($, on) => {
-    const w = world(on, { ...BOXED_STATE });
-
-    const ui = await $.ui.mount(hintSite(isDraft, isWorking, surface));
-
-    await w.clock.settle();
-
-    expect(await drawn(ui)).toEqual({ type: "Box" });
-
-    expect(w.seen).toEqual([]);
-
-    await ui.unmount();
-  });
-}
-
-for (const [name, isDraft, isWorking, surface] of hintRows) {
-  test(`PromptHint: the hint row is an empty Box after session.start too (${name})`, async ($, on) => {
-    const w = world(on, { ...BOXED_STATE });
-
-    await $.session.start(START);
-
-    const ui = await $.ui.mount(hintSite(isDraft, isWorking, surface));
-
-    await w.clock.settle();
-
-    expect(await drawn(ui)).toEqual({ type: "Box" });
-
-    expect(w.seen).toEqual([]);
-
-    await ui.unmount();
-  });
-}
-
-test("PromptHint: hiding the hint row leaves the StatusLine site drawing the mod's line", async ($, on) => {
-  const w = world(on, { ...BOXED_STATE });
+test("compact tool listed: no StatusLine text shows the context field, the other fields stay", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, compact: true });
 
   await $.session.start(START);
 
-  const hint = await $.ui.mount(hintSite(false, false, "terminal"));
-
-  const ui = await $.ui.mount(BOXED);
+  await $.ui.mount(SITE);
 
   await w.clock.settle();
 
-  expect(await drawn(hint)).toEqual({ type: "Box" });
+  expect(w.seen.at(-1)).toBe(lineNoContext(85, Y));
 
-  expect((await drawn(ui))?.children).toEqual(FIELDS);
+  for (const text of w.seen.map(String)) {
+    expect(text).not.toContain(CTX_GLYPH);
+  }
 
-  await hint.unmount();
+  expect(String(w.seen.at(-1))).toContain(FIVE_GLYPH);
+  expect(String(w.seen.at(-1))).toContain(SEVEN_GLYPH);
+});
 
-  await ui.unmount();
+test("compact tool not listed: the line keeps the context field (contrast row)", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85 });
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(line(85, Y));
+  expect(String(w.seen.at(-1))).toContain(`${CTX_GLYPH} 42%`);
+});
+
+test("compact tool appearing and vanishing mid-session flips the field at the next 10 s tick", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, compact: false };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(line(85, Y));
+
+  const before = w.counts.invalidate;
+
+  state.compact = true;
+
+  await w.clock.advance(10_000);
+
+  expect(w.seen.at(-1)).toBe(lineNoContext(85, Y));
+  expect(w.counts.invalidate).toBeGreaterThan(before);
+
+  const mid = w.counts.invalidate;
+
+  state.compact = false;
+
+  await w.clock.advance(10_000);
+
+  expect(w.seen.at(-1)).toBe(line(85, Y));
+  expect(w.counts.invalidate).toBeGreaterThan(mid);
+});
+
+test("a refused tool.list shows the context field and leaves a debug line", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, compact: true, toolsFail: true });
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(line(85, Y));
+  expect(w.logs.some((text) => text.startsWith("listing the tools failed"))).toBe(true);
+});
+
+const lookAlikes: Array<[string, Array<string>]> = [
+  ["bare compact", ["compact"]],
+  ["another plugin's compact", ["mcp__other__compact"]],
+];
+
+for (const [label, others] of lookAlikes) {
+  test(`compact look-alike (${label}) does not hide the context field`, async ($, on) => {
+    const w = world(on, { context: { percent: 42 }, five: 85, others });
+
+    await $.session.start(START);
+
+    await $.ui.mount(SITE);
+
+    await w.clock.settle();
+
+    expect(w.seen.at(-1)).toBe(line(85, Y));
+  });
+}
+
+test("tool.list is read once per refresh, not per render", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, compact: true });
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  const before = w.counts.tools;
+
+  await w.clock.advance(10_000);
+
+  expect(w.counts.tools - before).toBe(1);
 });

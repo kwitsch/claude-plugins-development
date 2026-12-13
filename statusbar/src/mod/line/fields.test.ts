@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { boxesWidth, statusFields, statusLine } from "./fields.ts";
+import { statusFields, statusLine } from "./fields.ts";
 import type { Field, LineInput } from "./types.ts";
 
 const R = "\u001b[0;31m";
@@ -146,18 +146,35 @@ for (const [label, value, shown, color] of quotaFieldRows) {
   });
 }
 
-const widthRows: Array<[string, Array<string>, number]> = [
-  ["no boxes", [], 0],
-  ["ASCII text plus 2 border columns", ["proj"], 6],
-  ["U+10FF counts 1", ["\u{10FF}"], 3],
-  ["U+1100 counts 2", ["\u{1100}"], 4],
-  ["emoji and CJK count 2", ["\u{1F4C2} \u{65E5}\u{672C}"], 9],
-  ["variation selector counts 2", ["\u{1F5C3}\u{FE0F} 42%"], 10],
-  ["sum over several boxes", ["proj", "\u{1100}", "\u{1F5C3}\u{FE0F} 42%"], 20],
+const hideRows: Array<[string, LineInput, string]> = [
+  ["figures set", { ...BASE, context: 42, fiveHour: 85, sevenDay: 95, hideContext: true }, `${HEAD} | ${Y}${H5} 85%${X} | ${R}${D7} 95%${X}`],
+  ["context 42 only", { ...BASE, context: 42, hideContext: true }, `${HEAD} | ${H5} 0%${T7}`],
+  ["context undefined is omitted, not 0%", { ...BASE, context: undefined, hideContext: true }, `${HEAD} | ${H5} 0%${T7}`],
+  ["not a git repo", { ...BASE, isGit: false, context: 42, hideContext: true }, `${R}${DIR} proj${X} | ${H5} 0%${T7}`],
 ];
 
-for (const [label, texts, width] of widthRows) {
-  test(`boxesWidth: ${label}`, () => {
-    expect(boxesWidth(texts)).toBe(width);
+for (const [label, input, line] of hideRows) {
+  test(`line: hideContext ${label}`, () => {
+    expect(statusLine(input)).toBe(line);
   });
 }
+
+test("line: hideContext false equals no flag", () => {
+  const withFlag = statusLine({ ...BASE, context: 42, fiveHour: 85, hideContext: false });
+
+  expect(withFlag).toBe(statusLine({ ...BASE, context: 42, fiveHour: 85 }));
+  expect(withFlag).toContain(CTX);
+});
+
+test("fields: hideContext keeps folder, branch, 5h and 7d in order", () => {
+  expect(statusFields({ ...BASE, context: 42, fiveHour: 85, sevenDay: 95, hideContext: true })).toStrictEqual([
+    { text: `${DIR} proj` },
+    { text: `${BR} main` },
+    { text: `${H5} 85%`, color: "yellow" },
+    { text: `${D7} 95%`, color: "red" },
+  ]);
+});
+
+test("fields: hideContext leaves no field with the context glyph", () => {
+  expect(statusFields({ ...BASE, context: undefined, hideContext: true }).some((f) => f.text.includes(CTX))).toBe(false);
+});

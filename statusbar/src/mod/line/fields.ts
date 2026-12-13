@@ -1,5 +1,5 @@
-import type { Field, FieldColor, LineInput } from "./types.ts";
 import { lastSep, stripSep } from "./path.ts";
+import type { Field, FieldColor, LineInput } from "./types.ts";
 
 const RED = "\u001b[0;31m";
 const GREEN = "\u001b[0;32m";
@@ -46,8 +46,9 @@ function quota(glyph: string, value: number | undefined) {
 /**
  * The fields of the line `statusline-command.sh` prints, in order: folder (red outside git), branch, context %,
  * 5-hour % and 7-day %. Three deliberate divergences from the script: inside git the folder is the last part of the
- * main checkout's directory (`root`), a linked worktree prefixes the branch with 🌳, and the 7-day field is always
- * present (`0%` without a figure). A field without a color has no `color` key.
+ * main checkout's directory (`root`), a linked worktree prefixes the branch with 🌳, the 7-day field is always present
+ * (`0%` without a figure), and the context field is omitted when `hideContext` is set. A field without a color has no
+ * `color` key.
  *
  * @param input - What the line is built from.
  * @returns Each field's text (no escapes) and color.
@@ -62,14 +63,16 @@ export function statusFields(input: LineInput) {
     fields.push({ text: `${input.worktree ? `${TREE} ` : ""}${BRANCH} ${input.branch}` });
   }
 
-  const context = finite(input.context);
+  if (input.hideContext !== true) {
+    const context = finite(input.context);
 
-  if (context === undefined) {
-    fields.push({ text: `${CONTEXT} 0%` });
-  } else {
-    const p = roundHalfEven(context);
+    if (context === undefined) {
+      fields.push({ text: `${CONTEXT} 0%` });
+    } else {
+      const p = roundHalfEven(context);
 
-    fields.push({ text: `${CONTEXT} ${p}%`, color: p <= 60 ? "green" : p <= 80 ? "yellow" : "red" });
+      fields.push({ text: `${CONTEXT} ${p}%`, color: p <= 60 ? "green" : p <= 80 ? "yellow" : "red" });
+    }
   }
 
   fields.push(quota(FIVE_HOUR, input.fiveHour), quota(SEVEN_DAY, input.sevenDay));
@@ -86,31 +89,4 @@ export function statusFields(input: LineInput) {
  */
 export function statusLine(input: LineInput) {
   return statusFields(input).map((f) => paint(f.color === undefined ? undefined : CODES[f.color], f.text)).join(" | ");
-}
-
-function width(text: string) {
-  let n = 0;
-
-  for (const ch of text) {
-    n += (ch.codePointAt(0) ?? 0) >= 0x11_00 ? 2 : 1;
-  }
-
-  return n;
-}
-
-/**
- * The columns a row of bordered boxes needs: each text's width plus 2 border columns per box (a spacer adds 0).
- * Over-estimates: every code point from U+1100 up (CJK, Hangul, full-width forms, emoji, variation selectors, `⎇`) counts as 2 columns, so the guard never lets a wide folder or branch name wrap; narrow symbols above U+1100 only switch to the text line a few columns early.
- *
- * @param texts - The texts of the boxes, without escapes.
- * @returns The columns the row needs.
- */
-export function boxesWidth(texts: ReadonlyArray<string>) {
-  let sum = 0;
-
-  for (const text of texts) {
-    sum += width(text) + 2;
-  }
-
-  return sum;
 }

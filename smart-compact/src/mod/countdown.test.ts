@@ -1,36 +1,54 @@
 import { describe, expect, test } from "vitest";
-import { COMPACTED_TEXT, countdownView } from "./countdown.ts";
+import { hintTail } from "./countdown.ts";
 
 const MIN = 60_000;
 const hour = (left: number) => ({ expiresAt: left * MIN, compacted: false });
 
-describe("countdownView", () => {
-  test("nothing before the first response", () => {
-    expect(countdownView(undefined, 0)).toBeUndefined();
+describe("hintTail", () => {
+  test("an unknown or 0 fill without a cache reads context 0%", () => {
+    expect(hintTail(undefined, undefined, 0)).toBe("context 0%");
+    expect(hintTail(Number.NaN, undefined, 0)).toBe("context 0%");
+    expect(hintTail(Number.POSITIVE_INFINITY, undefined, 0)).toBe("context 0%");
+    expect(hintTail(0, undefined, 0)).toBe("context 0%");
+    expect(hintTail(0.4, undefined, 0)).toBe("context 0%");
+    expect(hintTail(0.5, undefined, 0)).toBe("context 1%");
   });
 
-  test("a 1-hour cache keeps the normal colour until 10 minutes before the compaction (20 minutes left)", () => {
-    expect(countdownView(hour(60), 0)).toEqual({ text: "cache 60m", color: undefined });
-    expect(countdownView(hour(20), 0)).toEqual({ text: "cache 20m", color: undefined });
+  test("an unknown fill with a cache keeps the context part at 0%", () => {
+    expect(hintTail(undefined, hour(60), 0)).toBe("context 0% · cache 60m");
+    expect(hintTail(Number.POSITIVE_INFINITY, hour(60), 0)).toBe("context 0% · cache 60m");
+    expect(hintTail(0.4, hour(60), 0)).toBe("context 0% · cache 60m");
+    expect(hintTail(undefined, { expiresAt: 0, compacted: true }, 0)).toBe("context 0% · compacted");
   });
 
-  test("it turns yellow, then red as the compaction nears (10 minutes left)", () => {
-    expect(countdownView(hour(19.5), 0)?.color).toBe("rgb(255, 206, 12)");
-    expect(countdownView(hour(15), 0)).toEqual({ text: "cache 15m", color: "rgb(255, 137, 29)" });
-    expect(countdownView(hour(10), 0)).toEqual({ text: "cache 10m", color: "rgb(255, 59, 48)" });
+  test("without a 1-hour cache the tail is the context part alone", () => {
+    expect(hintTail(25, undefined, 0)).toBe("context 25%");
   });
 
-  test("under a minute left reads <1m", () => {
-    expect(countdownView(hour(0.5), 0)?.text).toBe("cache <1m");
+  test("a 1-hour cache adds its whole minutes left", () => {
+    expect(hintTail(25, hour(60), 0)).toBe("context 25% · cache 60m");
   });
 
-  test("a lapsed cache reads cold in red", () => {
-    expect(countdownView(hour(0), 0)).toEqual({ text: "cache cold", color: "rgb(255, 59, 48)" });
-    expect(countdownView(hour(-3), 0)?.text).toBe("cache cold");
+  test("the fill is rounded to a whole percent", () => {
+    expect(hintTail(42.4, undefined, 0)).toBe("context 42%");
+    expect(hintTail(42.5, undefined, 0)).toBe("context 43%");
   });
 
-  test("after the compaction the hint replaces the time", () => {
-    expect(COMPACTED_TEXT).toBe("cache compacted");
-    expect(countdownView({ ...hour(5), compacted: true }, 0)).toEqual({ text: "cache compacted", color: undefined });
+  test("minutes are floored: 1 ms, half a minute and under a minute left read 0m, a full minute reads 1m", () => {
+    expect(hintTail(25, hour(1), 0)).toBe("context 25% · cache 1m");
+    expect(hintTail(25, hour(0.5), 0)).toBe("context 25% · cache 0m");
+    expect(hintTail(25, { expiresAt: 1, compacted: false }, 0)).toBe("context 25% · cache 0m");
+  });
+
+  test("a lapsed cache reads cache cold: exactly at expiry and past it", () => {
+    expect(hintTail(25, { expiresAt: 1000, compacted: false }, 1000)).toBe("context 25% · cache cold");
+    expect(hintTail(25, hour(0), 0)).toBe("context 25% · cache cold");
+    expect(hintTail(25, hour(-3), 0)).toBe("context 25% · cache cold");
+    expect(hintTail(25, { expiresAt: 10 * MIN, compacted: false }, 13 * MIN)).toBe("context 25% · cache cold");
+  });
+
+  test("after the cold-cache compaction the cache part reads compacted, also when the cache lapsed", () => {
+    expect(hintTail(25, { ...hour(5), compacted: true }, 0)).toBe("context 25% · compacted");
+    expect(hintTail(25, { ...hour(0), compacted: true }, 0)).toBe("context 25% · compacted");
   });
 });

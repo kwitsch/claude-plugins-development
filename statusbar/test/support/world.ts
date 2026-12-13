@@ -19,18 +19,19 @@ export type State = {
   runHold?: Promise<void>;
   envFail?: boolean;
   statFail?: boolean;
+  compact?: boolean;
+  toolsFail?: boolean;
+  others?: Array<string>;
 };
 
 type Run = { argv: Array<string>; init: unknown };
-
-export const BOXED_STATE: State = { context: { percent: 42 }, five: 85, seven: 95 };
 
 export const usage = (remaining: number): Answer => ({ exitCode: 0, stdout: JSON.stringify({ type: "status", phase: "usage", includedReviews: { state: "available", limit: 3, remaining } }) });
 
 function stubs(on: On, state: State) {
   const seen: Array<unknown> = [];
   const logs: Array<string> = [];
-  const counts = { invalidate: 0, usage: 0 };
+  const counts = { invalidate: 0, usage: 0, tools: 0 };
   const runs: Array<Run> = [];
   const files = () => new Map(Object.entries(state.files ?? FILES));
 
@@ -83,6 +84,22 @@ function stubs(on: On, state: State) {
     return { value: answer };
   });
 
+  on("tool.list", () => {
+    counts.tools++;
+
+    if (state.toolsFail) {
+      return { deny: "refused" };
+    }
+
+    return {
+      value: [
+        { name: "Read", description: "Reads a file", mcp: false },
+        ...(state.others ?? []).map((name) => ({ name, description: "Another tool", mcp: true })),
+        ...(state.compact ? [{ name: "mcp__smart-compact__compact", description: "Queues a compaction", mcp: true }] : []),
+      ],
+    };
+  });
+
   on("ui.invalidate", (_$, e, next) => {
     counts.invalidate++;
 
@@ -117,4 +134,3 @@ function stubs(on: On, state: State) {
 export function world(on: On, state: State) {
   return { clock: mock.clock(on), ...stubs(on, state) };
 }
-
