@@ -69,12 +69,13 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
 - `counts.ts`: the caps per plugin, total and hidden, and `MAX_ORDER`.
 - `text.ts`: `clean`, `messageOf`.
 - `json.ts`: `Json`, `isObject`, `isPlainObject`.
-- `registry.ts`: `Widget`, `refOf`, `upsert`, `toggleHidden`, `readHidden`.
+- `registry.ts`: `Widget`, `refOf` (takes any `{ plugin, id }`), `upsert`, `toggleHidden`, `readHidden`.
 - `validate.ts`: `parseSetInput` and every deny text.
 - `view.ts`: `rowItems`, `menuItems`, `statusText` (SGR), `hintText`.
-- `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef`.
+- `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef` (both generic over `{ plugin, id }` entries, so the spacers sort and move like widgets).
 - `layout/keys.ts`: `CLOSE_KEY`, `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey` (kinds `close`, `tab`, `enable`, `row`, `menu`, `move`).
 - `layout/enabled.ts`: `enableKey`, `readEnabled`, `flipEnabled`.
+- `layout/spacer.ts`: `Spacer`, `SPACER_PLACES`, `withSpacers`, `readSpacers`, `flipSpacer`, `spacerPlace`.
 
 The `layout/` subfolder keeps `src/mod/` under the lint caps on files per directory and exports per module. The contract is `src/types/widget-space.d.ts`, shipped as `plugin/types/widget-space.d.ts`.
 
@@ -113,6 +114,7 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
 - Tab labels are derived (first letter uppercased), not mapped.
 - The enabled places persist in `$.store` `enabled`, mirrored to `$.state` `enabled`, like `hidden` and `order`. Missing or invalid is the default `["toolbar", "infobar"]`; `[]` is a valid "all off". The gate sits in the three draw hooks; "has shown widgets" is the builders' existing empty result.
 - The pane keeps listing a disabled place's widgets (they can still be hidden and ordered).
+- The spacers are built in and never stored in `widgets`: two constant entries (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) appended in memory (`withSpacers`), so plugins cannot register, replace, hide or count them. `NOT_PLUGINS` already denies the owner `widget-space` and the kind check denies `spacer` (pinned in `validate.test.ts`). One per place by construction; none in the infobar (`tail` is a string).
 - Known risks (follow-ups):
   - The repo's `statusbar` plugin replaces `text`. If its hook runs after widget-space's, the statusbar widgets vanish.
   - The tail order between smart-compact and widget-space follows the hook chain.
@@ -124,7 +126,8 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
   - `SET_SPEC` in `spec.test.ts`;
   - the keys in `layout/keys.test.ts`;
   - the SGR codes in `view.test.ts`;
-  - the `c:` key and the enabled default in `layout/enabled.test.ts`.
+  - the `c:` key and the enabled default in `layout/enabled.test.ts`;
+  - the spacer refs `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`, their `Spacer` title and the `spacers` default in `layout/spacer.test.ts`.
 - `register.test.ts`: kit tests on `claude-code/testing` (`portable: "error"`), excluded from the root `vitest.config.mts`.
   - The kit's test `$` has no `$.state` noun, so widgets are seeded through the real path: inline kit plugins (`decide`, `jevfort`, `taskflow`) call `set_widget` with literal widgets from their `turn.start`.
   - Hidden refs, the order and the enabled places are seeded through the fixture's `store.get` answers (`setup(on, { stored, order, enabled })`).

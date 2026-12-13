@@ -20,7 +20,7 @@ export type Widget =
  * @param w - The widget.
  * @returns `<plugin>/<id>`.
  */
-export const refOf = (w: Widget) => `${w.plugin}/${w.id}`;
+export const refOf = (w: { plugin: string; id: string }) => `${w.plugin}/${w.id}`;
 
 /**
  * Registers or updates a widget: one with the same ref is replaced in place, a new one is appended unless its plugin

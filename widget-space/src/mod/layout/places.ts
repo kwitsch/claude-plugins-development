@@ -1,6 +1,5 @@
 import { MAX_ORDER } from "../counts.ts";
 import { refOf } from "../registry.ts";
-import type { Widget } from "../registry.ts";
 
 /** The places a widget can be drawn in, in the order of the `/widgets` tabs. */
 export const CATEGORIES = ["toolbar", "statusbar", "infobar"] as const;
@@ -32,14 +31,14 @@ export function readOrder(value: unknown) {
 }
 
 /**
- * Sorts the registry by the user's order: first the widgets whose ref is in `order`, by their index there, then the
+ * Sorts the registry by the user's order: first the entries whose ref is in `order`, by their index there, then the
  * rest in registry order.
  *
- * @param widgets - The registry.
+ * @param widgets - The registry (optionally with the spacers appended).
  * @param order - The refs in the user's order.
  * @returns A new sorted list.
  */
-export function sortByOrder(widgets: ReadonlyArray<Widget>, order: ReadonlyArray<string>) {
+export function sortByOrder<T extends { plugin: string; id: string }>(widgets: ReadonlyArray<T>, order: ReadonlyArray<string>) {
   const ranked = widgets.map((w, i) => {
     const at = order.indexOf(refOf(w));
 
@@ -52,17 +51,17 @@ export function sortByOrder(widgets: ReadonlyArray<Widget>, order: ReadonlyArray
 }
 
 /**
- * Moves a widget one step within its place: it swaps with the nearest widget of the same category in the sorted
+ * Moves an entry one step within its place: it swaps with the nearest entry of the same category in the sorted
  * registry.
  *
- * @param widgets - The registry.
+ * @param widgets - The registry (optionally with the spacers appended).
  * @param order - The stored order.
  * @param ref - The ref to move.
  * @param by - -1 moves up, 1 moves down.
  * @returns The new order (present refs first, then the refs of absent widgets, cut to `MAX_ORDER`), or undefined
  *   when the ref is absent or already first or last of its place.
  */
-export function moveRef(widgets: ReadonlyArray<Widget>, order: ReadonlyArray<string>, ref: string, by: -1 | 1) {
+export function moveRef<T extends { plugin: string; id: string; category: string }>(widgets: ReadonlyArray<T>, order: ReadonlyArray<string>, ref: string, by: -1 | 1) {
   const full = sortByOrder(widgets, order);
   const at = full.findIndex((w) => refOf(w) === ref);
 
