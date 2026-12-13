@@ -1,5 +1,6 @@
 import type { EngineInterface, McpToolName, On, RenderNode } from "claude-code";
-import { CLOSE_KEY, menuKey, readKey, rowKey } from "./layout/keys.js";
+import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
+import { CATEGORIES, isCategory, moveRef, readOrder } from "./layout/places.js";
 import { readHidden, refOf, toggleHidden, upsert } from "./registry.js";
 import type { Widget } from "./registry.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
@@ -7,7 +8,7 @@ import { clean, messageOf } from "./text.js";
 import { parseSetInput } from "./validate.js";
 import { menuItems, rowItems } from "./view.js";
 
-const MENU_DESCRIPTION = "Show or hide the widgets above the prompt";
+const MENU_DESCRIPTION = "Show, hide and order the widgets";
 
 const REASON_MAX = 200;
 
@@ -22,6 +23,8 @@ type Run = { batch: boolean };
 type RegItem = { isDone: boolean; isLogged: boolean };
 
 type Reg = { tool: RegItem; command: RegItem };
+
+type Category = (typeof CATEGORIES)[number];
 
 function log($: EngineInterface, text: string, to: "transcript" | "debug" = "transcript") {
   try {
@@ -63,21 +66,23 @@ async function ensureRegistered($: EngineInterface, reg: Reg) {
   });
 }
 
-async function restoreHidden($: EngineInterface) {
+async function restoreRefs($: EngineInterface, key: "hidden" | "order", read: (v: unknown) => Array<string>) {
   let stored: unknown;
 
   try {
-    stored = await $.store.get("hidden");
+    stored = await $.store.get(key);
   } catch (error) {
-    debug($, `reading the hidden widgets failed, the hidden list stays unknown: ${messageOf(error)}`);
+    debug($, `reading the saved ${key} failed, it stays unknown: ${messageOf(error)}`);
 
     return;
   }
 
+  const refs = read(stored);
+
   try {
-    await $.state.set({ plugin: "widget-space", key: "hidden" }, readHidden(stored));
+    await (key === "hidden" ? $.state.set({ plugin: "widget-space", key: "hidden" }, refs) : $.state.set({ plugin: "widget-space", key: "order" }, refs));
   } catch (error) {
-    debug($, `restoring the hidden widgets failed: ${messageOf(error)}`);
+    debug($, `restoring the saved ${key} failed: ${messageOf(error)}`);
   }
 }
 
@@ -122,6 +127,12 @@ async function readOrderRefs($: EngineInterface) {
   return (await $.state.get({ plugin: "widget-space", key: "order" })).value ?? [];
 }
 
+async function readTab($: EngineInterface) {
+  const tab: unknown = (await $.state.get({ plugin: "widget-space", key: "tab" })).value;
+
+  return isCategory(tab) ? tab : "AbovePrompt";
+}
+
 const isMcpName = (tool: string): tool is McpToolName => tool.startsWith("mcp__");
 
 async function pressRow($: EngineInterface, ref: string) {
@@ -158,6 +169,30 @@ async function toggle($: EngineInterface, ref: string) {
   }
 }
 
+async function move($: EngineInterface, ref: string, by: -1 | 1) {
+  try {
+    const next = moveRef(await readWidgets($), readOrder(await $.store.get("order")), ref, by);
+
+    if (next === undefined) {
+      return;
+    }
+
+    await $.store.set("order", next);
+
+    await $.state.set({ plugin: "widget-space", key: "order" }, next);
+  } catch (error) {
+    log($, `widget-space: saving the order failed: ${messageOf(error)}`);
+  }
+}
+
+async function switchTab($: EngineInterface, category: Category) {
+  try {
+    await $.state.set({ plugin: "widget-space", key: "tab" }, category);
+  } catch (error) {
+    debug($, `switching the tab failed: ${messageOf(error)}`);
+  }
+}
+
 /**
  * Registers widget-space's hooks: the hidden `set_widget` tool, the `/widgets` command, the row above the prompt,
  * the widget menu and the presses on both.
@@ -174,7 +209,9 @@ export function register(on: On) {
 
     await ensureRegistered($, reg);
 
-    await restoreHidden($);
+    await restoreRefs($, "hidden", readHidden);
+
+    await restoreRefs($, "order", readOrder);
 
     return next(e);
   });
@@ -255,7 +292,11 @@ export function register(on: On) {
         await pressRow($, key.ref);
       } else if (key.kind === "menu") {
         await toggle($, key.ref);
-      } else if (key.kind === "close") {
+      } else if (key.kind === "tab") {
+        await switchTab($, key.category);
+      } else if (key.kind === "move") {
+        await move($, key.ref, key.by);
+      } else {
         await $.ui.close({ id: MENU_ID });
       }
     } catch (error) {
@@ -283,11 +324,25 @@ export function register(on: On) {
     try {
       const { Box, Text, Button } = $.ui.resolve(e);
 
-      const items = menuItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), "AbovePrompt");
+      const tab = await readTab($);
 
-      const rows: Array<RenderNode> = items.length === 0 ? [Text({ dimColor: true, children: [NO_WIDGETS] })] : items.map((item) => Button({ key: menuKey(item.ref), label: item.label, onPress: () => debug($, `press reached the closure: ${item.ref}`) }));
+      const closure = (what: string) => () => debug($, `press reached the closure: ${what}`);
 
-      return Box({ flexDirection: "column", children: [...rows, Button({ key: CLOSE_KEY, label: "Close", role: "dismiss", onPress: () => debug($, "press reached the closure: close") })] });
+      const tabs = Box({ flexDirection: "row", children: CATEGORIES.map((c) => (c === tab ? Button({ key: tabKey(c), label: c, variant: "primary", onPress: closure(c) }) : Button({ key: tabKey(c), label: c, dimColor: true, onPress: closure(c) }))) });
+
+      const arrow = (ref: string, by: -1 | 1, isEdge: boolean) => {
+        const label = by === -1 ? "↑" : "↓";
+
+        return isEdge ? Button({ key: moveKey(ref, by), label, dimColor: true, onPress: closure(ref) }) : Button({ key: moveKey(ref, by), label, onPress: closure(ref) });
+      };
+
+      const items = menuItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), tab);
+
+      const rows: Array<RenderNode> = items.length === 0
+        ? [Text({ dimColor: true, children: [NO_WIDGETS] })]
+        : items.map((item) => Box({ flexDirection: "row", children: [Button({ key: menuKey(item.ref), label: item.label, onPress: closure(item.ref) }), arrow(item.ref, -1, item.isFirst), arrow(item.ref, 1, item.isLast)] }));
+
+      return Box({ flexDirection: "column", children: [tabs, ...rows, Button({ key: CLOSE_KEY, label: "Close", role: "dismiss", onPress: closure("close") })] });
     } catch (error) {
       debug($, `drawing the widget menu failed: ${messageOf(error)}`);
 

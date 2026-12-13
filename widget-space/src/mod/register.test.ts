@@ -1,7 +1,8 @@
 import type { On } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
-import { CLOSE_KEY, menuKey, rowKey } from "./layout/keys.ts";
+import { CLOSE_KEY, menuKey, moveKey, rowKey, tabKey } from "./layout/keys.ts";
+import { readOrder } from "./layout/places.ts";
 import { readHidden } from "./registry.ts";
 import { MENU_COMMAND, MENU_ID, SET_TOOL_FULL } from "./spec.ts";
 
@@ -16,6 +17,10 @@ const PANE = { plugin: "widget-space", component: "Pane", requestId: MENU_ID, pr
 const RUN_MENU = { command: MENU_COMMAND, args: "", origin: { kind: "composer" as const }, presentation: { isFullscreen: false, columns: 80 } };
 
 const HEADLESS_REF = "decide/headless";
+
+const EFFORT_REF = "jevfort/effort";
+
+const LOAD_REF = "taskflow/load";
 
 const EFFORT = {
   name: "jevfort",
@@ -41,15 +46,32 @@ const HEADLESS = {
   },
 };
 
+const PLACES = {
+  name: "taskflow",
+  tier: "user" as const,
+  register(on: On) {
+    on("turn.start", async ($, e, next) => {
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "load", title: "Load", category: "Statusbar", kind: "statustext", parts: [{ text: "load ", color: "green" }, { text: "ok" }] });
+
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "a", title: "Hint A", category: "PromptHint", kind: "infotext", text: "a" });
+
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "b", title: "Hint B", category: "PromptHint", kind: "infotext", text: "b" });
+
+      return next(e);
+    });
+  },
+};
+
 async function seed($: Engine) {
   await $.turn.start({ text: "Go.", turnId: "seed" });
 }
 
-type Fixture = { deny?: boolean; stored?: Array<string>; failFirstRegister?: boolean };
+type Fixture = { deny?: boolean; stored?: Array<string>; order?: Array<string>; failOrderSave?: boolean; failFirstRegister?: boolean };
 
 function setup(on: On, fx: Fixture = {}) {
   const registered: Array<unknown> = [];
   const commands: Array<unknown> = [];
+  const descriptions: Array<string> = [];
   const calls: Array<unknown> = [];
   const logs: Array<string> = [];
   const opened: Array<{ id: string; title: unknown }> = [];
@@ -64,6 +86,8 @@ function setup(on: On, fx: Fixture = {}) {
 
   on("command.register", (_$, e) => {
     commands.push(e.name);
+
+    descriptions.push(String(e.description));
 
     return { value: { command: String(e.name) } };
   });
@@ -96,12 +120,19 @@ function setup(on: On, fx: Fixture = {}) {
     return { value: undefined };
   });
 
-  let current = fx.stored;
+  const saved = new Map<string, Array<string> | undefined>([
+    ["hidden", fx.stored],
+    ["order", fx.order],
+  ]);
 
-  on("store.get", (_$, e) => ({ value: e.key === "hidden" ? current : undefined }));
+  on("store.get", (_$, e) => ({ value: saved.get(e.key) }));
 
   on("store.set", (_$, e) => {
-    current = e.key === "hidden" ? readHidden(e.value) : current;
+    if (fx.failOrderSave === true && e.key === "order") {
+      throw new Error("disk full");
+    }
+
+    saved.set(e.key, e.key === "hidden" ? readHidden(e.value) : readOrder(e.value));
 
     stored.push({ key: e.key, value: e.value });
 
@@ -112,7 +143,7 @@ function setup(on: On, fx: Fixture = {}) {
 
   on("turn.start", (_$, e) => ({ turnId: e.turnId }));
 
-  return { registered, commands, calls, logs, opened, closed, stored };
+  return { registered, commands, descriptions, calls, logs, opened, closed, stored };
 }
 
 test("set_widget is kept out of the model's tool list", async ($) => {
@@ -126,6 +157,7 @@ test("session.start registers the set_widget tool and the /widgets command", asy
 
   expect(w.registered).toEqual(["set_widget"]);
   expect(w.commands).toEqual(["widgets"]);
+  expect(w.descriptions).toEqual(["Show, hide and order the widgets"]);
 });
 
 test("a failed tool registration is retried at the next turn start, once it succeeded no more", async ($, on) => {
@@ -356,6 +388,136 @@ test("Close closes the menu pane", async ($, on) => {
   await pane.press({ plugin: "widget-space", key: CLOSE_KEY });
 
   expect(w.closed).toEqual([MENU_ID]);
+
+  await pane.unmount();
+});
+
+test("the menu shows three tabs, the active one primary, and a tab press switches the list to that place", { plugins: [EFFORT, HEADLESS, PLACES] }, async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: tabKey("AbovePrompt") }))?.props["variant"]).toBe("primary");
+
+  expect((await pane.find({ type: "Button", key: tabKey("Statusbar") }))?.props["label"]).toBe("Statusbar");
+
+  expect((await pane.find({ type: "Button", key: tabKey("Statusbar") }))?.props["dimColor"]).toBe(true);
+
+  expect((await pane.find({ type: "Button", key: tabKey("PromptHint") }))?.props["dimColor"]).toBe(true);
+
+  expect((await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) }))?.props["label"]).toBe("✔️ Headless (decide)");
+
+  expect(await pane.find({ type: "Button", key: menuKey(LOAD_REF) })).toBeUndefined();
+
+  await pane.press({ plugin: "widget-space", key: tabKey("Statusbar") });
+
+  expect((await pane.find({ type: "Button", key: tabKey("Statusbar") }))?.props["variant"]).toBe("primary");
+
+  expect((await pane.find({ type: "Button", key: menuKey(LOAD_REF) }))?.props["label"]).toBe("✔️ Load (taskflow)");
+
+  expect(await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) })).toBeUndefined();
+
+  await pane.unmount();
+});
+
+test("a tab without widgets says so", { plugins: [EFFORT] }, async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: tabKey("PromptHint") });
+
+  expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeDefined();
+
+  await pane.unmount();
+});
+
+test("an arrow press saves the new order and redraws the row and the menu in it", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { order: [EFFORT_REF, HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect(JSON.stringify(await row.drawn())).toMatch(/low .*Headless ✔️/s);
+
+  expect((await pane.find({ type: "Button", key: moveKey(EFFORT_REF, -1) }))?.props["dimColor"]).toBe(true);
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, -1) }))?.props["label"]).toBe("↑");
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, -1) }))?.props["dimColor"]).toBeUndefined();
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, 1) }))?.props["label"]).toBe("↓");
+
+  await pane.press({ plugin: "widget-space", key: moveKey(HEADLESS_REF, -1) });
+
+  expect(w.stored).toEqual([{ key: "order", value: [HEADLESS_REF, EFFORT_REF] }]);
+
+  expect(JSON.stringify(await row.drawn())).toMatch(/Headless ✔️.*low /s);
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, -1) }))?.props["dimColor"]).toBe(true);
+
+  await pane.unmount();
+
+  await row.unmount();
+});
+
+test("an order saved in an earlier session applies from the start", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on, { order: [HEADLESS_REF, EFFORT_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect(JSON.stringify(await row.drawn())).toMatch(/Headless ✔️.*low /s);
+
+  await row.unmount();
+});
+
+test("an arrow at the edge of its place saves nothing", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { order: [EFFORT_REF, HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: moveKey(EFFORT_REF, -1) });
+
+  await pane.press({ plugin: "widget-space", key: moveKey(HEADLESS_REF, 1) });
+
+  expect(w.stored).toEqual([]);
+
+  await pane.unmount();
+});
+
+test("a failed save of the order writes one transcript line", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { order: [EFFORT_REF, HEADLESS_REF], failOrderSave: true });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: moveKey(HEADLESS_REF, -1) });
+
+  expect(w.logs.filter((l) => l.startsWith("widget-space: saving the order failed: "))).toHaveLength(1);
 
   await pane.unmount();
 });
