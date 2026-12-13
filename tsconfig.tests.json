@@ -6,12 +6,6 @@
     "paths": {
       "@shared/*": [
         "./development/shared/src/*"
-      ],
-      "claude-code": [
-        "./development/types/claude-code.d.ts"
-      ],
-      "claude-code/*": [
-        "./development/types/claude-code.d.ts"
       ]
     }
   },
@@ -22,6 +16,7 @@
     "*/src/types/*.d.ts",
     "development/shared/src/**/*.test.ts",
     "development/shared/test/**/*.ts",
-    "development/scripts/test/**/*.ts"
+    "development/scripts/test/**/*.ts",
+    "node_modules/@kwitsch/vitest-plugin-claude-code-mod/dist/claude-code.d.ts"
   ]
 }

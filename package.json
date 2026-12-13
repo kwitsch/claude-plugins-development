@@ -10,6 +10,7 @@
   "devDependencies": {
     "@cloudflare/oxlint-config": "catalog:",
     "@interfere/landmines": "catalog:",
+    "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
     "@types/node": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",

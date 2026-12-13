@@ -11,12 +11,6 @@
     "paths": {
       "@shared/*": [
         "./development/shared/src/*"
-      ],
-      "claude-code": [
-        "./development/types/claude-code.d.ts"
-      ],
-      "claude-code/*": [
-        "./development/types/claude-code.d.ts"
       ]
     },
     "types": [
