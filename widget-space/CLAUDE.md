@@ -12,12 +12,14 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
 
 - `session.start`:
   - Sets `run.batch = e.isInteractive === false`.
+  - Outside batch, `runnerOf($).start()` (see "Built-in statusbar widgets" below), after the restore.
   - Registers the tool (`$.tool.register(SET_SPEC)`) and the command (`$.command.register({ name: "widgets", immediate: true })`). Each is tracked in `reg` and retried at every `turn.start` until it succeeds; the first failure writes one debug line.
   - `ensureRestored` (also run at every `turn.start` until all three keys are restored) calls `restoreKey` once per key with a state-write closure; it copies three `$.store` keys into `$.state`:
     - `hidden` (`readHidden`: array of strings, newest 256, else `[]`) into `widget-space.hidden`.
     - `order` (`readOrder`: array of strings, first 256, else `[]`) into `widget-space.order`.
     - `enabled` (`readEnabled`: an array of only place names, in `CATEGORIES` order without duplicates; anything else is the default `["toolbar", "infobar"]`; `[]` stays `[]`) into `widget-space.enabled`.
   - A failed read leaves that key unknown (nothing seeded) until the next `turn.start` retries it. The debug lines are `reading the saved <key> failed, it stays unknown: …` and `restoring the saved <key> failed: …`.
+- `turn.complete`, and `session.measure` when `changed` holds `context` or `rateLimits`: outside batch `runnerOf($).tick()` (arms the timer when none runs, then refreshes); `next(e)` always.
 - `tool.offer` on `mcp__widget-space__set_widget`: `{ isOffered: false }`.
 - `tool.call` on `mcp__widget-space__set_widget`:
   - Runs `parseSetInput(e, next.origin?.plugin)`, then `saveWidget`.
@@ -62,6 +64,16 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
   - `No widgets registered.` when the tab has none.
   - Then `Close` (`role: "dismiss"`, key `m:close`).
 
+## Built-in statusbar widgets
+
+widget-space owns five `statusbar` statustexts (plugin `widget-space`, ids `folder`, `branch`, `context`, `five-hour`, `seven-day`), ported from the repo's `statusbar` plugin without its CodeRabbit segment and without its `hideContext` switch. They are written straight into the registry through `saveWidget` (the owner check of `set_widget` does not apply), so they use the same CAS chain and count towards the 8 per plugin and 32 in all.
+
+- `register.ts` has the top-level `runnerOf($, memory, status)` (the engine passes `$` only to top-level functions of the file): `statusRunner(status, closures)` over `$.session.cwd`, `$.session.usage`, `$.fs.exists`/`$.fs.read`, `saveWidget`, `$.clock.every` and the debug log. `status` (cache, timer, busy flag) lives in `register`'s closure.
+- `start` (session start): cancels the old timer, clears the cache (every widget is sent again), refreshes, arms the 10 s timer. `tick` (`turn.complete`, `session.measure`): arms the timer when none runs, then refreshes. Nothing runs in batch. The timer callback only calls the refresh. There is no `session.end` hook: no session end is followed by another one without a `session.start`.
+- `refreshStatus` reads cwd, git (`gitBranch` over `$.fs`) and usage, builds `statusWidgets` and saves only the widgets whose JSON differs from the cache (an unchanged widget writes no state, so nothing redraws). A save that is denied or rejects is not cached; the other saves still run and the refresh then throws the first failure. A failed refresh is the debug line `refreshing the statusbar widgets failed: <reason>`, a rejected timer arming `arming the statusbar timer failed: <reason>`. A refresh asked while one runs sets `isDirty` and the running one reads again when it ends (its first read may belong to the old session or cwd).
+- Texts and colors are the `statusbar` plugin's (`status/widgets.ts`): `📂 folder` (red outside git), `⎇ branch` (`🌳 ` prefix in a linked worktree; no parts outside git), `🗃️ n%` (green ≤ 60, yellow ≤ 80, red), `🕔 n%` and `🗓️ n%` (green < 80, yellow ≥ 80, red ≥ 90; `0%` without a figure; round half to even).
+- The `statusbar` plugin stays untouched; its line and these widgets are independent.
+
 ## Modules (`src/mod/`, all `$`-free)
 
 - `spec.ts`: tool, command and pane names, `SET_SPEC`, `COLORS`.
@@ -74,6 +86,7 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
 - `view.ts`: `rowItems`, `menuItems`, `statusText` (SGR), `hintText`.
 - `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef`.
 - `layout/keys.ts`: `CLOSE_KEY`, `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey` (kinds `close`, `tab`, `enable`, `row`, `menu`, `move`).
+- `status/`: `path.ts`, `git.ts` (`gitBranch`, copied from `statusbar`), `types.ts`, `widgets.ts` (`statusWidgets`), `refresh.ts` (`refreshStatus`, `contextPercent`), `run.ts` (`statusRunner`, `newStatusState`, `TICK_MS`).
 - `layout/enabled.ts`: `enableKey`, `readEnabled`, `flipEnabled`.
 
 The `layout/` subfolder keeps `src/mod/` under the lint caps on files per directory and exports per module. The contract is `src/types/widget-space.d.ts`, shipped as `plugin/types/widget-space.d.ts`.
