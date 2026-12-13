@@ -25,6 +25,8 @@ const ENTRIES = [
   { ref: "c/three", label: "✔️ Three (c)", isFirst: false, isLast: true },
 ];
 
+const arrow = (ref: string, by: -1 | 1, dim: boolean): Node => (dim ? { t: "button", key: moveKey(ref, by), label: by === -1 ? "↑" : "↓", dimColor: true } : { t: "button", key: moveKey(ref, by), label: by === -1 ? "↑" : "↓" });
+
 function areasOf(tree: Node): Array<AreaNode> {
   if (tree.t !== "column") {
     throw new Error("the pane is not a column");
@@ -89,8 +91,6 @@ describe("paneTree", () => {
     const widgets = areasOf(paneTree({ tab: "toolbar", items: ENTRIES, enabled: ["toolbar"] }, make))[2];
 
     const width = Array.from("✔️ Three (c)").length + 4;
-
-    const arrow = (ref: string, by: -1 | 1, dim: boolean): Node => (dim ? { t: "button", key: moveKey(ref, by), label: by === -1 ? "↑" : "↓", dimColor: true } : { t: "button", key: moveKey(ref, by), label: by === -1 ? "↑" : "↓" });
 
     const rowOf = (ref: string, label: string, up: boolean, down: boolean): Node => ({ t: "row", children: [{ t: "cell", width, child: { t: "button", key: menuKey(ref), label } }, arrow(ref, -1, up), arrow(ref, 1, down)] });
 
