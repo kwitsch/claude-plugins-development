@@ -126,3 +126,31 @@ Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50, three interactive session
 - (c) Keys: `C-x Tab` focuses the band with its first button inverted (`[ Demo ✖️ ]`), `Enter` presses it. Log `ws-consumer: flip ran with on`, no permission dialog (auto mode in session 1, default mode in session 3), and the row then showed `[ Demo ✔️ ]`.
 - (d) `/widgets` opened the pane with `[ ✔️ Demo status (ws-consumer) ]`, `[ ✔️ Demo button (ws-consumer) ]` and `[ Close ]`. Keys: `C-x Tab` cycles prompt, then each band button, then the pane (its border turns bright, nothing is inverted yet); `Tab` then moves through the pane's buttons, `Enter` presses. After the press the label read `✖️ Demo button (ws-consumer)` and the row showed `low medium high` without the button. Session 2 (new process, same command): the row still showed `low medium high` without the button. Session 3 turned it back on through the pane (`✔️ Demo button (ws-consumer)`) and the button returned to the row.
 - (e) `claude -p … "/widgets"` printed `widget-space: widget-space: the widget menu needs an interactive session.`: the engine adds its own `widget-space: ` prefix to the command text, so the text's own prefix appears twice. Fixed afterwards: the text no longer carries its own prefix. Its debug log has no `ui.render` hook run of widget-space (0 against 12-24 in the interactive sessions) and no `drawing the row` line (that string is not logged in interactive runs either), while `set_widget` still answered `ok`.
+
+## Live check: places, tabs and order (acceptance 5)
+
+Procedure: as above. A scratch consumer (scratchpad, not committed) registers:
+
+- two AbovePrompt statustexts: `row-a` green, `row-b` blue bold;
+- one Statusbar statustext: `load ` red, then `plain` unstyled;
+- two PromptHint infotexts: `a` and `b`.
+
+The user's installed smart-compact was loaded, so its tail was on screen next to the widget tail.
+
+Checks:
+
+- (a) The AbovePrompt row draws as before.
+- (b) The Statusbar line shows under the status line command's output, with its colors. Recorded: whether the unstyled part after the reset loses the engine's dim.
+- (c) The infotexts show as the dim tail `a · b`, beside smart-compact's tail.
+- (d) `/widgets` shows three tabs with the active one highlighted; ↑/↓ reorder the row; the order survives a new session; the checkbox hides as before.
+- (e) `claude -p` draws nothing.
+
+Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50:
+
+- (a) The row drew `row-a row-b` in the registration order: `row-a` in 256-color 72 (green), `row-b` bold in 68 (blue). Matches the earlier row.
+- (b) Not drawn. The StatusLine hook ran in every interactive render (`key=site:status-line` settled), but neither `load` nor `plain` appeared under the status line command's output in any capture, so the colors and the dim could not be checked. The cause is not established (the status line may be replaced after this hook by another plugin's status line; not verified). No README line was added, since no color loss was seen.
+- (c) The hint tail drew `a · b` after the widget text, followed by the existing tail `context 7% • cache 59m`. With Hint A hidden the tail read `b`.
+- (d) `/widgets` shows `[ AbovePrompt ][ Statusbar ][ PromptHint ]` with `AbovePrompt` inverted-bold when focused. `Statusbar` lists `[ ✔️ Load (ws-consumer) ]`; `PromptHint` lists `[ ✔️ Hint A (ws-consumer) ]` and `[ ✔️ Hint B (ws-consumer) ]`. `↑` on `Row B` made the row draw `row-b row-a`; a new session with the same command drew `row-b row-a`. Unchecking `Hint A` left the tail `· b`.
+- (e) `claude -p "hi"` (the prompt must come before `--debug`, which takes an optional filter): the debug log has 0 widget-space `ui.render` runs and 0 status or hint renders, and no `drawing` line; the consumer's `set_widget` calls were answered `ok`.
+
+One stray `Enter` during (d) pressed the user's jevfort `auto` button; it was pressed again at once, and the button read `✔️` as before.
