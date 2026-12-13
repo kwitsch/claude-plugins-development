@@ -24,7 +24,9 @@ widget-space registers five statustexts of its own in the statusbar, taken over 
 - `🗃️ <n>%`: the context fill, green up to 60 %, yellow up to 80 %, red above; `0%` before Claude Code has a figure.
 - `🕔 <n>%` and `🗓️ <n>%`: the 5-hour and the 7-day quota, green below 80 %, yellow from 80 %, red from 90 %; `0%` without a figure.
 
-They count towards the 8 widgets per plugin and the 32 in all.
+Widget-space also registers one infobar widget, **Context (infobar)**: `💾 <n>%`, the context fill in the statusbar widget's rounding (`💾 0%` without a figure). The infobar is plain text, so it has no color. It is **off by default**: the first time widget-space runs it hides this widget; turn it on with its toggle on the `Infobar` tab of `/widgets`. Your choice then stays, also when you turn it on.
+
+The six built-in widgets count towards the 8 widgets per plugin and the 32 in all.
 
 ### Status line notes
 

@@ -12,6 +12,9 @@ function deps(over: Partial<StatusDeps> = {}) {
     usage: async () => ({ context: { percent: 1 } }),
     exists: async () => false,
     read: async () => "",
+    readStore: async () => [],
+    saveHidden: async () => {},
+    saveSeeded: async () => {},
     save: async () => {
       saves++;
 
@@ -39,13 +42,13 @@ describe("statusRunner", () => {
 
     await runner.start();
 
-    expect(d.saves()).toBe(5);
+    expect(d.saves()).toBe(6);
     expect(d.timers.map((t) => t.ms)).toEqual([TICK_MS]);
 
     await runner.tick();
 
     expect(d.timers).toHaveLength(1);
-    expect(d.saves()).toBe(5);
+    expect(d.saves()).toBe(6);
   });
 
   it("start cancels the old timer and drops the cache so the widgets are sent again", async () => {
@@ -57,7 +60,7 @@ describe("statusRunner", () => {
     await runner.start();
 
     expect(d.timers.map((t) => t.cancelled)).toEqual([true, false]);
-    expect(d.saves()).toBe(10);
+    expect(d.saves()).toBe(12);
   });
 
   it("stop cancels the timer", async () => {

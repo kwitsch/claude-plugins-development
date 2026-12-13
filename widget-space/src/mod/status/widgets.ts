@@ -5,6 +5,7 @@ import type { StatusInput } from "./types.ts";
 const FOLDER = "\u{1F4C2}";
 const BRANCH = "\u{2387}";
 const TREE = "\u{1F333}";
+const DISK = "\u{1F4BE}";
 const CONTEXT = "\u{1F5C3}\u{FE0F}";
 const FIVE_HOUR = "\u{1F554}";
 const SEVEN_DAY = "\u{1F5D3}\u{FE0F}";
@@ -45,6 +46,19 @@ function fill(value: number | undefined) {
   const p = roundHalfEven(v);
 
   return widget("context", "Context", [{ text: `${CONTEXT} ${p}%`, color: p <= 60 ? "green" : p <= 80 ? "yellow" : "red" }]);
+}
+
+/**
+ * The built-in context widget of the infobar: `💾 n%`, rounded like the statusbar's context widget, `0%` without a
+ * figure. The infobar is plain text, so it has no color.
+ *
+ * @param context - Context fill, 0-100.
+ * @returns The widget, owned by `widget-space`.
+ */
+export function contextInfo(context: number | undefined) {
+  const v = finite(context);
+
+  return { plugin: "widget-space", id: "context-info", title: "Context (infobar)", category: "infobar" as const, kind: "infotext" as const, text: `${DISK} ${v === undefined ? 0 : roundHalfEven(v)}%` };
 }
 
 /**

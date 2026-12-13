@@ -75,7 +75,9 @@ async function seed($: Engine) {
   await $.turn.start({ text: "Go.", turnId: "seed" });
 }
 
-type Fixture = { deny?: boolean; stored?: Array<string>; order?: Array<string>; enabled?: Array<string>; failOrderSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
+const CONTEXT_INFO_REF = "widget-space/context-info";
+
+type Fixture = { deny?: boolean; stored?: Array<string>; seeded?: Array<string>; order?: Array<string>; enabled?: Array<string>; failOrderSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
 
 function readSaved(key: string, value: unknown) {
   if (key === "hidden") {
@@ -141,6 +143,7 @@ function setup(on: On, fx: Fixture = {}) {
 
   const saved = new Map<string, Array<string> | undefined>([
     ["hidden", fx.stored],
+    ["seeded", fx.seeded ?? [CONTEXT_INFO_REF]],
     ["order", fx.order],
     ["enabled", fx.enabled],
   ]);
@@ -398,6 +401,22 @@ test("a read of the saved choices that fails at session.start is retried at the 
   expect(await row.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
 
   await row.unmount();
+});
+
+test("a fresh store hides the context infobar widget once and keeps it seeded", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { stored: [HEADLESS_REF], seeded: [] });
+
+  await $.session.start(START);
+
+  expect(w.stored).toEqual([{ key: "hidden", value: [HEADLESS_REF, CONTEXT_INFO_REF] }, { key: "seeded", value: [CONTEXT_INFO_REF] }]);
+});
+
+test("a seeded context infobar widget is not hidden again", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  expect(w.stored).toEqual([]);
 });
 
 test("a choice stored in an earlier session hides the widget from the start", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {

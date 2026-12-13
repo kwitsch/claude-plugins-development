@@ -2,6 +2,7 @@ import type { EngineInterface, McpToolName, On, RenderElement, RenderNode } from
 import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
 import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
 import { CATEGORIES, isCategory, moveRef, readOrder } from "./layout/places.js";
+import { ENABLE_LABEL, MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, NO_WIDGETS, TAIL_GAP } from "./layout/texts.js";
 import { readHidden, refOf, toggleHidden, upsert } from "./registry.js";
 import type { Widget } from "./registry.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
@@ -11,19 +12,7 @@ import { clean, messageOf } from "./text.js";
 import { parseSetInput } from "./validate.js";
 import { hintText, menuItems, rowItems, statusText } from "./view.js";
 
-const MENU_DESCRIPTION = "Show, hide and order the widgets";
-
 const REASON_MAX = 200;
-
-const MENU_TITLE = "Widgets";
-
-const MENU_BATCH_TEXT = "the widget menu needs an interactive session.";
-
-const NO_WIDGETS = "No widgets registered.";
-
-const ENABLE_LABEL = "Show";
-
-const TAIL_GAP = "  ";
 
 type Run = { batch: boolean };
 
@@ -163,7 +152,22 @@ function saveWidget($: EngineInterface, memory: Memory, widget: Widget) {
 }
 
 function runnerOf($: EngineInterface, memory: Memory, status: StatusState) {
-  return statusRunner(status, { cwd: () => $.session.cwd(), usage: () => $.session.usage(), exists: (path) => $.fs.exists(path), read: (path) => $.fs.read(path), save: (widget) => saveWidget($, memory, widget), every: (ms, fn) => $.clock.every(ms, fn), debug: (text) => debug($, text) });
+  return statusRunner(status, {
+    cwd: () => $.session.cwd(),
+    usage: () => $.session.usage(),
+    exists: (path) => $.fs.exists(path),
+    read: (path) => $.fs.read(path),
+    readStore: async (key) => readHidden(await $.store.get(key)),
+    saveHidden: async (hidden) => {
+      await $.store.set("hidden", hidden);
+
+      await $.state.set({ plugin: "widget-space", key: "hidden" }, hidden);
+    },
+    saveSeeded: (seeded) => $.store.set("seeded", seeded),
+    save: (widget) => saveWidget($, memory, widget),
+    every: (ms, fn) => $.clock.every(ms, fn),
+    debug: (text) => debug($, text),
+  });
 }
 
 async function readWidgets($: EngineInterface) {
