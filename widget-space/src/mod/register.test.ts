@@ -273,7 +273,7 @@ test("/widgets in claude -p answers with a line and opens nothing", async ($, on
   expect(w.opened).toEqual([]);
 });
 
-test("the menu lists each widget; a toggle persists the choice, hides the widget from the row, and a second one shows it again", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+test("the menu lists each widget; a toggle persists the choice to the store", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
   const w = setup(on);
 
   await $.session.start(START);
