@@ -2,7 +2,6 @@ import type { On } from "claude-code";
 import { expect, mock, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
 import { INCIDENT } from "../../test/fixtures/incident.ts";
-import { BAR_BUTTON } from "./bar.ts";
 import { MAX_FOLLOW_UPS } from "./flow.ts";
 import { ASK_DENY, HEADLESS_ON_LINE } from "./headless.ts";
 import { JEV_TOOL } from "./jev/request.ts";
@@ -12,6 +11,7 @@ import { PANE_ID } from "./pane.ts";
 import { answersPrompt, CONTINUE_PROMPT, decisionsPrompt } from "./prompts.ts";
 import { HEADER } from "./questions/dialog.ts";
 import { EXTRACT_MODEL } from "./steps/ask.ts";
+import { WIDGET_TOOL } from "./widget.ts";
 
 const HEADLESS_TOOL = "mcp__decide__headless";
 const START = { cwd: "/proj", surface: "terminal" as const, isInteractive: true };
@@ -37,6 +37,7 @@ type Fixture = {
   stateReadFails?: boolean;
   files?: Record<string, string>;
   agents?: Array<{ id: string; status: "running" | "waiting" | "completed" }>;
+  widgetDenials?: number;
 };
 
 function setup(on: On, fx: Fixture = {}) {
@@ -52,6 +53,7 @@ function setup(on: On, fx: Fixture = {}) {
   const closed: Array<string> = [];
   const writes: Array<{ value: unknown; lasts: unknown }> = [];
   const passed: Array<string> = [];
+  const widgets: Array<{ label: unknown; press: unknown }> = [];
   const jev = [...(fx.jev ?? [])];
   const queued = Object.fromEntries(Object.entries(fx.models ?? {}).map(([k, v]) => [k, [...v]]));
   const files = fx.files ?? {};
@@ -69,6 +71,12 @@ function setup(on: On, fx: Fixture = {}) {
       pushed.push(e.message);
 
       return { result: fx.push === "unsent" ? { message: String(e.message), disabledReason: "user_present" } : { message: String(e.message), pushSent: true } };
+    }
+
+    if (e.tool === WIDGET_TOOL) {
+      widgets.push({ label: e["label"], press: e["press"] });
+
+      return widgets.length <= (fx.widgetDenials ?? 0) ? { deny: "widget-space is not registered yet" } : { result: "ok" };
     }
 
     if (e.tool === JEV_TOOL) {
@@ -188,7 +196,7 @@ function setup(on: On, fx: Fixture = {}) {
     return f === undefined ? { deny: "ENOENT" } : { value: f };
   });
 
-  return { specs, submitted, notified, pushed, jevInputs, asked, spawned, models, opened, closed, writes, passed, logs, clock };
+  return { specs, submitted, notified, pushed, jevInputs, asked, spawned, models, opened, closed, writes, passed, widgets, logs, clock };
 }
 
 type World = ReturnType<typeof setup>;
@@ -786,70 +794,86 @@ test("a subagent's own background work, a typed lookalike notification and an ag
   expect(w.pushed.at(-1)).toBe(`${NOTICE.turnDone}Third done.`);
 });
 
-const BAR = { plugin: "decide", component: "AbovePrompt", props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} }, surface: "terminal" } as const;
+const ON_WIDGET = { label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } };
 
-test("the bar says headless is off and its button switches it on and back", async ($, on) => {
+const OFF_WIDGET = { label: "Headless ✖️", press: { tool: "mcp__decide__headless", input: { mode: "on" } } };
+
+test("session.start registers the toolbar button Headless ✖️ with a press that switches on", async ($, on) => {
   const w = setup(on);
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAR);
-
-  expect((await ui.find({ type: "Text", text: /headless OFF/ }))?.props).toBeDefined();
-
-  expect((await ui.find({ type: "Button", key: BAR_BUTTON }))?.props["label"]).toBe("turn on");
-
-  await ui.press({ key: BAR_BUTTON });
-
-  await w.clock.settle();
-
-  expect(w.writes).toEqual([{ value: true, lasts: "transcript" }]);
-
-  expect(await ui.find({ type: "Text", text: /headless ON/ })).toBeDefined();
-
-  expect((await ui.find({ type: "Button", key: BAR_BUTTON }))?.props["label"]).toBe("turn off");
-
-  expect((await headless($, "status")).result).toContain("headless: on");
-
-  await ui.press({ key: BAR_BUTTON });
-
-  await w.clock.settle();
-
-  expect(await ui.find({ type: "Text", text: /headless OFF/ })).toBeDefined();
-
-  await ui.unmount();
+  expect(w.widgets).toEqual([OFF_WIDGET]);
 });
 
-test("claude -p: no bar at all", async ($, on) => {
-  setup(on);
+test("the headless tool re-sends the button with the other label and press, and nothing when the mode did not change", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await headless($, "on");
+
+  await headless($, "on");
+
+  await headless($, "status");
+
+  await headless($, "off");
+
+  expect(w.widgets).toEqual([OFF_WIDGET, ON_WIDGET, OFF_WIDGET]);
+});
+
+test("claude -p: no widget is registered", async ($, on) => {
+  const w = setup(on);
 
   await $.session.start(PRINT_START);
 
-  const ui = await $.ui.mount(BAR);
+  await headless($, "on");
 
-  expect(await ui.find({ type: "Text", text: /headless/ })).toBeUndefined();
-
-  expect(await ui.find({ type: "Button", key: BAR_BUTTON })).toBeUndefined();
-
-  await ui.unmount();
+  expect(w.widgets).toEqual([]);
 });
 
-test("a switch from the bar does not silence the next turn end", async ($, on) => {
+test("a refused registration is retried at every turn start and logged once", async ($, on) => {
+  const w = setup(on, { widgetDenials: 2 });
+
+  await $.session.start(START);
+
+  await userTurn($);
+
+  await userTurn($);
+
+  await userTurn($);
+
+  expect(w.widgets).toEqual([OFF_WIDGET, OFF_WIDGET, OFF_WIDGET]);
+
+  expect(w.logs.filter((l) => l.includes("registering the headless widget failed"))).toEqual(["registering the headless widget failed, retrying at every turn start: widget-space is not registered yet"]);
+});
+
+const PRESS = {
+  name: "widget-space",
+  tier: "user" as const,
+  register(on: On) {
+    on("turn.start", async ($, e, next) => {
+      const r = await next(e);
+
+      if (e.turnId === "press") {
+        await $.tool.call({ tool: "mcp__decide__headless", mode: "on" });
+      }
+
+      return r;
+    });
+  },
+};
+
+test("a switch from the button does not silence the next turn end", { plugins: [PRESS] }, async ($, on) => {
   const w = setup(on, { jev: [verdict("done")] });
 
   await $.session.start(START);
 
-  const ui = await $.ui.mount(BAR);
+  await $.prompt.submit({ wait: false, text: "/decide:headless off", command: { name: "decide:headless", args: "off" }, origin: { kind: "composer" } });
 
-  await ui.press({ key: BAR_BUTTON });
-
-  await w.clock.settle();
-
-  await userTurn($);
+  await $.turn.start({ text: "Go on.", turnId: "press" });
 
   await endTurn($, w, "PR #2 is open.");
 
   expect(w.pushed).toEqual([`${NOTICE.taskDone}PR #2 is open.`]);
-
-  await ui.unmount();
 });
