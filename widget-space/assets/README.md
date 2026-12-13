@@ -1,17 +1,18 @@
 # widget-space
 
-Adds widgets from other plugins in three places: the row above the prompt, the status line and the prompt hint. `/widgets` lets you hide each one and change their order.
+Adds widgets from other plugins in three places: the toolbar above the prompt, the statusbar in the status line and the infobar in the prompt hint. `/widgets` lets you switch each place on or off, hide each widget and change their order.
 
 ## The places
 
-- **Above the prompt** (`AbovePrompt`): one row directly above the prompt with status texts and buttons, one space apart.
-- **Status line** (`Statusbar`): one line of colored status texts under the output of your `statusLine` command.
-- **Prompt hint** (`PromptHint`): plain info texts at the end of the hint line under the prompt, `·` apart, drawn dim. Only the terminal draws it.
+- **Toolbar** (`toolbar`): one row directly above the prompt with status texts and buttons, one space apart. Shown by default.
+- **Statusbar** (`statusbar`): one line of colored status texts under the output of your `statusLine` command. Off by default: turn it on with `Show Statusbar` in `/widgets`.
+- **Infobar** (`infobar`): plain info texts at the end of the hint line under the prompt, `·` apart, drawn dim. Only the terminal draws it. Shown by default.
+- A place is drawn only when it is switched on and has at least one shown widget with content.
 - Each place draws its widgets in your saved order (see `/widgets`). Widgets you never moved follow in the order they first registered.
 - Three kinds of widget:
-  - **status text**: a line of strings, each with its own color, bold or dim (for example an effort row `low  medium  high`). Above the prompt and in the status line.
-  - **button**: drawn as `[ label ]`, above the prompt only. Pressing it runs an action of the plugin that registered it. When the action fails, a transcript line says `widget-space: <title> failed: <reason>`.
-  - **info text**: one plain string, in the prompt hint only.
+  - **status text**: a line of strings, each with its own color, bold or dim (for example an effort row `low  medium  high`). In the toolbar and the statusbar.
+  - **button**: drawn as `[ label ]`, in the toolbar only. Pressing it runs an action of the plugin that registered it. When the action fails, a transcript line says `widget-space: <title> failed: <reason>`.
+  - **info text**: one plain string, in the infobar only.
 - Nothing is drawn in `claude -p`. The row also stays empty while a survey holds the band.
 
 ### Status line notes
@@ -23,19 +24,19 @@ Adds widgets from other plugins in three places: the row above the prompt, the s
 
 ## Show, hide and order widgets: `/widgets`
 
-`/widgets` opens a side pane with one tab per place: `AbovePrompt`, `Statusbar` and `PromptHint`. The active tab is highlighted. It lists its widgets in the order they are drawn, one row each: `[ ✔️ <title> (<plugin>) ] [ ↑ ] [ ↓ ]`.
+`/widgets` opens a side pane with one tab per place: `Toolbar`, `Statusbar` and `Infobar`. The active tab is highlighted. Under the tabs, a checkbox `✔️ Show <Tab>` or `✖️ Show <Tab>` says whether that place is drawn; press it to switch. The toolbar and the infobar are shown by default, the statusbar is not. The tab then lists its widgets in the order they are drawn, one row each: `[ ✔️ <title> (<plugin>) ] [ ↑ ] [ ↓ ]`.
 
 - The toggle: `✔️` means shown, `✖️` means hidden. Press it to switch.
 - `↑` and `↓` move the widget one step within its place. At the top or the bottom the arrow is dim and does nothing.
 
-`Close` closes the pane. Your choices, the hidden widgets and the order, are saved. They apply in every later session and project, also to a widget that is not registered right now. In `claude -p` the command only answers that the menu needs an interactive session.
+`Close` closes the pane. Your choices, the shown places, the hidden widgets and the order, are saved. They apply in every later session and project, also to a widget that is not registered right now. In `claude -p` the command only answers that the menu needs an interactive session.
 
 ## For plugin authors
 
 Depend on widget-space (`"dependencies": ["widget-space"]` in your plugin manifest) and register or update a widget from your mod with:
 
 ```ts
-await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "AbovePrompt", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } });
+await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } });
 ```
 
 The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The types are in `types/widget-space.d.ts` (`WidgetSpaceSetInput`, `WidgetSpaceWidget`, `WidgetSpaceCategory`, `PluginState["widget-space"]`).
@@ -44,8 +45,8 @@ The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The type
 | ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id`       | all        | `^[a-z0-9][a-z0-9-]{0,31}$`, unique per plugin across all places                                                                                                          |
 | `title`    | all        | non-empty, at most 40 characters (the name in `/widgets`)                                                                                                                 |
-| `category` | all        | required: `AbovePrompt`, `Statusbar` or `PromptHint`                                                                                                                      |
-| `kind`     | all        | `statustext` or `button` in `AbovePrompt`; `statustext` in `Statusbar`; `infotext` in `PromptHint`                                                                        |
+| `category` | all        | required: `toolbar`, `statusbar` or `infobar`                                                                                                                             |
+| `kind`     | all        | `statustext` or `button` in `toolbar`; `statustext` in `statusbar`; `infotext` in `infobar`                                                                               |
 | `parts`    | statustext | at most 16 of `{ text, color?, bold?, dim? }`; `text` at most 80 characters; `color` one of `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `gray` |
 | `label`    | button     | non-empty, at most 40 characters                                                                                                                                          |
 | `press`    | button     | `{ tool, input? }`: `tool` must be one of your own tools, `mcp__<your plugin>__<name>`; `input` a plain JSON object without a `tool` key, at most 4096 characters of JSON |
