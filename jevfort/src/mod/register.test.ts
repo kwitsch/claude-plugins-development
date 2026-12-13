@@ -1132,6 +1132,20 @@ test("session.start registers only the hidden auto tool", async ($, on) => {
   expect(toolLog).toEqual(["auto"]);
 });
 
+test("a second session.start does not register the auto tool again, and still sends the widgets", async ($, on) => {
+  setup(on, { messages: [], jev: () => undefined });
+
+  sessionStubs(on);
+
+  await $.session.start(START);
+
+  await $.session.start(START);
+
+  expect(toolLog).toEqual(["auto"]);
+
+  expect(widgetLog.map((w) => w["id"])).toEqual(["effort", "auto", "effort", "auto"]);
+});
+
 test("Effort routing does not ask Jev the difficulty question", async ($, on) => {
   const { sent } = setup(on, { messages: [user("what does this project do?")], jev: byId({ effort: scored(1.6) }) });
 

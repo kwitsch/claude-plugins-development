@@ -4,8 +4,6 @@ type UiState = {
   jevState: string | undefined;
   /** The last content sent per widget id (JSON), so an unchanged widget is not sent again. */
   sent: Map<string, string>;
-  /** Whether the `auto` tool is registered. */
-  isToolReady: boolean;
   /** Whether a failure was logged since the last success. */
   isLogged: boolean;
   /** Serializes the syncs, so a late one cannot overwrite a newer one. */
@@ -13,15 +11,13 @@ type UiState = {
 };
 
 /** The module-level widget state. */
-export const ui: UiState = { jevState: undefined, sent: new Map(), isToolReady: false, isLogged: false, chain: Promise.resolve() };
+export const ui: UiState = { jevState: undefined, sent: new Map(), isLogged: false, chain: Promise.resolve() };
 
-/** Forgets what was sent and the jev-api listing (`session.start`): widgets and tool are sent and registered again. */
+/** Forgets what was sent and the jev-api listing (`session.start`): the widgets are sent again. */
 export function resetUi() {
   ui.jevState = undefined;
 
   ui.sent.clear();
-
-  ui.isToolReady = false;
 
   ui.isLogged = false;
 }

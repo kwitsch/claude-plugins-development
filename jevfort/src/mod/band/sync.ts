@@ -14,10 +14,10 @@ async function run(io: Io, cfg: Config, ses: Session) {
   }
 
   try {
-    if (!ui.isToolReady) {
+    if (!ses.isToolReady) {
       await io.registerAuto();
 
-      ui.isToolReady = true;
+      ses.isToolReady = true;
     }
 
     for (const w of [effortWidget(cfg, ses.band, isReady), autoWidget(ses.autoOff)]) {

@@ -367,9 +367,11 @@ export function register(on: On) {
 
     await ensureTool($, headlessSt, 5 * REGISTER_WAIT_MS);
 
+    const result = await next(e);
+
     await syncHeadlessWidget($, mem, run);
 
-    return next(e);
+    return result;
   });
 
   on("session.end", async function onSessionEnd($, e, next) {

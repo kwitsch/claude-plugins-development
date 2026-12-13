@@ -34,6 +34,8 @@ export type Session = {
   scratchpad: { roots: Array<string>; sid: string } | undefined;
   offered: Offered;
   agentTurn: number;
+  /** Whether the `auto` tool is registered; registrations outlive a session start, so `forgetConversation` keeps it. */
+  isToolReady: boolean;
 };
 
 /**
@@ -42,7 +44,7 @@ export type Session = {
  * @returns The empty state.
  */
 export function newSession() {
-  const session: Session = { band: {}, autoOff: false, turns: new Map(), firstTurns: new Map(), ownCalls: new Set(), scratchpad: undefined, offered: new Map(), agentTurn: 0 };
+  const session: Session = { band: {}, autoOff: false, turns: new Map(), firstTurns: new Map(), ownCalls: new Set(), scratchpad: undefined, offered: new Map(), agentTurn: 0, isToolReady: false };
 
   return session;
 }
