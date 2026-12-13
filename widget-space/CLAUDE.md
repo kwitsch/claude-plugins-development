@@ -1,35 +1,118 @@
 # widget-space
 
-Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or calls `on`). It owns one row of the AbovePrompt band and fills it with widgets other plugins register through the hidden tool `mcp__widget-space__set_widget`; `/widgets` opens a Pane that hides or shows each widget.
+Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or calls `on`). Other plugins register widgets through the hidden tool `mcp__widget-space__set_widget`, each in one place (`category`):
+
+- `AbovePrompt`: widget-space's own row of the AbovePrompt band.
+- `Statusbar`: one SGR line appended to the `StatusLine` `text`.
+- `PromptHint`: infotexts appended to the `PromptHint` `tail`.
+
+`/widgets` opens a Pane with one tab per place. Each widget can be hidden there and moved up or down.
 
 ## Hooks (`register.ts`)
 
-- `session.start`: `run.batch = e.isInteractive === false`; registers the tool (`$.tool.register(SET_SPEC)`) and the command (`$.command.register({ name: "widgets", immediate: true })`), each tracked in `reg` and retried at every `turn.start` until it succeeds (first failure: one debug line); reads `$.store` `hidden` (`readHidden`: array of strings, newest 256, else `[]`) into `$.state` `widget-space.hidden`; a failed read leaves the list unknown (nothing seeded).
+- `session.start`:
+  - Sets `run.batch = e.isInteractive === false`.
+  - Registers the tool (`$.tool.register(SET_SPEC)`) and the command (`$.command.register({ name: "widgets", immediate: true })`). Each is tracked in `reg` and retried at every `turn.start` until it succeeds; the first failure writes one debug line.
+  - `restoreRefs` copies two `$.store` keys into `$.state`:
+    - `hidden` (`readHidden`: array of strings, newest 256, else `[]`) into `widget-space.hidden`.
+    - `order` (`readOrder`: array of strings, first 256, else `[]`) into `widget-space.order`.
+  - A failed read leaves that key unknown (nothing seeded). The debug lines are `reading the saved <key> failed, it stays unknown: …` and `restoring the saved <key> failed: …`.
 - `tool.offer` on `mcp__widget-space__set_widget`: `{ isOffered: false }`.
-- `tool.call` on `mcp__widget-space__set_widget`: `parseSetInput(e, next.origin?.plugin)`, then `saveWidget`: writes are serialized through a promise chain over an in-memory copy of the registry, seeded once from `$.state` (one dispatch reads one snapshot, so a re-read cannot see an earlier write); each `upsert` result is written with `$.state.set`. Never calls `next`; a throw is a debug line and a deny.
-- `ui.render` on `AbovePrompt`: draws only when `e.plugin === "widget-space"`, no survey, not batch; reads both state keys (the read subscribes the row, so every write redraws it without `$.ui.invalidate`); one `Box` row of `Text` per part and a `Button` (key `w:<plugin>/<id>`) per button, a `Text(" ")` between widgets. No `$` writes while drawing.
-- `ui.press` (no matcher: widget-space's own presses): `w:` keys call the owner's tool in-frame (`$.tool.call({ ...press.input, tool })`), a deny, an error or a rejection is the transcript line `widget-space: <title> failed: <reason cut to 200>`; `m:` keys toggle (`toggle`: reads `$.store` `hidden`, `toggleHidden`, `$.store.set`, then `$.state.set` so the row and the Pane redraw; a failure is the transcript line `widget-space: saving the choice failed: <reason>`); `m:close` closes the Pane; other keys pass to `next`. The Buttons' `onPress` closures only write a debug line: the hook answers `{ element }` and core never reaches them.
-- `command.run` on `widgets`: batch answers `the widget menu needs an interactive session.` (the engine prefixes `widget-space: `); otherwise `$.ui.open({ id: "widget-space-menu", title: "Widgets" })` and `{}`.
-- `ui.render` on the Pane `widget-space-menu`: one toggle Button per registered widget (`✔️`/`✖️ <title> (<plugin>)`, key `m:<plugin>/<id>`), `No widgets registered.` when none, then `Close` (`role: "dismiss"`, key `m:close`).
+- `tool.call` on `mcp__widget-space__set_widget`:
+  - Runs `parseSetInput(e, next.origin?.plugin)`, then `saveWidget`.
+  - Writes are serialized through a promise chain over an in-memory copy of the registry, seeded once from `$.state`. One dispatch reads one snapshot, so a re-read cannot see an earlier write.
+  - Each `upsert` result is written with `$.state.set`.
+  - Never calls `next`. A throw is a debug line and a deny.
+- `ui.render` on `AbovePrompt`:
+  - Draws only when `e.plugin === "widget-space"`, with no survey and not in batch.
+  - Reads the three state keys `widgets`, `hidden` and `order`. The read subscribes the row, so every write redraws it without `$.ui.invalidate` (host types L4920).
+  - `rowItems` gives the AbovePrompt widgets in the saved order. The row is one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, and a `Text(" ")` between widgets.
+  - No `$` writes while drawing.
+- `ui.render` on `StatusLine`:
+  - Not in batch.
+  - `statusText` gives the Statusbar statustexts that are not hidden and have parts, in the saved order. Each part is SGR-encoded: bold `1`, dim `2`, then the color 30-37 or gray 90, closed by the reset `\u001b[0m`. Widgets are a space apart.
+  - The line is appended to `text` after a newline, or stands alone when `text` is null or empty. Nothing changes when there is nothing to show or when `maxRows === 0`.
+  - The line is computed inside `try`; `next` is called exactly once, outside it. A throw is the debug line `drawing the status line failed: …`.
+- `ui.render` on `PromptHint`:
+  - Not in batch.
+  - `hintText` gives the PromptHint infotexts that are not hidden and not empty, joined with `·`. The text is appended to `tail` after `TAIL_GAP` (two spaces), keeping an earlier tail (smart-compact's shape).
+  - Sets only `tail`, never `hint`. Calls `next` exactly once and makes no `$` writes. A throw is the debug line `drawing the prompt hint failed: …`.
+- `ui.press` (no matcher: widget-space's own presses):
+  - `w:` keys call the owner's tool in-frame (`$.tool.call({ ...press.input, tool })`). A deny, an error or a rejection is the transcript line `widget-space: <title> failed: <reason cut to 200>`.
+  - `m:` keys run `toggle`: it reads `$.store` `hidden`, applies `toggleHidden`, then calls `$.store.set` and `$.state.set` so the row and the Pane redraw. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
+  - `t:<category>` keys write `$.state` `tab` (`switchTab`). A failure is a debug line; a lost tab switch loses no data.
+  - `u:` and `d:` keys run `move`: it reads `$.store` `order` and applies `moveRef`. At an edge there is no write; otherwise it calls `$.store.set` and `$.state.set` on `order`. A failure is the transcript line `widget-space: saving the order failed: <reason>`.
+  - `m:close` closes the Pane; other keys pass to `next`.
+  - The Buttons' `onPress` closures only write a debug line: the hook answers `{ element }`, so core never reaches them.
+- `command.run` on `widgets`:
+  - In batch it answers `the widget menu needs an interactive session.`; the engine adds the `widget-space: ` prefix.
+  - Otherwise it calls `$.ui.open({ id: "widget-space-menu", title: "Widgets" })` and answers `{}`.
+- `ui.render` on the Pane `widget-space-menu`:
+  - A tab row of three Buttons (key `t:<category>`, label = the category). The active one has `variant: "primary"`, the others `dimColor`. `readTab` reads the active tab from `$.state` `tab`, default `AbovePrompt`.
+  - Per widget of the active tab (`menuItems`, saved order), a row of three Buttons:
+    - the toggle (`✔️`/`✖️ <title> (<plugin>)`, key `m:<plugin>/<id>`);
+    - `↑` (key `u:<ref>`), dim when the widget is first;
+    - `↓` (key `d:<ref>`), dim when the widget is last.
+  - `No widgets registered.` when the tab has none.
+  - Then `Close` (`role: "dismiss"`, key `m:close`).
 
 ## Modules (`src/mod/`, all `$`-free)
 
-`spec.ts` (tool, command and pane names, `SET_SPEC`, `COLORS`), `limits.ts` (sizes: parts, text, title, label, input JSON), `counts.ts` (per plugin, total, hidden), `text.ts` (`clean`, `messageOf`), `json.ts` (`Json`, `isObject`, `isPlainObject`), `registry.ts` (`Widget`, `refOf`, `upsert`, `toggleHidden`, `readHidden`), `validate.ts` (`parseSetInput`, every deny text), `view.ts` (`rowItems`, `menuItems`, the keys, `readKey`). The contract is `src/types/widget-space.d.ts`, shipped as `plugin/types/widget-space.d.ts`.
+- `spec.ts`: tool, command and pane names, `SET_SPEC`, `COLORS`.
+- `limits.ts`: sizes of parts, text, title, label and input JSON.
+- `counts.ts`: the caps per plugin, total and hidden, and `MAX_ORDER`.
+- `text.ts`: `clean`, `messageOf`.
+- `json.ts`: `Json`, `isObject`, `isPlainObject`.
+- `registry.ts`: `Widget`, `refOf`, `upsert`, `toggleHidden`, `readHidden`.
+- `validate.ts`: `parseSetInput` and every deny text.
+- `view.ts`: `rowItems`, `menuItems`, `statusText` (SGR), `hintText`.
+- `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef`.
+- `layout/keys.ts`: `CLOSE_KEY`, `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey`.
+
+The `layout/` subfolder keeps `src/mod/` under the lint caps on files per directory and exports per module. The contract is `src/types/widget-space.d.ts`, shipped as `plugin/types/widget-space.d.ts`.
 
 ## Decisions
 
-- Registration is a hidden registered tool, not an `engine.create` noun (no repo precedent; a wrong step unloads the plugin). One upsert tool covers register and update; no removal.
-- Owner = `next.origin.plugin`; `engine`, `client`, `hook:*`, `widget-space` and a missing origin are no plugin. A button may only name a tool `mcp__<owner>__<name>` (no `__` in owner or name); `press.input` may not carry `tool`, `tool_use_id`, `consent`, `agentId` or `requestMeta`.
+- Registration is a hidden registered tool, not an `engine.create` noun: there is no repo precedent, and a wrong step unloads the plugin. One upsert tool covers register and update; there is no removal.
+- Owner = `next.origin.plugin`. `engine`, `client`, `hook:*`, `widget-space` and a missing origin are no plugin.
+- A button may only name a tool `mcp__<owner>__<name>` (no `__` in owner or name). `press.input` may not carry `tool`, `tool_use_id`, `consent`, `agentId` or `requestMeta`.
 - `press.input` is typed as JSON (`WidgetSpaceJson`) instead of `Record<string, unknown>` (lint `quality/no-unsafe-dictionary-type`) and stored as a JSON round trip.
-- Presses run in a `ui.press` hook (in-frame `$.tool.call`), not in `onPress` (core's bottom of the chain, after the frame).
-- Hidden refs persist in `$.store` across sessions and projects; refs of absent widgets are kept.
+- Presses run in a `ui.press` hook (in-frame `$.tool.call`), not in `onPress`. `onPress` is core's bottom of the chain and runs after the frame.
+- `category` is required, with no default. The allowed pairs:
+  - AbovePrompt: statustext or button.
+  - Statusbar: statustext.
+  - PromptHint: infotext, one plain `text`, cleaned and cut to 80. An empty text draws nothing.
+- The ref stays `<plugin>/<id>`, without the category:
+  - Ids are unique per plugin across places.
+  - Re-registering an id under another category moves the widget. It keeps its ref, hidden state and order slot.
+  - The caps (8 per plugin, 32 total) count across all places.
+- Hidden refs persist in `$.store` `hidden` across sessions and projects; refs of absent widgets are kept.
+- The order:
+  - One list of refs over all places, in `$.store` `order` and mirrored to `$.state` `order`.
+  - Capped at 256, keeping the front.
+  - Refs of absent widgets are kept after the present ones. Widgets not in the list follow in registration order.
+  - A move swaps with the nearest widget of the same category. At an edge it is a no-op, and the arrow is drawn dim, not removed.
+- The Statusbar appends SGR to `StatusLine` `text`, the one prop that may hold SGR. A Box/Text tree would replace the user's status line command output.
+- The hint tail follows smart-compact: only `tail`, a two-space gap, the `·` joiner, `next` once. Unlike smart-compact, the hook reads `$.state` while drawing. Such a read subscribes the instance (host types L4920), so no `$.ui.invalidate` is needed.
 - Each AbovePrompt hook draws only its own plugin's row (`e.plugin`); `AbovePromptList` stacks the rows.
+- Known risks (follow-ups):
+  - The repo's `statusbar` plugin replaces `text`. If its hook runs after widget-space's, the Statusbar widgets vanish.
+  - The tail order between smart-compact and widget-space follows the hook chain.
 
 ## Tests
 
-- Unit tests beside each pure module (deny texts pinned in `validate.test.ts`, caps on both sides of each edge).
-- `register.test.ts`: kit tests on `claude-code/testing` (`portable: "error"`), excluded from the root `vitest.config.mts`. The kit's test `$` has no `$.state` noun, so widgets are seeded through the real path: inline kit plugins (`decide`, `jevfort`) call `set_widget` with literal widgets from their `turn.start`; hidden refs are seeded through the fixture's `store.get` answer (`setup(on, { stored })`). Presses name the plugin: `ui.press({ plugin: "widget-space", key })`.
-- `set-call.test.ts`: plain vitest that drives the `tool.call` hook by hand with `next.origin.plugin` set (the kit gives test-fired events the origin `engine`); excluded from oxlint like jevfort's `own-call-check.test.ts`.
+- Unit tests sit beside each pure module, and caps are tested on both sides of each edge. Pinned texts:
+  - the deny texts in `validate.test.ts`;
+  - `SET_SPEC` in `spec.test.ts`;
+  - the keys in `layout/keys.test.ts`;
+  - the SGR codes in `view.test.ts`.
+- `register.test.ts`: kit tests on `claude-code/testing` (`portable: "error"`), excluded from the root `vitest.config.mts`.
+  - The kit's test `$` has no `$.state` noun, so widgets are seeded through the real path: inline kit plugins (`decide`, `jevfort`, `taskflow`) call `set_widget` with literal widgets from their `turn.start`.
+  - Hidden refs and the order are seeded through the fixture's `store.get` answers (`setup(on, { stored, order })`).
+  - Bottom `ui.render` hooks on `StatusLine` and `PromptHint` in `setup` record the `text` and `tail` widget-space passes on.
+  - Presses name the plugin: `ui.press({ plugin: "widget-space", key })`.
+- `set-call.test.ts`: plain vitest that drives the `tool.call` hook by hand with `next.origin.plugin` set, since the kit gives test-fired events the origin `engine`. Like jevfort's `own-call-check.test.ts`, it is excluded from oxlint.
+- `set-input-type.test.ts`: type cases of `WidgetSpaceSetInput`, checked by `pnpm lint`.
 - Before commit: `pnpm lint && pnpm --filter widget-space build && pnpm --filter widget-space test`, then `claude plugin validate widget-space/plugin` and `node development/scripts/check-plugin-layout.ts widget-space`.
 
 ## Live check (acceptance 7)

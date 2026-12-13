@@ -2,7 +2,7 @@
   "name": "widget-space",
   "version": "0.1.0",
   "private": true,
-  "description": "Adds a row above the prompt where other plugins show status text and buttons, each one hideable through /widgets.",
+  "description": "Adds widgets from other plugins above the prompt, in the status line and in the prompt hint, each one hideable and movable through /widgets.",
   "keywords": [
     "interaction",
     "ui"

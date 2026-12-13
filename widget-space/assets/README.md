@@ -1,44 +1,65 @@
 # widget-space
 
-Adds a row above the prompt where other plugins show status text and buttons. `/widgets` lets you hide or show each one.
+Adds widgets from other plugins in three places: the row above the prompt, the status line and the prompt hint. `/widgets` lets you hide each one and change their order.
 
-## The row
+## The places
 
-- One row directly above the prompt. It holds the widgets your installed plugins register, in the order they first registered, one space apart.
-- Two kinds of widget:
-  - **status text**: a line of strings, each with its own color, bold or dim (for example an effort row `low  medium  high`).
-  - **button**: drawn as `[ label ]`. Pressing it runs an action of the plugin that registered it. When the action fails, a transcript line says `widget-space: <title> failed: <reason>`.
-- Nothing is drawn in `claude -p` or while a survey holds the band.
+- **Above the prompt** (`AbovePrompt`): one row directly above the prompt with status texts and buttons, one space apart.
+- **Status line** (`Statusbar`): one line of colored status texts under the output of your `statusLine` command.
+- **Prompt hint** (`PromptHint`): plain info texts at the end of the hint line under the prompt, `·` apart, drawn dim. Only the terminal draws it.
+- Each place draws its widgets in your saved order (see `/widgets`). Widgets you never moved follow in the order they first registered.
+- Three kinds of widget:
+  - **status text**: a line of strings, each with its own color, bold or dim (for example an effort row `low  medium  high`). Above the prompt and in the status line.
+  - **button**: drawn as `[ label ]`, above the prompt only. Pressing it runs an action of the plugin that registered it. When the action fails, a transcript line says `widget-space: <title> failed: <reason>`.
+  - **info text**: one plain string, in the prompt hint only.
+- Nothing is drawn in `claude -p`. The row also stays empty while a survey holds the band.
 
-## Show or hide widgets: `/widgets`
+### Status line notes
 
-`/widgets` opens a side pane with one toggle per registered widget: `✔️ <title> (<plugin>)` is shown, `✖️ <title> (<plugin>)` is hidden. Press a toggle to switch it, and `Close` to close the pane. Your choice is saved and applies in every later session and project, also to a widget that is not registered right now. In `claude -p` the command only answers that the menu needs an interactive session.
+- The status line shows your `statusLine` command's output first and the widgets' line under it.
+- Claude Code cuts the combined text at the rows it has to spare (at most five), so a tall command output can push the widgets' line off.
+- A plugin that replaces the status line text after widget-space can drop the widgets' line.
+- Claude Code draws the status line dim.
+
+## Show, hide and order widgets: `/widgets`
+
+`/widgets` opens a side pane with one tab per place: `AbovePrompt`, `Statusbar` and `PromptHint`. The active tab is highlighted. It lists its widgets in the order they are drawn, one row each: `[ ✔️ <title> (<plugin>) ] [ ↑ ] [ ↓ ]`.
+
+- The toggle: `✔️` means shown, `✖️` means hidden. Press it to switch.
+- `↑` and `↓` move the widget one step within its place. At the top or the bottom the arrow is dim and does nothing.
+
+`Close` closes the pane. Your choices, the hidden widgets and the order, are saved. They apply in every later session and project, also to a widget that is not registered right now. In `claude -p` the command only answers that the menu needs an interactive session.
 
 ## For plugin authors
 
 Depend on widget-space (`"dependencies": ["widget-space"]` in your plugin manifest) and register or update a widget from your mod with:
 
 ```ts
-await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } });
+await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "AbovePrompt", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } });
 ```
 
-The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The types are in `types/widget-space.d.ts` (`WidgetSpaceSetInput`, `WidgetSpaceWidget`, `PluginState["widget-space"]`).
+The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The types are in `types/widget-space.d.ts` (`WidgetSpaceSetInput`, `WidgetSpaceWidget`, `WidgetSpaceCategory`, `PluginState["widget-space"]`).
 
-| Field   | Kind       | Rule                                                                                                                                                                      |
-| ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`    | both       | `^[a-z0-9][a-z0-9-]{0,31}$`, unique per plugin                                                                                                                            |
-| `title` | both       | non-empty, at most 40 characters (the name in `/widgets`)                                                                                                                 |
-| `kind`  | both       | `statustext` or `button`                                                                                                                                                  |
-| `parts` | statustext | at most 16 of `{ text, color?, bold?, dim? }`; `text` at most 80 characters; `color` one of `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `gray` |
-| `label` | button     | non-empty, at most 40 characters                                                                                                                                          |
-| `press` | button     | `{ tool, input? }`: `tool` must be one of your own tools, `mcp__<your plugin>__<name>`; `input` a plain JSON object without a `tool` key, at most 4096 characters of JSON |
+| Field      | Kind       | Rule                                                                                                                                                                      |
+| ---------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | all        | `^[a-z0-9][a-z0-9-]{0,31}$`, unique per plugin across all places                                                                                                          |
+| `title`    | all        | non-empty, at most 40 characters (the name in `/widgets`)                                                                                                                 |
+| `category` | all        | required: `AbovePrompt`, `Statusbar` or `PromptHint`                                                                                                                      |
+| `kind`     | all        | `statustext` or `button` in `AbovePrompt`; `statustext` in `Statusbar`; `infotext` in `PromptHint`                                                                        |
+| `parts`    | statustext | at most 16 of `{ text, color?, bold?, dim? }`; `text` at most 80 characters; `color` one of `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `gray` |
+| `label`    | button     | non-empty, at most 40 characters                                                                                                                                          |
+| `press`    | button     | `{ tool, input? }`: `tool` must be one of your own tools, `mcp__<your plugin>__<name>`; `input` a plain JSON object without a `tool` key, at most 4096 characters of JSON |
+| `text`     | infotext   | a string, at most 80 characters                                                                                                                                           |
 
-- The owner of a widget is the calling plugin, taken from the call's origin. A call without a plugin origin (a model call) is denied. A plugin registers at most 8 widgets, the row at most 32.
-- A call with an `id` you already registered replaces that widget in place: send the new content the same way. There is no removal; a status text with zero parts draws nothing.
+- The owner of a widget is the calling plugin, taken from the call's origin. A call without a plugin origin (a model call) is denied.
+- A plugin registers at most 8 widgets, and there are at most 32 in all, counted across all places.
+- A call with an `id` you already registered replaces that widget in place, so send new content the same way.
+- With another `category`, that call moves the widget to the new place. The widget keeps its hidden state and its position in the user's order.
+- There is no removal. A status text with zero parts or an empty info text draws nothing.
 - Texts are cleaned: control characters and line breaks become spaces, and longer texts are cut.
-- A press calls your `press.tool` with `press.input` from widget-space's own `ui.press` hook. Serve that tool in a `tool.call` hook of your mod (a tool registered with `$.tool.register`), and update your button from there (new label, next input) by calling `set_widget` again.
+- A press calls your `press.tool` with `press.input` from widget-space's own `ui.press` hook. Serve that tool in a `tool.call` hook of your mod (a tool registered with `$.tool.register`). To update your button from there (new label, next input), call `set_widget` again.
 - The registry lasts for the session and survives a reload of widget-space. Send your widgets at your own `session.start`. That first call can be refused while widget-space is still registering its tool: retry at the next `turn.start` and on every content change.
-- Unknown fields are ignored; the fields of the other kind are dropped.
+- Unknown fields are ignored; the fields of the other kinds are dropped.
 
 ## Permissions
 
