@@ -1,8 +1,7 @@
-import { redraw } from "../state/ui.js";
-import type { Step } from "../engine/hooks.js";
-import type { Io } from "../engine/io.js";
 import type { Effort } from "../effort/effort.js";
 import { modelFamily } from "../effort/estimate.js";
+import type { Step } from "../engine/hooks.js";
+import type { Io } from "../engine/io.js";
 import { EVERY_TURN_MODELS } from "../policy.js";
 import type { StepEnv } from "./types.js";
 
@@ -51,8 +50,6 @@ export function holdEffort(env: StepEnv) {
 
   if (!e.agentId) {
     ses.band.chosen = held;
-
-    redraw(io);
   }
 
   return true;
@@ -75,7 +72,5 @@ export function applyEstimate(env: StepEnv, effort: Effort, source: string) {
 
   if (!e.agentId) {
     ses.band.chosen = autoOff ? undefined : effort;
-
-    redraw(io);
   }
 }

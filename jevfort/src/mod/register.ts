@@ -1,16 +1,15 @@
 import type { EngineInterface as Engine, Register } from "claude-code";
 import { pickAgentType, recordOffer } from "./agents/route.js";
-import { levelStyle } from "./band/style.js";
+import { AUTO_SPEC, AUTO_TOOL, parseAutoInput } from "./band/auto.js";
+import { syncWidgets } from "./band/sync.js";
 import { blockSkill } from "./candidates/offerable.js";
-import { EFFORT_ORDER } from "./effort/effort.js";
-import { inBandRange } from "./effort/estimate.js";
 import type { Io } from "./engine/io.js";
 import { jevApply, jevMissing } from "./jev/readiness.js";
 import { JEV_REQUEST } from "./jev/tools.js";
 import { readConfig } from "./state/config.js";
 import { forgetConversation, newSession } from "./state/session.js";
 import { dropTurnReads, turn } from "./state/turn.js";
-import { ui } from "./state/ui.js";
+import { resetUi } from "./state/ui.js";
 import { checkVerdict } from "./steps/check.js";
 import { runTurnStep } from "./steps/turn-step.js";
 
@@ -39,14 +38,9 @@ function ioOf($: Engine) {
     exists: (path) => $.fs.exists(path),
     read: (path) => $.fs.read(path),
     stat: (path) => $.fs.stat(path),
-    invalidate: () => {
-      try {
-        $.ui.invalidate("ui.render");
-
-        return true;
-      } catch {
-        return false;
-      }
+    widget: (input) => $.tool.call(input),
+    registerAuto: async () => {
+      await $.tool.register(AUTO_SPEC);
     },
     log: (text) => {
       try {
@@ -72,36 +66,20 @@ export const register: Register = (on, options) => {
   const cfg = readConfig(options);
   const ses = newSession();
 
-  on("ui.render", { component: "AbovePrompt" }, async function onRenderBand($, e, next) {
-    const effortRow = cfg.routing && ui.jevState === "";
+  on("tool.offer", { tool: AUTO_TOOL }, () => ({ isOffered: false }));
 
-    if (e.props.hasSurvey || !effortRow) {
-      return next(e);
+  on("tool.call", { tool: AUTO_TOOL }, async function onAutoCall($, e, next) {
+    const parsed = parseAutoInput(e);
+
+    if ("error" in parsed) {
+      return { deny: `auto: ${parsed.error}` };
     }
 
-    const { Box, Text, Button } = $.ui.resolve(e);
+    ses.autoOff = parsed.mode === "off";
 
-    const { band } = ses;
+    await syncWidgets(ioOf($), cfg, ses);
 
-    return Box({
-      flexDirection: "row",
-      children: [
-        ...EFFORT_ORDER.filter((level) => inBandRange(level, cfg.effortRange) || level === band.configured || level === band.chosen).map((level) => {
-          return Text({ ...levelStyle(level, band), children: [`${level} `] });
-        }),
-        Button({
-          key: "auto",
-          label: `Jevfort ${ses.autoOff ? "✖️" : "✔️"}`,
-          onPress: () => {
-            ses.autoOff = !ses.autoOff;
-
-            if (!ioOf($).invalidate()) {
-              ui.bandStale = true;
-            }
-          },
-        }),
-      ],
-    });
+    return { result: `jevfort: ${parsed.mode}` };
   });
 
   if (cfg.agentTypes) {
@@ -135,27 +113,27 @@ export const register: Register = (on, options) => {
 
     forgetConversation(ses);
 
-    ui.jevState = undefined;
-
-    ui.bandStale = false;
+    resetUi();
 
     const result = await next(e);
 
     dropTurnReads();
 
-    jevApply(io, await jevMissing(io));
+    jevApply(await jevMissing(io));
 
     turn.readBetween = false;
 
     turn.toolListing = undefined;
 
+    await syncWidgets(io, cfg, ses);
+
     return result;
   });
 
-  on("session.end", function onSessionEnd($, e, next) {
+  on("session.end", async function onSessionEnd($, e, next) {
     forgetConversation(ses);
 
-    ioOf($).invalidate();
+    await syncWidgets(ioOf($), cfg, ses);
 
     return next(e);
   });
@@ -172,6 +150,8 @@ export const register: Register = (on, options) => {
     if (!turn.running) {
       dropTurnReads();
     }
+
+    await syncWidgets(ioOf($), cfg, ses);
 
     return next(e);
   });
