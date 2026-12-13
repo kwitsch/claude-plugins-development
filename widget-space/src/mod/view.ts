@@ -5,53 +5,6 @@ type PartStyle = { color?: WidgetPart["color"]; bold?: true; dimColor?: true };
 
 type RowItem = { kind: "statustext"; ref: string; parts: Array<{ text: string; style: PartStyle }> } | { kind: "button"; ref: string; label: string };
 
-/** The key of the menu's Close button. */
-export const CLOSE_KEY = "m:close";
-
-/**
- * The key of a widget's button in the row.
- *
- * @param ref - The widget's ref.
- * @returns `w:<ref>`.
- */
-export const rowKey = (ref: string) => `w:${ref}`;
-
-/**
- * The key of a widget's toggle in the menu.
- *
- * @param ref - The widget's ref.
- * @returns `m:<ref>`.
- */
-export const menuKey = (ref: string) => `m:${ref}`;
-
-/**
- * Reads a pressed element's key.
- *
- * @param element - `e.element` of `ui.press`.
- * @returns `{ kind: "row" | "menu", ref }`, `{ kind: "close" }`, or undefined for a key that is not widget-space's.
- */
-export function readKey(element: string) {
-  if (element === CLOSE_KEY) {
-    return { kind: "close" as const };
-  }
-
-  const ref = element.slice(2);
-
-  if (!ref.includes("/")) {
-    return undefined;
-  }
-
-  if (element.startsWith("w:")) {
-    return { kind: "row" as const, ref };
-  }
-
-  if (element.startsWith("m:")) {
-    return { kind: "menu" as const, ref };
-  }
-
-  return undefined;
-}
-
 function styleOf(part: WidgetPart) {
   const style: PartStyle = {};
 

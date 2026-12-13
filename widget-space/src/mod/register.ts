@@ -1,10 +1,11 @@
 import type { EngineInterface, McpToolName, On, RenderNode } from "claude-code";
+import { CLOSE_KEY, menuKey, readKey, rowKey } from "./layout/keys.js";
 import { readHidden, refOf, toggleHidden, upsert } from "./registry.js";
 import type { Widget } from "./registry.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
 import { clean, messageOf } from "./text.js";
 import { parseSetInput } from "./validate.js";
-import { CLOSE_KEY, menuItems, menuKey, readKey, rowItems, rowKey } from "./view.js";
+import { menuItems, rowItems } from "./view.js";
 
 const MENU_DESCRIPTION = "Show or hide the widgets above the prompt";
 
@@ -250,7 +251,7 @@ export function register(on: On) {
         await pressRow($, key.ref);
       } else if (key.kind === "menu") {
         await toggle($, key.ref);
-      } else {
+      } else if (key.kind === "close") {
         await $.ui.close({ id: MENU_ID });
       }
     } catch (error) {
