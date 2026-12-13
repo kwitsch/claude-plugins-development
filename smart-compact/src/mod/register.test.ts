@@ -381,7 +381,7 @@ const find = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ chi
 
 const line = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ children: Array<unknown> } | undefined> }) => (await find(ui))?.children[0];
 
-test("the hint line gets the context fill and the cache countdown as its tail", async ($, on) => {
+test("the hint line shows context 0% from session start and then gets the context fill and the cache countdown as its tail", async ($, on) => {
   const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   hintLine(on);
@@ -390,7 +390,9 @@ test("the hint line gets the context fill and the cache countdown as its tail", 
 
   const ui = await $.ui.mount(HINT);
 
-  expect(await find(ui)).toBeUndefined();
+  await clock.settle();
+
+  expect(await line(ui)).toBe("? for shortcuts  context 0%");
 
   await $.session.measure(MEASURE(3_600_000));
 

@@ -268,6 +268,8 @@ export function register(on: On, options: PluginOptions) {
 
     mem.ticker = $.clock.every(TICK_MS, () => refreshQuietly($, mem));
 
+    refreshQuietly($, mem);
+
     await ensureTool($, mem);
 
     await switchAutoCompactOff($);
