@@ -211,3 +211,23 @@ Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50, two interactive sessions 
 - (b) The consumer's three `set_widget` calls were answered `{"result":"ok","text":"ok"}`. The row drew `row-a` in 256-color 72 (green); the hint tail drew `a` (246, dim) before smart-compact's `context 0%`; no `load` or `plain` anywhere on screen.
 - (c) After `Show Statusbar` the label read `✔️ Show Statusbar`, but the statusbar line still did not draw: the StatusLine hook chain (`widget-space`, `jevfort`, `decide`, `smart-compact`, `statusbar`) settled again after the press, and no capture showed `load` or `plain`. The user's `statusbar` plugin runs after widget-space in that chain and may replace the line (not verified). After `Show Toolbar` the label read `✖️ Show Toolbar` and the row `row-a` disappeared. Session 2 (new process, same command): no `row-a`; `/widgets` showed `✖️ Show Toolbar` and `✔️ Show Statusbar`.
 - (d) Session 2, Infobar tab `[ ✔️ Show Infobar ]`: pressing `Hint A` turned it to `✖️ Hint A (ws-consumer)` and the hint line read `PR #249 · context 0%`, with no widget-space tail and no stray separator. Afterwards `Hint A`, `Show Statusbar` (off) and `Show Toolbar` (on) were set back to the defaults; `row-a` and the tail `a` returned.
+
+## Live check: spacers (acceptance 6 of the spacer change)
+
+Procedure: interactive in tmux 200x50, the user's settings, default permission mode: `claude --plugin-dir widget-space/plugin --plugin-dir <scratch consumer>`. The scratch consumer (scratchpad, not committed) has `"dependencies": ["widget-space"]` and seeds four widgets from `session.start` and `turn.start` through `$.tool.call({ tool: "mcp__widget-space__set_widget", ... })`, retrying until widget-space's tool is served (the hook must not block the chain): toolbar statustexts `row-a` (green) and `row-b` (blue, bold); statusbar statustexts `st-a` (red) and `st-b` (cyan). Keys: `C-x Tab` cycles the focus, `Tab` moves the inverted focus through the pane, `Enter` presses.
+
+Checks:
+
+- (a) `/widgets` Toolbar and Statusbar tabs each show one `Spacer (widget-space)` row with `↑` and `↓`; Infobar shows none.
+- (b) Checking the toolbar spacer and moving it up puts the widgets after it at the right of the row.
+- (c) The same for the statusbar (`Show Statusbar` on first).
+- (d) The choices and the slots survive a new session (same command).
+
+Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50, two interactive sessions:
+
+- (a) Toolbar: `[ ✖️ Spacer (widget-space) ][ ↑ ][ ↓ ]` after the consumer rows; Statusbar: the same row after `Status B`; Infobar: no spacer row.
+- (b) Toolbar spacer on, moved up to between `Row B` and `Row A`: the row drew `row-b` at the left edge and `row-a [ Headless ✖️ ] low medium high [ Jevfort ✔️ ] [-]` pushed to the right edge, so the filler stretches the row. The expectation in the plan (`row-b` at the right edge) assumed `Row A` above `Row B`; the consumer lists `Row B` first, so the check was run with the spacer after `Row B`. Not a contingency case: the row Box is stretched, so no `width` change was made.
+- (c) Statusbar: `Show Statusbar` on, spacer moved up above `Status B`: the statusbar line drew `st-a` at the left edge and `st-b` at the right edge of the 200-column pane. Unlike the earlier checks (acceptance 5 and 6), the line drew in this session.
+- (d) Session 2 (new process, same command): the toolbar row kept `row-b`, the spacer and `row-a ... [-]` at the right; the statusbar kept `Show Statusbar` on and `st-b` at the right edge.
+
+Afterwards `Show Statusbar`, the statusbar spacer and the toolbar spacer were switched off again. The statusbar spacer stays between `Status A` and `Status B` in the stored order (no visible effect while off).
