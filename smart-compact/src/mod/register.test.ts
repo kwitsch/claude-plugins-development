@@ -401,7 +401,7 @@ test("the hint line gets the context fill and the cache countdown as its tail", 
   await ui.unmount();
 });
 
-test("the tail's minutes move with the ticker and read 0m once the cache lapsed", async ($, on) => {
+test("the tail's minutes move with the ticker and read cache cold once the cache lapsed", async ($, on) => {
   const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   hintLine(on);
@@ -420,9 +420,13 @@ test("the tail's minutes move with the ticker and read 0m once the cache lapsed"
 
   expect(await line(ui)).toBe("? for shortcuts  context 25% • cache 19m");
 
-  await clock.advance(20 * 60_000);
+  await clock.advance(18 * 60_000 + 30_000);
 
   expect(await line(ui)).toBe("? for shortcuts  context 25% • cache 0m");
+
+  await clock.advance(90_000);
+
+  expect(await line(ui)).toBe("? for shortcuts  context 25% • cache cold");
 
   await ui.unmount();
 });
@@ -442,7 +446,7 @@ test("after the cold-cache compaction the tail says compacted instead of the tim
 
   expect(state.compacts).toEqual([undefined]);
 
-  expect(await line(ui)).toBe("? for shortcuts  compacted");
+  expect(await line(ui)).toBe("? for shortcuts  context 0% • compacted");
 
   await $.session.measure(MEASURE(7_200_000));
 
@@ -470,7 +474,7 @@ test("any completed compaction replaces the cache part with compacted until the 
 
   expect(state.compacts).toEqual([undefined]);
 
-  expect(await line(ui)).toBe("? for shortcuts  compacted");
+  expect(await line(ui)).toBe("? for shortcuts  context 0% • compacted");
 
   await $.session.measure(MEASURE(7_200_000));
 
