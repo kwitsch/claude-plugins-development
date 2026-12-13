@@ -82,7 +82,7 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
 
 - Registration is a hidden registered tool, not an `engine.create` noun: there is no repo precedent, and a wrong step unloads the plugin. One upsert tool covers register and update; there is no removal.
 - Owner = `next.origin.plugin`. `engine`, `client`, `hook:*`, `widget-space` and a missing origin are no plugin.
-- A button may only name a tool `mcp__<owner>__<name>` (no `__` in owner or name). `press.input` may not carry `tool`, `tool_use_id`, `consent`, `agentId` or `requestMeta`.
+- A button may only name a tool `mcp__<owner>__<name>` (no `__` in owner or name; the owner may not end with `_`; the name must start with a letter or digit and use only `[A-Za-z0-9_-]`). `press.input` may not carry `tool`, `tool_use_id`, `consent`, `agentId` or `requestMeta`.
 - `press.input` is typed as JSON (`WidgetSpaceJson`) instead of `Record<string, unknown>` (lint `quality/no-unsafe-dictionary-type`) and stored as a JSON round trip.
 - Presses run in a `ui.press` hook (in-frame `$.tool.call`), not in `onPress`. `onPress` is core's bottom of the chain and runs after the frame.
 - `category` is required, with no default. The allowed pairs:

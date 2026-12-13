@@ -113,8 +113,8 @@ export function menuItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<
  */
 export function statusText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<string>, order: ReadonlyArray<string>) {
   const texts = sortByOrder(widgets, order)
-    .filter((w) => w.category === "statusbar" && w.kind === "statustext" && w.parts.length > 0 && !hidden.includes(refOf(w)))
-    .map((w) => (w.kind === "statustext" ? w.parts.map((p) => sgrOf(p)).join("") : ""));
+    .filter((w): w is Extract<Widget, { kind: "statustext" }> => w.category === "statusbar" && w.kind === "statustext" && w.parts.length > 0 && !hidden.includes(refOf(w)))
+    .map((w) => w.parts.map((p) => sgrOf(p)).join(""));
 
   return texts.length > 0 ? texts.join(WIDGET_GAP) : undefined;
 }
@@ -130,8 +130,8 @@ export function statusText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray
  */
 export function hintText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<string>, order: ReadonlyArray<string>) {
   const texts = sortByOrder(widgets, order)
-    .filter((w) => w.category === "infobar" && w.kind === "infotext" && w.text !== "" && !hidden.includes(refOf(w)))
-    .map((w) => (w.kind === "infotext" ? w.text : ""));
+    .filter((w): w is Extract<Widget, { kind: "infotext" }> => w.category === "infobar" && w.kind === "infotext" && w.text !== "" && !hidden.includes(refOf(w)))
+    .map((w) => w.text);
 
   return texts.length > 0 ? texts.join(HINT_JOINER) : undefined;
 }
