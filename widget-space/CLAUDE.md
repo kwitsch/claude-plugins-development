@@ -86,9 +86,9 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
 - `press.input` is typed as JSON (`WidgetSpaceJson`) instead of `Record<string, unknown>` (lint `quality/no-unsafe-dictionary-type`) and stored as a JSON round trip.
 - Presses run in a `ui.press` hook (in-frame `$.tool.call`), not in `onPress`. `onPress` is core's bottom of the chain and runs after the frame.
 - `category` is required, with no default. The allowed pairs:
-  - AbovePrompt: statustext or button.
-  - Statusbar: statustext.
-  - PromptHint: infotext, one plain `text`, cleaned and cut to 80. An empty text draws nothing.
+  - toolbar: statustext or button.
+  - statusbar: statustext.
+  - infobar: infotext, one plain `text`, cleaned and cut to 80. An empty text draws nothing.
 - The ref stays `<plugin>/<id>`, without the category:
   - Ids are unique per plugin across places.
   - Re-registering an id under another category moves the widget. It keeps its ref, hidden state and order slot.
