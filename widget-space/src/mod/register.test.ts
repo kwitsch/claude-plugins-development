@@ -22,7 +22,7 @@ const EFFORT = {
   tier: "user" as const,
   register(on: On) {
     on("turn.start", async ($, e, next) => {
-      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "effort", title: "Effort band", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "medium ", dim: true }, { text: "high", dim: true }] });
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "effort", title: "Effort band", category: "AbovePrompt", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "medium ", dim: true }, { text: "high", dim: true }] });
 
       return next(e);
     });
@@ -34,7 +34,7 @@ const HEADLESS = {
   tier: "user" as const,
   register(on: On) {
     on("turn.start", async ($, e, next) => {
-      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } });
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "AbovePrompt", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } });
 
       return next(e);
     });
@@ -150,7 +150,7 @@ test("a set_widget call the engine raises (no plugin origin) is denied", async (
 
   await $.session.start(START);
 
-  expect(await $.tool.call({ tool: SET_TOOL_FULL, id: "x", title: "X", kind: "statustext", parts: [] })).toEqual({ deny: "set_widget: only plugins can set widgets" });
+  expect(await $.tool.call({ tool: SET_TOOL_FULL, id: "x", title: "X", category: "AbovePrompt", kind: "statustext", parts: [] })).toEqual({ deny: "set_widget: only plugins can set widgets" });
 });
 
 test("the row shows each part as its own styled text and the button", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {

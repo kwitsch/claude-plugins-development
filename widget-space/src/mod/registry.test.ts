@@ -3,7 +3,11 @@ import { MAX_HIDDEN, MAX_PER_PLUGIN, MAX_WIDGETS } from "./counts.ts";
 import { readHidden, refOf, toggleHidden, upsert } from "./registry.ts";
 import type { Widget } from "./registry.ts";
 
-const button = (plugin: string, id: string, label = "L"): Widget => ({ plugin, id, title: "T", kind: "button", label, press: { tool: `mcp__${plugin}__x` } });
+const button = (plugin: string, id: string, label = "L"): Widget => ({ plugin, id, title: "T", category: "AbovePrompt", kind: "button", label, press: { tool: `mcp__${plugin}__x` } });
+
+const status = (plugin: string, id: string): Widget => ({ plugin, id, title: "T", category: "Statusbar", kind: "statustext", parts: [] });
+
+const info = (plugin: string, id: string): Widget => ({ plugin, id, title: "T", category: "PromptHint", kind: "infotext", text: "i" });
 
 const ofPlugin = (plugin: string, n: number) => Array.from({ length: n }, (_v, i) => button(plugin, `w${i}`));
 
@@ -26,10 +30,21 @@ describe("upsert", () => {
     expect(upsert(list, button("a", "two", "new"))).toEqual({ list: [button("a", "one"), button("a", "two", "new"), button("b", "three")] });
   });
 
+  it("moves a widget re-registered under another place, keeping its slot", () => {
+    expect(upsert([button("a", "one"), button("b", "two")], info("a", "one"))).toEqual({ list: [info("a", "one"), button("b", "two")] });
+  });
+
   it(`accepts the ${MAX_PER_PLUGIN}th widget of a plugin and refuses the next`, () => {
     expect(MAX_PER_PLUGIN).toBe(8);
     expect(upsert(ofPlugin("p", 7), button("p", "new"))).toEqual({ list: [...ofPlugin("p", 7), button("p", "new")] });
     expect(upsert(ofPlugin("p", 8), button("p", "new"))).toEqual({ error: "too many widgets" });
+  });
+
+  it(`counts a plugin's widgets across all places: the ${MAX_PER_PLUGIN}th is accepted, the next refused`, () => {
+    const mixed = [...ofPlugin("p", 3), status("p", "s0"), status("p", "s1"), status("p", "s2"), info("p", "i0"), info("p", "i1")];
+
+    expect(upsert(mixed.slice(0, 7), info("p", "new"))).toEqual({ list: [...mixed.slice(0, 7), info("p", "new")] });
+    expect(upsert(mixed, info("p", "new"))).toEqual({ error: "too many widgets" });
   });
 
   it("still updates a widget of a plugin at its cap", () => {

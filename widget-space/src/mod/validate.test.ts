@@ -3,9 +3,13 @@ import type { JsonObject } from "./json.ts";
 import { MAX_INPUT_JSON, MAX_LABEL, MAX_PARTS, MAX_TEXT, MAX_TITLE } from "./limits.ts";
 import { parseSetInput } from "./validate.ts";
 
-const button = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } }, ...over });
+const button = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "AbovePrompt", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } }, ...over });
 
-const status = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "effort", title: "Effort band", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "high", dim: true }], ...over });
+const status = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "effort", title: "Effort band", category: "AbovePrompt", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "high", dim: true }], ...over });
+
+const info = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "mode", title: "Mode", category: "PromptHint", kind: "infotext", text: "plan mode", ...over });
+
+const NO_CATEGORY = { tool: "mcp__widget-space__set_widget", id: "effort", title: "Effort band", kind: "statustext", parts: [] };
 
 const parts = (n: number) => Array.from({ length: n }, () => ({ text: "x" }));
 
@@ -13,15 +17,28 @@ const inputOfJsonLength = (n: number) => ({ k: "x".repeat(n - 8) });
 
 describe("parseSetInput accepts", () => {
   it("a button of the caller's own tool", () => {
-    expect(parseSetInput(button(), "decide")).toEqual({ widget: { plugin: "decide", id: "headless", title: "Headless", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } } });
+    expect(parseSetInput(button(), "decide")).toEqual({ widget: { plugin: "decide", id: "headless", title: "Headless", category: "AbovePrompt", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } } });
   });
 
   it("a button without input", () => {
-    expect(parseSetInput(button({ press: { tool: "mcp__decide__headless" } }), "decide")).toEqual({ widget: { plugin: "decide", id: "headless", title: "Headless", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless" } } });
+    expect(parseSetInput(button({ press: { tool: "mcp__decide__headless" } }), "decide")).toEqual({ widget: { plugin: "decide", id: "headless", title: "Headless", category: "AbovePrompt", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless" } } });
   });
 
-  it("a statustext with its styles, dropping fields of the other kind", () => {
-    expect(parseSetInput(status({ label: "x", press: { tool: "mcp__jevfort__x" } }), "jevfort")).toEqual({ widget: { plugin: "jevfort", id: "effort", title: "Effort band", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "high", dim: true }] } });
+  it("a statustext with its styles, dropping fields of the other kinds", () => {
+    expect(parseSetInput(status({ label: "x", press: { tool: "mcp__jevfort__x" }, text: "t" }), "jevfort")).toEqual({ widget: { plugin: "jevfort", id: "effort", title: "Effort band", category: "AbovePrompt", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "high", dim: true }] } });
+  });
+
+  it("a statustext in the status line", () => {
+    expect(parseSetInput(status({ category: "Statusbar" }), "jevfort")).toEqual({ widget: { plugin: "jevfort", id: "effort", title: "Effort band", category: "Statusbar", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "high", dim: true }] } });
+  });
+
+  it("an infotext in the prompt hint, dropping fields of the other kinds", () => {
+    expect(parseSetInput(info({ parts: [{ text: "x" }], label: "x" }), "taskflow")).toEqual({ widget: { plugin: "taskflow", id: "mode", title: "Mode", category: "PromptHint", kind: "infotext", text: "plan mode" } });
+  });
+
+  it("an empty infotext, and cleans an infotext's control characters", () => {
+    expect(parseSetInput(info({ text: "" }), "taskflow")).toMatchObject({ widget: { text: "" } });
+    expect(parseSetInput(info({ text: "a\nb\u001bc" }), "taskflow")).toMatchObject({ widget: { text: "a b c" } });
   });
 
   it("a statustext with zero parts, and drops parts whose cleaned text is empty", () => {
@@ -47,6 +64,11 @@ describe("parseSetInput caps", () => {
     expect(MAX_TEXT).toBe(80);
     expect(parseSetInput(status({ parts: [{ text: "a".repeat(80) }] }), "jevfort")).toMatchObject({ widget: { parts: [{ text: "a".repeat(80) }] } });
     expect(parseSetInput(status({ parts: [{ text: "a".repeat(81) }] }), "jevfort")).toMatchObject({ widget: { parts: [{ text: "a".repeat(80) }] } });
+  });
+
+  it(`keeps ${MAX_TEXT} code points of an infotext and cuts ${MAX_TEXT + 1}`, () => {
+    expect(parseSetInput(info({ text: "i".repeat(80) }), "taskflow")).toMatchObject({ widget: { text: "i".repeat(80) } });
+    expect(parseSetInput(info({ text: "i".repeat(81) }), "taskflow")).toMatchObject({ widget: { text: "i".repeat(80) } });
   });
 
   it(`keeps ${MAX_TITLE} code points of a title and cuts ${MAX_TITLE + 1}`, () => {
@@ -83,7 +105,17 @@ describe("parseSetInput refuses", () => {
     ["an id that is no string", button({ id: 3 }), "decide", "id must match ^[a-z0-9][a-z0-9-]{0,31}$"],
     ["an empty title", button({ title: "" }), "decide", "title must be a non-empty string"],
     ["a title that is no string", button({ title: 1 }), "decide", "title must be a non-empty string"],
-    ["an unknown kind", button({ kind: "slider" }), "decide", "kind must be statustext or button"],
+    ["a call without a category", NO_CATEGORY, "jevfort", "category must be AbovePrompt, Statusbar or PromptHint"],
+    ["an unknown category", status({ category: "Footer" }), "jevfort", "category must be AbovePrompt, Statusbar or PromptHint"],
+    ["a category in lower case", status({ category: "statusbar" }), "jevfort", "category must be AbovePrompt, Statusbar or PromptHint"],
+    ["an unknown kind in AbovePrompt", button({ kind: "slider" }), "decide", "kind must be statustext or button in AbovePrompt"],
+    ["an infotext in AbovePrompt", info({ category: "AbovePrompt" }), "taskflow", "kind must be statustext or button in AbovePrompt"],
+    ["a button in Statusbar", button({ category: "Statusbar" }), "decide", "kind must be statustext in Statusbar"],
+    ["an infotext in Statusbar", info({ category: "Statusbar" }), "taskflow", "kind must be statustext in Statusbar"],
+    ["a statustext in PromptHint", status({ category: "PromptHint" }), "jevfort", "kind must be infotext in PromptHint"],
+    ["a button in PromptHint", button({ category: "PromptHint" }), "decide", "kind must be infotext in PromptHint"],
+    ["an infotext without text", info({ text: null }), "taskflow", "text must be a string"],
+    ["an infotext whose text is no string", info({ text: 3 }), "taskflow", "text must be a string"],
     ["parts that are no array", status({ parts: "low" }), "jevfort", "parts must be an array of at most 16 objects"],
     ["a part that is no object", status({ parts: ["low"] }), "jevfort", "each part must be an object with a text string"],
     ["a part without text", status({ parts: [{ color: "blue" }] }), "jevfort", "each part must be an object with a text string"],

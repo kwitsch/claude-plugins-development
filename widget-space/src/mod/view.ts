@@ -89,7 +89,7 @@ export function rowItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<s
 
     if (w.kind === "button") {
       items.push({ kind: "button", ref, label: w.label });
-    } else if (w.parts.length > 0) {
+    } else if (w.kind === "statustext" && w.parts.length > 0) {
       items.push({ kind: "statustext", ref, parts: w.parts.map((p) => ({ text: p.text, style: styleOf(p) })) });
     }
   }

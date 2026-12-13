@@ -16,10 +16,14 @@ export type WidgetSpacePart = { text: string; color?: WidgetSpaceColor; bold?: b
 /** What a button press runs: a tool of the registering plugin (`mcp__<plugin>__<name>`) and its input. */
 export type WidgetSpacePress = { tool: string; input?: { [key: string]: WidgetSpaceJson } };
 
-/** A registered widget; `plugin` is the registering plugin, taken from the call's origin. */
+/** Where a widget is drawn: the row above the prompt, the status line, or the prompt hint's tail. */
+export type WidgetSpaceCategory = "AbovePrompt" | "Statusbar" | "PromptHint";
+
+/** A registered widget; `plugin` is the registering plugin, taken from the call's origin; `category` is where it is drawn. */
 export type WidgetSpaceWidget =
-  | { plugin: string; id: string; title: string; kind: "statustext"; parts: Array<WidgetSpacePart> }
-  | { plugin: string; id: string; title: string; kind: "button"; label: string; press: WidgetSpacePress };
+  | { plugin: string; id: string; title: string; category: "AbovePrompt" | "Statusbar"; kind: "statustext"; parts: Array<WidgetSpacePart> }
+  | { plugin: string; id: string; title: string; category: "AbovePrompt"; kind: "button"; label: string; press: WidgetSpacePress }
+  | { plugin: string; id: string; title: string; category: "PromptHint"; kind: "infotext"; text: string };
 
 /** The input of mcp__widget-space__set_widget: these fields at the top level of $.tool.call's argument, beside `tool`. */
 export type WidgetSpaceSetInput = WidgetSpaceWidget extends infer W ? (W extends unknown ? Omit<W, "plugin"> : never) : never;
@@ -27,10 +31,14 @@ export type WidgetSpaceSetInput = WidgetSpaceWidget extends infer W ? (W extends
 declare module "claude-code" {
   interface PluginState {
     "widget-space": {
-      /** Registered widgets, in first-registration order. */
+      /** Registered widgets, in first-registration order (the user's order is `order`). */
       widgets: Array<WidgetSpaceWidget>;
       /** Refs (`<plugin>/<id>`) the user hid; mirrors $.store "hidden". */
       hidden: Array<string>;
+      /** Refs in the user's order; mirrors $.store "order". */
+      order: Array<string>;
+      /** The /widgets pane's active tab (session only). */
+      tab: WidgetSpaceCategory;
     };
   }
 }

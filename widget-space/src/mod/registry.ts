@@ -1,14 +1,18 @@
 import { MAX_HIDDEN, MAX_PER_PLUGIN, MAX_WIDGETS } from "./counts.ts";
 import type { JsonObject } from "./json.ts";
+import type { CATEGORIES } from "./layout/places.ts";
 import type { COLORS } from "./spec.ts";
+
+type Category = (typeof CATEGORIES)[number];
 
 /** One string of a statustext (structurally the contract's `WidgetSpacePart`). */
 export type WidgetPart = { text: string; color?: (typeof COLORS)[number]; bold?: boolean; dim?: boolean };
 
 /** A registered widget (structurally the contract's `WidgetSpaceWidget`). */
 export type Widget =
-  | { plugin: string; id: string; title: string; kind: "statustext"; parts: Array<WidgetPart> }
-  | { plugin: string; id: string; title: string; kind: "button"; label: string; press: { tool: string; input?: JsonObject } };
+  | { plugin: string; id: string; title: string; category: Extract<Category, "AbovePrompt" | "Statusbar">; kind: "statustext"; parts: Array<WidgetPart> }
+  | { plugin: string; id: string; title: string; category: Extract<Category, "AbovePrompt">; kind: "button"; label: string; press: { tool: string; input?: JsonObject } }
+  | { plugin: string; id: string; title: string; category: Extract<Category, "PromptHint">; kind: "infotext"; text: string };
 
 /**
  * A widget's ref: its address in the registry, the hidden list and the element keys.

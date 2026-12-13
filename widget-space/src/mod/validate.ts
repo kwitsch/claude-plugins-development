@@ -1,5 +1,6 @@
 import { isObject, isPlainObject } from "./json.ts";
 import type { Json, JsonObject } from "./json.ts";
+import { isCategory } from "./layout/places.ts";
 import { MAX_INPUT_JSON, MAX_LABEL, MAX_PARTS, MAX_TEXT, MAX_TITLE } from "./limits.ts";
 import type { Widget, WidgetPart } from "./registry.ts";
 import { COLORS } from "./spec.ts";
@@ -133,9 +134,20 @@ function parseButton(f: JsonObject, owner: string) {
   return { label, press: { tool, input: read.input } };
 }
 
+function parseInfo(f: JsonObject) {
+  const raw = f["text"];
+
+  if (typeof raw !== "string") {
+    return { error: "text must be a string" };
+  }
+
+  return { text: clean(raw, MAX_TEXT) };
+}
+
 /**
  * Reads a `set_widget` call: the input fields at the top level of the `tool.call` event, and the calling plugin.
- * Unknown fields and the fields of the other kind are dropped; texts are cleaned and cut.
+ * The checks run in this order: owner, object, id, title, category, kind for the category, kind body. Unknown fields
+ * and the fields of the other kinds are dropped; texts are cleaned and cut.
  *
  * @param e - The `tool.call` event.
  * @param owner - `next.origin.plugin` of the call; undefined, the engine, a client or a settings hook is no plugin.
@@ -163,29 +175,53 @@ export function parseSetInput(e: unknown, owner: string | undefined) {
     return { error: "title must be a non-empty string" };
   }
 
-  if (e["kind"] === "statustext") {
-    const read = parseParts(e["parts"]);
+  const category = e["category"];
+
+  if (!isCategory(category)) {
+    return { error: "category must be AbovePrompt, Statusbar or PromptHint" };
+  }
+
+  const kind = e["kind"];
+
+  if (category === "PromptHint") {
+    if (kind !== "infotext") {
+      return { error: "kind must be infotext in PromptHint" };
+    }
+
+    const read = parseInfo(e);
 
     if ("error" in read) {
       return { error: String(read.error) };
     }
 
-    const widget: Widget = { plugin: owner, id, title, kind: "statustext", parts: read.parts };
+    const widget: Widget = { plugin: owner, id, title, category, kind: "infotext", text: read.text };
 
     return { widget };
   }
 
-  if (e["kind"] === "button") {
+  if (category === "AbovePrompt" && kind === "button") {
     const read = parseButton(e, owner);
 
     if ("error" in read) {
       return { error: String(read.error) };
     }
 
-    const widget: Widget = { plugin: owner, id, title, kind: "button", label: read.label, press: read.press };
+    const widget: Widget = { plugin: owner, id, title, category, kind: "button", label: read.label, press: read.press };
 
     return { widget };
   }
 
-  return { error: "kind must be statustext or button" };
+  if (kind !== "statustext") {
+    return { error: category === "AbovePrompt" ? "kind must be statustext or button in AbovePrompt" : "kind must be statustext in Statusbar" };
+  }
+
+  const parsed = parseParts(e["parts"]);
+
+  if ("error" in parsed) {
+    return { error: String(parsed.error) };
+  }
+
+  const widget: Widget = { plugin: owner, id, title, category, kind: "statustext", parts: parsed.parts };
+
+  return { widget };
 }

@@ -1,3 +1,5 @@
+import { CATEGORIES } from "./layout/places.ts";
+
 /** The set tool's bare name, as registered. */
 export const SET_TOOL = "set_widget";
 
@@ -16,18 +18,20 @@ export const COLORS = ["black", "red", "green", "yellow", "blue", "magenta", "cy
 /** The set tool's spec for `$.tool.register`: hidden from the model, served at `tool.call`. */
 export const SET_SPEC = {
   name: SET_TOOL,
-  description: "For plugins only: registers or updates one widget of the calling plugin in widget-space's row above the prompt.",
+  description: "For plugins only: registers or updates one widget of the calling plugin above the prompt, in the status line or in the prompt hint.",
   isDeferred: true,
   inputSchema: {
     type: "object",
     properties: {
       id: { type: "string" },
       title: { type: "string" },
-      kind: { type: "string", enum: ["statustext", "button"] },
+      category: { type: "string", enum: [...CATEGORIES] },
+      kind: { type: "string", enum: ["statustext", "button", "infotext"] },
       parts: { type: "array", items: { type: "object" } },
       label: { type: "string" },
       press: { type: "object" },
+      text: { type: "string" },
     },
-    required: ["id", "title", "kind"],
+    required: ["id", "title", "category", "kind"],
   },
 } as const;
