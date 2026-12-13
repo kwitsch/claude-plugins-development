@@ -19,6 +19,7 @@ Adds widgets from other plugins in three places: the toolbar above the prompt, t
 ### Status line notes
 
 - The status line shows your `statusLine` command's output first and the widgets' line under it.
+- With the statusbar spacer on and a shown widget after it, the widgets' line is drawn as its own row under your command's output, the widgets after the spacer at its right edge. Otherwise the line is added as colored text, as before.
 - Claude Code cuts the combined text at the rows it has to spare (at most five), so a tall command output can push the widgets' line off.
 - A plugin that replaces the status line text after widget-space can drop the widgets' line.
 - Claude Code draws the status line dim.

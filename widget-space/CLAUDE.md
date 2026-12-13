@@ -38,8 +38,10 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
   - Not in batch.
   - Draws only when `enabled` holds `statusbar` (off by default); otherwise `text` passes unchanged.
   - `statusText` gives the statusbar statustexts that are not hidden and have parts, in the saved order. Each part is SGR-encoded: bold `1`, dim `2`, then the color 30-37 or gray 90, closed by the reset `\u001b[0m`. Widgets are a space apart.
+  - The spacer path: when `spacers` holds `statusbar`, at least one shown statustext with parts sits after the statusbar spacer (`statusSplit`) and `maxRows !== 0`, the hook resolves the factories inside the `try`, then calls `next(e)` with the props unchanged and returns `Box(column)[that node, Box(row)[left Texts, Box({ flexGrow: 1 }), right Texts]]` (`statusTree`; the row alone when `next` returns null or undefined). `text` is not touched on this path. A throw while reading `spacers` or from `$.ui.resolve` falls back to the SGR line; a throw while building the tree is the debug line `drawing the status line failed: …` and returns the `next(e)` node. The tree uses only props declared in `claude-code.d.ts`, never an `undefined` value.
+  - Every other case is the SGR path below, byte for byte as before the spacer.
   - The line is appended to `text` after a newline, or stands alone when `text` is null or empty. Nothing changes when there is nothing to show or when `maxRows === 0`.
-  - The line is computed inside `try`; `next` is called exactly once, outside it. A throw is the debug line `drawing the status line failed: …`.
+  - The line, the split and the factories are computed inside `try`; `next` is called exactly once on every path, outside it. A throw is the debug line `drawing the status line failed: …`.
 - `ui.render` on `PromptHint`:
   - Not in batch.
   - Draws only when `enabled` holds `infobar`; otherwise `tail` passes unchanged.
@@ -106,7 +108,7 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
   - Capped at 256, keeping the front.
   - Refs of absent widgets are kept after the present ones. Widgets not in the list follow in registration order.
   - A move swaps with the nearest widget of the same category. At an edge it is a no-op, and the arrow is drawn dim, not removed.
-- The statusbar appends SGR to `StatusLine` `text`, the one prop that may hold SGR. A Box/Text tree would replace the user's status line command output.
+- The statusbar appends SGR to `StatusLine` `text`, the one prop that may hold SGR; that stays the default path. A Box/Text tree that replaced `text` would drop the user's status line command output; the spacer's tree instead wraps the `next(e)` node (statusbar's CodeRabbit technique, `statusbar/src/mod/register.ts`), so it keeps that output and is used only when an enabled statusbar spacer has shown widgets after it. The widget line stays its own row under the status line command's output.
 - The hint tail follows smart-compact: only `tail`, a two-space gap, the `·` joiner, `next` once. Unlike smart-compact, the hook reads `$.state` while drawing. Such a read subscribes the instance (host types L4920), so no `$.ui.invalidate` is needed.
 - Each AbovePrompt hook draws only its own plugin's row (`e.plugin`); `AbovePromptList` stacks the rows.
 - The category values, renamed before the first release (no aliases; old names are denied):

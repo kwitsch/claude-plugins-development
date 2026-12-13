@@ -1016,3 +1016,59 @@ test("the Statusbar tab lists its own spacer row and the Infobar tab none", { pl
 
   await pane.unmount();
 });
+
+test("a statusbar spacer with a widget after it draws the widgets as a row with a filler under the status line node", { plugins: [PLACES] }, async ($, on) => {
+  const w = setup(on, { enabled: ["statusbar"], spacers: ["statusbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(STATUS);
+
+  expect(w.lines.at(-1)).toBe("cmd out");
+
+  expect(await ui.drawn()).toMatchObject({ type: "Box" });
+
+  const boxes = await ui.findAll({ type: "Box" });
+
+  expect(boxes.filter((b) => b.props["flexDirection"] === "column")).toHaveLength(1);
+  expect(boxes.filter((b) => b.props["flexGrow"] === 1)).toHaveLength(1);
+
+  expect(await ui.find({ type: "Text", text: /^status$/ })).toBeDefined();
+
+  expect((await ui.find({ type: "Text", text: /^load $/ }))?.props["color"]).toBe("green");
+
+  expect(await ui.find({ type: "Text", text: /^ok$/ })).toBeDefined();
+
+  expect(JSON.stringify(await ui.drawn())).toMatch(/status.*flexGrow.*load .*ok/s);
+
+  await ui.unmount();
+});
+
+const sgrKept: Array<[string, Fixture, MountTarget<"terminal", "StatusLine">, string]> = [
+  ["the spacer is last (no widget after it)", { enabled: ["statusbar"], spacers: ["statusbar"] }, STATUS, `cmd out\n${LOAD_SGR}`],
+  ["the widget after the spacer is hidden", { enabled: ["statusbar"], spacers: ["statusbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF], stored: [LOAD_REF] }, STATUS, "cmd out"],
+  ["the statusbar spacer is off", { enabled: ["statusbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF] }, STATUS, `cmd out\n${LOAD_SGR}`],
+  ["only the toolbar spacer is on", { enabled: ["statusbar"], spacers: ["toolbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF] }, STATUS, `cmd out\n${LOAD_SGR}`],
+  ["the statusbar place is off", { spacers: ["statusbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF] }, STATUS, "cmd out"],
+  ["no row is to spare", { enabled: ["statusbar"], spacers: ["statusbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF] }, { ...STATUS, props: { ...STATUS.props, maxRows: 0 } }, "cmd out"],
+];
+
+for (const [name, fx, target, want] of sgrKept) {
+  test(`the status line keeps the text path when ${name}`, { plugins: [PLACES] }, async ($, on) => {
+    const w = setup(on, fx);
+
+    await $.session.start(START);
+
+    await seed($);
+
+    const ui = await $.ui.mount(target);
+
+    expect(w.lines.at(-1)).toBe(want);
+
+    expect((await ui.findAll({ type: "Box" })).filter((b) => b.props["flexGrow"] === 1)).toEqual([]);
+
+    await ui.unmount();
+  });
+}

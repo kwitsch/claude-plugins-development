@@ -1,5 +1,5 @@
 import type { EngineInterface, McpToolName, On, RenderElement, RenderNode } from "claude-code";
-import { rowTree } from "./draw.js";
+import { rowTree, statusTree } from "./draw.js";
 import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
 import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
 import { CATEGORIES, isCategory, moveRef, readOrder } from "./layout/places.js";
@@ -9,7 +9,7 @@ import type { Widget } from "./registry.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
 import { clean, messageOf } from "./text.js";
 import { parseSetInput } from "./validate.js";
-import { hintText, menuItems, rowItems, statusText } from "./view.js";
+import { hintText, menuItems, rowItems, statusSplit, statusText } from "./view.js";
 
 const MENU_DESCRIPTION = "Show, hide and order the widgets";
 
@@ -359,9 +359,19 @@ export function register(on: On) {
     }
 
     let line: string | undefined;
+    let split: ReturnType<typeof statusSplit>;
+    let ui: ReturnType<EngineInterface["ui"]["resolve"]> | undefined;
 
     try {
-      line = (await readEnabledPlaces($)).includes("statusbar") ? statusText(await readWidgets($), await readHiddenRefs($), await readOrderRefs($)) : undefined;
+      if ((await readEnabledPlaces($)).includes("statusbar")) {
+        const [widgets, hidden, order] = [await readWidgets($), await readHiddenRefs($), await readOrderRefs($)];
+
+        line = statusText(widgets, hidden, order);
+
+        split = e.props.maxRows === 0 ? undefined : statusSplit(widgets, hidden, order, await readSpacerPlaces($));
+
+        ui = split === undefined ? undefined : $.ui.resolve(e);
+      }
     } catch (error) {
       debug($, `drawing the status line failed: ${messageOf(error)}`);
     }
@@ -370,9 +380,21 @@ export function register(on: On) {
       return next(e);
     }
 
-    const text = e.props.text === null || e.props.text === "" ? line : `${e.props.text}\n${line}`;
+    if (split === undefined || ui === undefined) {
+      return next({ ...e, props: { ...e.props, text: e.props.text === null || e.props.text === "" ? line : `${e.props.text}\n${line}` } });
+    }
 
-    return next({ ...e, props: { ...e.props, text } });
+    const top = await next(e);
+
+    try {
+      const { Box, Text } = ui;
+
+      return statusTree<RenderElement>(top, split, { text: (part) => Text({ ...part.style, children: [part.text] }), filler: () => Box({ flexGrow: 1 }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }) });
+    } catch (error) {
+      debug($, `drawing the status line failed: ${messageOf(error)}`);
+
+      return top;
+    }
   });
 
   on("ui.render", { component: "PromptHint" }, async function onRenderHint($, e, next) {
