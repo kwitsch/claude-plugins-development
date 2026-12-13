@@ -41,23 +41,25 @@ async function reseed($: EngineInterface, memory: Memory) {
     return;
   }
 
-  const read = await $.state.get({ plugin: "widget-space", key: "widgets" });
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const read = await $.state.get({ plugin: "widget-space", key: "widgets" });
 
-  const have = new Set((read.value ?? []).map((w) => refOf(w)));
+    const have = new Set((read.value ?? []).map((w) => refOf(w)));
 
-  const missing = memory.carry.filter((w) => !have.has(refOf(w)));
+    const missing = memory.carry.filter((w) => !have.has(refOf(w)));
 
-  if (missing.length > 0) {
-    const set = await $.state.set({ plugin: "widget-space", key: "widgets" }, [...missing, ...(read.value ?? [])], { ifVersion: read.version });
+    const set = missing.length === 0 ? { isSet: true } : await $.state.set({ plugin: "widget-space", key: "widgets" }, [...missing, ...(read.value ?? [])], { ifVersion: read.version });
 
-    if (!set.isSet) {
-      throw new Error("the widgets changed under the reseed, try again");
+    if (set.isSet) {
+      memory.list = undefined;
+
+      memory.carry = undefined;
+
+      return;
     }
   }
 
-  memory.list = undefined;
-
-  memory.carry = undefined;
+  throw new Error("the widgets changed under the reseed three times");
 }
 
 function chained<T>(memory: Memory, step: () => Promise<T>) {

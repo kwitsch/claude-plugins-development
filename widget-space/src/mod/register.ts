@@ -292,20 +292,18 @@ export function register(on: On) {
 
   on("session.end", async function onSessionEnd($, e, next) {
     if (e.reason === "clear") {
+      memory.list = undefined;
+
+      Object.assign(restored, { hidden: false, order: false, enabled: false, spacers: false });
+
+      run.isCleared = true;
+
       try {
-        memory.carry = await readWidgets($);
+        const list = await readWidgets($);
 
-        memory.list = undefined;
-
-        restored.hidden = false;
-
-        restored.order = false;
-
-        restored.enabled = false;
-
-        restored.spacers = false;
-
-        run.isCleared = true;
+        if (list.length > 0 || memory.carry === undefined) {
+          memory.carry = list;
+        }
       } catch (error) {
         debug($, `keeping the widgets across /clear failed: ${messageOf(error)}`);
       }

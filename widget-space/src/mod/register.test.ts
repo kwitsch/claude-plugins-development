@@ -1151,3 +1151,25 @@ test("after /clear the widgets and the saved choices are back at the next turn",
 
   await row.unmount();
 });
+
+test("two /clear in a row keep the widgets", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on);
+
+  wipeOnSessionEnd(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  await $.session.end(CLEAR);
+
+  await $.session.end(CLEAR);
+
+  await $.turn.start({ text: "Go.", turnId: "after-clear" });
+
+  const pane = await $.ui.mount(PANE);
+
+  expect(await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) })).toBeDefined();
+
+  await pane.unmount();
+});
