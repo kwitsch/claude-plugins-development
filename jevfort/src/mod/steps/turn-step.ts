@@ -1,3 +1,4 @@
+import { syncWidgets } from "../band/sync.js";
 import { pickCandidate, singleActionQuestion } from "../candidates/actions.js";
 import type { Candidate } from "../candidates/candidates.js";
 import { newCache } from "../candidates/turn-cache.js";
@@ -16,7 +17,6 @@ import { EVERY_TURN_MODELS } from "../policy.js";
 import type { Config } from "../state/config.js";
 import type { Session } from "../state/session.js";
 import { dropTurnReads, turn as turnState } from "../state/turn.js";
-import { redraw } from "../state/ui.js";
 import { finishBypass, takePick } from "./bypass.js";
 import { applyEstimate, debugEffort, holdEffort, routed } from "./effort.js";
 import { firstEstimate } from "./first-turn.js";
@@ -39,6 +39,12 @@ const TAKE_THRESHOLD = 0.85;
  * @returns The step's result.
  */
 export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, next: (request: Step) => StepRun) {
+  const go = async function*(request: Step) {
+    await syncWidgets(io, cfg, ses);
+
+    return yield* next(request);
+  };
+
   if (e.agentId === undefined) {
     if (!turnState.running && turnState.readBetween) {
       dropTurnReads();
@@ -48,11 +54,11 @@ export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, n
   }
 
   if ((await jevMissing(io)).length) {
-    return yield* next(e);
+    return yield* go(e);
   }
 
   if (e.agentId && !cfg.subagents) {
-    return yield* next(e);
+    return yield* go(e);
   }
 
   const record = ses.turns.get(e.turnId) ?? { cache: newCache() };
@@ -63,8 +69,6 @@ export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, n
 
   if (cfg.routing && e.index === 0 && !e.agentId) {
     ses.band = isEffort(e.effort) ? { configured: e.effort } : {};
-
-    redraw(io);
   }
 
   const messages = await readMessages(io, e.agentId);
@@ -76,7 +80,7 @@ export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, n
       holdEffort(env);
     }
 
-    return yield* next(routed(env, e));
+    return yield* go(routed(env, e));
   }
 
   const stepModel = stepModelOf(env);
@@ -103,7 +107,7 @@ export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, n
   }
 
   if (!Object.keys(questions).length) {
-    return yield* next(stepRouted(env, ctx, stepModel));
+    return yield* go(stepRouted(env, ctx, stepModel));
   }
 
   const previous = e.index === 0 && !e.agentId ? previousReply(messages) : undefined;
@@ -129,8 +133,6 @@ export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, n
 
     if (!e.agentId) {
       ses.band.chosen = undefined;
-
-      redraw(io);
     }
   }
 
@@ -146,7 +148,7 @@ export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, n
       record.stepOff = true;
     }
 
-    return yield* next(stepRouted(env, ctx, stepModel, r));
+    return yield* go(stepRouted(env, ctx, stepModel, r));
   }
 
   if (estimate) {
@@ -176,5 +178,5 @@ export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, n
     return yield* takePick(env, pick);
   }
 
-  return yield* next(stepRouted(env, ctx, stepModel, r));
+  return yield* go(stepRouted(env, ctx, stepModel, r));
 }

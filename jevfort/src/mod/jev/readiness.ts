@@ -1,28 +1,23 @@
 import type { Io } from "../engine/io.js";
-import { redraw, ui } from "../state/ui.js";
 import { turn } from "../state/turn.js";
+import { ui } from "../state/ui.js";
 import { JEV_TOOLS, missingJevTools } from "./tools.js";
 
 const JEV_MISSING_TTL_MS = 5000;
 
 /**
- * Applies a tool listing's missing set to the band once (or any listing while the band is stale).
+ * Applies a tool listing's missing set once: the widgets are sent at the next sync.
  *
- * @param io - The engine.
  * @param missing - The jev-api tools the listing lacks.
  */
-export function jevApply(io: Io, missing: ReadonlyArray<string>) {
+export function jevApply(missing: ReadonlyArray<string>) {
   const key = missing.join(", ");
 
-  if (key === ui.jevState && !ui.bandStale) {
+  if (key === ui.jevState) {
     return;
   }
 
   ui.jevState = key;
-
-  ui.bandStale = false;
-
-  redraw(io);
 }
 
 /**
@@ -67,7 +62,7 @@ export async function jevMissing(io: Io) {
       }
 
       if (ui.jevState !== undefined) {
-        jevApply(io, missing);
+        jevApply(missing);
       }
 
       return missing;
