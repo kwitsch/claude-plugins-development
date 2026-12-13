@@ -1,4 +1,4 @@
-import type { EngineInterface, McpToolName, On, RenderNode } from "claude-code";
+import type { EngineInterface, McpToolName, On, RenderElement, RenderNode } from "claude-code";
 import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
 import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
 import { CATEGORIES, isCategory, moveRef, readOrder } from "./layout/places.js";
@@ -309,41 +309,39 @@ export function register(on: On) {
       return next(e);
     }
 
+    let row: RenderElement | undefined;
+
     try {
-      if (!(await readEnabledPlaces($)).includes("toolbar")) {
-        return await next(e);
-      }
+      if ((await readEnabledPlaces($)).includes("toolbar")) {
+        const ui = $.ui.resolve(e);
 
-      const { Box, Text, Button } = $.ui.resolve(e);
+        const items = rowItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($));
 
-      const items = rowItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($));
+        if (items.length > 0) {
+          const children: Array<RenderNode> = [];
 
-      if (items.length === 0) {
-        return await next(e);
-      }
+          for (const item of items) {
+            if (children.length > 0) {
+              children.push(ui.Text({ children: [" "] }));
+            }
 
-      const children: Array<RenderNode> = [];
-
-      for (const item of items) {
-        if (children.length > 0) {
-          children.push(Text({ children: [" "] }));
-        }
-
-        if (item.kind === "button") {
-          children.push(Button({ key: rowKey(item.ref), label: item.label, onPress: () => debug($, `press reached the closure: ${item.ref}`) }));
-        } else {
-          for (const part of item.parts) {
-            children.push(Text({ ...part.style, children: [part.text] }));
+            if (item.kind === "button") {
+              children.push(ui.Button({ key: rowKey(item.ref), label: item.label, onPress: () => debug($, `press reached the closure: ${item.ref}`) }));
+            } else {
+              for (const part of item.parts) {
+                children.push(ui.Text({ ...part.style, children: [part.text] }));
+              }
+            }
           }
+
+          row = ui.Box({ flexDirection: "row", children });
         }
       }
-
-      return Box({ flexDirection: "row", children });
     } catch (error) {
       debug($, `drawing the row failed: ${messageOf(error)}`);
-
-      return next(e);
     }
+
+    return row ?? next(e);
   });
 
   on("ui.render", { component: "StatusLine" }, async function onRenderStatus($, e, next) {
