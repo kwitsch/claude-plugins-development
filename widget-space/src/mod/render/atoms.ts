@@ -1,7 +1,7 @@
 import { atom, derive } from "claude-code";
-import { readEnabled } from "./layout/enabled.js";
-import { isCategory } from "./layout/places.js";
-import { readSpacers } from "./layout/spacer.js";
+import { readEnabled } from "../layout/enabled.js";
+import { isCategory } from "../layout/places.js";
+import { readSpacers } from "../layout/spacer.js";
 import { hintText, menuItems, rowItems, statusSplit, statusText } from "./view.js";
 
 const widgetsAtom = atom({ plugin: "widget-space", key: "widgets" } as const, []);

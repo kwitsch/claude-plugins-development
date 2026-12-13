@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./keys.ts";
+import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./keys.js";
 
 describe("keys", () => {
   it("are pinned literals", () => {

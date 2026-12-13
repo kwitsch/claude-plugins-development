@@ -1,4 +1,4 @@
-import { CATEGORIES } from "./layout/places.ts";
+import { CATEGORIES } from "./layout/places.js";
 
 /** The set tool's bare name, as registered. */
 export const SET_TOOL = "set_widget";

@@ -1,5 +1,5 @@
-import { MAX_ORDER } from "../counts.ts";
-import { refOf } from "../registry.ts";
+import { MAX_ORDER } from "../registry/counts.js";
+import { refOf } from "../registry/registry.js";
 
 /** The places a widget can be drawn in, in the order of the `/widgets` tabs. */
 export const CATEGORIES = ["toolbar", "statusbar", "infobar"] as const;

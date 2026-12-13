@@ -1,7 +1,7 @@
 import type { EngineInterface } from "claude-code";
 import { upsert } from "./registry.js";
 import type { Widget } from "./registry.js";
-import { SET_TOOL } from "./spec.js";
+import { SET_TOOL } from "../spec.js";
 
 export type Memory = { list: ReadonlyArray<Widget> | undefined; version: number; chain: Promise<unknown> };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isObject, isPlainObject } from "./json.ts";
+import { isObject, isPlainObject } from "./json.js";
 
 class Box {
   value = 1;

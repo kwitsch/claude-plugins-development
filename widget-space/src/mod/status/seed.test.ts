@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_HIDDEN, seedDefaults } from "./seed.ts";
-import type { SeedIo } from "./seed.ts";
+import { DEFAULT_HIDDEN, seedDefaults } from "./seed.js";
+import type { SeedIo } from "./seed.js";
 
 function io(store: { hidden?: Array<string>; seeded?: Array<string> }, over: Partial<SeedIo> = {}) {
   const writes: Array<[string, Array<string>]> = [];

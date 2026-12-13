@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { refOf } from "../registry.ts";
-import type { Widget } from "../registry.ts";
-import { flipSpacer, readSpacers, SPACER_PLACES, spacerPlace, withSpacers } from "./spacer.ts";
+import { refOf } from "../registry/registry.js";
+import type { Widget } from "../registry/registry.js";
+import { flipSpacer, readSpacers, SPACER_PLACES, spacerPlace, withSpacers } from "./spacer.js";
 
 const EFFORT: Widget = { plugin: "jevfort", id: "effort", title: "Effort band", category: "toolbar", kind: "statustext", parts: [] };
 

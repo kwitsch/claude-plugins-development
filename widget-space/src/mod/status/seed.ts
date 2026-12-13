@@ -1,4 +1,4 @@
-import { toggleHidden } from "../registry.ts";
+import { toggleHidden } from "../registry/registry.js";
 
 /** Refs of built-in widgets that start hidden: the user turns them on in `/widgets`. */
 export const DEFAULT_HIDDEN: ReadonlyArray<string> = ["widget-space/context-info"];

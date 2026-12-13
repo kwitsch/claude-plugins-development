@@ -1,12 +1,12 @@
 import type { On, RenderElement } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { Engine, MountTarget } from "claude-code/testing";
-import { enableKey, readEnabled } from "./layout/enabled.ts";
-import { CLOSE_KEY, menuKey, moveKey, rowKey, tabKey } from "./layout/keys.ts";
-import { readOrder } from "./layout/places.ts";
-import { readSpacers } from "./layout/spacer.ts";
-import { readHidden } from "./registry.ts";
-import { MENU_COMMAND, MENU_ID, SET_TOOL_FULL } from "./spec.ts";
+import { enableKey, readEnabled } from "./layout/enabled.js";
+import { CLOSE_KEY, menuKey, moveKey, rowKey, tabKey } from "./layout/keys.js";
+import { readOrder } from "./layout/places.js";
+import { readSpacers } from "./layout/spacer.js";
+import { readHidden } from "./registry/registry.js";
+import { MENU_COMMAND, MENU_ID, SET_TOOL_FULL } from "./spec.js";
 
 const START = { cwd: "/proj", surface: "terminal" as const, isInteractive: true };
 

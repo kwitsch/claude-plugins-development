@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contextInfo, statusWidgets } from "./widgets.ts";
+import { contextInfo, statusWidgets } from "./widgets.js";
 
 const base = { cwd: "/home/u/proj/sub", isGit: true, branch: "main", root: "/home/u/proj" };
 

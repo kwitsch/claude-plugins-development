@@ -1,4 +1,4 @@
-import { CATEGORIES, isCategory } from "./places.ts";
+import { CATEGORIES, isCategory } from "./places.js";
 
 type Category = (typeof CATEGORIES)[number];
 

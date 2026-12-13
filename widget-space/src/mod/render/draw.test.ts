@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { rowTree, statusTree } from "./draw.ts";
-import type { Makers } from "./draw.ts";
+import { rowTree, statusTree } from "./draw.js";
+import type { Makers } from "./draw.js";
 
 type Node = { t: "text"; text: string; style: object } | { t: "button"; ref: string; label: string } | { t: "filler" } | { t: "row" | "column"; children: Array<Node> };
 

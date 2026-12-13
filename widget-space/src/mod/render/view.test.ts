@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Widget, WidgetPart } from "./registry.ts";
-import { hintText, menuItems, rowItems, statusSplit, statusText } from "./view.ts";
+import type { Widget, WidgetPart } from "../registry/registry.js";
+import { hintText, menuItems, rowItems, statusSplit, statusText } from "./view.js";
 
 const TOOLBAR_SPACER = "widget-space/toolbar-spacer";
 

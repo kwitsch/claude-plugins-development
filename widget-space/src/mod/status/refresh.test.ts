@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Widget } from "../registry.ts";
-import { contextPercent, refreshStatus } from "./refresh.ts";
-import type { StatusIo } from "./refresh.ts";
-import type { Usage } from "./types.ts";
+import type { Widget } from "../registry/registry.js";
+import { contextPercent, refreshStatus } from "./refresh.js";
+import type { StatusIo } from "./refresh.js";
+import type { Usage } from "./types.js";
 
 const usage = (u: Partial<Usage> = {}): Usage => ({ context: { percent: 42 }, rateLimits: [{ kind: "five_hour", percentUsed: 10 }, { kind: "seven_day", percentUsed: 20 }], ...u });
 
@@ -119,9 +119,11 @@ describe("refreshStatus", () => {
   });
 
   it("rejects when a read fails and saves nothing", async () => {
-    const { value, saved } = io({ usage: async () => {
-      throw new Error("usage refused");
-    } });
+    const { value, saved } = io({
+      usage: async () => {
+        throw new Error("usage refused");
+      },
+    });
 
     await expect(refreshStatus(value, new Map())).rejects.toThrow("usage refused");
 

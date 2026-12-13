@@ -1,9 +1,9 @@
-import { sortByOrder } from "./layout/places.ts";
-import type { CATEGORIES } from "./layout/places.ts";
-import { withSpacers } from "./layout/spacer.ts";
-import type { SPACER_PLACES } from "./layout/spacer.ts";
-import { refOf } from "./registry.ts";
-import type { Widget, WidgetPart } from "./registry.ts";
+import { sortByOrder } from "../layout/places.js";
+import type { CATEGORIES } from "../layout/places.js";
+import { withSpacers } from "../layout/spacer.js";
+import type { SPACER_PLACES } from "../layout/spacer.js";
+import { refOf } from "../registry/registry.js";
+import type { Widget, WidgetPart } from "../registry/registry.js";
 
 type SpacerPlace = (typeof SPACER_PLACES)[number];
 

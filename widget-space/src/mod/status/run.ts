@@ -1,5 +1,5 @@
-import { refreshStatus } from "./refresh.ts";
-import type { StatusCache, StatusIo } from "./refresh.ts";
+import { refreshStatus } from "./refresh.js";
+import type { StatusCache, StatusIo } from "./refresh.js";
 
 /** The refresh interval. */
 export const TICK_MS = 10_000;

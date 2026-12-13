@@ -1,21 +1,21 @@
 import { read } from "claude-code";
 import type { EngineInterface, McpToolName, On, RenderElement, RenderNode } from "claude-code";
-import { enabledView, hintView, menuView, rowView, statusView } from "./atoms.js";
-import { rowTree, statusTree } from "./draw.js";
 import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
 import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
 import { CATEGORIES, moveRef, readOrder } from "./layout/places.js";
 import { flipSpacer, readSpacers, spacerPlace, withSpacers } from "./layout/spacer.js";
 import { ENABLE_LABEL, MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, NO_WIDGETS, TAIL_GAP } from "./layout/texts.js";
-import { readHidden, refOf, toggleHidden } from "./registry.js";
+import { readHidden, refOf, toggleHidden } from "./registry/registry.js";
+import { parseSetInput } from "./registry/validate.js";
+import { saveWidget } from "./registry/widget-write.js";
+import type { Memory } from "./registry/widget-write.js";
+import { enabledView, hintView, menuView, rowView, statusView } from "./render/atoms.js";
+import { rowTree, statusTree } from "./render/draw.js";
+import type { statusSplit } from "./render/view.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
 import { newStatusState, statusRunner } from "./status/run.js";
 import type { StatusState } from "./status/run.js";
 import { clean, messageOf } from "./text.js";
-import { parseSetInput } from "./validate.js";
-import type { statusSplit } from "./view.js";
-import { saveWidget } from "./widget-write.js";
-import type { Memory } from "./widget-write.js";
 
 const REASON_MAX = 200;
 
