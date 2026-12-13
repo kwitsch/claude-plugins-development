@@ -1,11 +1,138 @@
-import type { On } from "claude-code";
-import { SET_TOOL_FULL } from "./spec.js";
+import type { EngineInterface, On } from "claude-code";
+import { WRITE_TRIES } from "./counts.js";
+import { readHidden, upsert } from "./registry.js";
+import type { Widget } from "./registry.js";
+import { MENU_COMMAND, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
+import { messageOf } from "./text.js";
+import { parseSetInput } from "./validate.js";
+
+const MENU_DESCRIPTION = "Show or hide the widgets above the prompt";
+
+type Run = { batch: boolean };
+
+type RegItem = { isDone: boolean; isLogged: boolean };
+
+type Reg = { tool: RegItem; command: RegItem };
+
+function log($: EngineInterface, text: string, to: "transcript" | "debug" = "transcript") {
+  try {
+    $.ui.log(text, { to });
+  } catch (error) {
+    if (to === "transcript") {
+      log($, `a log line failed (${messageOf(error)}): ${text}`, "debug");
+    }
+  }
+}
+
+const debug = ($: EngineInterface, text: string) => log($, text, "debug");
+
+async function registerOne($: EngineInterface, item: RegItem, what: string, attempt: () => Promise<void>) {
+  if (item.isDone) {
+    return;
+  }
+
+  try {
+    await attempt();
+
+    item.isDone = true;
+  } catch (error) {
+    if (!item.isLogged) {
+      item.isLogged = true;
+
+      debug($, `registering ${what} failed, retrying at every turn start: ${messageOf(error)}`);
+    }
+  }
+}
+
+async function ensureRegistered($: EngineInterface, reg: Reg) {
+  await registerOne($, reg.tool, `the ${SET_TOOL} tool`, async () => {
+    await $.tool.register(SET_SPEC);
+  });
+
+  await registerOne($, reg.command, `/${MENU_COMMAND}`, async () => {
+    await $.command.register({ name: MENU_COMMAND, description: MENU_DESCRIPTION, immediate: true });
+  });
+}
+
+async function restoreHidden($: EngineInterface) {
+  let stored: unknown;
+
+  try {
+    stored = await $.store.get("hidden");
+  } catch (error) {
+    debug($, `reading the hidden widgets failed, showing every widget: ${messageOf(error)}`);
+  }
+
+  try {
+    await $.state.set({ plugin: "widget-space", key: "hidden" }, readHidden(stored));
+  } catch (error) {
+    debug($, `restoring the hidden widgets failed: ${messageOf(error)}`);
+  }
+}
+
+async function saveWidget($: EngineInterface, widget: Widget) {
+  for (let i = 0; i < WRITE_TRIES; i++) {
+    const read = await $.state.get({ plugin: "widget-space", key: "widgets" });
+
+    const up = upsert(read.value ?? [], widget);
+
+    if ("error" in up) {
+      return { deny: `${SET_TOOL}: ${String(up.error)}` };
+    }
+
+    const written = await $.state.set({ plugin: "widget-space", key: "widgets" }, up.list, { ifVersion: read.version });
+
+    if (written.isSet) {
+      return { result: "ok" };
+    }
+  }
+
+  return { deny: `${SET_TOOL}: busy, try again` };
+}
 
 /**
- * Registers widget-space's hooks.
+ * Registers widget-space's hooks: the hidden `set_widget` tool, the `/widgets` command, the row above the prompt,
+ * the widget menu and the presses on both.
  *
  * @param on - The engine's hook registrar.
  */
 export function register(on: On) {
+  const run: Run = { batch: false };
+  const reg: Reg = { tool: { isDone: false, isLogged: false }, command: { isDone: false, isLogged: false } };
+
+  on("session.start", async function onSessionStart($, e, next) {
+    run.batch = e.isInteractive === false;
+
+    await ensureRegistered($, reg);
+
+    await restoreHidden($);
+
+    return next(e);
+  });
+
+  on("turn.start", async function onTurnStart($, e, next) {
+    if (!reg.tool.isDone || !reg.command.isDone) {
+      await ensureRegistered($, reg);
+    }
+
+    return next(e);
+  });
+
   on("tool.offer", { tool: SET_TOOL_FULL }, () => ({ isOffered: false }));
+
+  on("tool.call", { tool: SET_TOOL_FULL }, async function onSetWidget($, e, next) {
+    try {
+      const parsed = parseSetInput(e, next.origin?.plugin);
+
+      if ("error" in parsed) {
+        return { deny: `${SET_TOOL}: ${String(parsed.error)}` };
+      }
+
+      return await saveWidget($, parsed.widget);
+    } catch (error) {
+      debug($, `${SET_TOOL} failed: ${messageOf(error)}`);
+
+      return { deny: `${SET_TOOL}: ${messageOf(error)}` };
+    }
+  });
 }
