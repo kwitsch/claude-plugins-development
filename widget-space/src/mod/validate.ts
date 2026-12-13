@@ -117,7 +117,9 @@ function parseButton(f: JsonObject, owner: string) {
 
   const tool = press["tool"];
 
-  if (typeof tool !== "string" || !TOOL.test(tool) || owner.includes("__") || !tool.startsWith(`mcp__${owner}__`) || tool.slice(`mcp__${owner}__`.length).includes("__")) {
+  const prefix = `mcp__${owner}__`;
+
+  if (typeof tool !== "string" || !TOOL.test(tool) || owner.includes("__") || owner.endsWith("_") || !tool.startsWith(prefix) || !/^[A-Za-z0-9](?:[A-Za-z0-9_-]*)$/.test(tool.slice(prefix.length)) || tool.slice(prefix.length).includes("__")) {
     return { error: `press.tool must be a tool of the calling plugin: mcp__${owner}__<name>` };
   }
 

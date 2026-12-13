@@ -4,7 +4,7 @@ function isBreakOrControl(c: number) {
 
 /**
  * Cleans a text for one row: CRLF and each C0/C1 control character or line break (DEL, U+2028, U+2029 included)
- * become one space, then the text is cut to `max` code points without splitting a surrogate pair.
+ * become one space, each lone surrogate is dropped, then the text is cut to `max` code points without splitting a surrogate pair.
  *
  * @param text - The text.
  * @param max - The code point budget.
@@ -18,7 +18,13 @@ export function clean(text: string, max: number) {
       break;
     }
 
-    points.push(isBreakOrControl(ch.codePointAt(0) ?? 0) ? " " : ch);
+    const code = ch.codePointAt(0) ?? 0;
+
+    if (code >= 55_296 && code <= 57_343) {
+      continue;
+    }
+
+    points.push(isBreakOrControl(code) ? " " : ch);
   }
 
   return points.join("");

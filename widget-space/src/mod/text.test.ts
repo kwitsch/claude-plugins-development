@@ -16,6 +16,9 @@ describe("clean", () => {
     ["counts code points, not UTF-16 units", "abc😀", 4, "abc😀"],
     ["never splits a surrogate pair at the cut", "abc😀x", 3, "abc"],
     ["keeps a pair whole that fits", "abcd😀x", 5, "abcd😀"],
+    ["drops a lone high surrogate", "a\uD83Db", 10, "ab"],
+    ["drops a lone low surrogate", "a\uDE00b", 10, "ab"],
+    ["a dropped lone surrogate does not use the budget", "a\uD83Dbc", 3, "abc"],
     ["spaces stay as given", "low  medium", 20, "low  medium"],
   ];
 

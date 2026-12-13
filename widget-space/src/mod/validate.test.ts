@@ -136,6 +136,8 @@ describe("parseSetInput refuses", () => {
     ["an input with an agentId key", button({ press: { tool: "mcp__decide__headless", input: { agentId: "x" } } }), "decide", "press.input must be a plain object without a tool key"],
     ["an input with a requestMeta key", button({ press: { tool: "mcp__decide__headless", input: { requestMeta: {} } } }), "decide", "press.input must be a plain object without a tool key"],
     ["a tool of a server named owner__x", button({ press: { tool: "mcp__decide__x__run" } }), "decide", "press.tool must be a tool of the calling plugin: mcp__decide__<name>"],
+    ["a tool name that starts with an underscore", button({ press: { tool: "mcp__decide___x" } }), "decide", "press.tool must be a tool of the calling plugin: mcp__decide__<name>"],
+    ["an owner that ends with an underscore", button({ press: { tool: "mcp__a___b" } }), "a_", "press.tool must be a tool of the calling plugin: mcp__a___<name>"],
     ["an input that is an array", button({ press: { tool: "mcp__decide__headless", input: ["off"] } }), "decide", "press.input must be a plain object without a tool key"],
   ];
 
