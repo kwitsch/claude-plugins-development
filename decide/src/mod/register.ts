@@ -1,6 +1,5 @@
-import type { EngineInterface, On, Register } from "claude-code";
+import type { EngineInterface, On } from "claude-code";
 import { watchBackground } from "./background.js";
-import { registerBar } from "./bar.js";
 import { ASK_DENY, HEADLESS_ON_LINE, HEADLESS_SPEC, HEADLESS_TOOL, parseHeadlessInput } from "./headless.js";
 import { readJev } from "./jev/answer.js";
 import type { JevAnswer } from "./jev/answer.js";
@@ -19,6 +18,7 @@ import type { TurnIo } from "./steps/io.js";
 import { endTurn } from "./steps/turn-end.js";
 import { readSubmit } from "./submit.js";
 import { cut, messageOf } from "./text/chars.js";
+import { syncWidget } from "./widget.js";
 
 const ASK_TOOL = "AskUserQuestion";
 
@@ -316,7 +316,13 @@ function deciderDone($: EngineInterface, mem: Memory, run: Run, agentId: string,
   }
 }
 
-async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, run: Run) {
+async function syncHeadlessWidget($: EngineInterface, mem: Memory, run: Run) {
+  if (!run.batch) {
+    await syncWidget(mem.widget, await isHeadless($, run), { send: (input) => $.tool.call(input), log: (text) => debug($, text) });
+  }
+}
+
+async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, run: Run, isBar: boolean) {
   const parsed = parseHeadlessInput(input);
 
   if ("error" in parsed) {
@@ -332,9 +338,11 @@ async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, r
 
     await $.state.set({ plugin: "decide", key: "headless" }, value, { lasts: "transcript" });
 
-    mem.switchedOn = value && mem.bareSwitch;
+    mem.switchedOn = value && mem.bareSwitch && !isBar;
 
     isOn = value || run.batch;
+
+    await syncHeadlessWidget($, mem, run);
   }
 
   return { result: isOn ? `headless: on\n${HEADLESS_ON_LINE}` : "headless: off" };
@@ -344,23 +352,13 @@ async function answerHeadless($: EngineInterface, input: unknown, mem: Memory, r
  * Registers the module's hooks.
  *
  * @param on - The engine's hook registrar.
- * @param options - The manifest's `userConfig` values (`topbar`: the headless bar, on unless false).
  */
-export function register(on: On, options: Parameters<Register>[1] = {}) {
+export function register(on: On) {
   const headlessSt: RegState = freshRegState();
   const mem: Memory = freshMemory();
   const run: Run = { batch: false };
 
   watchBackground(on, () => mem.background);
-
-  if (options["topbar"] !== false) {
-    registerBar(on, {
-      isBatch: () => run.batch,
-      switched: () => {
-        mem.switchedOn = false;
-      },
-    });
-  }
 
   on("session.start", async function onSessionStart($, e, next) {
     resetMemory(mem);
@@ -368,6 +366,8 @@ export function register(on: On, options: Parameters<Register>[1] = {}) {
     run.batch = e.isInteractive === false;
 
     await ensureTool($, headlessSt, 5 * REGISTER_WAIT_MS);
+
+    await syncHeadlessWidget($, mem, run);
 
     return next(e);
   });
@@ -384,6 +384,8 @@ export function register(on: On, options: Parameters<Register>[1] = {}) {
     if (!headlessSt.registered) {
       await ensureTool($, headlessSt, 0);
     }
+
+    await syncHeadlessWidget($, mem, run);
 
     if (e.agentId === undefined) {
       if (mem.pendingOwn) {
@@ -434,7 +436,7 @@ export function register(on: On, options: Parameters<Register>[1] = {}) {
           await ensureTool($, headlessSt, REGISTER_WAIT_MS);
         }
 
-        return await answerHeadless($, e, mem, run);
+        return await answerHeadless($, e, mem, run, next.origin?.plugin === "widget-space");
       } catch (error) {
         return { deny: `${HEADLESS_TOOL}: ${messageOf(error)}` };
       }
