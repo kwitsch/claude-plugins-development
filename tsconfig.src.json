@@ -7,7 +7,10 @@
     "*/tsdown.config.ts",
     "development/scripts/*.ts",
     "development/shared/src/**/*.ts",
-    "vitest.config.mts"
+    "vitest.config.mts",
+    "node_modules/@kwitsch/vitest-plugin-claude-code-mod/dist/claude-code.d.ts"
   ],
-  "exclude": ["*/src/**/*.test.ts"]
+  "exclude": [
+    "*/src/**/*.test.ts"
+  ]
 }
