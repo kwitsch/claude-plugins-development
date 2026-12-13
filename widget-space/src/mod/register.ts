@@ -1,5 +1,4 @@
 import type { EngineInterface, McpToolName, On, RenderNode } from "claude-code";
-import { WRITE_TRIES } from "./counts.js";
 import { readHidden, refOf, toggleHidden, upsert } from "./registry.js";
 import type { Widget } from "./registry.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
@@ -69,7 +68,9 @@ async function restoreHidden($: EngineInterface) {
   try {
     stored = await $.store.get("hidden");
   } catch (error) {
-    debug($, `reading the hidden widgets failed, showing every widget: ${messageOf(error)}`);
+    debug($, `reading the hidden widgets failed, the hidden list stays unknown: ${messageOf(error)}`);
+
+    return;
   }
 
   try {
@@ -79,24 +80,33 @@ async function restoreHidden($: EngineInterface) {
   }
 }
 
-async function saveWidget($: EngineInterface, widget: Widget) {
-  for (let i = 0; i < WRITE_TRIES; i++) {
-    const read = await $.state.get({ plugin: "widget-space", key: "widgets" });
+type Memory = { list: ReadonlyArray<Widget> | undefined; chain: Promise<unknown> };
 
-    const up = upsert(read.value ?? [], widget);
+async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
+  memory.list ??= (await $.state.get({ plugin: "widget-space", key: "widgets" })).value ?? [];
 
-    if ("error" in up) {
-      return { deny: `${SET_TOOL}: ${String(up.error)}` };
-    }
+  const up = upsert(memory.list, widget);
 
-    const written = await $.state.set({ plugin: "widget-space", key: "widgets" }, up.list, { ifVersion: read.version });
-
-    if (written.isSet) {
-      return { result: "ok" };
-    }
+  if ("error" in up) {
+    return { deny: `${SET_TOOL}: ${String(up.error)}` };
   }
 
-  return { deny: `${SET_TOOL}: busy, try again` };
+  await $.state.set({ plugin: "widget-space", key: "widgets" }, up.list);
+
+  memory.list = up.list;
+
+  return { result: "ok" };
+}
+
+function saveWidget($: EngineInterface, memory: Memory, widget: Widget) {
+  const run = memory.chain.then(() => writeWidget($, memory, widget));
+
+  memory.chain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+
+  return run;
 }
 
 async function readWidgets($: EngineInterface) {
@@ -132,12 +142,12 @@ async function pressRow($: EngineInterface, ref: string) {
 }
 
 async function toggle($: EngineInterface, ref: string) {
-  const toggled = toggleHidden(await readHiddenRefs($), ref);
-
   try {
-    await $.state.set({ plugin: "widget-space", key: "hidden" }, toggled);
+    const next = toggleHidden(readHidden(await $.store.get("hidden")), ref);
 
-    await $.store.set("hidden", toggled);
+    await $.store.set("hidden", next);
+
+    await $.state.set({ plugin: "widget-space", key: "hidden" }, next);
   } catch (error) {
     log($, `widget-space: saving the choice failed: ${messageOf(error)}`);
   }
@@ -151,6 +161,7 @@ async function toggle($: EngineInterface, ref: string) {
  */
 export function register(on: On) {
   const run: Run = { batch: false };
+  const memory: Memory = { list: undefined, chain: Promise.resolve() };
   const reg: Reg = { tool: { isDone: false, isLogged: false }, command: { isDone: false, isLogged: false } };
 
   on("session.start", async function onSessionStart($, e, next) {
@@ -181,7 +192,7 @@ export function register(on: On) {
         return { deny: `${SET_TOOL}: ${String(parsed.error)}` };
       }
 
-      return await saveWidget($, parsed.widget);
+      return await saveWidget($, memory, parsed.widget);
     } catch (error) {
       debug($, `${SET_TOOL} failed: ${messageOf(error)}`);
 

@@ -1,6 +1,7 @@
 import type { On } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
+import { readHidden } from "./registry.ts";
 import { MENU_COMMAND, MENU_ID, SET_TOOL_FULL } from "./spec.ts";
 import { CLOSE_KEY, menuKey, rowKey } from "./view.ts";
 
@@ -95,9 +96,13 @@ function setup(on: On, fx: Fixture = {}) {
     return { value: undefined };
   });
 
-  on("store.get", (_$, e) => ({ value: e.key === "hidden" ? fx.stored : undefined }));
+  let current = fx.stored;
+
+  on("store.get", (_$, e) => ({ value: e.key === "hidden" ? current : undefined }));
 
   on("store.set", (_$, e) => {
+    current = e.key === "hidden" ? readHidden(e.value) : current;
+
     stored.push({ key: e.key, value: e.value });
 
     return { value: undefined };

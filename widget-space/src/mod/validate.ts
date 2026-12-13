@@ -9,6 +9,8 @@ const ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
 const TOOL = /^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/;
 
+const RESERVED_INPUT_KEYS = ["tool", "tool_use_id", "consent", "agentId", "requestMeta"];
+
 const NOT_PLUGINS = new Set(["", "widget-space", "engine", "client"]);
 
 const isColorOrNone = (v: Json | undefined): v is WidgetPart["color"] => v === undefined || COLORS.some((c) => c === v);
@@ -77,7 +79,7 @@ function parseParts(raw: Json | undefined) {
 }
 
 function parseInput(input: Json | undefined) {
-  if (!isPlainObject(input) || Object.hasOwn(input, "tool")) {
+  if (!isPlainObject(input) || RESERVED_INPUT_KEYS.some((k) => Object.hasOwn(input, k))) {
     return { error: "press.input must be a plain object without a tool key" };
   }
 
@@ -114,7 +116,7 @@ function parseButton(f: JsonObject, owner: string) {
 
   const tool = press["tool"];
 
-  if (typeof tool !== "string" || !TOOL.test(tool) || !tool.startsWith(`mcp__${owner}__`)) {
+  if (typeof tool !== "string" || !TOOL.test(tool) || owner.includes("__") || !tool.startsWith(`mcp__${owner}__`) || tool.slice(`mcp__${owner}__`.length).includes("__")) {
     return { error: `press.tool must be a tool of the calling plugin: mcp__${owner}__<name>` };
   }
 

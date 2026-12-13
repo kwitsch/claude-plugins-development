@@ -98,6 +98,11 @@ describe("parseSetInput refuses", () => {
     ["a built-in tool", button({ press: { tool: "Bash" } }), "decide", "press.tool must be a tool of the calling plugin: mcp__decide__<name>"],
     ["the own prefix without a name", button({ press: { tool: "mcp__decide__" } }), "decide", "press.tool must be a tool of the calling plugin: mcp__decide__<name>"],
     ["an input with a tool key", button({ press: { tool: "mcp__decide__headless", input: { tool: "Bash" } } }), "decide", "press.input must be a plain object without a tool key"],
+    ["an input with a consent key", button({ press: { tool: "mcp__decide__headless", input: { consent: "yes" } } }), "decide", "press.input must be a plain object without a tool key"],
+    ["an input with a tool_use_id key", button({ press: { tool: "mcp__decide__headless", input: { tool_use_id: "x" } } }), "decide", "press.input must be a plain object without a tool key"],
+    ["an input with an agentId key", button({ press: { tool: "mcp__decide__headless", input: { agentId: "x" } } }), "decide", "press.input must be a plain object without a tool key"],
+    ["an input with a requestMeta key", button({ press: { tool: "mcp__decide__headless", input: { requestMeta: {} } } }), "decide", "press.input must be a plain object without a tool key"],
+    ["a tool of a server named owner__x", button({ press: { tool: "mcp__decide__x__run" } }), "decide", "press.tool must be a tool of the calling plugin: mcp__decide__<name>"],
     ["an input that is an array", button({ press: { tool: "mcp__decide__headless", input: ["off"] } }), "decide", "press.input must be a plain object without a tool key"],
   ];
 
