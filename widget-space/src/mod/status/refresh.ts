@@ -2,10 +2,12 @@ import type { Widget } from "../registry.ts";
 import { refOf } from "../registry.ts";
 import { gitBranch } from "./git.ts";
 import type { GitFs, StatusInput, Usage } from "./types.ts";
-import { statusWidgets } from "./widgets.ts";
+import { seedDefaults } from "./seed.ts";
+import type { SeedIo } from "./seed.ts";
+import { contextInfo, statusWidgets } from "./widgets.ts";
 
 /** The engine calls the refresh needs, as closures (`register.ts` owns `$`). */
-export type StatusIo = GitFs & {
+export type StatusIo = GitFs & SeedIo & {
   /** The session's working directory. */
   cwd(): Promise<string>;
   /** `$.session.usage()`. */
@@ -30,7 +32,9 @@ export function contextPercent(usage: Usage) {
 }
 
 /**
- * Reads the working directory, git state and usage, builds the statusbar widgets and saves those whose content changed
+ * Hides the default-hidden widgets (`seedDefaults`, only with an empty cache: the first refresh after a start, again after
+ * a failed one), reads the working directory, git state and usage, builds the
+ * statusbar widgets and the infobar's context widget and saves those whose content changed
  * since the last save. A widget whose save rejects is not cached, so the next refresh sends it again.
  *
  * @param io - The engine closures.
@@ -39,6 +43,10 @@ export function contextPercent(usage: Usage) {
  * @throws The first rejection of a read or a save, after the other saves ran.
  */
 export async function refreshStatus(io: StatusIo, cache: StatusCache) {
+  if (cache.size === 0) {
+    await seedDefaults(io);
+  }
+
   const cwd = await io.cwd();
 
   const git = await gitBranch(cwd, io);
@@ -52,7 +60,7 @@ export async function refreshStatus(io: StatusIo, cache: StatusCache) {
   let saved = 0;
   let failure: unknown;
 
-  for (const w of statusWidgets(input)) {
+  for (const w of [...statusWidgets(input), contextInfo(input.context)]) {
     const json = JSON.stringify(w);
 
     if (cache.get(refOf(w)) === json) {

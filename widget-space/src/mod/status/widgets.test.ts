@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statusWidgets } from "./widgets.ts";
+import { contextInfo, statusWidgets } from "./widgets.ts";
 
 const base = { cwd: "/home/u/proj/sub", isGit: true, branch: "main", root: "/home/u/proj" };
 
@@ -50,5 +50,18 @@ describe("statusWidgets", () => {
     expect(five()).toEqual([{ text: "\u{1F554} 0%" }]);
     expect(parts({ ...base, sevenDay: 85 }, "seven-day")).toEqual([{ text: "\u{1F5D3}\u{FE0F} 85%", color: "yellow" }]);
     expect(parts(base, "seven-day")).toEqual([{ text: "\u{1F5D3}\u{FE0F} 0%" }]);
+  });
+});
+
+describe("contextInfo", () => {
+  it("is an infotext of widget-space named context-info", () => {
+    expect(contextInfo(12)).toEqual({ plugin: "widget-space", id: "context-info", title: "Context (infobar)", category: "infobar", kind: "infotext", text: "\u{1F4BE} 12%" });
+  });
+
+  it("rounds half to even and shows 0% without a figure", () => {
+    expect(contextInfo(2.5).text).toBe("\u{1F4BE} 2%");
+    expect(contextInfo(3.5).text).toBe("\u{1F4BE} 4%");
+    expect(contextInfo(undefined).text).toBe("\u{1F4BE} 0%");
+    expect(contextInfo(Number.NaN).text).toBe("\u{1F4BE} 0%");
   });
 });

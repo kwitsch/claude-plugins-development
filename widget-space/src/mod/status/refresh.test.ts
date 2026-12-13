@@ -20,6 +20,9 @@ function io(over: Partial<StatusIo> = {}) {
 
       throw new Error("ENOENT");
     },
+    readStore: async () => [],
+    saveHidden: async () => {},
+    saveSeeded: async () => {},
     save: async (w) => {
       saved.push(w);
 
@@ -41,21 +44,21 @@ describe("contextPercent", () => {
 });
 
 describe("refreshStatus", () => {
-  it("saves the five widgets once, then only the ones whose content changed", async () => {
+  it("saves the six widgets once, then only the ones whose content changed", async () => {
     const { value, saved } = io();
     const cache = new Map<string, string>();
 
-    expect(await refreshStatus(value, cache)).toBe(5);
+    expect(await refreshStatus(value, cache)).toBe(6);
 
-    expect(saved.map((w) => w.id)).toEqual(["folder", "branch", "context", "five-hour", "seven-day"]);
+    expect(saved.map((w) => w.id)).toEqual(["folder", "branch", "context", "five-hour", "seven-day", "context-info"]);
 
     expect(await refreshStatus(value, cache)).toBe(0);
 
     const next = io({ usage: async () => usage({ context: { percent: 90 } }) });
 
-    expect(await refreshStatus(next.value, cache)).toBe(1);
+    expect(await refreshStatus(next.value, cache)).toBe(2);
 
-    expect(next.saved.map((w) => w.id)).toEqual(["context"]);
+    expect(next.saved.map((w) => w.id)).toEqual(["context", "context-info"]);
   });
 
   it("does not cache a widget whose save is denied, keeps saving the others and throws afterwards", async () => {
@@ -72,9 +75,47 @@ describe("refreshStatus", () => {
 
     await expect(refreshStatus(value, cache)).rejects.toThrow("too many widgets");
 
-    expect(saved).toEqual(["folder", "branch", "context", "five-hour", "seven-day"]);
+    expect(saved).toEqual(["folder", "branch", "context", "five-hour", "seven-day", "context-info"]);
     expect(cache.has("widget-space/branch")).toBe(false);
     expect(cache.has("widget-space/folder")).toBe(true);
+  });
+
+  it("seeds the default-hidden widgets only with an empty cache and sends the context infobar widget as text", async () => {
+    const seeds: Array<string> = [];
+    const { value, saved } = io({ saveSeeded: async (list) => void seeds.push(...list) });
+    const cache = new Map<string, string>();
+
+    await refreshStatus(value, cache);
+
+    await refreshStatus(value, cache);
+
+    expect(seeds).toEqual(["widget-space/context-info"]);
+
+    expect(saved.at(-1)).toMatchObject({ id: "context-info", category: "infobar", kind: "infotext", text: "\u{1F4BE} 42%" });
+  });
+
+  it("saves nothing when seeding fails and retries the seeding at the next call", async () => {
+    let fail = true;
+
+    const { value, saved } = io({
+      readStore: async () => {
+        if (fail) {
+          throw new Error("store refused");
+        }
+
+        return [];
+      },
+    });
+
+    const cache = new Map<string, string>();
+
+    await expect(refreshStatus(value, cache)).rejects.toThrow("store refused");
+
+    expect(saved).toEqual([]);
+
+    fail = false;
+
+    expect(await refreshStatus(value, cache)).toBe(6);
   });
 
   it("rejects when a read fails and saves nothing", async () => {
