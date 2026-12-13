@@ -465,7 +465,7 @@ test("any completed compaction replaces the cache part with compacted until the 
   expect(last(state)).toMatch(/^cache \d+m$/);
 });
 
-test("a session end empties the widget", async ($, on) => {
+test("a session end that is no clear sends no widget call (at shutdown the tool call is unavailable)", async ($, on) => {
   const { state, clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
@@ -476,11 +476,13 @@ test("a session end empties the widget", async ($, on) => {
 
   expect(last(state)).toBe("cache 60m");
 
+  const before = state.widgets.length;
+
   await $.session.end({ reason: "logout", sessionId: "s1", resume: { id: "s1" } });
 
   await clock.settle();
 
-  expect(last(state)).toBe("");
+  expect(state.widgets.length).toBe(before);
 });
 
 test("a clear empties the widget and keeps the ticker running", async ($, on) => {

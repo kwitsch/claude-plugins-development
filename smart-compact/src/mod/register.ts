@@ -162,7 +162,11 @@ async function coldCacheCheck($: EngineInterface, mem: Memory, limits: Limits) {
 }
 
 async function refreshView($: EngineInterface, mem: Memory) {
-  await sendCache(mem, cacheText(mem.countdown, await $.clock.now()), { send: (input) => $.tool.call(input), log: (text) => debug($, text) });
+  try {
+    await sendCache(mem, cacheText(mem.countdown, await $.clock.now()), { send: (input) => $.tool.call(input), log: (text) => debug($, text) });
+  } catch (error) {
+    debug($, `cache widget refresh failed: ${messageOf(error)}`);
+  }
 }
 
 function refreshQuietly($: EngineInterface, mem: Memory) {
@@ -262,9 +266,9 @@ export function register(on: On, options: PluginOptions) {
 
     if (e.reason === "clear") {
       mem.ticker = $.clock.every(TICK_MS, () => refreshQuietly($, mem));
-    }
 
-    await refreshView($, mem);
+      await refreshView($, mem);
+    }
 
     return next(e);
   });
