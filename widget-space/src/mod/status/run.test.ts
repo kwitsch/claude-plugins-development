@@ -92,10 +92,12 @@ describe("statusRunner", () => {
 describe("statusRunner overlap", () => {
   it("runs a refresh asked during another one again, so the new state is read", async () => {
     let cwd = "/tmp/a";
-    const gate: { open?: () => void } = {};
+    const opens: Array<() => void> = [];
+
     const wait = new Promise<void>((resolve) => {
-      gate.open = resolve;
+      opens.push(resolve);
     });
+
     const names: Array<string> = [];
 
     const d = deps({
@@ -114,13 +116,14 @@ describe("statusRunner overlap", () => {
     });
 
     const runner = statusRunner(newStatusState(), d.value);
+
     const first = runner.tick();
 
     cwd = "/tmp/b";
 
     await runner.tick();
 
-    gate.open?.();
+    opens[0]?.();
 
     await first;
 
