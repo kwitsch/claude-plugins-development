@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { MAX_ORDER } from "../counts.ts";
+import { refOf } from "../registry.ts";
 import type { Widget } from "../registry.ts";
 import { CATEGORIES, isCategory, moveRef, readOrder, sortByOrder } from "./places.ts";
+import { withSpacers } from "./spacer.ts";
 
 const above = (id: string): Widget => ({ plugin: "p", id, title: id, category: "toolbar", kind: "statustext", parts: [] });
 
@@ -121,5 +123,33 @@ describe("moveRef", () => {
     expect(cut).toHaveLength(256);
     expect(cut?.slice(0, 3)).toEqual(["p/r2", "p/r1", "p/s1"]);
     expect(cut?.at(-1)).toBe("gone/w252");
+  });
+});
+
+describe("ordering with the spacers", () => {
+  it("sorts a spacer whose ref is not in the order last in its place", () => {
+    expect(sortByOrder(withSpacers([R1, R2]), ["p/r2", "p/r1"]).map((w) => refOf(w))).toEqual(["p/r2", "p/r1", "widget-space/toolbar-spacer", "widget-space/statusbar-spacer"]);
+  });
+
+  it("follows a spacer ref saved in the order", () => {
+    expect(sortByOrder(withSpacers([R1, R2]), ["p/r1", "widget-space/toolbar-spacer", "p/r2"]).map((w) => refOf(w))).toEqual(["p/r1", "widget-space/toolbar-spacer", "p/r2", "widget-space/statusbar-spacer"]);
+  });
+
+  it("swaps a widget with its place's spacer and back", () => {
+    const list = withSpacers([R1, S1]);
+
+    const down = moveRef(list, [], "p/r1", 1);
+
+    expect(down).toEqual(["widget-space/toolbar-spacer", "p/s1", "p/r1", "widget-space/statusbar-spacer"]);
+
+    expect(moveRef(list, down ?? [], "p/r1", -1)).toEqual(["p/r1", "p/s1", "widget-space/toolbar-spacer", "widget-space/statusbar-spacer"]);
+  });
+
+  it("moves a spacer up past a widget of its place, skipping other places", () => {
+    expect(moveRef(withSpacers([S1, R1]), [], "widget-space/statusbar-spacer", -1)).toEqual(["widget-space/statusbar-spacer", "p/r1", "widget-space/toolbar-spacer", "p/s1"]);
+  });
+
+  it("does not move a spacer that is already last of its place", () => {
+    expect(moveRef(withSpacers([R1, S1]), [], "widget-space/toolbar-spacer", 1)).toBeUndefined();
   });
 });

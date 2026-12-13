@@ -6,7 +6,9 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
 - `statusbar`: one SGR line appended to the `StatusLine` `text`.
 - `infobar`: infotexts appended to the `PromptHint` `tail`.
 
-`/widgets` opens a Pane with one tab per place (`Toolbar`, `Statusbar`, `Infobar`). The active tab shows a `Show <Tab>` checkbox that switches its whole place on or off (toolbar and infobar on by default, statusbar off). Each widget can be hidden there and moved up or down. A place draws only when it is on and has at least one shown widget with content.
+The toolbar and the statusbar each have one built-in spacer (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`), off by default. When it is on, every shown widget after it in the place's order is pushed to the right edge (a `Box({ flexGrow: 1 })` filler, like statusbar's `🐇 N`). Plugins cannot register, replace, hide or count it.
+
+`/widgets` opens a Pane with one tab per place (`Toolbar`, `Statusbar`, `Infobar`). The active tab shows a `Show <Tab>` checkbox that switches its whole place on or off (toolbar and infobar on by default, statusbar off). Each widget can be hidden there and moved up or down; the Toolbar and Statusbar tabs also list their spacer row, switched on or off and moved the same way. A place draws only when it is on and has at least one shown widget with content.
 
 ## Hooks (`register.ts`)
 
@@ -14,10 +16,11 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
   - Sets `run.batch = e.isInteractive === false`.
   - Outside batch, `runnerOf($).start()` (see "Built-in statusbar widgets" below), after the restore.
   - Registers the tool (`$.tool.register(SET_SPEC)`) and the command (`$.command.register({ name: "widgets", immediate: true })`). Each is tracked in `reg` and retried at every `turn.start` until it succeeds; the first failure writes one debug line.
-  - `ensureRestored` (also run at every `turn.start` until all three keys are restored) calls `restoreKey` once per key with a state-write closure; it copies three `$.store` keys into `$.state`:
+  - `ensureRestored` (also run at every `turn.start` until all four keys are restored) calls `restoreKey` once per key with a state-write closure; it copies four `$.store` keys into `$.state`:
     - `hidden` (`readHidden`: array of strings, newest 256, else `[]`) into `widget-space.hidden`.
     - `order` (`readOrder`: array of strings, first 256, else `[]`) into `widget-space.order`.
     - `enabled` (`readEnabled`: an array of only place names, in `CATEGORIES` order without duplicates; anything else is the default `["toolbar", "infobar"]`; `[]` stays `[]`) into `widget-space.enabled`.
+    - `spacers` (`readSpacers`: an array of only `toolbar`/`statusbar`, in `SPACER_PLACES` order without duplicates; anything else is `[]`, all spacers off) into `widget-space.spacers`.
   - A failed read leaves that key unknown (nothing seeded) until the next `turn.start` retries it. The debug lines are `reading the saved <key> failed, it stays unknown: …` and `restoring the saved <key> failed: …`.
 - `turn.complete`, and `session.measure` when `changed` holds `context` or `rateLimits`: outside batch `runnerOf($).tick()` (arms the timer when none runs, then refreshes); `next(e)` always.
 - `tool.offer` on `mcp__widget-space__set_widget`: `{ isOffered: false }`.
@@ -30,14 +33,17 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
   - Draws only when `e.plugin === "widget-space"`, with no survey and not in batch.
   - Reads the three state keys `widgets`, `hidden` and `order`. The read subscribes the row, so every write redraws it without `$.ui.invalidate` (host types L4920).
   - Reads `$.state` `enabled` first (`readEnabledPlaces`; a missing value is the default). Without `toolbar` it passes to `next`. A throw is the debug line `drawing the row failed: …` and `next(e)`.
-  - `rowItems` gives the toolbar widgets in the saved order. The row is one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, and a `Text(" ")` between widgets.
+  - `rowItems` gives the toolbar widgets in the saved order, plus a `spacer` item at the toolbar spacer's slot when `$.state` `spacers` holds `toolbar` (`readSpacerPlaces`; the read subscribes the row like the others); a row whose only item would be the spacer is empty and draws nothing.
+  - `rowTree` (`draw.ts`) builds the row through closures over the resolved factories: one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, a `Box({ flexGrow: 1 })` per `spacer` item, and a `Text(" ")` between items.
   - No `$` writes while drawing.
 - `ui.render` on `StatusLine`:
   - Not in batch.
   - Draws only when `enabled` holds `statusbar` (off by default); otherwise `text` passes unchanged.
   - `statusText` gives the statusbar statustexts that are not hidden and have parts, in the saved order. Each part is SGR-encoded: bold `1`, dim `2`, then the color 30-37 or gray 90, closed by the reset `\u001b[0m`. Widgets are a space apart.
+  - The spacer path: when `spacers` holds `statusbar`, at least one shown statustext with parts sits after the statusbar spacer (`statusSplit`) and `maxRows !== 0`, the hook resolves the factories inside the `try`, then calls `next(e)` with the props unchanged and returns `Box(column)[that node, Box(row)[left Texts, Box({ flexGrow: 1 }), right Texts]]` (`statusTree`; the row alone when `next` returns null or undefined). `text` is not touched on this path. A throw while reading `spacers` or from `$.ui.resolve` falls back to the SGR line; a throw while building the tree is the debug line `drawing the status line failed: …` and returns the `next(e)` node. The tree uses only props declared in `claude-code.d.ts`, never an `undefined` value.
+  - Every other case is the SGR path below, byte for byte as before the spacer.
   - The line is appended to `text` after a newline, or stands alone when `text` is null or empty. Nothing changes when there is nothing to show or when `maxRows === 0`.
-  - The line is computed inside `try`; `next` is called exactly once, outside it. A throw is the debug line `drawing the status line failed: …`.
+  - The line, the split and the factories are computed inside `try`; `next` is called exactly once on every path, outside it. A throw is the debug line `drawing the status line failed: …`.
 - `ui.render` on `PromptHint`:
   - Not in batch.
   - Draws only when `enabled` holds `infobar`; otherwise `tail` passes unchanged.
@@ -45,10 +51,11 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
   - Sets only `tail`, never `hint`. Calls `next` exactly once and makes no `$` writes. A throw is the debug line `drawing the prompt hint failed: …`.
 - `ui.press` (no matcher: widget-space's own presses):
   - `w:` keys call the owner's tool in-frame (`$.tool.call({ ...press.input, tool })`). A deny, an error or a rejection is the transcript line `widget-space: <title> failed: <reason cut to 200>`.
-  - `m:` keys run `toggle`: it reads `$.store` `hidden`, applies `toggleHidden`, then calls `$.store.set` and `$.state.set` so the row and the Pane redraw. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
+  - `m:` keys of a spacer ref (`spacerPlace`: `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) run `switchSpacer`: it reads `$.store` `spacers`, applies `flipSpacer`, then calls `$.store.set` and `$.state.set` on `spacers`, so the row, the status line and the Pane redraw. It never touches `hidden`. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
+  - Other `m:` keys run `toggle`: it reads `$.store` `hidden`, applies `toggleHidden`, then calls `$.store.set` and `$.state.set` so the row and the Pane redraw. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
   - `t:<category>` keys write `$.state` `tab` (`switchTab`). A failure is a debug line; a lost tab switch loses no data.
   - `c:<category>` keys run `switchEnabled`: it reads `$.store` `enabled`, applies `flipEnabled`, then calls `$.store.set` and `$.state.set` on `enabled`, so the checkbox and the affected draw hook redraw. It switches no tab and toggles no widget. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
-  - `u:` and `d:` keys run `move`: it reads `$.store` `order` and applies `moveRef`. At an edge there is no write; otherwise it calls `$.store.set` and `$.state.set` on `order`. A failure is the transcript line `widget-space: saving the order failed: <reason>`.
+  - `u:` and `d:` keys run `move`: it reads `$.store` `order` and applies `moveRef` over the registry plus the two spacers (`withSpacers`), so a widget can swap with its place's spacer. At an edge there is no write; otherwise it calls `$.store.set` and `$.state.set` on `order`. A failure is the transcript line `widget-space: saving the order failed: <reason>`.
   - `m:close` closes the Pane; other keys pass to `next`.
   - The Buttons' `onPress` closures only write a debug line: the hook answers `{ element }`, so core never reaches them.
 - `command.run` on `widgets`:
@@ -57,11 +64,11 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
 - `ui.render` on the Pane `widget-space-menu`:
   - A tab row of three Buttons (key `t:<category>`, label = the category with its first letter uppercased: `Toolbar`, `Statusbar`, `Infobar`). The active one has `variant: "primary"`, the others `dimColor`. `readTab` reads the active tab from `$.state` `tab`, default `toolbar`.
   - Under the tab row, the active tab's checkbox Button (key `c:<category>`, `ENABLE_LABEL` `Show`): `✔️ Show <Label>` when the place is enabled, `✖️ Show <Label>` when not.
-  - Per widget of the active tab (`menuItems`, saved order), a row of three Buttons:
-    - the toggle (`✔️`/`✖️ <title> (<plugin>)`, key `m:<plugin>/<id>`);
+  - Per entry of the active tab (`menuItems`, saved order: its widgets and, in the Toolbar and Statusbar tabs, the place's spacer), a row of three Buttons:
+    - the toggle (`✔️`/`✖️ <title> (<plugin>)`, key `m:<plugin>/<id>`; the spacer's is `✔️`/`✖️ Spacer (widget-space)`, on or off from `spacers`, not `hidden`);
     - `↑` (key `u:<ref>`), dim when the widget is first;
     - `↓` (key `d:<ref>`), dim when the widget is last.
-  - `No widgets registered.` when the tab has none.
+  - `No widgets registered.` when the tab has none (only the Infobar tab can: the other two always list their spacer).
   - Then `Close` (`role: "dismiss"`, key `m:close`).
 
 ## Built-in statusbar widgets
@@ -83,14 +90,16 @@ widget-space owns five `statusbar` statustexts and one infobar infotext (plugin 
 - `counts.ts`: the caps per plugin, total and hidden, and `MAX_ORDER`.
 - `text.ts`: `clean`, `messageOf`.
 - `json.ts`: `Json`, `isObject`, `isPlainObject`.
-- `registry.ts`: `Widget`, `refOf`, `upsert`, `toggleHidden`, `readHidden`.
+- `registry.ts`: `Widget`, `refOf` (takes any `{ plugin, id }`), `upsert`, `toggleHidden`, `readHidden`.
 - `validate.ts`: `parseSetInput` and every deny text.
-- `view.ts`: `rowItems`, `menuItems`, `statusText` (SGR), `hintText`.
-- `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef`.
+- `view.ts`: `rowItems` (with the `spacer` item), `menuItems` (with the spacer rows), `statusText` (SGR), `statusSplit` (the parts before and after the statusbar spacer), `hintText`.
+- `draw.ts`: `Makers`, `rowTree`, `statusTree`: the tree builders, over closures `register.ts` builds from the resolved factories (no `claude-code` import).
+- `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef` (both generic over `{ plugin, id }` entries, so the spacers sort and move like widgets).
 - `layout/keys.ts`: `CLOSE_KEY`, `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey` (kinds `close`, `tab`, `enable`, `row`, `menu`, `move`).
 - `status/`: `path.ts`, `git.ts` (`gitBranch`, copied from `statusbar`), `types.ts`, `widgets.ts` (`statusWidgets`, `contextInfo`), `refresh.ts` (`refreshStatus`, `contextPercent`), `seed.ts` (`seedDefaults`, `DEFAULT_HIDDEN`), `run.ts` (`statusRunner`, `newStatusState`, `TICK_MS`).
 - `layout/texts.ts`: the menu, pane, batch, empty-tab, checkbox and tail-gap texts.
 - `layout/enabled.ts`: `enableKey`, `readEnabled`, `flipEnabled`.
+- `layout/spacer.ts`: `Spacer`, `SPACER_PLACES`, `withSpacers`, `readSpacers`, `flipSpacer`, `spacerPlace`.
 
 The `layout/` subfolder keeps `src/mod/` under the lint caps on files per directory and exports per module. The contract is `src/types/widget-space.d.ts`, shipped as `plugin/types/widget-space.d.ts`.
 
@@ -115,7 +124,7 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
   - Capped at 256, keeping the front.
   - Refs of absent widgets are kept after the present ones. Widgets not in the list follow in registration order.
   - A move swaps with the nearest widget of the same category. At an edge it is a no-op, and the arrow is drawn dim, not removed.
-- The statusbar appends SGR to `StatusLine` `text`, the one prop that may hold SGR. A Box/Text tree would replace the user's status line command output.
+- The statusbar appends SGR to `StatusLine` `text`, the one prop that may hold SGR; that stays the default path. A Box/Text tree that replaced `text` would drop the user's status line command output; the spacer's tree instead wraps the `next(e)` node (statusbar's CodeRabbit technique, `statusbar/src/mod/register.ts`), so it keeps that output and is used only when an enabled statusbar spacer has shown widgets after it. The widget line stays its own row under the status line command's output.
 - The hint tail follows smart-compact: only `tail`, a two-space gap, the `·` joiner, `next` once. Unlike smart-compact, the hook reads `$.state` while drawing. Such a read subscribes the instance (host types L4920), so no `$.ui.invalidate` is needed.
 - Each AbovePrompt hook draws only its own plugin's row (`e.plugin`); `AbovePromptList` stacks the rows.
 - The category values, renamed before the first release (no aliases; old names are denied):
@@ -129,6 +138,10 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
 - Tab labels are derived (first letter uppercased), not mapped.
 - The enabled places persist in `$.store` `enabled`, mirrored to `$.state` `enabled`, like `hidden` and `order`. Missing or invalid is the default `["toolbar", "infobar"]`; `[]` is a valid "all off". The gate sits in the three draw hooks; "has shown widgets" is the builders' existing empty result.
 - The pane keeps listing a disabled place's widgets (they can still be hidden and ordered).
+- The spacers are built in and never stored in `widgets`: two constant entries (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) appended in memory (`withSpacers`), so plugins cannot register, replace, hide or count them. `NOT_PLUGINS` already denies the owner `widget-space` and the kind check denies `spacer` (pinned in `validate.test.ts`). One per place by construction; none in the infobar (`tail` is a string).
+- A spacer's slot is its ref in the existing `order` list, moved with the existing ↑/↓. Its default slot is the end of its place, so switching it on changes nothing visible until it is moved up. A place whose only shown item is the spacer does not draw.
+- `register.ts` stays under the 500-line cap by keeping the tree builders in the `$`-free `draw.ts`.
+- A spacer's on/off is its own key `spacers` (`$.store`, mirrored to `$.state`, default `[]`), not `enabled` (its reader is all-or-nothing) and not `hidden` (its inverted default would make "hidden" mean "shown" for two refs). The spacer row reuses the `m:<ref>` key; `onPress` routes spacer refs to `switchSpacer`. No new key kind.
 - Known risks (follow-ups):
   - The repo's `statusbar` plugin replaces `text`. If its hook runs after widget-space's, the statusbar widgets vanish.
   - The tail order between smart-compact and widget-space follows the hook chain.
@@ -140,10 +153,13 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
   - `SET_SPEC` in `spec.test.ts`;
   - the keys in `layout/keys.test.ts`;
   - the SGR codes in `view.test.ts`;
-  - the `c:` key and the enabled default in `layout/enabled.test.ts`.
+  - the `c:` key and the enabled default in `layout/enabled.test.ts`;
+  - the spacer refs `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`, their `Spacer` title and the `spacers` default in `layout/spacer.test.ts`;
+  - the spacer labels `✔️ Spacer (widget-space)` / `✖️ Spacer (widget-space)` in `view.test.ts`.
+- `draw.test.ts`: the tree builders over plain-object makers.
 - `register.test.ts`: kit tests on `claude-code/testing` (`portable: "error"`), excluded from the root `vitest.config.mts`.
   - The kit's test `$` has no `$.state` noun, so widgets are seeded through the real path: inline kit plugins (`decide`, `jevfort`, `taskflow`) call `set_widget` with literal widgets from their `turn.start`.
-  - Hidden refs, the order and the enabled places are seeded through the fixture's `store.get` answers (`setup(on, { stored, order, enabled })`).
+  - Hidden refs, the order, the enabled places and the spacers are seeded through the fixture's `store.get` answers (`setup(on, { stored, order, enabled, spacers })`); the store key `spacers` is pinned there.
   - Bottom `ui.render` hooks on `StatusLine` and `PromptHint` in `setup` record the `text` and `tail` widget-space passes on.
   - Presses name the plugin: `ui.press({ plugin: "widget-space", key })`.
 - `set-call.test.ts`: plain vitest that drives the `tool.call` hook by hand with `next.origin.plugin` set, since the kit gives test-fired events the origin `engine`. Like jevfort's `own-call-check.test.ts`, it is excluded from oxlint.
@@ -211,3 +227,23 @@ Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50, two interactive sessions 
 - (b) The consumer's three `set_widget` calls were answered `{"result":"ok","text":"ok"}`. The row drew `row-a` in 256-color 72 (green); the hint tail drew `a` (246, dim) before smart-compact's `context 0%`; no `load` or `plain` anywhere on screen.
 - (c) After `Show Statusbar` the label read `✔️ Show Statusbar`, but the statusbar line still did not draw: the StatusLine hook chain (`widget-space`, `jevfort`, `decide`, `smart-compact`, `statusbar`) settled again after the press, and no capture showed `load` or `plain`. The user's `statusbar` plugin runs after widget-space in that chain and may replace the line (not verified). After `Show Toolbar` the label read `✖️ Show Toolbar` and the row `row-a` disappeared. Session 2 (new process, same command): no `row-a`; `/widgets` showed `✖️ Show Toolbar` and `✔️ Show Statusbar`.
 - (d) Session 2, Infobar tab `[ ✔️ Show Infobar ]`: pressing `Hint A` turned it to `✖️ Hint A (ws-consumer)` and the hint line read `PR #249 · context 0%`, with no widget-space tail and no stray separator. Afterwards `Hint A`, `Show Statusbar` (off) and `Show Toolbar` (on) were set back to the defaults; `row-a` and the tail `a` returned.
+
+## Live check: spacers (acceptance 6 of the spacer change)
+
+Procedure: interactive in tmux 200x50, the user's settings, default permission mode: `claude --plugin-dir widget-space/plugin --plugin-dir <scratch consumer>`. The scratch consumer (scratchpad, not committed) has `"dependencies": ["widget-space"]` and seeds four widgets from `session.start` and `turn.start` through `$.tool.call({ tool: "mcp__widget-space__set_widget", ... })`, retrying until widget-space's tool is served (the hook must not block the chain): toolbar statustexts `row-a` (green) and `row-b` (blue, bold); statusbar statustexts `st-a` (red) and `st-b` (cyan). Keys: `C-x Tab` cycles the focus, `Tab` moves the inverted focus through the pane, `Enter` presses.
+
+Checks:
+
+- (a) `/widgets` Toolbar and Statusbar tabs each show one `Spacer (widget-space)` row with `↑` and `↓`; Infobar shows none.
+- (b) Checking the toolbar spacer and moving it up puts the widgets after it at the right of the row.
+- (c) The same for the statusbar (`Show Statusbar` on first).
+- (d) The choices and the slots survive a new session (same command).
+
+Result (Claude Code 2.1.346, 2026-12-13), tmux 200x50, two interactive sessions:
+
+- (a) Toolbar: `[ ✖️ Spacer (widget-space) ][ ↑ ][ ↓ ]` after the consumer rows; Statusbar: the same row after `Status B`; Infobar: no spacer row.
+- (b) Toolbar spacer on, moved up to between `Row B` and `Row A`: the row drew `row-b` at the left edge and `row-a [ Headless ✖️ ] low medium high [ Jevfort ✔️ ] [-]` pushed to the right edge, so the filler stretches the row. The expectation in the plan (`row-b` at the right edge) assumed `Row A` above `Row B`; the consumer lists `Row B` first, so the check was run with the spacer after `Row B`. Not a contingency case: the row Box is stretched, so no `width` change was made.
+- (c) Statusbar: `Show Statusbar` on, spacer moved up above `Status B`: the statusbar line drew `st-a` at the left edge and `st-b` at the right edge of the 200-column pane. Unlike the earlier checks (acceptance 5 and 6), the line drew in this session.
+- (d) Session 2 (new process, same command): the toolbar row kept `row-b`, the spacer and `row-a ... [-]` at the right; the statusbar kept `Show Statusbar` on and `st-b` at the right edge.
+
+Afterwards `Show Statusbar`, the statusbar spacer and the toolbar spacer were switched off again. The statusbar spacer stays between `Status A` and `Status B` in the stored order (no visible effect while off).

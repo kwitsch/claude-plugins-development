@@ -51,6 +51,11 @@ describe("parseSetInput accepts", () => {
       expect(parseSetInput(status({ parts: [{ text: "a", color }] }), "jevfort")).toMatchObject({ widget: { parts: [{ text: "a", color }] } });
     }
   });
+
+  it("a plugin's own spacer-like id, which stays under the plugin's ref", () => {
+    expect(parseSetInput(status({ id: "toolbar-spacer" }), "jevfort")).toMatchObject({ widget: { plugin: "jevfort", id: "toolbar-spacer" } });
+    expect(parseSetInput(status({ id: "statusbar-spacer", category: "statusbar" }), "jevfort")).toMatchObject({ widget: { plugin: "jevfort", id: "statusbar-spacer" } });
+  });
 });
 
 describe("parseSetInput caps", () => {
@@ -139,6 +144,11 @@ describe("parseSetInput refuses", () => {
     ["a tool name that starts with an underscore", button({ press: { tool: "mcp__decide___x" } }), "decide", "press.tool must be a tool of the calling plugin: mcp__decide__<name>"],
     ["an owner that ends with an underscore", button({ press: { tool: "mcp__a___b" } }), "a_", "press.tool must be a tool of the calling plugin: mcp__a___<name>"],
     ["an input that is an array", button({ press: { tool: "mcp__decide__headless", input: ["off"] } }), "decide", "press.input must be a plain object without a tool key"],
+    ["a spacer kind in toolbar", status({ kind: "spacer" }), "jevfort", "kind must be statustext or button in toolbar"],
+    ["a spacer kind in statusbar", status({ kind: "spacer", category: "statusbar" }), "jevfort", "kind must be statustext in statusbar"],
+    ["a spacer kind in infobar", info({ kind: "spacer" }), "taskflow", "kind must be infotext in infobar"],
+    ["the toolbar spacer's id from widget-space itself", status({ id: "toolbar-spacer" }), "widget-space", "only plugins can set widgets"],
+    ["the statusbar spacer's id from widget-space itself", status({ id: "statusbar-spacer", category: "statusbar" }), "widget-space", "only plugins can set widgets"],
   ];
 
   it.each(rows)("%s", (_name, input, owner, error) => {

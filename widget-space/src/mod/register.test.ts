@@ -4,6 +4,7 @@ import type { Engine, MountTarget } from "claude-code/testing";
 import { enableKey, readEnabled } from "./layout/enabled.ts";
 import { CLOSE_KEY, menuKey, moveKey, rowKey, tabKey } from "./layout/keys.ts";
 import { readOrder } from "./layout/places.ts";
+import { readSpacers } from "./layout/spacer.ts";
 import { readHidden } from "./registry.ts";
 import { MENU_COMMAND, MENU_ID, SET_TOOL_FULL } from "./spec.ts";
 
@@ -28,6 +29,10 @@ const HEADLESS_REF = "decide/headless";
 const EFFORT_REF = "jevfort/effort";
 
 const LOAD_REF = "taskflow/load";
+
+const TOOLBAR_SPACER_REF = "widget-space/toolbar-spacer";
+
+const STATUSBAR_SPACER_REF = "widget-space/statusbar-spacer";
 
 const ALL = ["toolbar", "statusbar", "infobar"];
 
@@ -77,11 +82,15 @@ async function seed($: Engine) {
 
 const CONTEXT_INFO_REF = "widget-space/context-info";
 
-type Fixture = { deny?: boolean; stored?: Array<string>; seeded?: Array<string>; order?: Array<string>; enabled?: Array<string>; failOrderSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
+type Fixture = { deny?: boolean; stored?: Array<string>; seeded?: Array<string>; order?: Array<string>; enabled?: Array<string>; spacers?: Array<string>; failOrderSave?: boolean; failSpacersSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
 
 function readSaved(key: string, value: unknown) {
   if (key === "hidden") {
     return readHidden(value);
+  }
+
+  if (key === "spacers") {
+    return readSpacers(value);
   }
 
   return key === "enabled" ? readEnabled(value) : readOrder(value);
@@ -146,6 +155,7 @@ function setup(on: On, fx: Fixture = {}) {
     ["seeded", fx.seeded ?? [CONTEXT_INFO_REF]],
     ["order", fx.order],
     ["enabled", fx.enabled],
+    ["spacers", fx.spacers],
   ]);
 
   let gets = 0;
@@ -161,7 +171,7 @@ function setup(on: On, fx: Fixture = {}) {
   });
 
   on("store.set", (_$, e) => {
-    if (fx.failOrderSave === true && e.key === "order") {
+    if ((fx.failOrderSave === true && e.key === "order") || (fx.failSpacersSave === true && e.key === "spacers")) {
       throw new Error("disk full");
     }
 
@@ -439,16 +449,22 @@ test("a choice stored in an earlier session hides the widget from the start", { 
   await row.unmount();
 });
 
-test("with no widget registered the menu says so and still offers Close", async ($, on) => {
+test("with no widget registered the Toolbar tab lists only its spacer, the Infobar tab says so, and Close is offered", async ($, on) => {
   setup(on);
 
   await $.session.start(START);
 
   const pane = await $.ui.mount(PANE);
 
-  expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeDefined();
+  expect((await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) }))?.props["label"]).toBe("✖️ Spacer (widget-space)");
+
+  expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeUndefined();
 
   expect((await pane.find({ type: "Button", key: CLOSE_KEY }))?.props["label"]).toBe("Close");
+
+  await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
+
+  expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeDefined();
 
   await pane.unmount();
 });
@@ -542,7 +558,7 @@ test("an arrow press saves the new order and redraws the row and the menu in it"
 
   await pane.press({ plugin: "widget-space", key: moveKey(HEADLESS_REF, -1) });
 
-  expect(w.stored).toEqual([{ key: "order", value: [HEADLESS_REF, EFFORT_REF] }]);
+  expect(w.stored).toEqual([{ key: "order", value: [HEADLESS_REF, EFFORT_REF, TOOLBAR_SPACER_REF, STATUSBAR_SPACER_REF] }]);
 
   expect(JSON.stringify(await row.drawn())).toMatch(/Headless ✔️.*low /s);
 
@@ -578,9 +594,31 @@ test("an arrow at the edge of its place saves nothing", { plugins: [EFFORT, HEAD
 
   await pane.press({ plugin: "widget-space", key: moveKey(EFFORT_REF, -1) });
 
-  await pane.press({ plugin: "widget-space", key: moveKey(HEADLESS_REF, 1) });
+  await pane.press({ plugin: "widget-space", key: moveKey(TOOLBAR_SPACER_REF, 1) });
 
   expect(w.stored).toEqual([]);
+
+  await pane.unmount();
+});
+
+test("an arrow press on the spacer row moves the spacer and saves the order", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { order: [EFFORT_REF, HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: moveKey(TOOLBAR_SPACER_REF, 1) }))?.props["dimColor"]).toBe(true);
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, 1) }))?.props["dimColor"]).toBeUndefined();
+
+  await pane.press({ plugin: "widget-space", key: moveKey(TOOLBAR_SPACER_REF, -1) });
+
+  expect(w.stored).toEqual([{ key: "order", value: [EFFORT_REF, TOOLBAR_SPACER_REF, HEADLESS_REF, STATUSBAR_SPACER_REF] }]);
+
+  expect((await pane.find({ type: "Button", key: moveKey(HEADLESS_REF, 1) }))?.props["dimColor"]).toBe(true);
 
   await pane.unmount();
 });
@@ -880,3 +918,176 @@ test("a Show press switches no tab, toggles no widget and keeps the menu open", 
 
   await pane.unmount();
 });
+
+test("by default the row draws no spacer filler", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect(await row.find({ type: "Text", text: /^low $/ })).toBeDefined();
+
+  expect((await row.findAll({ type: "Box" })).filter((b) => b.props["flexGrow"] === 1)).toEqual([]);
+
+  await row.unmount();
+});
+
+test("a toolbar spacer saved on in an earlier session draws a filler at its slot", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on, { spacers: ["toolbar"], order: [EFFORT_REF, TOOLBAR_SPACER_REF, HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect((await row.findAll({ type: "Box" })).filter((b) => b.props["flexGrow"] === 1)).toHaveLength(1);
+
+  expect(await row.findAll({ type: "Text", text: /^ $/ })).toHaveLength(2);
+
+  expect(JSON.stringify(await row.drawn())).toMatch(/high.*flexGrow.*Headless ✔️/s);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) }))?.props["label"]).toBe("✔️ Spacer (widget-space)");
+
+  await pane.unmount();
+
+  await row.unmount();
+});
+
+test("a press on the spacer row switches it on and off, saves spacers and leaves hidden alone", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { order: [EFFORT_REF, TOOLBAR_SPACER_REF, HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) }))?.props["label"]).toBe("✖️ Spacer (widget-space)");
+
+  await pane.press({ plugin: "widget-space", key: menuKey(TOOLBAR_SPACER_REF) });
+
+  expect(w.stored).toEqual([{ key: "spacers", value: ["toolbar"] }]);
+
+  expect((await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) }))?.props["label"]).toBe("✔️ Spacer (widget-space)");
+
+  expect((await row.findAll({ type: "Box" })).filter((b) => b.props["flexGrow"] === 1)).toHaveLength(1);
+
+  await pane.press({ plugin: "widget-space", key: menuKey(TOOLBAR_SPACER_REF) });
+
+  expect(w.stored).toEqual([
+    { key: "spacers", value: ["toolbar"] },
+    { key: "spacers", value: [] },
+  ]);
+
+  expect((await row.findAll({ type: "Box" })).filter((b) => b.props["flexGrow"] === 1)).toEqual([]);
+
+  await pane.unmount();
+
+  await row.unmount();
+});
+
+test("a failed save of a spacer choice writes one transcript line and changes nothing", { plugins: [EFFORT] }, async ($, on) => {
+  const w = setup(on, { failSpacersSave: true });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: menuKey(TOOLBAR_SPACER_REF) });
+
+  expect(w.logs.filter((l) => l.startsWith("widget-space: saving the choice failed: "))).toHaveLength(1);
+
+  expect((await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) }))?.props["label"]).toBe("✖️ Spacer (widget-space)");
+
+  await pane.unmount();
+});
+
+test("the Statusbar tab lists its own spacer row and the Infobar tab none", { plugins: [PLACES] }, async ($, on) => {
+  setup(on, { spacers: ["statusbar"] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: tabKey("statusbar") });
+
+  expect((await pane.find({ type: "Button", key: menuKey(STATUSBAR_SPACER_REF) }))?.props["label"]).toBe("✔️ Spacer (widget-space)");
+
+  expect(await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) })).toBeUndefined();
+
+  await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
+
+  expect(await pane.find({ type: "Button", key: menuKey(STATUSBAR_SPACER_REF) })).toBeUndefined();
+
+  expect(await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) })).toBeUndefined();
+
+  await pane.unmount();
+});
+
+test("a statusbar spacer with a widget after it draws the widgets as a row with a filler under the status line node", { plugins: [PLACES] }, async ($, on) => {
+  const w = setup(on, { enabled: ["statusbar"], spacers: ["statusbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(STATUS);
+
+  expect(w.lines.at(-1)).toBe("cmd out");
+
+  expect(await ui.drawn()).toMatchObject({ type: "Box" });
+
+  const boxes = await ui.findAll({ type: "Box" });
+
+  expect(boxes.filter((b) => b.props["flexDirection"] === "column")).toHaveLength(1);
+  expect(boxes.filter((b) => b.props["flexGrow"] === 1)).toHaveLength(1);
+
+  expect(await ui.find({ type: "Text", text: /^status$/ })).toBeDefined();
+
+  expect((await ui.find({ type: "Text", text: /^load $/ }))?.props["color"]).toBe("green");
+
+  expect(await ui.find({ type: "Text", text: /^ok$/ })).toBeDefined();
+
+  expect(JSON.stringify(await ui.drawn())).toMatch(/status.*flexGrow.*load .*ok/s);
+
+  await ui.unmount();
+});
+
+const sgrKept: Array<[string, Fixture, MountTarget<"terminal", "StatusLine">, string]> = [
+  ["the spacer is last (no widget after it)", { enabled: ["statusbar"], spacers: ["statusbar"] }, STATUS, `cmd out\n${LOAD_SGR}`],
+  ["the widget after the spacer is hidden", { enabled: ["statusbar"], spacers: ["statusbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF], stored: [LOAD_REF] }, STATUS, "cmd out"],
+  ["the statusbar spacer is off", { enabled: ["statusbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF] }, STATUS, `cmd out\n${LOAD_SGR}`],
+  ["only the toolbar spacer is on", { enabled: ["statusbar"], spacers: ["toolbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF] }, STATUS, `cmd out\n${LOAD_SGR}`],
+  ["the statusbar place is off", { spacers: ["statusbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF] }, STATUS, "cmd out"],
+  ["no row is to spare", { enabled: ["statusbar"], spacers: ["statusbar"], order: [STATUSBAR_SPACER_REF, LOAD_REF] }, { ...STATUS, props: { ...STATUS.props, maxRows: 0 } }, "cmd out"],
+];
+
+for (const [name, fx, target, want] of sgrKept) {
+  test(`the status line keeps the text path when ${name}`, { plugins: [PLACES] }, async ($, on) => {
+    const w = setup(on, fx);
+
+    await $.session.start(START);
+
+    await seed($);
+
+    const ui = await $.ui.mount(target);
+
+    expect(w.lines.at(-1)).toBe(want);
+
+    expect((await ui.findAll({ type: "Box" })).filter((b) => b.props["flexGrow"] === 1)).toEqual([]);
+
+    await ui.unmount();
+  });
+}

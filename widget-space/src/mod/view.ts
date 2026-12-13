@@ -1,11 +1,17 @@
 import { sortByOrder } from "./layout/places.ts";
 import type { CATEGORIES } from "./layout/places.ts";
+import { withSpacers } from "./layout/spacer.ts";
+import type { SPACER_PLACES } from "./layout/spacer.ts";
 import { refOf } from "./registry.ts";
 import type { Widget, WidgetPart } from "./registry.ts";
 
+type SpacerPlace = (typeof SPACER_PLACES)[number];
+
 type PartStyle = { color?: WidgetPart["color"]; bold?: true; dimColor?: true };
 
-type RowItem = { kind: "statustext"; ref: string; parts: Array<{ text: string; style: PartStyle }> } | { kind: "button"; ref: string; label: string };
+type StyledPart = { text: string; style: PartStyle };
+
+type RowItem = { kind: "statustext"; ref: string; parts: Array<StyledPart> } | { kind: "button"; ref: string; label: string } | { kind: "spacer"; ref: string };
 
 const SGR_COLORS = { black: 30, red: 31, green: 32, yellow: 33, blue: 34, magenta: 35, cyan: 36, white: 37, gray: 90 } as const;
 
@@ -55,20 +61,34 @@ function sgrOf(part: WidgetPart) {
 
 /**
  * What the row draws: the toolbar widgets not hidden, in the user's order; a statustext with zero parts is left
- * out.
+ * out. The toolbar spacer is a `spacer` item at its slot when it is on; a row whose only item would be the spacer
+ * is empty.
  *
  * @param widgets - The registry.
  * @param hidden - The hidden refs.
  * @param order - The refs in the user's order.
+ * @param spacers - The places whose spacer is on.
  * @returns The row's items.
  */
-export function rowItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<string>, order: ReadonlyArray<string>) {
+export function rowItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<string>, order: ReadonlyArray<string>, spacers: ReadonlyArray<SpacerPlace>) {
   const items: Array<RowItem> = [];
 
-  for (const w of sortByOrder(widgets, order)) {
+  for (const w of sortByOrder(withSpacers(widgets), order)) {
     const ref = refOf(w);
 
-    if (w.category !== "toolbar" || hidden.includes(ref)) {
+    if (w.category !== "toolbar") {
+      continue;
+    }
+
+    if (w.kind === "spacer") {
+      if (spacers.includes("toolbar")) {
+        items.push({ kind: "spacer", ref });
+      }
+
+      continue;
+    }
+
+    if (hidden.includes(ref)) {
       continue;
     }
 
@@ -79,26 +99,30 @@ export function rowItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<s
     }
   }
 
-  return items;
+  return items.some((i) => i.kind !== "spacer") ? items : [];
 }
 
 /**
- * What the menu lists for one place: its widgets in the user's order, with a label saying whether each is shown.
+ * What the menu lists for one place: its widgets and, in the toolbar and the statusbar, its spacer, in the user's
+ * order, with a label saying whether each is shown (a spacer: whether it is on).
  *
  * @param widgets - The registry.
  * @param hidden - The hidden refs.
  * @param order - The refs in the user's order.
  * @param category - The place of the active tab.
- * @returns One `{ ref, label, isFirst, isLast }` per widget, `✔️ <title> (<plugin>)` when shown, `✖️ <title> (<plugin>)`
- *   when hidden.
+ * @param spacers - The places whose spacer is on.
+ * @returns One `{ ref, label, isFirst, isLast }` per entry, `✔️ <title> (<plugin>)` when shown or on, `✖️ <title> (<plugin>)`
+ *   when hidden or off (the spacer's title is `Spacer`, its plugin `widget-space`).
  */
-export function menuItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<string>, order: ReadonlyArray<string>, category: (typeof CATEGORIES)[number]) {
-  const list = sortByOrder(widgets, order).filter((w) => w.category === category);
+export function menuItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<string>, order: ReadonlyArray<string>, category: (typeof CATEGORIES)[number], spacers: ReadonlyArray<SpacerPlace>) {
+  const list = sortByOrder(withSpacers(widgets), order).filter((w) => w.category === category);
 
   return list.map((w, i) => {
     const ref = refOf(w);
 
-    return { ref, label: `${hidden.includes(ref) ? "✖️" : "✔️"} ${w.title} (${w.plugin})`, isFirst: i === 0, isLast: i === list.length - 1 };
+    const isOn = w.kind === "spacer" ? spacers.includes(w.category) : !hidden.includes(ref);
+
+    return { ref, label: `${isOn ? "✔️" : "✖️"} ${w.title} (${w.plugin})`, isFirst: i === 0, isLast: i === list.length - 1 };
   });
 }
 
@@ -117,6 +141,51 @@ export function statusText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray
     .map((w) => w.parts.map((p) => sgrOf(p)).join(""));
 
   return texts.length > 0 ? texts.join(WIDGET_GAP) : undefined;
+}
+
+/**
+ * The status line split at the statusbar spacer: the styled parts of the shown statustexts before and after it, a
+ * `{ text: " ", style: {} }` gap entry between two widgets on the same side.
+ *
+ * @param widgets - The registry.
+ * @param hidden - The hidden refs.
+ * @param order - The refs in the user's order.
+ * @param spacers - The places whose spacer is on.
+ * @returns `{ left, right }` (`left` may be empty), or undefined when the statusbar spacer is off or no shown
+ *   statustext with parts sits after it.
+ */
+export function statusSplit(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<string>, order: ReadonlyArray<string>, spacers: ReadonlyArray<SpacerPlace>) {
+  if (!spacers.includes("statusbar")) {
+    return undefined;
+  }
+
+  const left: Array<StyledPart> = [];
+  const right: Array<StyledPart> = [];
+  let side = left;
+
+  for (const w of sortByOrder(withSpacers(widgets), order)) {
+    if (w.category !== "statusbar") {
+      continue;
+    }
+
+    if (w.kind === "spacer") {
+      side = right;
+
+      continue;
+    }
+
+    if (w.parts.length === 0 || hidden.includes(refOf(w))) {
+      continue;
+    }
+
+    if (side.length > 0) {
+      side.push({ text: WIDGET_GAP, style: {} });
+    }
+
+    side.push(...w.parts.map((p) => ({ text: p.text, style: styleOf(p) })));
+  }
+
+  return right.length > 0 ? { left, right } : undefined;
 }
 
 /**

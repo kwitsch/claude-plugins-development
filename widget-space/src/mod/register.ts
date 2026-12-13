@@ -1,16 +1,19 @@
 import type { EngineInterface, McpToolName, On, RenderElement, RenderNode } from "claude-code";
+import { rowTree, statusTree } from "./draw.js";
 import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
 import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
 import { CATEGORIES, isCategory, moveRef, readOrder } from "./layout/places.js";
+import { flipSpacer, readSpacers, spacerPlace, withSpacers } from "./layout/spacer.js";
 import { ENABLE_LABEL, MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, NO_WIDGETS, TAIL_GAP } from "./layout/texts.js";
-import { readHidden, refOf, toggleHidden, upsert } from "./registry.js";
-import type { Widget } from "./registry.js";
+import { readHidden, refOf, toggleHidden } from "./registry.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
 import { newStatusState, statusRunner } from "./status/run.js";
 import type { StatusState } from "./status/run.js";
 import { clean, messageOf } from "./text.js";
 import { parseSetInput } from "./validate.js";
-import { hintText, menuItems, rowItems, statusText } from "./view.js";
+import { hintText, menuItems, rowItems, statusSplit, statusText } from "./view.js";
+import { saveWidget } from "./widget-write.js";
+import type { Memory } from "./widget-write.js";
 
 const REASON_MAX = 200;
 
@@ -64,7 +67,7 @@ async function ensureRegistered($: EngineInterface, reg: Reg) {
   });
 }
 
-async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled", apply: (stored: unknown) => Promise<void>) {
+async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled" | "spacers", apply: (stored: unknown) => Promise<void>) {
   let stored: unknown;
 
   try {
@@ -86,7 +89,7 @@ async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled
   return true;
 }
 
-type Restored = { hidden: boolean; order: boolean; enabled: boolean };
+type Restored = { hidden: boolean; order: boolean; enabled: boolean; spacers: boolean };
 
 async function ensureRestored($: EngineInterface, restored: Restored) {
   if (!restored.hidden) {
@@ -106,49 +109,12 @@ async function ensureRestored($: EngineInterface, restored: Restored) {
       await $.state.set({ plugin: "widget-space", key: "enabled" }, readEnabled(v));
     });
   }
-}
 
-type Memory = { list: ReadonlyArray<Widget> | undefined; version: number; chain: Promise<unknown> };
-
-async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
-  if (memory.list === undefined) {
-    const read = await $.state.get({ plugin: "widget-space", key: "widgets" });
-
-    memory.list = read.value ?? [];
-
-    memory.version = read.version;
+  if (!restored.spacers) {
+    restored.spacers = await restoreKey($, "spacers", async (v) => {
+      await $.state.set({ plugin: "widget-space", key: "spacers" }, readSpacers(v));
+    });
   }
-
-  const up = upsert(memory.list, widget);
-
-  if ("error" in up) {
-    return { deny: `${SET_TOOL}: ${String(up.error)}` };
-  }
-
-  const set = await $.state.set({ plugin: "widget-space", key: "widgets" }, up.list, { ifVersion: memory.version });
-
-  if (!set.isSet) {
-    memory.list = undefined;
-
-    throw new Error("the widgets changed under the write, try again");
-  }
-
-  memory.list = up.list;
-
-  memory.version = set.version;
-
-  return { result: "ok" };
-}
-
-function saveWidget($: EngineInterface, memory: Memory, widget: Widget) {
-  const run = memory.chain.then(() => writeWidget($, memory, widget));
-
-  memory.chain = run.then(
-    () => undefined,
-    () => undefined,
-  );
-
-  return run;
 }
 
 function runnerOf($: EngineInterface, memory: Memory, status: StatusState) {
@@ -184,6 +150,10 @@ async function readOrderRefs($: EngineInterface) {
 
 async function readEnabledPlaces($: EngineInterface) {
   return readEnabled((await $.state.get({ plugin: "widget-space", key: "enabled" })).value);
+}
+
+async function readSpacerPlaces($: EngineInterface) {
+  return readSpacers((await $.state.get({ plugin: "widget-space", key: "spacers" })).value);
 }
 
 async function readTab($: EngineInterface) {
@@ -230,7 +200,7 @@ async function toggle($: EngineInterface, ref: string) {
 
 async function move($: EngineInterface, ref: string, by: -1 | 1) {
   try {
-    const next = moveRef(await readWidgets($), readOrder(await $.store.get("order")), ref, by);
+    const next = moveRef(withSpacers(await readWidgets($)), readOrder(await $.store.get("order")), ref, by);
 
     if (next === undefined) {
       return;
@@ -241,6 +211,18 @@ async function move($: EngineInterface, ref: string, by: -1 | 1) {
     await $.state.set({ plugin: "widget-space", key: "order" }, next);
   } catch (error) {
     log($, `widget-space: saving the order failed: ${messageOf(error)}`);
+  }
+}
+
+async function switchSpacer($: EngineInterface, place: Parameters<typeof flipSpacer>[1]) {
+  try {
+    const next = flipSpacer(readSpacers(await $.store.get("spacers")), place);
+
+    await $.store.set("spacers", next);
+
+    await $.state.set({ plugin: "widget-space", key: "spacers" }, next);
+  } catch (error) {
+    log($, `widget-space: saving the choice failed: ${messageOf(error)}`);
   }
 }
 
@@ -266,14 +248,15 @@ async function switchEnabled($: EngineInterface, category: Category) {
 
 /**
  * Registers widget-space's hooks: the hidden `set_widget` tool, the `/widgets` command, the row above the prompt,
- * the status line text, the prompt hint tail, the widget menu with its Show checkboxes and the presses on the row and the menu.
+ * the status line text, the prompt hint tail, the widget menu with its Show checkboxes and spacer rows, and the presses
+ * on the row and the menu.
  *
  * @param on - The engine's hook registrar.
  */
 export function register(on: On) {
   const run: Run = { batch: false };
   const memory: Memory = { list: undefined, version: 0, chain: Promise.resolve() };
-  const restored: Restored = { hidden: false, order: false, enabled: false };
+  const restored: Restored = { hidden: false, order: false, enabled: false, spacers: false };
   const reg: Reg = { tool: { isDone: false, isLogged: false }, command: { isDone: false, isLogged: false } };
   const status = newStatusState();
 
@@ -346,26 +329,10 @@ export function register(on: On) {
       if ((await readEnabledPlaces($)).includes("toolbar")) {
         const ui = $.ui.resolve(e);
 
-        const items = rowItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($));
+        const items = rowItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), await readSpacerPlaces($));
 
         if (items.length > 0) {
-          const children: Array<RenderNode> = [];
-
-          for (const item of items) {
-            if (children.length > 0) {
-              children.push(ui.Text({ children: [" "] }));
-            }
-
-            if (item.kind === "button") {
-              children.push(ui.Button({ key: rowKey(item.ref), label: item.label, onPress: () => debug($, `press reached the closure: ${item.ref}`) }));
-            } else {
-              for (const part of item.parts) {
-                children.push(ui.Text({ ...part.style, children: [part.text] }));
-              }
-            }
-          }
-
-          row = ui.Box({ flexDirection: "row", children });
+          row = rowTree<RenderElement>(items, { text: (part) => ui.Text({ ...part.style, children: [part.text] }), button: (ref, label) => ui.Button({ key: rowKey(ref), label, onPress: () => debug($, `press reached the closure: ${ref}`) }), filler: () => ui.Box({ flexGrow: 1 }), row: (children) => ui.Box({ flexDirection: "row", children }) });
         }
       }
     } catch (error) {
@@ -381,9 +348,19 @@ export function register(on: On) {
     }
 
     let line: string | undefined;
+    let split: ReturnType<typeof statusSplit>;
+    let ui: ReturnType<EngineInterface["ui"]["resolve"]> | undefined;
 
     try {
-      line = (await readEnabledPlaces($)).includes("statusbar") ? statusText(await readWidgets($), await readHiddenRefs($), await readOrderRefs($)) : undefined;
+      if ((await readEnabledPlaces($)).includes("statusbar")) {
+        const [widgets, hidden, order] = [await readWidgets($), await readHiddenRefs($), await readOrderRefs($)];
+
+        line = statusText(widgets, hidden, order);
+
+        split = e.props.maxRows === 0 ? undefined : statusSplit(widgets, hidden, order, await readSpacerPlaces($));
+
+        ui = split === undefined ? undefined : $.ui.resolve(e);
+      }
     } catch (error) {
       debug($, `drawing the status line failed: ${messageOf(error)}`);
     }
@@ -392,9 +369,21 @@ export function register(on: On) {
       return next(e);
     }
 
-    const text = e.props.text === null || e.props.text === "" ? line : `${e.props.text}\n${line}`;
+    if (split === undefined || ui === undefined) {
+      return next({ ...e, props: { ...e.props, text: e.props.text === null || e.props.text === "" ? line : `${e.props.text}\n${line}` } });
+    }
 
-    return next({ ...e, props: { ...e.props, text } });
+    const top = await next(e);
+
+    try {
+      const { Box, Text } = ui;
+
+      return statusTree<RenderElement>(top, split, { text: (part) => Text({ ...part.style, wrap: "truncate-end", children: [part.text] }), filler: () => Box({ flexGrow: 1 }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }) });
+    } catch (error) {
+      debug($, `drawing the status line failed: ${messageOf(error)}`);
+
+      return top;
+    }
   });
 
   on("ui.render", { component: "PromptHint" }, async function onRenderHint($, e, next) {
@@ -428,7 +417,9 @@ export function register(on: On) {
       if (key.kind === "row") {
         await pressRow($, key.ref);
       } else if (key.kind === "menu") {
-        await toggle($, key.ref);
+        const place = spacerPlace(key.ref);
+
+        await (place === undefined ? toggle($, key.ref) : switchSpacer($, place));
       } else if (key.kind === "tab") {
         await switchTab($, key.category);
       } else if (key.kind === "move") {
@@ -479,7 +470,7 @@ export function register(on: On) {
         return isEdge ? Button({ key: moveKey(ref, by), label, dimColor: true, onPress: closure(ref) }) : Button({ key: moveKey(ref, by), label, onPress: closure(ref) });
       };
 
-      const items = menuItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), tab);
+      const items = menuItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), tab, await readSpacerPlaces($));
 
       const rows: Array<RenderNode> = items.length === 0
         ? [Text({ dimColor: true, children: [NO_WIDGETS] })]

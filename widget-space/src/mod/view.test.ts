@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Widget, WidgetPart } from "./registry.ts";
-import { hintText, menuItems, rowItems, statusText } from "./view.ts";
+import { hintText, menuItems, rowItems, statusSplit, statusText } from "./view.ts";
+
+const TOOLBAR_SPACER = "widget-space/toolbar-spacer";
+
+const STATUSBAR_SPACER = "widget-space/statusbar-spacer";
 
 const EFFORT: Widget = { plugin: "jevfort", id: "effort", title: "Effort band", category: "toolbar", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "medium ", bold: false }, { text: "high", dim: true }] };
 
@@ -24,11 +28,13 @@ const CTX: Widget = { plugin: "jevfort", id: "ctx", title: "Context", category: 
 
 const BLANK: Widget = { plugin: "jevfort", id: "blank", title: "Blank", category: "infobar", kind: "infotext", text: "" };
 
+const spacerRows = (category: "toolbar" | "statusbar" | "infobar") => menuItems([EFFORT, HEADLESS, LOW, MID, MODE], [], [], category, ["toolbar", "statusbar"]).filter((i) => i.label.endsWith("Spacer (widget-space)"));
+
 const ofColor = (color: WidgetPart["color"]): Widget => ({ plugin: "taskflow", id: "c", title: "C", category: "statusbar", kind: "statustext", parts: [{ text: "a", color }] });
 
 describe("rowItems", () => {
   it("keeps the visible widgets in order, drops hidden ones and empty statustexts, and maps the part styles", () => {
-    expect(rowItems([EFFORT, EMPTY, HEADLESS, OTHER], ["x/btn"], [])).toEqual([
+    expect(rowItems([EFFORT, EMPTY, HEADLESS, OTHER], ["x/btn"], [], [])).toEqual([
       {
         kind: "statustext",
         ref: "jevfort/effort",
@@ -43,35 +49,84 @@ describe("rowItems", () => {
   });
 
   it("draws only toolbar widgets, in the saved order", () => {
-    expect(rowItems([LOW, EFFORT, MODE, HEADLESS], [], ["decide/headless"]).map((i) => i.ref)).toEqual(["decide/headless", "jevfort/effort"]);
+    expect(rowItems([LOW, EFFORT, MODE, HEADLESS], [], ["decide/headless"], []).map((i) => i.ref)).toEqual(["decide/headless", "jevfort/effort"]);
   });
 
   it("is empty when every widget is hidden", () => {
-    expect(rowItems([HEADLESS], ["decide/headless"], [])).toEqual([]);
+    expect(rowItems([HEADLESS], ["decide/headless"], [], [])).toEqual([]);
+  });
+
+  it("puts the toolbar spacer at its slot when it is on", () => {
+    const items = rowItems([EFFORT, HEADLESS], [], ["jevfort/effort", TOOLBAR_SPACER, "decide/headless"], ["toolbar"]);
+
+    expect(items.map((i) => i.kind)).toEqual(["statustext", "spacer", "button"]);
+    expect(items[1]).toEqual({ kind: "spacer", ref: "widget-space/toolbar-spacer" });
+  });
+
+  it("puts the spacer last when its ref is not in the saved order", () => {
+    expect(rowItems([EFFORT, HEADLESS], [], [], ["toolbar"]).map((i) => i.ref)).toEqual(["jevfort/effort", "decide/headless", "widget-space/toolbar-spacer"]);
+  });
+
+  it("draws no spacer when it is off or only the statusbar's is on", () => {
+    expect(rowItems([EFFORT, HEADLESS], [], ["jevfort/effort", TOOLBAR_SPACER, "decide/headless"], []).map((i) => i.kind)).toEqual(["statustext", "button"]);
+    expect(rowItems([EFFORT, HEADLESS], [], ["jevfort/effort", TOOLBAR_SPACER, "decide/headless"], ["statusbar"]).map((i) => i.kind)).toEqual(["statustext", "button"]);
+  });
+
+  it("is empty when the spacer would be the only item", () => {
+    expect(rowItems([HEADLESS], ["decide/headless"], [], ["toolbar"])).toEqual([]);
+    expect(rowItems([], [], [], ["toolbar"])).toEqual([]);
+    expect(rowItems([EMPTY], [], [], ["toolbar"])).toEqual([]);
+  });
+
+  it("keeps the spacer when the widget after it is hidden", () => {
+    expect(rowItems([EFFORT, HEADLESS], ["decide/headless"], ["jevfort/effort", TOOLBAR_SPACER, "decide/headless"], ["toolbar"]).map((i) => i.ref)).toEqual(["jevfort/effort", "widget-space/toolbar-spacer"]);
   });
 });
 
 describe("menuItems", () => {
-  it("lists the widgets of one place with their state and their edges, hidden ones included", () => {
-    expect(menuItems([EFFORT, LOW, HEADLESS, MODE], ["decide/headless"], [], "toolbar")).toEqual([
+  it("lists the widgets of one place with their state and their edges, hidden ones included, then the place's spacer", () => {
+    expect(menuItems([EFFORT, LOW, HEADLESS, MODE], ["decide/headless"], [], "toolbar", [])).toEqual([
       { ref: "jevfort/effort", label: "✔️ Effort band (jevfort)", isFirst: true, isLast: false },
-      { ref: "decide/headless", label: "✖️ Headless (decide)", isFirst: false, isLast: true },
+      { ref: "decide/headless", label: "✖️ Headless (decide)", isFirst: false, isLast: false },
+      { ref: "widget-space/toolbar-spacer", label: "✖️ Spacer (widget-space)", isFirst: false, isLast: true },
     ]);
   });
 
   it("lists a place in the saved order", () => {
-    expect(menuItems([LOW, EFFORT, MID], [], ["taskflow/mid"], "statusbar")).toEqual([
+    expect(menuItems([LOW, EFFORT, MID], [], ["taskflow/mid"], "statusbar", [])).toEqual([
       { ref: "taskflow/mid", label: "✔️ Mid (taskflow)", isFirst: true, isLast: false },
-      { ref: "taskflow/low", label: "✔️ Low (taskflow)", isFirst: false, isLast: true },
+      { ref: "taskflow/low", label: "✔️ Low (taskflow)", isFirst: false, isLast: false },
+      { ref: "widget-space/statusbar-spacer", label: "✖️ Spacer (widget-space)", isFirst: false, isLast: true },
     ]);
   });
 
-  it("marks a single widget as first and last", () => {
-    expect(menuItems([MODE], [], [], "infobar")).toEqual([{ ref: "decide/mode", label: "✔️ Mode (decide)", isFirst: true, isLast: true }]);
+  it("puts the spacer at its saved slot, so it can be first", () => {
+    expect(menuItems([EFFORT, HEADLESS], [], [TOOLBAR_SPACER, "decide/headless"], "toolbar", []).map((i) => [i.ref, i.isFirst, i.isLast])).toEqual([
+      ["widget-space/toolbar-spacer", true, false],
+      ["decide/headless", false, false],
+      ["jevfort/effort", false, true],
+    ]);
   });
 
-  it("is empty for a place without widgets", () => {
-    expect(menuItems([EFFORT], [], [], "infobar")).toEqual([]);
+  it("checks the spacer row when its place's spacer is on, from spacers and not from hidden", () => {
+    expect(menuItems([], [], [], "toolbar", ["toolbar"])).toEqual([{ ref: "widget-space/toolbar-spacer", label: "✔️ Spacer (widget-space)", isFirst: true, isLast: true }]);
+    expect(menuItems([], [TOOLBAR_SPACER], [], "toolbar", ["toolbar"])[0].label).toBe("✔️ Spacer (widget-space)");
+    expect(menuItems([], [], [], "toolbar", ["statusbar"])[0].label).toBe("✖️ Spacer (widget-space)");
+    expect(menuItems([], [], [], "statusbar", ["statusbar"])[0].label).toBe("✔️ Spacer (widget-space)");
+  });
+
+  it("lists exactly one spacer in the toolbar and the statusbar and none in the infobar", () => {
+    expect(spacerRows("toolbar").map((i) => i.ref)).toEqual([TOOLBAR_SPACER]);
+    expect(spacerRows("statusbar").map((i) => i.ref)).toEqual([STATUSBAR_SPACER]);
+    expect(spacerRows("infobar")).toEqual([]);
+  });
+
+  it("marks a single widget as first and last", () => {
+    expect(menuItems([MODE], [], [], "infobar", [])).toEqual([{ ref: "decide/mode", label: "✔️ Mode (decide)", isFirst: true, isLast: true }]);
+  });
+
+  it("is empty for the infobar without widgets", () => {
+    expect(menuItems([EFFORT], [], [], "infobar", [])).toEqual([]);
   });
 });
 
@@ -112,9 +167,54 @@ describe("statusText", () => {
     expect(statusText([LOW, MID], [], ["taskflow/mid"])).toBe("\u001b[1;33mmid\u001b[0m \u001b[32mlow\u001b[0m");
   });
 
+  it("is unchanged by a spacer ref in the saved order", () => {
+    expect(statusText([LOW, MID], [], [STATUSBAR_SPACER, "taskflow/mid"])).toBe("\u001b[1;33mmid\u001b[0m \u001b[32mlow\u001b[0m");
+  });
+
   it("is undefined when there is nothing to show", () => {
     expect(statusText([EFFORT, QUIET], [], [])).toBeUndefined();
     expect(statusText([LOW], ["taskflow/low"], [])).toBeUndefined();
+  });
+});
+
+describe("statusSplit", () => {
+  it("is undefined when the statusbar spacer is off", () => {
+    expect(statusSplit([LOW, MID], [], [STATUSBAR_SPACER], [])).toBeUndefined();
+    expect(statusSplit([LOW, MID], [], [STATUSBAR_SPACER], ["toolbar"])).toBeUndefined();
+  });
+
+  it("is undefined when no shown widget with parts sits after the spacer", () => {
+    expect(statusSplit([LOW, MID], [], [], ["statusbar"])).toBeUndefined();
+    expect(statusSplit([LOW, MID, QUIET], ["taskflow/mid"], ["taskflow/low", STATUSBAR_SPACER, "taskflow/mid", "taskflow/quiet"], ["statusbar"])).toBeUndefined();
+  });
+
+  it("ignores toolbar widgets after the spacer and splits on the statusbar ones", () => {
+    expect(statusSplit([LOW, EFFORT], [], [STATUSBAR_SPACER, "taskflow/low"], ["statusbar"])).toEqual({ left: [], right: [{ text: "low", style: { color: "green" } }] });
+  });
+
+  it("splits the shown statustexts at the spacer, one gap entry between two widgets on a side", () => {
+    expect(statusSplit([LOW, MID, PLAIN, QUIET], [], ["taskflow/low", "taskflow/mid", STATUSBAR_SPACER, "taskflow/quiet", "taskflow/plain"], ["statusbar"])).toEqual({
+      left: [
+        { text: "low", style: { color: "green" } },
+        { text: " ", style: {} },
+        { text: "mid", style: { color: "yellow", bold: true } },
+      ],
+      right: [
+        { text: "x ", style: {} },
+        { text: "y", style: { dimColor: true } },
+      ],
+    });
+  });
+
+  it("leaves the left side empty when the spacer is first, and skips hidden widgets and other places", () => {
+    expect(statusSplit([LOW, MID, PLAIN, EFFORT], ["taskflow/plain"], [STATUSBAR_SPACER], ["statusbar"])).toEqual({
+      left: [],
+      right: [
+        { text: "low", style: { color: "green" } },
+        { text: " ", style: {} },
+        { text: "mid", style: { color: "yellow", bold: true } },
+      ],
+    });
   });
 });
 
