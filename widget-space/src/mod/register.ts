@@ -452,8 +452,6 @@ export function register(on: On) {
         await move($, key.ref, key.by);
       } else if (key.kind === "enable") {
         await switchEnabled($, key.category);
-      } else {
-        await $.ui.close({ id: MENU_ID });
       }
     } catch (error) {
       debug($, `handling the press on ${e.element} failed: ${messageOf(error)}`);
