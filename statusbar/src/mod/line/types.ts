@@ -12,6 +12,8 @@ export type LineInput = {
   worktree?: boolean;
   /** Context fill, 0-100. */
   context?: number;
+  /** Omit the context field (another plugin shows the context fill). */
+  hideContext?: boolean;
   /** Used share of the 5-hour quota, 0-100. */
   fiveHour?: number;
   /** Used share of the 7-day quota, 0-100. */
