@@ -60,6 +60,8 @@ export async function syncWidget(st: WidgetState, isOn: boolean, io: WidgetIo) {
     }
 
     st.sent = isOn;
+
+    st.logged = false;
   } catch (error) {
     if (!st.logged) {
       st.logged = true;
