@@ -502,13 +502,53 @@ test("a session end removes the tail", async ($, on) => {
 
   expect(await line(ui)).toBe("? for shortcuts  context 25% • cache 60m");
 
-  await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
+  await $.session.end({ reason: "logout", sessionId: "s1", resume: { id: "s1" } });
 
   await clock.settle();
 
   expect(await find(ui)).toBeUndefined();
 
   expect(await ui.find({ type: "Text", text: "? for shortcuts" })).toBeDefined();
+
+  await ui.unmount();
+});
+
+test("a clear keeps the context figure and the ticker running", async ($, on) => {
+  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
+
+  hintLine(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  const ui = await $.ui.mount(HINT);
+
+  await $.session.measure(MEASURE(3_600_000));
+
+  await clock.settle();
+
+  await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
+
+  await clock.settle();
+
+  expect(await line(ui)).toBe("? for shortcuts  context 0%");
+
+  await ui.unmount();
+});
+
+test("the fill comes from tokens and window when the engine sends no percent", async ($, on) => {
+  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
+
+  hintLine(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  const ui = await $.ui.mount(HINT);
+
+  await $.session.measure({ context: { window: 100, tokens: 40 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: "1h" }, changed: ["context", "promptCache"] });
+
+  await clock.settle();
+
+  expect(await line(ui)).toBe("? for shortcuts  context 40% • cache 60m");
 
   await ui.unmount();
 });
