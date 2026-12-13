@@ -1,15 +1,21 @@
 import type { EngineInterface, McpToolName, On, RenderNode } from "claude-code";
 import { WRITE_TRIES } from "./counts.js";
-import { readHidden, refOf, upsert } from "./registry.js";
+import { readHidden, refOf, toggleHidden, upsert } from "./registry.js";
 import type { Widget } from "./registry.js";
-import { MENU_COMMAND, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
+import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
 import { clean, messageOf } from "./text.js";
 import { parseSetInput } from "./validate.js";
-import { readKey, rowItems, rowKey } from "./view.js";
+import { CLOSE_KEY, menuItems, menuKey, readKey, rowItems, rowKey } from "./view.js";
 
 const MENU_DESCRIPTION = "Show or hide the widgets above the prompt";
 
 const REASON_MAX = 200;
+
+const MENU_TITLE = "Widgets";
+
+const MENU_BATCH_TEXT = "widget-space: the widget menu needs an interactive session.";
+
+const NO_WIDGETS = "No widgets registered.";
 
 type Run = { batch: boolean };
 
@@ -125,6 +131,18 @@ async function pressRow($: EngineInterface, ref: string) {
   }
 }
 
+async function toggle($: EngineInterface, ref: string) {
+  const toggled = toggleHidden(await readHiddenRefs($), ref);
+
+  try {
+    await $.store.set("hidden", toggled);
+
+    await $.state.set({ plugin: "widget-space", key: "hidden" }, toggled);
+  } catch (error) {
+    log($, `widget-space: saving the choice failed: ${messageOf(error)}`);
+  }
+}
+
 /**
  * Registers widget-space's hooks: the hidden `set_widget` tool, the `/widgets` command, the row above the prompt,
  * the widget menu and the presses on both.
@@ -212,16 +230,52 @@ export function register(on: On) {
   on("ui.press", async function onPress($, e, next) {
     const key = readKey(e.element);
 
-    if (key?.kind !== "row") {
+    if (key === undefined) {
       return next(e);
     }
 
     try {
-      await pressRow($, key.ref);
+      if (key.kind === "row") {
+        await pressRow($, key.ref);
+      } else if (key.kind === "menu") {
+        await toggle($, key.ref);
+      } else {
+        await $.ui.close({ id: MENU_ID });
+      }
     } catch (error) {
       debug($, `handling the press on ${e.element} failed: ${messageOf(error)}`);
     }
 
     return { element: e.element };
+  });
+
+  on("command.run", { command: MENU_COMMAND }, async function onMenuCommand($) {
+    if (run.batch) {
+      return { text: MENU_BATCH_TEXT };
+    }
+
+    try {
+      await $.ui.open({ id: MENU_ID, title: MENU_TITLE });
+    } catch (error) {
+      log($, `widget-space: opening the widget menu failed: ${messageOf(error)}`);
+    }
+
+    return {};
+  });
+
+  on("ui.render", { component: "Pane", requestId: MENU_ID }, async function onRenderMenu($, e, next) {
+    try {
+      const { Box, Text, Button } = $.ui.resolve(e);
+
+      const items = menuItems(await readWidgets($), await readHiddenRefs($));
+
+      const rows: Array<RenderNode> = items.length === 0 ? [Text({ dimColor: true, children: [NO_WIDGETS] })] : items.map((item) => Button({ key: menuKey(item.ref), label: item.label, onPress: () => debug($, `press reached the closure: ${item.ref}`) }));
+
+      return Box({ flexDirection: "column", children: [...rows, Button({ key: CLOSE_KEY, label: "Close", role: "dismiss", onPress: () => debug($, "press reached the closure: close") })] });
+    } catch (error) {
+      debug($, `drawing the widget menu failed: ${messageOf(error)}`);
+
+      return next(e);
+    }
   });
 }

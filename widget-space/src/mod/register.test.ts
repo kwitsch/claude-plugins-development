@@ -1,14 +1,18 @@
 import type { On } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
-import { SET_TOOL_FULL } from "./spec.ts";
-import { rowKey } from "./view.ts";
+import { MENU_COMMAND, MENU_ID, SET_TOOL_FULL } from "./spec.ts";
+import { CLOSE_KEY, menuKey, rowKey } from "./view.ts";
 
 const START = { cwd: "/proj", surface: "terminal" as const, isInteractive: true };
 
 const PRINT_START = { cwd: "/proj", surface: null, isInteractive: false };
 
 const ROW = { plugin: "widget-space", component: "AbovePrompt", props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 }, view: {} }, surface: "terminal" } as const;
+
+const PANE = { plugin: "widget-space", component: "Pane", requestId: MENU_ID, props: { title: "Widgets", isFocused: true, bodyColumns: 60, placement: "dock", scroll: { offset: 0, bodyRows: 20 }, view: {} }, surface: "terminal" } as const;
+
+const RUN_MENU = { command: MENU_COMMAND, args: "", origin: { kind: "composer" as const }, presentation: { isFullscreen: false, columns: 80 } };
 
 const HEADLESS_REF = "decide/headless";
 
@@ -245,4 +249,98 @@ test("a press whose tool denies writes one transcript line naming the widget", {
   expect(w.logs).toContain("widget-space: Headless failed: decide is busy");
 
   await ui.unmount();
+});
+
+test("/widgets opens the menu pane and prints nothing", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  const r = await $.command.run(RUN_MENU);
+
+  expect(r.text).toBeUndefined();
+  expect(w.opened).toEqual([{ id: MENU_ID, title: "Widgets" }]);
+});
+
+test("/widgets in claude -p answers with a line and opens nothing", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(PRINT_START);
+
+  const r = await $.command.run(RUN_MENU);
+
+  expect(r.text).toBe("widget-space: the widget menu needs an interactive session.");
+  expect(w.opened).toEqual([]);
+});
+
+test("the menu lists each widget; a toggle persists the choice, hides the widget from the row, and a second one shows it again", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: menuKey("jevfort/effort") }))?.props["label"]).toBe("✔️ Effort band (jevfort)");
+
+  expect((await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) }))?.props["label"]).toBe("✔️ Headless (decide)");
+
+  await pane.press({ plugin: "widget-space", key: menuKey(HEADLESS_REF) });
+
+  expect(w.stored).toEqual([{ key: "hidden", value: [HEADLESS_REF] }]);
+
+  await row.unmount();
+
+  await pane.unmount();
+});
+
+test("a choice stored in an earlier session hides the widget from the start", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on, { stored: [HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect(await row.find({ type: "Button", key: rowKey(HEADLESS_REF) })).toBeUndefined();
+
+  expect((await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) }))?.props["label"]).toBe("✖️ Headless (decide)");
+
+  await pane.unmount();
+
+  await row.unmount();
+});
+
+test("with no widget registered the menu says so and still offers Close", async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeDefined();
+
+  expect((await pane.find({ type: "Button", key: CLOSE_KEY }))?.props["label"]).toBe("Close");
+
+  await pane.unmount();
+});
+
+test("Close closes the menu pane", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: CLOSE_KEY });
+
+  expect(w.closed).toEqual([MENU_ID]);
+
+  await pane.unmount();
 });
