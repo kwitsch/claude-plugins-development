@@ -268,6 +268,8 @@ export function register(on: On, options: PluginOptions) {
 
     mem.ticker = $.clock.every(TICK_MS, () => refreshQuietly($, mem));
 
+    refreshQuietly($, mem);
+
     await ensureTool($, mem);
 
     await switchAutoCompactOff($);
@@ -277,6 +279,12 @@ export function register(on: On, options: PluginOptions) {
 
   on("session.end", function onSessionEnd($, e, next) {
     reset();
+
+    if (e.reason === "clear") {
+      mem.ticker = $.clock.every(TICK_MS, () => refreshQuietly($, mem));
+
+      refreshQuietly($, mem);
+    }
 
     redraw($);
 
@@ -347,7 +355,8 @@ export function register(on: On, options: PluginOptions) {
 
   on("session.measure", async function onMeasure($, e, next) {
     const cache = e.promptCache;
-    const percent = e.context.percent;
+    const context = e.context;
+    const percent = context.percent ?? (context.window ? ((context.tokens ?? 0) / context.window) * 100 : undefined);
     const cacheChanged = e.changed.includes("promptCache");
     const hour = cache?.expiresAt !== undefined && cache.ttl === "1h";
 

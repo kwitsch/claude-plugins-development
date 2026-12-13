@@ -381,7 +381,7 @@ const find = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ chi
 
 const line = async (ui: { find(q: { type: string; text: RegExp }): Promise<{ children: Array<unknown> } | undefined> }) => (await find(ui))?.children[0];
 
-test("the hint line gets the context fill and the cache countdown as its tail", async ($, on) => {
+test("the hint line shows context 0% from session start and then gets the context fill and the cache countdown as its tail", async ($, on) => {
   const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   hintLine(on);
@@ -390,18 +390,20 @@ test("the hint line gets the context fill and the cache countdown as its tail", 
 
   const ui = await $.ui.mount(HINT);
 
-  expect(await find(ui)).toBeUndefined();
+  await clock.settle();
+
+  expect(await line(ui)).toBe("? for shortcuts  context 0%");
 
   await $.session.measure(MEASURE(3_600_000));
 
   await clock.settle();
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% • cache 60m");
+  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 60m");
 
   await ui.unmount();
 });
 
-test("the tail's minutes move with the ticker and read 0m once the cache lapsed", async ($, on) => {
+test("the tail's minutes move with the ticker and read cache cold once the cache lapsed", async ($, on) => {
   const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   hintLine(on);
@@ -414,15 +416,19 @@ test("the tail's minutes move with the ticker and read 0m once the cache lapsed"
 
   await clock.settle();
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% • cache 60m");
+  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 60m");
 
   await clock.advance(41 * 60_000);
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% • cache 19m");
+  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 19m");
 
-  await clock.advance(20 * 60_000);
+  await clock.advance(18 * 60_000 + 30_000);
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% • cache 0m");
+  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 0m");
+
+  await clock.advance(90_000);
+
+  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache cold");
 
   await ui.unmount();
 });
@@ -442,13 +448,13 @@ test("after the cold-cache compaction the tail says compacted instead of the tim
 
   expect(state.compacts).toEqual([undefined]);
 
-  expect(await line(ui)).toBe("? for shortcuts  compacted");
+  expect(await line(ui)).toBe("? for shortcuts  context 0% · compacted");
 
   await $.session.measure(MEASURE(7_200_000));
 
   await clock.settle();
 
-  expect(await line(ui)).toMatch(/ • cache \d+m$/);
+  expect(await line(ui)).toMatch(/ · cache \d+m$/);
 
   await ui.unmount();
 });
@@ -470,13 +476,13 @@ test("any completed compaction replaces the cache part with compacted until the 
 
   expect(state.compacts).toEqual([undefined]);
 
-  expect(await line(ui)).toBe("? for shortcuts  compacted");
+  expect(await line(ui)).toBe("? for shortcuts  context 0% · compacted");
 
   await $.session.measure(MEASURE(7_200_000));
 
   await clock.settle();
 
-  expect(await line(ui)).toMatch(/^\? for shortcuts {2}context 25% \u2022 cache \d+m$/);
+  expect(await line(ui)).toMatch(/^\? for shortcuts {2}context 25% \u00b7 cache \d+m$/);
 
   await ui.unmount();
 });
@@ -494,15 +500,55 @@ test("a session end removes the tail", async ($, on) => {
 
   await clock.settle();
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% • cache 60m");
+  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 60m");
 
-  await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
+  await $.session.end({ reason: "logout", sessionId: "s1", resume: { id: "s1" } });
 
   await clock.settle();
 
   expect(await find(ui)).toBeUndefined();
 
   expect(await ui.find({ type: "Text", text: "? for shortcuts" })).toBeDefined();
+
+  await ui.unmount();
+});
+
+test("a clear keeps the context figure and the ticker running", async ($, on) => {
+  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
+
+  hintLine(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  const ui = await $.ui.mount(HINT);
+
+  await $.session.measure(MEASURE(3_600_000));
+
+  await clock.settle();
+
+  await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
+
+  await clock.settle();
+
+  expect(await line(ui)).toBe("? for shortcuts  context 0%");
+
+  await ui.unmount();
+});
+
+test("the fill comes from tokens and window when the engine sends no percent", async ($, on) => {
+  const { clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
+
+  hintLine(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  const ui = await $.ui.mount(HINT);
+
+  await $.session.measure({ context: { window: 100, tokens: 40 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: "1h" }, changed: ["context", "promptCache"] });
+
+  await clock.settle();
+
+  expect(await line(ui)).toBe("? for shortcuts  context 40% · cache 60m");
 
   await ui.unmount();
 });
@@ -520,14 +566,14 @@ test("a context-only measure updates the tail's fill without a cache change", as
 
   await clock.settle();
 
-  expect(await line(ui)).toBe("? for shortcuts  context 25% • cache 60m");
+  expect(await line(ui)).toBe("? for shortcuts  context 25% · cache 60m");
 
   // WARNING: do not advance the clock here; the 15 s ticker would redraw and hide a missing context refresh.
   await $.session.measure({ context: { window: 100, percent: 40 }, rateLimits: [], promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: "1h" }, changed: ["context"] });
 
   await clock.settle();
 
-  expect(await line(ui)).toBe("? for shortcuts  context 40% • cache 60m");
+  expect(await line(ui)).toBe("? for shortcuts  context 40% · cache 60m");
 
   await ui.unmount();
 });

@@ -46,8 +46,9 @@ function quota(glyph: string, value: number | undefined) {
 /**
  * The fields of the line `statusline-command.sh` prints, in order: folder (red outside git), branch, context %,
  * 5-hour % and 7-day %. Three deliberate divergences from the script: inside git the folder is the last part of the
- * main checkout's directory (`root`), a linked worktree prefixes the branch with 🌳, and the 7-day field is always
- * present (`0%` without a figure). A field without a color has no `color` key.
+ * main checkout's directory (`root`), a linked worktree prefixes the branch with 🌳, the 7-day field is always present
+ * (`0%` without a figure), and the context field is omitted when `hideContext` is set. A field without a color has no
+ * `color` key.
  *
  * @param input - What the line is built from.
  * @returns Each field's text (no escapes) and color.
@@ -62,14 +63,16 @@ export function statusFields(input: LineInput) {
     fields.push({ text: `${input.worktree ? `${TREE} ` : ""}${BRANCH} ${input.branch}` });
   }
 
-  const context = finite(input.context);
+  if (input.hideContext !== true) {
+    const context = finite(input.context);
 
-  if (context === undefined) {
-    fields.push({ text: `${CONTEXT} 0%` });
-  } else {
-    const p = roundHalfEven(context);
+    if (context === undefined) {
+      fields.push({ text: `${CONTEXT} 0%` });
+    } else {
+      const p = roundHalfEven(context);
 
-    fields.push({ text: `${CONTEXT} ${p}%`, color: p <= 60 ? "green" : p <= 80 ? "yellow" : "red" });
+      fields.push({ text: `${CONTEXT} ${p}%`, color: p <= 60 ? "green" : p <= 80 ? "yellow" : "red" });
+    }
   }
 
   fields.push(quota(FIVE_HOUR, input.fiveHour), quota(SEVEN_DAY, input.sevenDay));

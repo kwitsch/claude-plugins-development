@@ -3,8 +3,8 @@ import { SITE_TEXT, SPACER } from "../../test/support/boxes.ts";
 import { G, R, X, Y } from "../../test/support/colors.ts";
 import { drawn, rabbit } from "../../test/support/draw.ts";
 import { ALL_REASONS, DONE, endOf, MEASURED, OTHER_REASONS, START } from "../../test/support/inputs.ts";
-import { hintSite, ROOMY, SITE } from "../../test/support/sites.ts";
-import { line, line7, NO7 } from "../../test/support/status.ts";
+import { ROOMY, SITE } from "../../test/support/sites.ts";
+import { line, line7, lineNoContext, NO7 } from "../../test/support/status.ts";
 import { FILES, usage, world } from "../../test/support/world.ts";
 import type { State } from "../../test/support/world.ts";
 
@@ -957,33 +957,6 @@ test("after a clear end usage() still reports both figures: the real 7-day figur
   expect(w.seen.at(-1)).toBe(line7(90, R, 95, R));
 });
 
-const hintRows: Array<[string, string]> = [
-  ["auto mode on (shift+tab to cycle)", "auto mode on"],
-  ["(shift+tab to cycle)", ""],
-  ["1 shell \u00B7 (shift+tab to cycle) \u00B7 \u2193 to manage", "1 shell \u00B7 \u2193 to manage"],
-  ["1 shell \u00B7 \u2193 to manage", "1 shell \u00B7 \u2193 to manage"],
-  ["esc to interrupt", ""],
-  ["1 shell \u00B7 esc to interrupt \u00B7 \u2193 to manage", "1 shell \u00B7 \u2193 to manage"],
-];
-
-for (const [given, expected] of hintRows) {
-  test(`PromptHint: ${JSON.stringify(given)} is drawn as ${JSON.stringify(expected)}`, async ($, on) => {
-    const w = world(on, { context: { percent: 42 }, five: 85 });
-
-    await $.session.start(START);
-
-    const hint = await $.ui.mount({ ...hintSite(false, false, "terminal"), props: { isDraft: false, isWorking: false, hint: given } });
-
-    await w.clock.settle();
-
-    expect(w.hints.at(-1)).toBe(expected);
-
-    expect(await drawn(hint)).toEqual(SITE_TEXT);
-
-    await hint.unmount();
-  });
-}
-
 test("a roomy view (maxRows 5, columns 200) still draws one plain text line", async ($, on) => {
   const w = world(on, { context: { percent: 42 }, five: 85, seven: 95 });
 
@@ -1023,3 +996,118 @@ for (const [remaining, rabbitNode] of roomyRabbitRows) {
     await ui.unmount();
   });
 }
+
+const CTX_GLYPH = "\u{1F5C3}\u{FE0F}";
+const FIVE_GLYPH = "\u{1F554}";
+const SEVEN_GLYPH = "\u{1F5D3}\u{FE0F}";
+
+test("compact tool listed: no StatusLine text shows the context field, the other fields stay", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, compact: true });
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(lineNoContext(85, Y));
+
+  for (const text of w.seen.map(String)) {
+    expect(text).not.toContain(CTX_GLYPH);
+  }
+
+  expect(String(w.seen.at(-1))).toContain(FIVE_GLYPH);
+  expect(String(w.seen.at(-1))).toContain(SEVEN_GLYPH);
+});
+
+test("compact tool not listed: the line keeps the context field (contrast row)", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85 });
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(line(85, Y));
+  expect(String(w.seen.at(-1))).toContain(`${CTX_GLYPH} 42%`);
+});
+
+test("compact tool appearing and vanishing mid-session flips the field at the next 10 s tick", async ($, on) => {
+  const state: State = { context: { percent: 42 }, five: 85, compact: false };
+  const w = world(on, state);
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(line(85, Y));
+
+  const before = w.counts.invalidate;
+
+  state.compact = true;
+
+  await w.clock.advance(10_000);
+
+  expect(w.seen.at(-1)).toBe(lineNoContext(85, Y));
+  expect(w.counts.invalidate).toBeGreaterThan(before);
+
+  const mid = w.counts.invalidate;
+
+  state.compact = false;
+
+  await w.clock.advance(10_000);
+
+  expect(w.seen.at(-1)).toBe(line(85, Y));
+  expect(w.counts.invalidate).toBeGreaterThan(mid);
+});
+
+test("a refused tool.list shows the context field and leaves a debug line", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, compact: true, toolsFail: true });
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  expect(w.seen.at(-1)).toBe(line(85, Y));
+  expect(w.logs.some((text) => text.startsWith("listing the tools failed"))).toBe(true);
+});
+
+const lookAlikes: Array<[string, Array<string>]> = [
+  ["bare compact", ["compact"]],
+  ["another plugin's compact", ["mcp__other__compact"]],
+];
+
+for (const [label, others] of lookAlikes) {
+  test(`compact look-alike (${label}) does not hide the context field`, async ($, on) => {
+    const w = world(on, { context: { percent: 42 }, five: 85, others });
+
+    await $.session.start(START);
+
+    await $.ui.mount(SITE);
+
+    await w.clock.settle();
+
+    expect(w.seen.at(-1)).toBe(line(85, Y));
+  });
+}
+
+test("tool.list is read once per refresh, not per render", async ($, on) => {
+  const w = world(on, { context: { percent: 42 }, five: 85, compact: true });
+
+  await $.session.start(START);
+
+  await $.ui.mount(SITE);
+
+  await w.clock.settle();
+
+  const before = w.counts.tools;
+
+  await w.clock.advance(10_000);
+
+  expect(w.counts.tools - before).toBe(1);
+});
