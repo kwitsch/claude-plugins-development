@@ -4,13 +4,17 @@ import { isAbsolute, lastSep, normalizePath, stripSep } from "./path.ts";
 const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const HEADS = "ref: refs/heads/";
 
+const NO_BRANCH = "";
+
+const NO_COMMONDIR = undefined;
+
 async function headBranch(fs: GitFs, path: string) {
   let text: string;
 
   try {
     text = await fs.read(path);
   } catch {
-    return "";
+    return NO_BRANCH;
   }
 
   const head = text.endsWith("\n") ? text.slice(0, -1) : text;
@@ -28,7 +32,7 @@ async function commonDir(fs: GitFs, gitdir: string) {
   try {
     text = await fs.read(`${gitdir}/commondir`);
   } catch {
-    return undefined;
+    return NO_COMMONDIR;
   }
 
   const target = text.trim();

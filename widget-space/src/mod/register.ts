@@ -296,7 +296,7 @@ export function register(on: On) {
   });
 
   on("session.measure", async function onMeasure($, e, next) {
-    if (!run.batch) {
+    if (!run.batch && (e.changed.includes("context") || e.changed.includes("rateLimits"))) {
       await runnerOf($, memory, status).tick();
     }
 

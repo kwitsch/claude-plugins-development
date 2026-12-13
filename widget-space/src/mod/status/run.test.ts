@@ -88,3 +88,42 @@ describe("statusRunner", () => {
     expect(d.log).toEqual(["arming the statusbar timer failed: no clock", "arming the statusbar timer failed: no clock", "refreshing the statusbar widgets failed: no usage"]);
   });
 });
+
+describe("statusRunner overlap", () => {
+  it("runs a refresh asked during another one again, so the new state is read", async () => {
+    let cwd = "/tmp/a";
+    const gate: { open?: () => void } = {};
+    const wait = new Promise<void>((resolve) => {
+      gate.open = resolve;
+    });
+    const names: Array<string> = [];
+
+    const d = deps({
+      cwd: async () => {
+        const seen = cwd;
+
+        await wait;
+
+        return seen;
+      },
+      save: async (w) => {
+        names.push(JSON.stringify(w.id === "folder" ? w : ""));
+
+        return { result: "ok" };
+      },
+    });
+
+    const runner = statusRunner(newStatusState(), d.value);
+    const first = runner.tick();
+
+    cwd = "/tmp/b";
+
+    await runner.tick();
+
+    gate.open?.();
+
+    await first;
+
+    expect(names.filter((n) => n.includes("/tmp/b") || n.includes("\u{1F4C2} b"))).not.toEqual([]);
+  });
+});

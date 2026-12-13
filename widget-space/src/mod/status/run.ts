@@ -5,7 +5,7 @@ import type { StatusCache, StatusIo } from "./refresh.ts";
 export const TICK_MS = 10_000;
 
 /** What survives between hooks: the saved contents, the timer and the busy flag. */
-export type StatusState = { cache: StatusCache; timer: { cancel(): void } | undefined; busy: boolean };
+export type StatusState = { cache: StatusCache; timer: { cancel(): void } | undefined; busy: boolean; isDirty: boolean };
 
 /** The engine calls the runner needs, as closures built from one hook's `$`. */
 export type StatusDeps = StatusIo & {
@@ -22,10 +22,10 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
  *
  * @returns An empty cache, no timer, not busy.
  */
-export const newStatusState = () => ({ cache: new Map(), timer: undefined, busy: false });
+export const newStatusState = () => ({ cache: new Map(), timer: undefined, busy: false, isDirty: false });
 
 /**
- * The refresh of the built-in statusbar widgets: a refresh skips while one runs and logs a failure; `tick` starts the
+ * The refresh of the built-in statusbar widgets: a refresh asked while one runs makes that one run again when it ends (the state it read may be stale) and logs a failure; `tick` starts the
  * 10 s timer unless one runs, then refreshes; `start` (session start) drops the timer and the cache first; `stop` cancels the timer.
  *
  * @param state - The state shared by the hooks.
@@ -35,13 +35,19 @@ export const newStatusState = () => ({ cache: new Map(), timer: undefined, busy:
 export function statusRunner(state: StatusState, deps: StatusDeps) {
   const refresh = async () => {
     if (state.busy) {
+      state.isDirty = true;
+
       return;
     }
 
     state.busy = true;
 
     try {
-      await refreshStatus(deps, state.cache);
+      do {
+        state.isDirty = false;
+
+        await refreshStatus(deps, state.cache);
+      } while (state.isDirty);
     } catch (error) {
       deps.debug(`refreshing the statusbar widgets failed: ${messageOf(error)}`);
     } finally {
