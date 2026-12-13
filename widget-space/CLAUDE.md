@@ -28,7 +28,8 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
   - Draws only when `e.plugin === "widget-space"`, with no survey and not in batch.
   - Reads the three state keys `widgets`, `hidden` and `order`. The read subscribes the row, so every write redraws it without `$.ui.invalidate` (host types L4920).
   - Reads `$.state` `enabled` first (`readEnabledPlaces`; a missing value is the default). Without `toolbar` it passes to `next`. A throw is the debug line `drawing the row failed: …` and `next(e)`.
-  - `rowItems` gives the toolbar widgets in the saved order. The row is one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, and a `Text(" ")` between widgets.
+  - `rowItems` gives the toolbar widgets in the saved order.
+  - `rowTree` (`draw.ts`) builds the row through closures over the resolved factories: one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, a `Box({ flexGrow: 1 })` per `spacer` item, and a `Text(" ")` between items.
   - No `$` writes while drawing.
 - `ui.render` on `StatusLine`:
   - Not in batch.
@@ -72,6 +73,7 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
 - `registry.ts`: `Widget`, `refOf` (takes any `{ plugin, id }`), `upsert`, `toggleHidden`, `readHidden`.
 - `validate.ts`: `parseSetInput` and every deny text.
 - `view.ts`: `rowItems` (with the `spacer` item), `menuItems` (with the spacer rows), `statusText` (SGR), `statusSplit` (the parts before and after the statusbar spacer), `hintText`.
+- `draw.ts`: `Makers`, `rowTree`, `statusTree`: the tree builders, over closures `register.ts` builds from the resolved factories (no `claude-code` import).
 - `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef` (both generic over `{ plugin, id }` entries, so the spacers sort and move like widgets).
 - `layout/keys.ts`: `CLOSE_KEY`, `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey` (kinds `close`, `tab`, `enable`, `row`, `menu`, `move`).
 - `layout/enabled.ts`: `enableKey`, `readEnabled`, `flipEnabled`.
@@ -116,6 +118,7 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
 - The pane keeps listing a disabled place's widgets (they can still be hidden and ordered).
 - The spacers are built in and never stored in `widgets`: two constant entries (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) appended in memory (`withSpacers`), so plugins cannot register, replace, hide or count them. `NOT_PLUGINS` already denies the owner `widget-space` and the kind check denies `spacer` (pinned in `validate.test.ts`). One per place by construction; none in the infobar (`tail` is a string).
 - A spacer's slot is its ref in the existing `order` list, moved with the existing ↑/↓. Its default slot is the end of its place, so switching it on changes nothing visible until it is moved up. A place whose only shown item is the spacer does not draw.
+- `register.ts` stays under the 500-line cap by keeping the tree builders in the `$`-free `draw.ts`.
 - Known risks (follow-ups):
   - The repo's `statusbar` plugin replaces `text`. If its hook runs after widget-space's, the statusbar widgets vanish.
   - The tail order between smart-compact and widget-space follows the hook chain.
@@ -130,6 +133,7 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
   - the `c:` key and the enabled default in `layout/enabled.test.ts`;
   - the spacer refs `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`, their `Spacer` title and the `spacers` default in `layout/spacer.test.ts`;
   - the spacer labels `✔️ Spacer (widget-space)` / `✖️ Spacer (widget-space)` in `view.test.ts`.
+- `draw.test.ts`: the tree builders over plain-object makers.
 - `register.test.ts`: kit tests on `claude-code/testing` (`portable: "error"`), excluded from the root `vitest.config.mts`.
   - The kit's test `$` has no `$.state` noun, so widgets are seeded through the real path: inline kit plugins (`decide`, `jevfort`, `taskflow`) call `set_widget` with literal widgets from their `turn.start`.
   - Hidden refs, the order and the enabled places are seeded through the fixture's `store.get` answers (`setup(on, { stored, order, enabled })`).

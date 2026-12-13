@@ -1,4 +1,5 @@
 import type { EngineInterface, McpToolName, On, RenderElement, RenderNode } from "claude-code";
+import { rowTree } from "./draw.js";
 import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
 import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
 import { CATEGORIES, isCategory, moveRef, readOrder } from "./layout/places.js";
@@ -319,25 +320,7 @@ export function register(on: On) {
         const items = rowItems(await readWidgets($), await readHiddenRefs($), await readOrderRefs($), []);
 
         if (items.length > 0) {
-          const children: Array<RenderNode> = [];
-
-          for (const item of items) {
-            if (children.length > 0) {
-              children.push(ui.Text({ children: [" "] }));
-            }
-
-            if (item.kind === "button") {
-              children.push(ui.Button({ key: rowKey(item.ref), label: item.label, onPress: () => debug($, `press reached the closure: ${item.ref}`) }));
-            } else if (item.kind === "spacer") {
-              children.push(ui.Box({ flexGrow: 1 }));
-            } else {
-              for (const part of item.parts) {
-                children.push(ui.Text({ ...part.style, children: [part.text] }));
-              }
-            }
-          }
-
-          row = ui.Box({ flexDirection: "row", children });
+          row = rowTree<RenderElement>(items, { text: (part) => ui.Text({ ...part.style, children: [part.text] }), button: (ref, label) => ui.Button({ key: rowKey(ref), label, onPress: () => debug($, `press reached the closure: ${ref}`) }), filler: () => ui.Box({ flexGrow: 1 }), row: (children) => ui.Box({ flexDirection: "row", children }) });
         }
       }
     } catch (error) {
