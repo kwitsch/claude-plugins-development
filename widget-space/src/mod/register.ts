@@ -4,14 +4,16 @@ import { enableKey, flipEnabled, readEnabled } from "./layout/enabled.js";
 import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./layout/keys.js";
 import { CATEGORIES, isCategory, moveRef, readOrder } from "./layout/places.js";
 import { flipSpacer, readSpacers, spacerPlace, withSpacers } from "./layout/spacer.js";
-import { readHidden, refOf, toggleHidden, upsert } from "./registry.js";
-import type { Widget } from "./registry.js";
+import { ENABLE_LABEL, MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, NO_WIDGETS, TAIL_GAP } from "./layout/texts.js";
+import { readHidden, refOf, toggleHidden } from "./registry.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
 import { newStatusState, statusRunner } from "./status/run.js";
 import type { StatusState } from "./status/run.js";
 import { clean, messageOf } from "./text.js";
 import { parseSetInput } from "./validate.js";
 import { hintText, menuItems, rowItems, statusSplit, statusText } from "./view.js";
+import { saveWidget } from "./widget-write.js";
+import type { Memory } from "./widget-write.js";
 
 const REASON_MAX = 200;
 
@@ -113,49 +115,6 @@ async function ensureRestored($: EngineInterface, restored: Restored) {
       await $.state.set({ plugin: "widget-space", key: "spacers" }, readSpacers(v));
     });
   }
-}
-
-type Memory = { list: ReadonlyArray<Widget> | undefined; version: number; chain: Promise<unknown> };
-
-async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
-  if (memory.list === undefined) {
-    const read = await $.state.get({ plugin: "widget-space", key: "widgets" });
-
-    memory.list = read.value ?? [];
-
-    memory.version = read.version;
-  }
-
-  const up = upsert(memory.list, widget);
-
-  if ("error" in up) {
-    return { deny: `${SET_TOOL}: ${String(up.error)}` };
-  }
-
-  const set = await $.state.set({ plugin: "widget-space", key: "widgets" }, up.list, { ifVersion: memory.version });
-
-  if (!set.isSet) {
-    memory.list = undefined;
-
-    throw new Error("the widgets changed under the write, try again");
-  }
-
-  memory.list = up.list;
-
-  memory.version = set.version;
-
-  return { result: "ok" };
-}
-
-function saveWidget($: EngineInterface, memory: Memory, widget: Widget) {
-  const run = memory.chain.then(() => writeWidget($, memory, widget));
-
-  memory.chain = run.then(
-    () => undefined,
-    () => undefined,
-  );
-
-  return run;
 }
 
 function runnerOf($: EngineInterface, memory: Memory, status: StatusState) {

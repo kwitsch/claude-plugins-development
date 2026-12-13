@@ -80,7 +80,9 @@ async function seed($: Engine) {
   await $.turn.start({ text: "Go.", turnId: "seed" });
 }
 
-type Fixture = { deny?: boolean; stored?: Array<string>; order?: Array<string>; enabled?: Array<string>; spacers?: Array<string>; failOrderSave?: boolean; failSpacersSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
+const CONTEXT_INFO_REF = "widget-space/context-info";
+
+type Fixture = { deny?: boolean; stored?: Array<string>; seeded?: Array<string>; order?: Array<string>; enabled?: Array<string>; spacers?: Array<string>; failOrderSave?: boolean; failSpacersSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
 
 function readSaved(key: string, value: unknown) {
   if (key === "hidden") {
