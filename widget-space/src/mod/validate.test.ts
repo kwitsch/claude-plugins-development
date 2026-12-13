@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import type { JsonObject } from "./json.ts";
+import { MAX_INPUT_JSON, MAX_LABEL, MAX_PARTS, MAX_TEXT, MAX_TITLE } from "./limits.ts";
+import { parseSetInput } from "./validate.ts";
+
+const button = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } }, ...over });
+
+const status = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "effort", title: "Effort band", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "high", dim: true }], ...over });
+
+const parts = (n: number) => Array.from({ length: n }, () => ({ text: "x" }));
+
+const inputOfJsonLength = (n: number) => ({ k: "x".repeat(n - 8) });
+
+describe("parseSetInput accepts", () => {
+  it("a button of the caller's own tool", () => {
+    expect(parseSetInput(button(), "decide")).toEqual({ widget: { plugin: "decide", id: "headless", title: "Headless", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } } });
+  });
+
+  it("a button without input", () => {
+    expect(parseSetInput(button({ press: { tool: "mcp__decide__headless" } }), "decide")).toEqual({ widget: { plugin: "decide", id: "headless", title: "Headless", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless" } } });
+  });
+
+  it("a statustext with its styles, dropping fields of the other kind", () => {
+    expect(parseSetInput(status({ label: "x", press: { tool: "mcp__jevfort__x" } }), "jevfort")).toEqual({ widget: { plugin: "jevfort", id: "effort", title: "Effort band", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "high", dim: true }] } });
+  });
+
+  it("a statustext with zero parts, and drops parts whose cleaned text is empty", () => {
+    expect(parseSetInput(status({ parts: [] }), "jevfort")).toMatchObject({ widget: { parts: [] } });
+    expect(parseSetInput(status({ parts: [{ text: "" }, { text: "a" }] }), "jevfort")).toMatchObject({ widget: { parts: [{ text: "a" }] } });
+  });
+
+  it("each of the nine colors", () => {
+    for (const color of ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white", "gray"]) {
+      expect(parseSetInput(status({ parts: [{ text: "a", color }] }), "jevfort")).toMatchObject({ widget: { parts: [{ text: "a", color }] } });
+    }
+  });
+});
+
+describe("parseSetInput caps", () => {
+  it(`keeps ${MAX_PARTS} parts and refuses ${MAX_PARTS + 1}`, () => {
+    expect(MAX_PARTS).toBe(16);
+    expect(parseSetInput(status({ parts: parts(16) }), "jevfort")).toMatchObject({ widget: { parts: parts(16) } });
+    expect(parseSetInput(status({ parts: parts(17) }), "jevfort")).toEqual({ error: "parts must be an array of at most 16 objects" });
+  });
+
+  it(`keeps ${MAX_TEXT} code points of a part and cuts ${MAX_TEXT + 1}`, () => {
+    expect(MAX_TEXT).toBe(80);
+    expect(parseSetInput(status({ parts: [{ text: "a".repeat(80) }] }), "jevfort")).toMatchObject({ widget: { parts: [{ text: "a".repeat(80) }] } });
+    expect(parseSetInput(status({ parts: [{ text: "a".repeat(81) }] }), "jevfort")).toMatchObject({ widget: { parts: [{ text: "a".repeat(80) }] } });
+  });
+
+  it(`keeps ${MAX_TITLE} code points of a title and cuts ${MAX_TITLE + 1}`, () => {
+    expect(MAX_TITLE).toBe(40);
+    expect(parseSetInput(button({ title: "t".repeat(40) }), "decide")).toMatchObject({ widget: { title: "t".repeat(40) } });
+    expect(parseSetInput(button({ title: "t".repeat(41) }), "decide")).toMatchObject({ widget: { title: "t".repeat(40) } });
+  });
+
+  it(`keeps ${MAX_LABEL} code points of a label and cuts ${MAX_LABEL + 1}`, () => {
+    expect(MAX_LABEL).toBe(40);
+    expect(parseSetInput(button({ label: "l".repeat(40) }), "decide")).toMatchObject({ widget: { label: "l".repeat(40) } });
+    expect(parseSetInput(button({ label: "l".repeat(41) }), "decide")).toMatchObject({ widget: { label: "l".repeat(40) } });
+  });
+
+  it(`accepts ${MAX_INPUT_JSON} characters of input JSON and refuses ${MAX_INPUT_JSON + 1}`, () => {
+    expect(MAX_INPUT_JSON).toBe(4096);
+    expect(JSON.stringify(inputOfJsonLength(4096))).toHaveLength(4096);
+    expect(parseSetInput(button({ press: { tool: "mcp__decide__headless", input: inputOfJsonLength(4096) } }), "decide")).toMatchObject({ widget: { press: { input: inputOfJsonLength(4096) } } });
+    expect(parseSetInput(button({ press: { tool: "mcp__decide__headless", input: inputOfJsonLength(4097) } }), "decide")).toEqual({ error: "press.input must be at most 4096 characters of JSON" });
+  });
+});
+
+describe("parseSetInput refuses", () => {
+  const rows: Array<[string, unknown, string | undefined, string]> = [
+    ["a call without an owner", button(), undefined, "only plugins can set widgets"],
+    ["a call with an empty owner", button(), "", "only plugins can set widgets"],
+    ["a call from widget-space itself", button(), "widget-space", "only plugins can set widgets"],
+    ["a call from the engine (a model call)", button(), "engine", "only plugins can set widgets"],
+    ["a call from a settings hook", button(), "hook:PreToolUse", "only plugins can set widgets"],
+    ["an input that is no object", "x", "decide", "the input must be an object"],
+    ["an id with an upper-case letter", button({ id: "Headless" }), "decide", "id must match ^[a-z0-9][a-z0-9-]{0,31}$"],
+    ["an id starting with a dash", button({ id: "-x" }), "decide", "id must match ^[a-z0-9][a-z0-9-]{0,31}$"],
+    ["an id of 33 characters", button({ id: "a".repeat(33) }), "decide", "id must match ^[a-z0-9][a-z0-9-]{0,31}$"],
+    ["an id that is no string", button({ id: 3 }), "decide", "id must match ^[a-z0-9][a-z0-9-]{0,31}$"],
+    ["an empty title", button({ title: "" }), "decide", "title must be a non-empty string"],
+    ["a title that is no string", button({ title: 1 }), "decide", "title must be a non-empty string"],
+    ["an unknown kind", button({ kind: "slider" }), "decide", "kind must be statustext or button"],
+    ["parts that are no array", status({ parts: "low" }), "jevfort", "parts must be an array of at most 16 objects"],
+    ["a part that is no object", status({ parts: ["low"] }), "jevfort", "each part must be an object with a text string"],
+    ["a part without text", status({ parts: [{ color: "blue" }] }), "jevfort", "each part must be an object with a text string"],
+    ["a color outside the enum", status({ parts: [{ text: "a", color: "purple" }] }), "jevfort", "color must be one of black, red, green, yellow, blue, magenta, cyan, white, gray"],
+    ["a hex color", status({ parts: [{ text: "a", color: "#ff0000" }] }), "jevfort", "color must be one of black, red, green, yellow, blue, magenta, cyan, white, gray"],
+    ["a bold that is no boolean", status({ parts: [{ text: "a", bold: "yes" }] }), "jevfort", "bold and dim must be booleans"],
+    ["a dim that is no boolean", status({ parts: [{ text: "a", dim: 1 }] }), "jevfort", "bold and dim must be booleans"],
+    ["an empty label", button({ label: "" }), "decide", "label must be a non-empty string"],
+    ["a missing label", button({ label: null }), "decide", "label must be a non-empty string"],
+    ["a missing press", button({ press: null }), "decide", "press must be an object with a tool"],
+    ["another plugin's tool", button({ press: { tool: "mcp__other__x" } }), "decide", "press.tool must be a tool of the calling plugin: mcp__decide__<name>"],
+    ["a built-in tool", button({ press: { tool: "Bash" } }), "decide", "press.tool must be a tool of the calling plugin: mcp__decide__<name>"],
+    ["the own prefix without a name", button({ press: { tool: "mcp__decide__" } }), "decide", "press.tool must be a tool of the calling plugin: mcp__decide__<name>"],
+    ["an input with a tool key", button({ press: { tool: "mcp__decide__headless", input: { tool: "Bash" } } }), "decide", "press.input must be a plain object without a tool key"],
+    ["an input that is an array", button({ press: { tool: "mcp__decide__headless", input: ["off"] } }), "decide", "press.input must be a plain object without a tool key"],
+  ];
+
+  it.each(rows)("%s", (_name, input, owner, error) => {
+    expect(parseSetInput(input, owner)).toEqual({ error });
+  });
+});
