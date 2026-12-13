@@ -31,10 +31,10 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
   - Never calls `next`. A throw is a debug line and a deny.
 - `ui.render` on `AbovePrompt`:
   - Draws only when `e.plugin === "widget-space"`, with no survey and not in batch.
-  - Reads the three state keys `widgets`, `hidden` and `order`. The read subscribes the row, so every write redraws it without `$.ui.invalidate` (host types L4920).
-  - Reads `$.state` `enabled` first (`readEnabledPlaces`; a missing value is the default). Without `toolbar` it passes to `next`. A throw is the debug line `drawing the row failed: …` and `next(e)`.
-  - `rowItems` gives the toolbar widgets in the saved order, plus a `spacer` item at the toolbar spacer's slot when `$.state` `spacers` holds `toolbar` (`readSpacerPlaces`; the read subscribes the row like the others); a row whose only item would be the spacer is empty and draws nothing.
-  - `rowTree` (`draw.ts`) builds the row through closures over the resolved factories: one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, a `Box({ flexGrow: 1 })` per `spacer` item, and a `Text(" ")` between items.
+  - Reads the derived `rowView` (`render/atoms.ts`) over the atoms `widgets`, `hidden`, `order` and `spacers`. The read subscribes the row to every source, so every write redraws it without `$.ui.invalidate` (host types L4920); `rowItems` runs again only when a source's version moved.
+  - Reads `$.state` `enabled` first (`readEnabledPlaces`, the derived `enabledView` = `readEnabled` over the atom; a missing or invalid value is the default). Without `toolbar` it passes to `next`. A throw is the debug line `drawing the row failed: …` and `next(e)`.
+  - `rowItems` gives the toolbar widgets in the saved order, plus a `spacer` item at the toolbar spacer's slot when `$.state` `spacers` holds `toolbar` (a source of `rowView`); a row whose only item would be the spacer is empty and draws nothing.
+  - `rowTree` (`render/draw.ts`) builds the row through closures over the resolved factories: one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, a `Box({ flexGrow: 1 })` per `spacer` item, and a `Text(" ")` between items.
   - No `$` writes while drawing.
 - `ui.render` on `StatusLine`:
   - Not in batch.
@@ -62,7 +62,7 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
   - In batch it answers `the widget menu needs an interactive session.`; the engine adds the `widget-space: ` prefix.
   - Otherwise it calls `$.ui.open({ id: "widget-space-menu", title: "Widgets" })` and answers `{}`.
 - `ui.render` on the Pane `widget-space-menu`:
-  - A tab row of three Buttons (key `t:<category>`, label = the category with its first letter uppercased: `Toolbar`, `Statusbar`, `Infobar`). The active one has `variant: "primary"`, the others `dimColor`. `readTab` reads the active tab from `$.state` `tab`, default `toolbar`.
+  - A tab row of three Buttons (key `t:<category>`, label = the category with its first letter uppercased: `Toolbar`, `Statusbar`, `Infobar`). The active one has `variant: "primary"`, the others `dimColor`. The derived `menuView` gives the active tab (atom `tab`, initial `toolbar`) and its `menuItems`.
   - Under the tab row, the active tab's checkbox Button (key `c:<category>`, `ENABLE_LABEL` `Show`): `✔️ Show <Label>` when the place is enabled, `✖️ Show <Label>` when not.
   - Per entry of the active tab (`menuItems`, saved order: its widgets and, in the Toolbar and Statusbar tabs, the place's spacer), a row of three Buttons:
     - the toggle (`✔️`/`✖️ <title> (<plugin>)`, key `m:<plugin>/<id>`; the spacer's is `✔️`/`✖️ Spacer (widget-space)`, on or off from `spacers`, not `hidden`);
@@ -86,14 +86,15 @@ widget-space owns five `statusbar` statustexts and one infobar infotext (plugin 
 ## Modules (`src/mod/`, all `$`-free)
 
 - `spec.ts`: tool, command and pane names, `SET_SPEC`, `COLORS`.
-- `limits.ts`: sizes of parts, text, title, label and input JSON.
-- `counts.ts`: the caps per plugin, total and hidden, and `MAX_ORDER`.
+- `registry/limits.ts`: sizes of parts, text, title, label and input JSON.
+- `registry/counts.ts`: the caps per plugin, total and hidden, and `MAX_ORDER`.
 - `text.ts`: `clean`, `messageOf`.
-- `json.ts`: `Json`, `isObject`, `isPlainObject`.
-- `registry.ts`: `Widget`, `refOf` (takes any `{ plugin, id }`), `upsert`, `toggleHidden`, `readHidden`.
-- `validate.ts`: `parseSetInput` and every deny text.
-- `view.ts`: `rowItems` (with the `spacer` item), `menuItems` (with the spacer rows), `statusText` (SGR), `statusSplit` (the parts before and after the statusbar spacer), `hintText`.
-- `draw.ts`: `Makers`, `rowTree`, `statusTree`: the tree builders, over closures `register.ts` builds from the resolved factories (no `claude-code` import).
+- `registry/json.ts`: `Json`, `isObject`, `isPlainObject`.
+- `registry/registry.ts`: `Widget`, `refOf` (takes any `{ plugin, id }`), `upsert`, `toggleHidden`, `readHidden`.
+- `registry/validate.ts`: `parseSetInput` and every deny text.
+- `render/atoms.ts`: the `claude-code` atoms of the six `$.state` keys (initials = the old fallbacks) and the derived draw values `rowView`, `statusView` (`line` + `split`), `hintView`, `menuView` (`tab` + `items`); exports only the derived values, which re-check the stored values (`readEnabled`, `readSpacers`, `isCategory`) like the old readers. Pure descriptions: `register.ts` reads them with `read($, …)`.
+- `render/view.ts`: `rowItems` (with the `spacer` item), `menuItems` (with the spacer rows), `statusText` (SGR), `statusSplit` (the parts before and after the statusbar spacer), `hintText`.
+- `render/draw.ts`: `Makers`, `rowTree`, `statusTree`: the tree builders, over closures `register.ts` builds from the resolved factories (no `claude-code` import).
 - `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef` (both generic over `{ plugin, id }` entries, so the spacers sort and move like widgets).
 - `layout/keys.ts`: `CLOSE_KEY`, `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey` (kinds `close`, `tab`, `enable`, `row`, `menu`, `move`).
 - `status/`: `path.ts`, `git.ts` (`gitBranch`, copied from `statusbar`), `types.ts`, `widgets.ts` (`statusWidgets`, `contextInfo`), `refresh.ts` (`refreshStatus`, `contextPercent`), `seed.ts` (`seedDefaults`, `DEFAULT_HIDDEN`), `run.ts` (`statusRunner`, `newStatusState`, `TICK_MS`).
@@ -101,7 +102,7 @@ widget-space owns five `statusbar` statustexts and one infobar infotext (plugin 
 - `layout/enabled.ts`: `enableKey`, `readEnabled`, `flipEnabled`.
 - `layout/spacer.ts`: `Spacer`, `SPACER_PLACES`, `withSpacers`, `readSpacers`, `flipSpacer`, `spacerPlace`.
 
-The `layout/` subfolder keeps `src/mod/` under the lint caps on files per directory and exports per module. The contract is `src/types/widget-space.d.ts`, shipped as `plugin/types/widget-space.d.ts`.
+Folders by responsibility: `registry/` (registering, checking and writing widgets), `render/` (state reads and draw values), `layout/` (places, keys, spacers, texts), `status/` (built-in widgets); the top level keeps `register.ts`, its tests, `spec.ts` and `text.ts`. The contract is `src/types/widget-space.d.ts`, shipped as `plugin/types/widget-space.d.ts`.
 
 ## Decisions
 
@@ -138,9 +139,10 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
 - Tab labels are derived (first letter uppercased), not mapped.
 - The enabled places persist in `$.store` `enabled`, mirrored to `$.state` `enabled`, like `hidden` and `order`. Missing or invalid is the default `["toolbar", "infobar"]`; `[]` is a valid "all off". The gate sits in the three draw hooks; "has shown widgets" is the builders' existing empty result.
 - The pane keeps listing a disabled place's widgets (they can still be hidden and ordered).
-- The spacers are built in and never stored in `widgets`: two constant entries (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) appended in memory (`withSpacers`), so plugins cannot register, replace, hide or count them. `NOT_PLUGINS` already denies the owner `widget-space` and the kind check denies `spacer` (pinned in `validate.test.ts`). One per place by construction; none in the infobar (`tail` is a string).
+- The spacers are built in and never stored in `widgets`: two constant entries (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) appended in memory (`withSpacers`), so plugins cannot register, replace, hide or count them. `NOT_PLUGINS` already denies the owner `widget-space` and the kind check denies `spacer` (pinned in `registry/validate.test.ts`). One per place by construction; none in the infobar (`tail` is a string).
 - A spacer's slot is its ref in the existing `order` list, moved with the existing ↑/↓. Its default slot is the end of its place, so switching it on changes nothing visible until it is moved up. A place whose only shown item is the spacer does not draw.
-- `register.ts` stays under the 500-line cap by keeping the tree builders in the `$`-free `draw.ts`.
+- Draw hooks read state through `claude-code` atoms and `derive` (`render/atoms.ts`, since 0.5.0; vitest kit 0.53.0 aliases the bare `claude-code` import). The `enabled` gate stays its own read before the derived one, so a disabled place subscribes to `enabled` only. Writes keep `$.state.set`: the `registry/widget-write.ts` CAS chain (several writes per dispatch) and the `$.store` → `$.state` mirrors do not fit `update`.
+- `register.ts` stays under the 500-line cap by keeping the tree builders in the `$`-free `render/draw.ts`.
 - A spacer's on/off is its own key `spacers` (`$.store`, mirrored to `$.state`, default `[]`), not `enabled` (its reader is all-or-nothing) and not `hidden` (its inverted default would make "hidden" mean "shown" for two refs). The spacer row reuses the `m:<ref>` key; `onPress` routes spacer refs to `switchSpacer`. No new key kind.
 - Known risks (follow-ups):
   - The repo's `statusbar` plugin replaces `text`. If its hook runs after widget-space's, the statusbar widgets vanish.
@@ -149,21 +151,21 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
 ## Tests
 
 - Unit tests sit beside each pure module, and caps are tested on both sides of each edge. Pinned texts:
-  - the deny texts in `validate.test.ts`;
+  - the deny texts in `registry/validate.test.ts`;
   - `SET_SPEC` in `spec.test.ts`;
   - the keys in `layout/keys.test.ts`;
-  - the SGR codes in `view.test.ts`;
+  - the SGR codes in `render/view.test.ts`;
   - the `c:` key and the enabled default in `layout/enabled.test.ts`;
   - the spacer refs `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`, their `Spacer` title and the `spacers` default in `layout/spacer.test.ts`;
-  - the spacer labels `✔️ Spacer (widget-space)` / `✖️ Spacer (widget-space)` in `view.test.ts`.
-- `draw.test.ts`: the tree builders over plain-object makers.
+  - the spacer labels `✔️ Spacer (widget-space)` / `✖️ Spacer (widget-space)` in `render/view.test.ts`.
+- `render/draw.test.ts`: the tree builders over plain-object makers.
 - `register.test.ts`: kit tests on `claude-code/testing` (`portable: "error"`), excluded from the root `vitest.config.mts`.
   - The kit's test `$` has no `$.state` noun, so widgets are seeded through the real path: inline kit plugins (`decide`, `jevfort`, `taskflow`) call `set_widget` with literal widgets from their `turn.start`.
   - Hidden refs, the order, the enabled places and the spacers are seeded through the fixture's `store.get` answers (`setup(on, { stored, order, enabled, spacers })`); the store key `spacers` is pinned there.
   - Bottom `ui.render` hooks on `StatusLine` and `PromptHint` in `setup` record the `text` and `tail` widget-space passes on.
   - Presses name the plugin: `ui.press({ plugin: "widget-space", key })`.
 - `set-call.test.ts`: plain vitest that drives the `tool.call` hook by hand with `next.origin.plugin` set, since the kit gives test-fired events the origin `engine`. Like jevfort's `own-call-check.test.ts`, it is excluded from oxlint.
-- `set-input-type.test.ts`: type cases of `WidgetSpaceSetInput`, checked by `pnpm lint`.
+- `registry/set-input-type.test.ts`: type cases of `WidgetSpaceSetInput`, checked by `pnpm lint`.
 - Before commit: `pnpm lint && pnpm --filter widget-space build && pnpm --filter widget-space test`, then `claude plugin validate widget-space/plugin` and `node development/scripts/check-plugin-layout.ts widget-space`.
 
 ## Live check (acceptance 7)

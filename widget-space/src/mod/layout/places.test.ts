@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { MAX_ORDER } from "../counts.ts";
-import { refOf } from "../registry.ts";
-import type { Widget } from "../registry.ts";
-import { CATEGORIES, isCategory, moveRef, readOrder, sortByOrder } from "./places.ts";
-import { withSpacers } from "./spacer.ts";
+import { MAX_ORDER } from "../registry/counts.js";
+import { refOf } from "../registry/registry.js";
+import type { Widget } from "../registry/registry.js";
+import { CATEGORIES, isCategory, moveRef, readOrder, sortByOrder } from "./places.js";
+import { withSpacers } from "./spacer.js";
 
 const above = (id: string): Widget => ({ plugin: "p", id, title: id, category: "toolbar", kind: "statustext", parts: [] });
 

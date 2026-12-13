@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { JsonObject } from "./json.ts";
-import { MAX_INPUT_JSON, MAX_LABEL, MAX_PARTS, MAX_TEXT, MAX_TITLE } from "./limits.ts";
-import { parseSetInput } from "./validate.ts";
+import type { JsonObject } from "./json.js";
+import { MAX_INPUT_JSON, MAX_LABEL, MAX_PARTS, MAX_TEXT, MAX_TITLE } from "./limits.js";
+import { parseSetInput } from "./validate.js";
 
 const button = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } }, ...over });
 

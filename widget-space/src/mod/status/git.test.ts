@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { gitBranch } from "./git.ts";
-import type { GitFs } from "./types.ts";
+import { gitBranch } from "./git.js";
+import type { GitFs } from "./types.js";
 
 function memFs(files: Map<string, string>, failRead?: string): GitFs {
   return {

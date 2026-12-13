@@ -1,6 +1,6 @@
-import type { WidgetPart } from "../registry.ts";
-import { lastSep, stripSep } from "./path.ts";
-import type { StatusInput } from "./types.ts";
+import type { WidgetPart } from "../registry/registry.js";
+import { lastSep, stripSep } from "./path.js";
+import type { StatusInput } from "./types.js";
 
 const FOLDER = "\u{1F4C2}";
 const BRANCH = "\u{2387}";

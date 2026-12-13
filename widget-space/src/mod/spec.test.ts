@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SET_SPEC } from "./spec.ts";
+import { SET_SPEC } from "./spec.js";
 
 describe("SET_SPEC", () => {
   it("pins the description, the places, the kinds and the required fields", () => {

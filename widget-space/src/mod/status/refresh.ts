@@ -1,10 +1,10 @@
-import type { Widget } from "../registry.ts";
-import { refOf } from "../registry.ts";
-import { gitBranch } from "./git.ts";
-import type { GitFs, StatusInput, Usage } from "./types.ts";
-import { seedDefaults } from "./seed.ts";
-import type { SeedIo } from "./seed.ts";
-import { contextInfo, statusWidgets } from "./widgets.ts";
+import type { Widget } from "../registry/registry.js";
+import { refOf } from "../registry/registry.js";
+import { gitBranch } from "./git.js";
+import { seedDefaults } from "./seed.js";
+import type { SeedIo } from "./seed.js";
+import type { GitFs, StatusInput, Usage } from "./types.js";
+import { contextInfo, statusWidgets } from "./widgets.js";
 
 /** The engine calls the refresh needs, as closures (`register.ts` owns `$`). */
 export type StatusIo = GitFs & SeedIo & {

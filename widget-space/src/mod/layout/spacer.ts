@@ -1,4 +1,4 @@
-import type { Widget } from "../registry.ts";
+import type { Widget } from "../registry/registry.js";
 
 /** The places that have a built-in spacer, in the order of the `/widgets` tabs. */
 export const SPACER_PLACES = ["toolbar", "statusbar"] as const;

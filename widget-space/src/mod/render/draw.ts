@@ -1,4 +1,4 @@
-import type { WidgetPart } from "./registry.ts";
+import type { WidgetPart } from "../registry/registry.js";
 
 type Part = { text: string; style: { color?: WidgetPart["color"]; bold?: true; dimColor?: true } };
 

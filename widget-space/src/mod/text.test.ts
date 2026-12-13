@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clean, messageOf } from "./text.ts";
+import { clean, messageOf } from "./text.js";
 
 describe("clean", () => {
   const rows: Array<[string, string, number, string]> = [

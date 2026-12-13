@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { WidgetSpaceSetInput } from "../types/widget-space.d.ts";
+import type { WidgetSpaceSetInput } from "../../types/widget-space.d.ts";
 
 describe("WidgetSpaceSetInput", () => {
   it("keeps the fields of each variant, requires them and allows only the kind and place pairs", () => {

@@ -1,7 +1,7 @@
-import { MAX_HIDDEN, MAX_PER_PLUGIN, MAX_WIDGETS } from "./counts.ts";
-import type { JsonObject } from "./json.ts";
-import type { CATEGORIES } from "./layout/places.ts";
-import type { COLORS } from "./spec.ts";
+import { MAX_HIDDEN, MAX_PER_PLUGIN, MAX_WIDGETS } from "./counts.js";
+import type { JsonObject } from "./json.js";
+import type { CATEGORIES } from "../layout/places.js";
+import type { COLORS } from "../spec.js";
 
 type Category = (typeof CATEGORIES)[number];
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MAX_HIDDEN, MAX_PER_PLUGIN, MAX_WIDGETS } from "./counts.ts";
-import { readHidden, refOf, toggleHidden, upsert } from "./registry.ts";
-import type { Widget } from "./registry.ts";
+import { MAX_HIDDEN, MAX_PER_PLUGIN, MAX_WIDGETS } from "./counts.js";
+import { readHidden, refOf, toggleHidden, upsert } from "./registry.js";
+import type { Widget } from "./registry.js";
 
 const button = (plugin: string, id: string, label = "L"): Widget => ({ plugin, id, title: "T", category: "toolbar", kind: "button", label, press: { tool: `mcp__${plugin}__x` } });
 

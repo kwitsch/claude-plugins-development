@@ -1,5 +1,5 @@
-import type { GitFs } from "./types.ts";
-import { isAbsolute, lastSep, normalizePath, stripSep } from "./path.ts";
+import { isAbsolute, lastSep, normalizePath, stripSep } from "./path.js";
+import type { GitFs } from "./types.js";
 
 const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const HEADS = "ref: refs/heads/";

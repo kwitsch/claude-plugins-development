@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enableKey, flipEnabled, readEnabled } from "./enabled.ts";
+import { enableKey, flipEnabled, readEnabled } from "./enabled.js";
 
 describe("enableKey", () => {
   it("is a pinned literal", () => {

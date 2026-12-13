@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { register } from "./register.ts";
-import { SET_TOOL_FULL } from "./spec.ts";
+import { register } from "./register.js";
+import { SET_TOOL_FULL } from "./spec.js";
 
 type Answer = { result?: string; deny?: string };
 

@@ -1,10 +1,10 @@
-import { isObject, isPlainObject } from "./json.ts";
-import type { Json, JsonObject } from "./json.ts";
-import { isCategory } from "./layout/places.ts";
-import { MAX_INPUT_JSON, MAX_LABEL, MAX_PARTS, MAX_TEXT, MAX_TITLE } from "./limits.ts";
-import type { Widget, WidgetPart } from "./registry.ts";
-import { COLORS } from "./spec.ts";
-import { clean } from "./text.ts";
+import { isObject, isPlainObject } from "./json.js";
+import type { Json, JsonObject } from "./json.js";
+import { isCategory } from "../layout/places.js";
+import { MAX_INPUT_JSON, MAX_LABEL, MAX_PARTS, MAX_TEXT, MAX_TITLE } from "./limits.js";
+import type { Widget, WidgetPart } from "./registry.js";
+import { COLORS } from "../spec.js";
+import { clean } from "../text.js";
 
 const ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 

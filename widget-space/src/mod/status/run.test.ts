@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { newStatusState, statusRunner, TICK_MS } from "./run.ts";
-import type { StatusDeps } from "./run.ts";
+import { newStatusState, statusRunner, TICK_MS } from "./run.js";
+import type { StatusDeps } from "./run.js";
 
 function deps(over: Partial<StatusDeps> = {}) {
   const log: Array<string> = [];

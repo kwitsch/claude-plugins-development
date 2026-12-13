@@ -1,5 +1,5 @@
-import type { CATEGORIES } from "./places.ts";
-import { isCategory } from "./places.ts";
+import type { CATEGORIES } from "./places.js";
+import { isCategory } from "./places.js";
 
 /** The key of the menu's Close button. */
 export const CLOSE_KEY = "m:close";
