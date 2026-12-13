@@ -4,6 +4,7 @@ import type { Engine, MountTarget } from "claude-code/testing";
 import { enableKey, readEnabled } from "./layout/enabled.ts";
 import { CLOSE_KEY, menuKey, moveKey, rowKey, tabKey } from "./layout/keys.ts";
 import { readOrder } from "./layout/places.ts";
+import { readSpacers } from "./layout/spacer.ts";
 import { readHidden } from "./registry.ts";
 import { MENU_COMMAND, MENU_ID, SET_TOOL_FULL } from "./spec.ts";
 
@@ -79,11 +80,15 @@ async function seed($: Engine) {
   await $.turn.start({ text: "Go.", turnId: "seed" });
 }
 
-type Fixture = { deny?: boolean; stored?: Array<string>; order?: Array<string>; enabled?: Array<string>; failOrderSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
+type Fixture = { deny?: boolean; stored?: Array<string>; order?: Array<string>; enabled?: Array<string>; spacers?: Array<string>; failOrderSave?: boolean; failSpacersSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
 
 function readSaved(key: string, value: unknown) {
   if (key === "hidden") {
     return readHidden(value);
+  }
+
+  if (key === "spacers") {
+    return readSpacers(value);
   }
 
   return key === "enabled" ? readEnabled(value) : readOrder(value);
@@ -147,6 +152,7 @@ function setup(on: On, fx: Fixture = {}) {
     ["hidden", fx.stored],
     ["order", fx.order],
     ["enabled", fx.enabled],
+    ["spacers", fx.spacers],
   ]);
 
   let gets = 0;
@@ -162,7 +168,7 @@ function setup(on: On, fx: Fixture = {}) {
   });
 
   on("store.set", (_$, e) => {
-    if (fx.failOrderSave === true && e.key === "order") {
+    if ((fx.failOrderSave === true && e.key === "order") || (fx.failSpacersSave === true && e.key === "spacers")) {
       throw new Error("disk full");
     }
 
@@ -890,6 +896,123 @@ test("a Show press switches no tab, toggles no widget and keeps the menu open", 
   expect((await pane.find({ type: "Button", key: enableKey("toolbar") }))?.props["label"]).toBe("✖️ Show Toolbar");
 
   expect((await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) }))?.props["label"]).toBe("✔️ Headless (decide)");
+
+  await pane.unmount();
+});
+
+test("by default the row draws no spacer filler", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect(await row.find({ type: "Text", text: /^low $/ })).toBeDefined();
+
+  expect((await row.findAll({ type: "Box" })).filter((b) => b.props["flexGrow"] === 1)).toEqual([]);
+
+  await row.unmount();
+});
+
+test("a toolbar spacer saved on in an earlier session draws a filler at its slot", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on, { spacers: ["toolbar"], order: [EFFORT_REF, TOOLBAR_SPACER_REF, HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  expect((await row.findAll({ type: "Box" })).filter((b) => b.props["flexGrow"] === 1)).toHaveLength(1);
+
+  expect(await row.findAll({ type: "Text", text: /^ $/ })).toHaveLength(2);
+
+  expect(JSON.stringify(await row.drawn())).toMatch(/high.*flexGrow.*Headless ✔️/s);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) }))?.props["label"]).toBe("✔️ Spacer (widget-space)");
+
+  await pane.unmount();
+
+  await row.unmount();
+});
+
+test("a press on the spacer row switches it on and off, saves spacers and leaves hidden alone", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on, { order: [EFFORT_REF, TOOLBAR_SPACER_REF, HEADLESS_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) }))?.props["label"]).toBe("✖️ Spacer (widget-space)");
+
+  await pane.press({ plugin: "widget-space", key: menuKey(TOOLBAR_SPACER_REF) });
+
+  expect(w.stored).toEqual([{ key: "spacers", value: ["toolbar"] }]);
+
+  expect((await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) }))?.props["label"]).toBe("✔️ Spacer (widget-space)");
+
+  expect((await row.findAll({ type: "Box" })).filter((b) => b.props["flexGrow"] === 1)).toHaveLength(1);
+
+  await pane.press({ plugin: "widget-space", key: menuKey(TOOLBAR_SPACER_REF) });
+
+  expect(w.stored).toEqual([
+    { key: "spacers", value: ["toolbar"] },
+    { key: "spacers", value: [] },
+  ]);
+
+  expect((await row.findAll({ type: "Box" })).filter((b) => b.props["flexGrow"] === 1)).toEqual([]);
+
+  await pane.unmount();
+
+  await row.unmount();
+});
+
+test("a failed save of a spacer choice writes one transcript line and changes nothing", { plugins: [EFFORT] }, async ($, on) => {
+  const w = setup(on, { failSpacersSave: true });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: menuKey(TOOLBAR_SPACER_REF) });
+
+  expect(w.logs.filter((l) => l.startsWith("widget-space: saving the choice failed: "))).toHaveLength(1);
+
+  expect((await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) }))?.props["label"]).toBe("✖️ Spacer (widget-space)");
+
+  await pane.unmount();
+});
+
+test("the Statusbar tab lists its own spacer row and the Infobar tab none", { plugins: [PLACES] }, async ($, on) => {
+  setup(on, { spacers: ["statusbar"] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: tabKey("statusbar") });
+
+  expect((await pane.find({ type: "Button", key: menuKey(STATUSBAR_SPACER_REF) }))?.props["label"]).toBe("✔️ Spacer (widget-space)");
+
+  expect(await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) })).toBeUndefined();
+
+  await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
+
+  expect(await pane.find({ type: "Button", key: menuKey(STATUSBAR_SPACER_REF) })).toBeUndefined();
+
+  expect(await pane.find({ type: "Button", key: menuKey(TOOLBAR_SPACER_REF) })).toBeUndefined();
 
   await pane.unmount();
 });

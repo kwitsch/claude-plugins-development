@@ -6,17 +6,20 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
 - `statusbar`: one SGR line appended to the `StatusLine` `text`.
 - `infobar`: infotexts appended to the `PromptHint` `tail`.
 
-`/widgets` opens a Pane with one tab per place (`Toolbar`, `Statusbar`, `Infobar`). The active tab shows a `Show <Tab>` checkbox that switches its whole place on or off (toolbar and infobar on by default, statusbar off). Each widget can be hidden there and moved up or down. A place draws only when it is on and has at least one shown widget with content.
+The toolbar and the statusbar each have one built-in spacer (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`), off by default. When it is on, every shown widget after it in the place's order is pushed to the right edge (a `Box({ flexGrow: 1 })` filler, like statusbar's `🐇 N`). Plugins cannot register, replace, hide or count it.
+
+`/widgets` opens a Pane with one tab per place (`Toolbar`, `Statusbar`, `Infobar`). The active tab shows a `Show <Tab>` checkbox that switches its whole place on or off (toolbar and infobar on by default, statusbar off). Each widget can be hidden there and moved up or down; the Toolbar and Statusbar tabs also list their spacer row, switched on or off and moved the same way. A place draws only when it is on and has at least one shown widget with content.
 
 ## Hooks (`register.ts`)
 
 - `session.start`:
   - Sets `run.batch = e.isInteractive === false`.
   - Registers the tool (`$.tool.register(SET_SPEC)`) and the command (`$.command.register({ name: "widgets", immediate: true })`). Each is tracked in `reg` and retried at every `turn.start` until it succeeds; the first failure writes one debug line.
-  - `ensureRestored` (also run at every `turn.start` until all three keys are restored) calls `restoreKey` once per key with a state-write closure; it copies three `$.store` keys into `$.state`:
+  - `ensureRestored` (also run at every `turn.start` until all four keys are restored) calls `restoreKey` once per key with a state-write closure; it copies four `$.store` keys into `$.state`:
     - `hidden` (`readHidden`: array of strings, newest 256, else `[]`) into `widget-space.hidden`.
     - `order` (`readOrder`: array of strings, first 256, else `[]`) into `widget-space.order`.
     - `enabled` (`readEnabled`: an array of only place names, in `CATEGORIES` order without duplicates; anything else is the default `["toolbar", "infobar"]`; `[]` stays `[]`) into `widget-space.enabled`.
+    - `spacers` (`readSpacers`: an array of only `toolbar`/`statusbar`, in `SPACER_PLACES` order without duplicates; anything else is `[]`, all spacers off) into `widget-space.spacers`.
   - A failed read leaves that key unknown (nothing seeded) until the next `turn.start` retries it. The debug lines are `reading the saved <key> failed, it stays unknown: …` and `restoring the saved <key> failed: …`.
 - `tool.offer` on `mcp__widget-space__set_widget`: `{ isOffered: false }`.
 - `tool.call` on `mcp__widget-space__set_widget`:
@@ -28,7 +31,7 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
   - Draws only when `e.plugin === "widget-space"`, with no survey and not in batch.
   - Reads the three state keys `widgets`, `hidden` and `order`. The read subscribes the row, so every write redraws it without `$.ui.invalidate` (host types L4920).
   - Reads `$.state` `enabled` first (`readEnabledPlaces`; a missing value is the default). Without `toolbar` it passes to `next`. A throw is the debug line `drawing the row failed: …` and `next(e)`.
-  - `rowItems` gives the toolbar widgets in the saved order.
+  - `rowItems` gives the toolbar widgets in the saved order, plus a `spacer` item at the toolbar spacer's slot when `$.state` `spacers` holds `toolbar` (`readSpacerPlaces`; the read subscribes the row like the others); a row whose only item would be the spacer is empty and draws nothing.
   - `rowTree` (`draw.ts`) builds the row through closures over the resolved factories: one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, a `Box({ flexGrow: 1 })` per `spacer` item, and a `Text(" ")` between items.
   - No `$` writes while drawing.
 - `ui.render` on `StatusLine`:
@@ -44,7 +47,8 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
   - Sets only `tail`, never `hint`. Calls `next` exactly once and makes no `$` writes. A throw is the debug line `drawing the prompt hint failed: …`.
 - `ui.press` (no matcher: widget-space's own presses):
   - `w:` keys call the owner's tool in-frame (`$.tool.call({ ...press.input, tool })`). A deny, an error or a rejection is the transcript line `widget-space: <title> failed: <reason cut to 200>`.
-  - `m:` keys run `toggle`: it reads `$.store` `hidden`, applies `toggleHidden`, then calls `$.store.set` and `$.state.set` so the row and the Pane redraw. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
+  - `m:` keys of a spacer ref (`spacerPlace`: `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) run `switchSpacer`: it reads `$.store` `spacers`, applies `flipSpacer`, then calls `$.store.set` and `$.state.set` on `spacers`, so the row, the status line and the Pane redraw. It never touches `hidden`. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
+  - Other `m:` keys run `toggle`: it reads `$.store` `hidden`, applies `toggleHidden`, then calls `$.store.set` and `$.state.set` so the row and the Pane redraw. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
   - `t:<category>` keys write `$.state` `tab` (`switchTab`). A failure is a debug line; a lost tab switch loses no data.
   - `c:<category>` keys run `switchEnabled`: it reads `$.store` `enabled`, applies `flipEnabled`, then calls `$.store.set` and `$.state.set` on `enabled`, so the checkbox and the affected draw hook redraw. It switches no tab and toggles no widget. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
   - `u:` and `d:` keys run `move`: it reads `$.store` `order` and applies `moveRef` over the registry plus the two spacers (`withSpacers`), so a widget can swap with its place's spacer. At an edge there is no write; otherwise it calls `$.store.set` and `$.state.set` on `order`. A failure is the transcript line `widget-space: saving the order failed: <reason>`.
@@ -119,6 +123,7 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
 - The spacers are built in and never stored in `widgets`: two constant entries (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) appended in memory (`withSpacers`), so plugins cannot register, replace, hide or count them. `NOT_PLUGINS` already denies the owner `widget-space` and the kind check denies `spacer` (pinned in `validate.test.ts`). One per place by construction; none in the infobar (`tail` is a string).
 - A spacer's slot is its ref in the existing `order` list, moved with the existing ↑/↓. Its default slot is the end of its place, so switching it on changes nothing visible until it is moved up. A place whose only shown item is the spacer does not draw.
 - `register.ts` stays under the 500-line cap by keeping the tree builders in the `$`-free `draw.ts`.
+- A spacer's on/off is its own key `spacers` (`$.store`, mirrored to `$.state`, default `[]`), not `enabled` (its reader is all-or-nothing) and not `hidden` (its inverted default would make "hidden" mean "shown" for two refs). The spacer row reuses the `m:<ref>` key; `onPress` routes spacer refs to `switchSpacer`. No new key kind.
 - Known risks (follow-ups):
   - The repo's `statusbar` plugin replaces `text`. If its hook runs after widget-space's, the statusbar widgets vanish.
   - The tail order between smart-compact and widget-space follows the hook chain.
@@ -136,7 +141,7 @@ The `layout/` subfolder keeps `src/mod/` under the lint caps on files per direct
 - `draw.test.ts`: the tree builders over plain-object makers.
 - `register.test.ts`: kit tests on `claude-code/testing` (`portable: "error"`), excluded from the root `vitest.config.mts`.
   - The kit's test `$` has no `$.state` noun, so widgets are seeded through the real path: inline kit plugins (`decide`, `jevfort`, `taskflow`) call `set_widget` with literal widgets from their `turn.start`.
-  - Hidden refs, the order and the enabled places are seeded through the fixture's `store.get` answers (`setup(on, { stored, order, enabled })`).
+  - Hidden refs, the order, the enabled places and the spacers are seeded through the fixture's `store.get` answers (`setup(on, { stored, order, enabled, spacers })`); the store key `spacers` is pinned there.
   - Bottom `ui.render` hooks on `StatusLine` and `PromptHint` in `setup` record the `text` and `tail` widget-space passes on.
   - Presses name the plugin: `ui.press({ plugin: "widget-space", key })`.
 - `set-call.test.ts`: plain vitest that drives the `tool.call` hook by hand with `next.origin.plugin` set, since the kit gives test-fired events the origin `engine`. Like jevfort's `own-call-check.test.ts`, it is excluded from oxlint.
