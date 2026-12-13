@@ -2,29 +2,29 @@ import { describe, expect, it } from "vitest";
 import type { Widget, WidgetPart } from "./registry.ts";
 import { hintText, menuItems, rowItems, statusText } from "./view.ts";
 
-const EFFORT: Widget = { plugin: "jevfort", id: "effort", title: "Effort band", category: "AbovePrompt", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "medium ", bold: false }, { text: "high", dim: true }] };
+const EFFORT: Widget = { plugin: "jevfort", id: "effort", title: "Effort band", category: "toolbar", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "medium ", bold: false }, { text: "high", dim: true }] };
 
-const EMPTY: Widget = { plugin: "jevfort", id: "empty", title: "Empty", category: "AbovePrompt", kind: "statustext", parts: [] };
+const EMPTY: Widget = { plugin: "jevfort", id: "empty", title: "Empty", category: "toolbar", kind: "statustext", parts: [] };
 
-const HEADLESS: Widget = { plugin: "decide", id: "headless", title: "Headless", category: "AbovePrompt", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } };
+const HEADLESS: Widget = { plugin: "decide", id: "headless", title: "Headless", category: "toolbar", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } };
 
-const OTHER: Widget = { plugin: "x", id: "btn", title: "Other", category: "AbovePrompt", kind: "button", label: "Other", press: { tool: "mcp__x__y" } };
+const OTHER: Widget = { plugin: "x", id: "btn", title: "Other", category: "toolbar", kind: "button", label: "Other", press: { tool: "mcp__x__y" } };
 
-const LOW: Widget = { plugin: "taskflow", id: "low", title: "Low", category: "Statusbar", kind: "statustext", parts: [{ text: "low", color: "green" }] };
+const LOW: Widget = { plugin: "taskflow", id: "low", title: "Low", category: "statusbar", kind: "statustext", parts: [{ text: "low", color: "green" }] };
 
-const MID: Widget = { plugin: "taskflow", id: "mid", title: "Mid", category: "Statusbar", kind: "statustext", parts: [{ text: "mid", color: "yellow", bold: true }] };
+const MID: Widget = { plugin: "taskflow", id: "mid", title: "Mid", category: "statusbar", kind: "statustext", parts: [{ text: "mid", color: "yellow", bold: true }] };
 
-const PLAIN: Widget = { plugin: "taskflow", id: "plain", title: "Plain", category: "Statusbar", kind: "statustext", parts: [{ text: "x " }, { text: "y", dim: true }] };
+const PLAIN: Widget = { plugin: "taskflow", id: "plain", title: "Plain", category: "statusbar", kind: "statustext", parts: [{ text: "x " }, { text: "y", dim: true }] };
 
-const QUIET: Widget = { plugin: "taskflow", id: "quiet", title: "Quiet", category: "Statusbar", kind: "statustext", parts: [] };
+const QUIET: Widget = { plugin: "taskflow", id: "quiet", title: "Quiet", category: "statusbar", kind: "statustext", parts: [] };
 
-const MODE: Widget = { plugin: "decide", id: "mode", title: "Mode", category: "PromptHint", kind: "infotext", text: "plan" };
+const MODE: Widget = { plugin: "decide", id: "mode", title: "Mode", category: "infobar", kind: "infotext", text: "plan" };
 
-const CTX: Widget = { plugin: "jevfort", id: "ctx", title: "Context", category: "PromptHint", kind: "infotext", text: "ctx 40%" };
+const CTX: Widget = { plugin: "jevfort", id: "ctx", title: "Context", category: "infobar", kind: "infotext", text: "ctx 40%" };
 
-const BLANK: Widget = { plugin: "jevfort", id: "blank", title: "Blank", category: "PromptHint", kind: "infotext", text: "" };
+const BLANK: Widget = { plugin: "jevfort", id: "blank", title: "Blank", category: "infobar", kind: "infotext", text: "" };
 
-const ofColor = (color: WidgetPart["color"]): Widget => ({ plugin: "taskflow", id: "c", title: "C", category: "Statusbar", kind: "statustext", parts: [{ text: "a", color }] });
+const ofColor = (color: WidgetPart["color"]): Widget => ({ plugin: "taskflow", id: "c", title: "C", category: "statusbar", kind: "statustext", parts: [{ text: "a", color }] });
 
 describe("rowItems", () => {
   it("keeps the visible widgets in order, drops hidden ones and empty statustexts, and maps the part styles", () => {
@@ -42,7 +42,7 @@ describe("rowItems", () => {
     ]);
   });
 
-  it("draws only AbovePrompt widgets, in the saved order", () => {
+  it("draws only toolbar widgets, in the saved order", () => {
     expect(rowItems([LOW, EFFORT, MODE, HEADLESS], [], ["decide/headless"]).map((i) => i.ref)).toEqual(["decide/headless", "jevfort/effort"]);
   });
 
@@ -53,25 +53,25 @@ describe("rowItems", () => {
 
 describe("menuItems", () => {
   it("lists the widgets of one place with their state and their edges, hidden ones included", () => {
-    expect(menuItems([EFFORT, LOW, HEADLESS, MODE], ["decide/headless"], [], "AbovePrompt")).toEqual([
+    expect(menuItems([EFFORT, LOW, HEADLESS, MODE], ["decide/headless"], [], "toolbar")).toEqual([
       { ref: "jevfort/effort", label: "✔️ Effort band (jevfort)", isFirst: true, isLast: false },
       { ref: "decide/headless", label: "✖️ Headless (decide)", isFirst: false, isLast: true },
     ]);
   });
 
   it("lists a place in the saved order", () => {
-    expect(menuItems([LOW, EFFORT, MID], [], ["taskflow/mid"], "Statusbar")).toEqual([
+    expect(menuItems([LOW, EFFORT, MID], [], ["taskflow/mid"], "statusbar")).toEqual([
       { ref: "taskflow/mid", label: "✔️ Mid (taskflow)", isFirst: true, isLast: false },
       { ref: "taskflow/low", label: "✔️ Low (taskflow)", isFirst: false, isLast: true },
     ]);
   });
 
   it("marks a single widget as first and last", () => {
-    expect(menuItems([MODE], [], [], "PromptHint")).toEqual([{ ref: "decide/mode", label: "✔️ Mode (decide)", isFirst: true, isLast: true }]);
+    expect(menuItems([MODE], [], [], "infobar")).toEqual([{ ref: "decide/mode", label: "✔️ Mode (decide)", isFirst: true, isLast: true }]);
   });
 
   it("is empty for a place without widgets", () => {
-    expect(menuItems([EFFORT], [], [], "PromptHint")).toEqual([]);
+    expect(menuItems([EFFORT], [], [], "infobar")).toEqual([]);
   });
 });
 

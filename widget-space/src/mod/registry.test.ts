@@ -3,11 +3,11 @@ import { MAX_HIDDEN, MAX_PER_PLUGIN, MAX_WIDGETS } from "./counts.ts";
 import { readHidden, refOf, toggleHidden, upsert } from "./registry.ts";
 import type { Widget } from "./registry.ts";
 
-const button = (plugin: string, id: string, label = "L"): Widget => ({ plugin, id, title: "T", category: "AbovePrompt", kind: "button", label, press: { tool: `mcp__${plugin}__x` } });
+const button = (plugin: string, id: string, label = "L"): Widget => ({ plugin, id, title: "T", category: "toolbar", kind: "button", label, press: { tool: `mcp__${plugin}__x` } });
 
-const status = (plugin: string, id: string): Widget => ({ plugin, id, title: "T", category: "Statusbar", kind: "statustext", parts: [] });
+const status = (plugin: string, id: string): Widget => ({ plugin, id, title: "T", category: "statusbar", kind: "statustext", parts: [] });
 
-const info = (plugin: string, id: string): Widget => ({ plugin, id, title: "T", category: "PromptHint", kind: "infotext", text: "i" });
+const info = (plugin: string, id: string): Widget => ({ plugin, id, title: "T", category: "infobar", kind: "infotext", text: "i" });
 
 const ofPlugin = (plugin: string, n: number) => Array.from({ length: n }, (_v, i) => button(plugin, `w${i}`));
 

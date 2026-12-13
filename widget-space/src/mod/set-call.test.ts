@@ -59,7 +59,7 @@ function fakeEngine(misses = 0) {
   return { $, w };
 }
 
-const EFFORT = { id: "effort", title: "Effort band", category: "AbovePrompt", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }] };
+const EFFORT = { id: "effort", title: "Effort band", category: "toolbar", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }] };
 
 const call = async (origin: { plugin: string } | undefined) => {
   const { $, w } = fakeEngine();
@@ -72,7 +72,7 @@ it("a plugin's set_widget call is stored under its owner and answered ok", async
   const { answer, w } = await call({ plugin: "jevfort" });
 
   expect(answer).toEqual({ result: "ok" });
-  expect(w.values.get("widgets")).toEqual([{ plugin: "jevfort", id: "effort", title: "Effort band", category: "AbovePrompt", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }] }]);
+  expect(w.values.get("widgets")).toEqual([{ plugin: "jevfort", id: "effort", title: "Effort band", category: "toolbar", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }] }]);
 });
 
 for (const origin of [undefined, { plugin: "engine" }, { plugin: "widget-space" }]) {

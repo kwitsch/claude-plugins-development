@@ -54,7 +54,7 @@ function sgrOf(part: WidgetPart) {
 }
 
 /**
- * What the row draws: the AbovePrompt widgets not hidden, in the user's order; a statustext with zero parts is left
+ * What the row draws: the toolbar widgets not hidden, in the user's order; a statustext with zero parts is left
  * out.
  *
  * @param widgets - The registry.
@@ -68,7 +68,7 @@ export function rowItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<s
   for (const w of sortByOrder(widgets, order)) {
     const ref = refOf(w);
 
-    if (w.category !== "AbovePrompt" || hidden.includes(ref)) {
+    if (w.category !== "toolbar" || hidden.includes(ref)) {
       continue;
     }
 
@@ -103,7 +103,7 @@ export function menuItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<
 }
 
 /**
- * What the status line adds: the Statusbar statustexts not hidden and with at least one part, in the user's order,
+ * What the status line adds: the statusbar statustexts not hidden and with at least one part, in the user's order,
  * each part SGR-encoded, the widgets one space apart.
  *
  * @param widgets - The registry.
@@ -115,7 +115,7 @@ export function statusText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray
   const texts: Array<string> = [];
 
   for (const w of sortByOrder(widgets, order)) {
-    if (w.category === "Statusbar" && w.kind === "statustext" && w.parts.length > 0 && !hidden.includes(refOf(w))) {
+    if (w.category === "statusbar" && w.kind === "statustext" && w.parts.length > 0 && !hidden.includes(refOf(w))) {
       texts.push(w.parts.map((p) => sgrOf(p)).join(""));
     }
   }
@@ -124,7 +124,7 @@ export function statusText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray
 }
 
 /**
- * What the prompt hint's tail adds: the PromptHint infotexts not hidden and not empty, in the user's order, joined
+ * What the prompt hint's tail adds: the infobar infotexts not hidden and not empty, in the user's order, joined
  * with ` · `.
  *
  * @param widgets - The registry.
@@ -136,7 +136,7 @@ export function hintText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<s
   const texts: Array<string> = [];
 
   for (const w of sortByOrder(widgets, order)) {
-    if (w.category === "PromptHint" && w.kind === "infotext" && w.text !== "" && !hidden.includes(refOf(w))) {
+    if (w.category === "infobar" && w.kind === "infotext" && w.text !== "" && !hidden.includes(refOf(w))) {
       texts.push(w.text);
     }
   }

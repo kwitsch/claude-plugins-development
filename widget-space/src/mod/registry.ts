@@ -10,9 +10,9 @@ export type WidgetPart = { text: string; color?: (typeof COLORS)[number]; bold?:
 
 /** A registered widget (structurally the contract's `WidgetSpaceWidget`). */
 export type Widget =
-  | { plugin: string; id: string; title: string; category: Extract<Category, "AbovePrompt" | "Statusbar">; kind: "statustext"; parts: Array<WidgetPart> }
-  | { plugin: string; id: string; title: string; category: Extract<Category, "AbovePrompt">; kind: "button"; label: string; press: { tool: string; input?: JsonObject } }
-  | { plugin: string; id: string; title: string; category: Extract<Category, "PromptHint">; kind: "infotext"; text: string };
+  | { plugin: string; id: string; title: string; category: Extract<Category, "toolbar" | "statusbar">; kind: "statustext"; parts: Array<WidgetPart> }
+  | { plugin: string; id: string; title: string; category: Extract<Category, "toolbar">; kind: "button"; label: string; press: { tool: string; input?: JsonObject } }
+  | { plugin: string; id: string; title: string; category: Extract<Category, "infobar">; kind: "infotext"; text: string };
 
 /**
  * A widget's ref: its address in the registry, the hidden list and the element keys.

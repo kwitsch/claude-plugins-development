@@ -16,14 +16,14 @@ export type WidgetSpacePart = { text: string; color?: WidgetSpaceColor; bold?: b
 /** What a button press runs: a tool of the registering plugin (`mcp__<plugin>__<name>`) and its input. */
 export type WidgetSpacePress = { tool: string; input?: { [key: string]: WidgetSpaceJson } };
 
-/** Where a widget is drawn: the row above the prompt, the status line, or the prompt hint's tail. */
-export type WidgetSpaceCategory = "AbovePrompt" | "Statusbar" | "PromptHint";
+/** Where a widget is drawn: `toolbar` (the row above the prompt), `statusbar` (the status line) or `infobar` (the prompt hint's tail). */
+export type WidgetSpaceCategory = "toolbar" | "statusbar" | "infobar";
 
 /** A registered widget; `plugin` is the registering plugin, taken from the call's origin; `category` is where it is drawn. */
 export type WidgetSpaceWidget =
-  | { plugin: string; id: string; title: string; category: "AbovePrompt" | "Statusbar"; kind: "statustext"; parts: Array<WidgetSpacePart> }
-  | { plugin: string; id: string; title: string; category: "AbovePrompt"; kind: "button"; label: string; press: WidgetSpacePress }
-  | { plugin: string; id: string; title: string; category: "PromptHint"; kind: "infotext"; text: string };
+  | { plugin: string; id: string; title: string; category: "toolbar" | "statusbar"; kind: "statustext"; parts: Array<WidgetSpacePart> }
+  | { plugin: string; id: string; title: string; category: "toolbar"; kind: "button"; label: string; press: WidgetSpacePress }
+  | { plugin: string; id: string; title: string; category: "infobar"; kind: "infotext"; text: string };
 
 /** The input of mcp__widget-space__set_widget: these fields at the top level of $.tool.call's argument, beside `tool`. */
 export type WidgetSpaceSetInput = WidgetSpaceWidget extends infer W ? (W extends unknown ? Omit<W, "plugin"> : never) : never;

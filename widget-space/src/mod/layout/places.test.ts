@@ -3,9 +3,9 @@ import { MAX_ORDER } from "../counts.ts";
 import type { Widget } from "../registry.ts";
 import { CATEGORIES, isCategory, moveRef, readOrder, sortByOrder } from "./places.ts";
 
-const above = (id: string): Widget => ({ plugin: "p", id, title: id, category: "AbovePrompt", kind: "statustext", parts: [] });
+const above = (id: string): Widget => ({ plugin: "p", id, title: id, category: "toolbar", kind: "statustext", parts: [] });
 
-const status = (id: string): Widget => ({ plugin: "p", id, title: id, category: "Statusbar", kind: "statustext", parts: [] });
+const status = (id: string): Widget => ({ plugin: "p", id, title: id, category: "statusbar", kind: "statustext", parts: [] });
 
 const R1 = above("r1");
 
@@ -19,16 +19,19 @@ const absent = (n: number) => Array.from({ length: n }, (_v, i) => `gone/w${i}`)
 
 describe("CATEGORIES", () => {
   it("are the three places in tab order", () => {
-    expect(CATEGORIES).toEqual(["AbovePrompt", "Statusbar", "PromptHint"]);
+    expect(CATEGORIES).toEqual(["toolbar", "statusbar", "infobar"]);
   });
 });
 
 describe("isCategory", () => {
   const rows: Array<[unknown, boolean]> = [
-    ["AbovePrompt", true],
-    ["Statusbar", true],
-    ["PromptHint", true],
-    ["statusbar", false],
+    ["toolbar", true],
+    ["statusbar", true],
+    ["infobar", true],
+    ["AbovePrompt", false],
+    ["Statusbar", false],
+    ["PromptHint", false],
+    ["Toolbar", false],
     ["StatusLine", false],
     ["", false],
     [undefined, false],

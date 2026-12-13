@@ -178,14 +178,14 @@ export function parseSetInput(e: unknown, owner: string | undefined) {
   const category = e["category"];
 
   if (!isCategory(category)) {
-    return { error: "category must be AbovePrompt, Statusbar or PromptHint" };
+    return { error: "category must be toolbar, statusbar or infobar" };
   }
 
   const kind = e["kind"];
 
-  if (category === "PromptHint") {
+  if (category === "infobar") {
     if (kind !== "infotext") {
-      return { error: "kind must be infotext in PromptHint" };
+      return { error: "kind must be infotext in infobar" };
     }
 
     const read = parseInfo(e);
@@ -199,7 +199,7 @@ export function parseSetInput(e: unknown, owner: string | undefined) {
     return { widget };
   }
 
-  if (category === "AbovePrompt" && kind === "button") {
+  if (category === "toolbar" && kind === "button") {
     const read = parseButton(e, owner);
 
     if ("error" in read) {
@@ -212,7 +212,7 @@ export function parseSetInput(e: unknown, owner: string | undefined) {
   }
 
   if (kind !== "statustext") {
-    return { error: category === "AbovePrompt" ? "kind must be statustext or button in AbovePrompt" : "kind must be statustext in Statusbar" };
+    return { error: category === "toolbar" ? "kind must be statustext or button in toolbar" : "kind must be statustext in statusbar" };
   }
 
   const parsed = parseParts(e["parts"]);

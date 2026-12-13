@@ -7,7 +7,7 @@ describe("keys", () => {
     expect(menuKey("decide/headless")).toBe("m:decide/headless");
     expect(moveKey("decide/headless", -1)).toBe("u:decide/headless");
     expect(moveKey("decide/headless", 1)).toBe("d:decide/headless");
-    expect(tabKey("Statusbar")).toBe("t:Statusbar");
+    expect(tabKey("statusbar")).toBe("t:statusbar");
     expect(CLOSE_KEY).toBe("m:close");
   });
 });
@@ -19,9 +19,10 @@ describe("readKey", () => {
     ["m:close", { kind: "close" }],
     ["u:decide/headless", { kind: "move", ref: "decide/headless", by: -1 }],
     ["d:decide/headless", { kind: "move", ref: "decide/headless", by: 1 }],
-    ["t:AbovePrompt", { kind: "tab", category: "AbovePrompt" }],
-    ["t:Statusbar", { kind: "tab", category: "Statusbar" }],
-    ["t:PromptHint", { kind: "tab", category: "PromptHint" }],
+    ["t:toolbar", { kind: "tab", category: "toolbar" }],
+    ["t:statusbar", { kind: "tab", category: "statusbar" }],
+    ["t:infobar", { kind: "tab", category: "infobar" }],
+    ["t:AbovePrompt", undefined],
     ["t:Footer", undefined],
     ["t:decide/headless", undefined],
     ["w:noslash", undefined],

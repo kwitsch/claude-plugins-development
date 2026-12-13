@@ -28,6 +28,8 @@ type Reg = { tool: RegItem; command: RegItem };
 
 type Category = (typeof CATEGORIES)[number];
 
+const tabLabel = (c: Category) => `${c[0].toUpperCase()}${c.slice(1)}`;
+
 function log($: EngineInterface, text: string, to: "transcript" | "debug" = "transcript") {
   try {
     $.ui.log(text, { to });
@@ -162,7 +164,7 @@ async function readOrderRefs($: EngineInterface) {
 async function readTab($: EngineInterface) {
   const tab: unknown = (await $.state.get({ plugin: "widget-space", key: "tab" })).value;
 
-  return isCategory(tab) ? tab : "AbovePrompt";
+  return isCategory(tab) ? tab : "toolbar";
 }
 
 const isMcpName = (tool: string): tool is McpToolName => tool.startsWith("mcp__");
@@ -403,7 +405,7 @@ export function register(on: On) {
 
       const closure = (what: string) => () => debug($, `press reached the closure: ${what}`);
 
-      const tabs = Box({ flexDirection: "row", children: CATEGORIES.map((c) => (c === tab ? Button({ key: tabKey(c), label: c, variant: "primary", onPress: closure(c) }) : Button({ key: tabKey(c), label: c, dimColor: true, onPress: closure(c) }))) });
+      const tabs = Box({ flexDirection: "row", children: CATEGORIES.map((c) => (c === tab ? Button({ key: tabKey(c), label: tabLabel(c), variant: "primary", onPress: closure(c) }) : Button({ key: tabKey(c), label: tabLabel(c), dimColor: true, onPress: closure(c) }))) });
 
       const arrow = (ref: string, by: -1 | 1, isEdge: boolean) => {
         const label = by === -1 ? "↑" : "↓";

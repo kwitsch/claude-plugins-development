@@ -33,7 +33,7 @@ const EFFORT = {
   tier: "user" as const,
   register(on: On) {
     on("turn.start", async ($, e, next) => {
-      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "effort", title: "Effort band", category: "AbovePrompt", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "medium ", dim: true }, { text: "high", dim: true }] });
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "effort", title: "Effort band", category: "toolbar", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "medium ", dim: true }, { text: "high", dim: true }] });
 
       return next(e);
     });
@@ -45,7 +45,7 @@ const HEADLESS = {
   tier: "user" as const,
   register(on: On) {
     on("turn.start", async ($, e, next) => {
-      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "AbovePrompt", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } });
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } });
 
       return next(e);
     });
@@ -57,11 +57,11 @@ const PLACES = {
   tier: "user" as const,
   register(on: On) {
     on("turn.start", async ($, e, next) => {
-      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "load", title: "Load", category: "Statusbar", kind: "statustext", parts: [{ text: "load ", color: "green" }, { text: "ok" }] });
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "load", title: "Load", category: "statusbar", kind: "statustext", parts: [{ text: "load ", color: "green" }, { text: "ok" }] });
 
-      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "a", title: "Hint A", category: "PromptHint", kind: "infotext", text: "a" });
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "a", title: "Hint A", category: "infobar", kind: "infotext", text: "a" });
 
-      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "b", title: "Hint B", category: "PromptHint", kind: "infotext", text: "b" });
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "b", title: "Hint B", category: "infobar", kind: "infotext", text: "b" });
 
       return next(e);
     });
@@ -212,7 +212,7 @@ test("a set_widget call the engine raises (no plugin origin) is denied", async (
 
   await $.session.start(START);
 
-  expect(await $.tool.call({ tool: SET_TOOL_FULL, id: "x", title: "X", category: "AbovePrompt", kind: "statustext", parts: [] })).toEqual({ deny: "set_widget: only plugins can set widgets" });
+  expect(await $.tool.call({ tool: SET_TOOL_FULL, id: "x", title: "X", category: "toolbar", kind: "statustext", parts: [] })).toEqual({ deny: "set_widget: only plugins can set widgets" });
 });
 
 test("the row shows each part as its own styled text and the button", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
@@ -436,7 +436,7 @@ test("Close closes the menu pane", async ($, on) => {
   await pane.unmount();
 });
 
-test("the menu shows three tabs, the active one primary, and a tab press switches the list to that place", { plugins: [EFFORT, HEADLESS, PLACES] }, async ($, on) => {
+test("the menu shows three capitalized tabs, the active one primary, and a tab press switches the list to that place", { plugins: [EFFORT, HEADLESS, PLACES] }, async ($, on) => {
   setup(on);
 
   await $.session.start(START);
@@ -445,21 +445,25 @@ test("the menu shows three tabs, the active one primary, and a tab press switche
 
   const pane = await $.ui.mount(PANE);
 
-  expect((await pane.find({ type: "Button", key: tabKey("AbovePrompt") }))?.props["variant"]).toBe("primary");
+  expect((await pane.find({ type: "Button", key: tabKey("toolbar") }))?.props["label"]).toBe("Toolbar");
 
-  expect((await pane.find({ type: "Button", key: tabKey("Statusbar") }))?.props["label"]).toBe("Statusbar");
+  expect((await pane.find({ type: "Button", key: tabKey("toolbar") }))?.props["variant"]).toBe("primary");
 
-  expect((await pane.find({ type: "Button", key: tabKey("Statusbar") }))?.props["dimColor"]).toBe(true);
+  expect((await pane.find({ type: "Button", key: tabKey("statusbar") }))?.props["label"]).toBe("Statusbar");
 
-  expect((await pane.find({ type: "Button", key: tabKey("PromptHint") }))?.props["dimColor"]).toBe(true);
+  expect((await pane.find({ type: "Button", key: tabKey("statusbar") }))?.props["dimColor"]).toBe(true);
+
+  expect((await pane.find({ type: "Button", key: tabKey("infobar") }))?.props["label"]).toBe("Infobar");
+
+  expect((await pane.find({ type: "Button", key: tabKey("infobar") }))?.props["dimColor"]).toBe(true);
 
   expect((await pane.find({ type: "Button", key: menuKey(HEADLESS_REF) }))?.props["label"]).toBe("✔️ Headless (decide)");
 
   expect(await pane.find({ type: "Button", key: menuKey(LOAD_REF) })).toBeUndefined();
 
-  await pane.press({ plugin: "widget-space", key: tabKey("Statusbar") });
+  await pane.press({ plugin: "widget-space", key: tabKey("statusbar") });
 
-  expect((await pane.find({ type: "Button", key: tabKey("Statusbar") }))?.props["variant"]).toBe("primary");
+  expect((await pane.find({ type: "Button", key: tabKey("statusbar") }))?.props["variant"]).toBe("primary");
 
   expect((await pane.find({ type: "Button", key: menuKey(LOAD_REF) }))?.props["label"]).toBe("✔️ Load (taskflow)");
 
@@ -477,7 +481,7 @@ test("a tab without widgets says so", { plugins: [EFFORT] }, async ($, on) => {
 
   const pane = await $.ui.mount(PANE);
 
-  await pane.press({ plugin: "widget-space", key: tabKey("PromptHint") });
+  await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
 
   expect(await pane.find({ type: "Text", text: /^No widgets registered\.$/ })).toBeDefined();
 
@@ -573,7 +577,7 @@ const statusRows: Array<[string, MountTarget<"terminal", "StatusLine">, string |
 ];
 
 for (const [name, target, want] of statusRows) {
-  test(`the Statusbar line ${name}`, { plugins: [PLACES] }, async ($, on) => {
+  test(`the statusbar line ${name}`, { plugins: [PLACES] }, async ($, on) => {
     const w = setup(on);
 
     await $.session.start(START);
@@ -588,13 +592,13 @@ for (const [name, target, want] of statusRows) {
   });
 }
 
-const hintRows: Array<[string, MountTarget<"terminal", "PromptHint">, string]> = [
+const hintRows: Array<[string, typeof HINT, string]> = [
   ["after an earlier tail, two spaces apart", { ...HINT, props: { ...HINT.props, tail: "context 5%" } }, "context 5%  a · b"],
   ["as the only tail", HINT, "  a · b"],
 ];
 
 for (const [name, target, want] of hintRows) {
-  test(`the PromptHint infotexts are added ${name}`, { plugins: [PLACES] }, async ($, on) => {
+  test(`the infobar infotexts are added ${name}`, { plugins: [PLACES] }, async ($, on) => {
     const w = setup(on);
 
     await $.session.start(START);
