@@ -30,5 +30,5 @@ export function hintTail(percent: number | undefined, countdown: Countdown | und
     parts.push(cachePart(countdown, now));
   }
 
-  return parts.join(" • ");
+  return parts.join(" · ");
 }
