@@ -30,13 +30,13 @@ export function effortWidget(cfg: Config, band: EffortBand, isShown: boolean) {
 }
 
 /**
- * The toolbar button `Jevfort ✔️` (on) / `Jevfort ✖️` (off); a press runs the `auto` tool with the opposite mode.
+ * The toolbar checkbox `Jevfort`, checked while Jevfort is on; widget-space draws `✔️ Jevfort` / `✖️ Jevfort` and, when it is pressed, runs the `auto` tool with `checked`.
  *
  * @param isOff - Whether Jevfort is switched off.
  * @returns The `set_widget` call.
  */
 export function autoWidget(isOff: boolean) {
-  return { tool: WIDGET_TOOL, id: "auto", title: "Jevfort", category: "toolbar", kind: "button", label: `Jevfort ${isOff ? "✖️" : "✔️"}`, press: { tool: AUTO_TOOL, input: { mode: isOff ? "on" : "off" } } } as const;
+  return { tool: WIDGET_TOOL, id: "auto", title: "Jevfort", category: "toolbar", kind: "checkbox", label: "Jevfort", checked: !isOff, onChanged: { tool: AUTO_TOOL } } as const;
 }
 
 /** What `set_widget` is called with: the tool name and the widget's fields. */

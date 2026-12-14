@@ -2120,7 +2120,7 @@ test("The effort row is sent from the turn after jev-api appears and emptied aft
 
   await clock.settle();
 
-  expect(await autoLabel(ui)).toBe("Jevfort ✔️");
+  expect(await autoLabel(ui)).toBe("✔️ Jevfort");
 
   tools.length = 0;
 
@@ -2132,7 +2132,7 @@ test("The effort row is sent from the turn after jev-api appears and emptied aft
 
   expect(await levelProps(ui, "low")).toBeUndefined();
 
-  expect(await autoLabel(ui)).toBe("Jevfort ✔️");
+  expect(await autoLabel(ui)).toBe("✔️ Jevfort");
 
   await ui.unmount();
 });
@@ -2236,7 +2236,7 @@ test("The band shows the session effort bold and Jev's choice blue", async ($, o
 
   expect(await levelProps(ui, "max")).toBeUndefined();
 
-  expect(await autoLabel(ui)).toBe("Jevfort ✔️");
+  expect(await autoLabel(ui)).toBe("✔️ Jevfort");
 
   await drain($.turn.step(step));
 
@@ -2400,7 +2400,7 @@ test("The Auto button turns the effort choice off until pressed again", async ($
 
   await clock.settle();
 
-  expect(await autoLabel(ui)).toBe("Jevfort ✖️");
+  expect(await autoLabel(ui)).toBe("✖️ Jevfort");
 
   await drain($.turn.step(turnStep("t1", "claude-opus-5-5", "high")));
 
@@ -2417,7 +2417,7 @@ test("The Auto button turns the effort choice off until pressed again", async ($
 
   await clock.settle();
 
-  expect(await autoLabel(ui)).toBe("Jevfort ✔️");
+  expect(await autoLabel(ui)).toBe("✔️ Jevfort");
 
   await drain($.turn.step(turnStep("t2", "claude-opus-5-5", "high")));
 
@@ -2428,13 +2428,13 @@ test("The Auto button turns the effort choice off until pressed again", async ($
 
   await clock.settle();
 
-  expect(await autoLabel(ui)).toBe("Jevfort ✖️");
+  expect(await autoLabel(ui)).toBe("✖️ Jevfort");
 
   await $.session.start(START);
 
   await clock.settle();
 
-  expect(await autoLabel(ui)).toBe("Jevfort ✔️");
+  expect(await autoLabel(ui)).toBe("✔️ Jevfort");
 
   await ui.unmount();
 });
@@ -2482,7 +2482,7 @@ test("Auto pressed off while step 0 waits for Jev keeps the session effort", asy
 
   expect(await levelProps(ui, "low")).toEqual({ dimColor: true });
 
-  expect(await autoLabel(ui)).toBe("Jevfort ✖️");
+  expect(await autoLabel(ui)).toBe("✖️ Jevfort");
 
   await ui.unmount();
 });
@@ -2565,9 +2565,9 @@ test("With jev-api present the session start sends the effort row first and the 
 
   await $.session.start(START);
 
-  expect(widgetLog.map((w) => [w["id"], w["title"], w["category"], w["kind"]])).toEqual([["effort", "Effort", "toolbar", "statustext"], ["auto", "Jevfort", "toolbar", "button"]]);
+  expect(widgetLog.map((w) => [w["id"], w["title"], w["category"], w["kind"]])).toEqual([["effort", "Effort", "toolbar", "statustext"], ["auto", "Jevfort", "toolbar", "checkbox"]]);
 
-  expect(widgetLog[1]).toMatchObject({ label: "Jevfort ✔️", press: { tool: "mcp__jevfort__auto", input: { mode: "off" } } });
+  expect(widgetLog[1]).toMatchObject({ label: "Jevfort", checked: true, onChanged: { tool: "mcp__jevfort__auto" } });
 });
 
 test("An unchanged widget is not sent again", async ($, on) => {
@@ -2633,7 +2633,15 @@ test("The Auto tool is hidden from the model and refuses a bad mode", async ($, 
 
   expect(await $.tool.call({ tool: "mcp__jevfort__auto", mode: "off" })).toMatchObject({ result: "jevfort: off" });
 
-  expect(widgetLog.at(-1)).toMatchObject({ id: "auto", label: "Jevfort ✖️", press: { input: { mode: "on" } } });
+  expect(widgetLog.at(-1)).toMatchObject({ id: "auto", label: "Jevfort", checked: false });
+
+  expect(await $.tool.call({ tool: "mcp__jevfort__auto", checked: true })).toMatchObject({ result: "jevfort: on" });
+
+  expect(widgetLog.at(-1)).toMatchObject({ id: "auto", checked: true });
+
+  expect(await $.tool.call({ tool: "mcp__jevfort__auto", checked: false })).toMatchObject({ result: "jevfort: off" });
+
+  expect(widgetLog.at(-1)).toMatchObject({ id: "auto", checked: false });
 });
 
 test("With routing off no widget is sent and no tool is registered", { options: { routing: false } }, async ($, on) => {
