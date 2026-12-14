@@ -26,6 +26,6 @@
   "claudePlugin": {
     "displayName": "Widget Space",
     "icon": "./.claude-plugin/icon.png",
-    "types": "./.claude-code/types.d.ts"
+    "types": "./.claude-plugin/types.d.ts"
   }
 }
