@@ -452,8 +452,6 @@ export function register(on: On) {
         await move($, key.ref, key.by);
       } else if (key.kind === "enable") {
         await switchEnabled($, key.category);
-      } else {
-        await $.ui.close({ id: MENU_ID });
       }
     } catch (error) {
       debug($, `handling the press on ${e.element} failed: ${messageOf(error)}`);
@@ -486,7 +484,7 @@ export function register(on: On) {
 
       const closure = (what: string) => () => debug($, `press reached the closure: ${what}`);
 
-      return paneTree<RenderElement>({ tab, items, enabled }, { button: (props) => Button({ ...props, onPress: closure(props.key) }), note: (text) => Text({ dimColor: true, children: [text] }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }) });
+      return paneTree<RenderElement>({ tab, items, enabled }, { button: (props) => Button({ ...props, onPress: closure(props.key) }), note: (text) => Text({ dimColor: true, children: [text] }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }), cell: (width, child) => Box({ width, flexShrink: 0, children: [child] }), area: (title, children) => Box({ flexDirection: "column", borderStyle: "round", borderDimColor: true, paddingX: 1, children: [Text({ bold: true, children: [title] }), ...children] }) });
     } catch (error) {
       debug($, `drawing the widget menu failed: ${messageOf(error)}`);
 

@@ -1,9 +1,6 @@
 import type { CATEGORIES } from "./places.js";
 import { isCategory } from "./places.js";
 
-/** The key of the menu's Close button. */
-export const CLOSE_KEY = "m:close";
-
 /**
  * The key of a widget's button in the row.
  *
@@ -41,14 +38,10 @@ export const tabKey = (category: (typeof CATEGORIES)[number]) => `t:${category}`
  * Reads a pressed element's key.
  *
  * @param element - `e.element` of `ui.press`.
- * @returns `{ kind: "close" }`, `{ kind: "tab", category }`, `{ kind: "enable", category }`,
+ * @returns `{ kind: "tab", category }`, `{ kind: "enable", category }`,
  *   `{ kind: "row" | "menu", ref }`, `{ kind: "move", ref, by }`, or undefined for a key that is not widget-space's.
  */
 export function readKey(element: string) {
-  if (element === CLOSE_KEY) {
-    return { kind: "close" as const };
-  }
-
   const rest = element.slice(2);
 
   if (element.startsWith("t:")) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOSE_KEY, menuKey, moveKey, readKey, rowKey, tabKey } from "./keys.js";
+import { menuKey, moveKey, readKey, rowKey, tabKey } from "./keys.js";
 
 describe("keys", () => {
   it("are pinned literals", () => {
@@ -8,7 +8,6 @@ describe("keys", () => {
     expect(moveKey("decide/headless", -1)).toBe("u:decide/headless");
     expect(moveKey("decide/headless", 1)).toBe("d:decide/headless");
     expect(tabKey("statusbar")).toBe("t:statusbar");
-    expect(CLOSE_KEY).toBe("m:close");
   });
 });
 
@@ -16,7 +15,7 @@ describe("readKey", () => {
   const rows: Array<[string, ReturnType<typeof readKey>]> = [
     ["w:decide/headless", { kind: "row", ref: "decide/headless" }],
     ["m:decide/headless", { kind: "menu", ref: "decide/headless" }],
-    ["m:close", { kind: "close" }],
+    ["m:close", undefined],
     ["u:decide/headless", { kind: "move", ref: "decide/headless", by: -1 }],
     ["d:decide/headless", { kind: "move", ref: "decide/headless", by: 1 }],
     ["t:toolbar", { kind: "tab", category: "toolbar" }],

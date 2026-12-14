@@ -8,7 +8,7 @@ Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or call
 
 The toolbar and the statusbar each have one built-in spacer (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`), off by default. When it is on, every shown widget after it in the place's order is pushed to the right edge (a `Box({ flexGrow: 1 })` filler, like statusbar's `🐇 N`). Plugins cannot register, replace, hide or count it.
 
-`/widgets` opens a Pane with one tab per place (`Toolbar`, `Statusbar`, `Infobar`). The active tab shows a `Show <Tab>` checkbox that switches its whole place on or off (toolbar and infobar on by default, statusbar off). Each widget can be hidden there and moved up or down; the Toolbar and Statusbar tabs also list their spacer row, switched on or off and moved the same way. A place draws only when it is on and has at least one shown widget with content.
+`/widgets` opens a Pane with one tab per place (`Toolbar`, `Statusbar`, `Infobar`). The Pane has three areas (Tabs, Settings, Widgets), lists the widgets in an aligned table and closes with its title bar X. The active tab shows a `Show <Tab>` checkbox that switches its whole place on or off (toolbar and infobar on by default, statusbar off). Each widget can be hidden there and moved up or down; the Toolbar and Statusbar tabs also list their spacer row, switched on or off and moved the same way. A place draws only when it is on and has at least one shown widget with content.
 
 ## Hooks (`register.ts`)
 
@@ -57,20 +57,21 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
   - `t:<category>` keys write `$.state` `tab` (`switchTab`). A failure is a debug line; a lost tab switch loses no data.
   - `c:<category>` keys run `switchEnabled`: it reads `$.store` `enabled`, applies `flipEnabled`, then calls `$.store.set` and `$.state.set` on `enabled`, so the checkbox and the affected draw hook redraw. It switches no tab and toggles no widget. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
   - `u:` and `d:` keys run `move`: it reads `$.store` `order` and applies `moveRef` over the registry plus the two spacers (`withSpacers`), so a widget can swap with its place's spacer. At an edge there is no write; otherwise it calls `$.store.set` and `$.state.set` on `order`. A failure is the transcript line `widget-space: saving the order failed: <reason>`.
-  - `m:close` closes the Pane; other keys pass to `next`.
+  - Other keys pass to `next`.
   - The Buttons' `onPress` closures only write a debug line: the hook answers `{ element }`, so core never reaches them.
 - `command.run` on `widgets`:
   - In batch it answers `the widget menu needs an interactive session.`; the engine adds the `widget-space: ` prefix.
   - Otherwise it calls `$.ui.open({ id: "widget-space-menu", title: "Widgets" })` and answers `{}`.
 - `ui.render` on the Pane `widget-space-menu`:
-  - A tab row of three Buttons (key `t:<category>`, label = the category with its first letter uppercased: `Toolbar`, `Statusbar`, `Infobar`). The active one has `variant: "primary"`, the others `dimColor`. The derived `menuView` gives the active tab (atom `tab`, initial `toolbar`) and its `menuItems`.
-  - Under the tab row, the active tab's checkbox Button (key `c:<category>`, `ENABLE_LABEL` `Show`): `✔️ Show <Label>` when the place is enabled, `✖️ Show <Label>` when not.
-  - Per entry of the active tab (`menuItems`, saved order: its widgets and, in the Toolbar and Statusbar tabs, the place's spacer), a row of three Buttons:
-    - the toggle (`✔️`/`✖️ <title> (<plugin>)`, key `m:<plugin>/<id>`; the spacer's is `✔️`/`✖️ Spacer (widget-space)`, on or off from `spacers`, not `hidden`);
+  - Three areas in a column, each a `Box` with a round dim border (`borderStyle: "round"`, `borderDimColor`, `paddingX: 1`) whose first line is a bold `Text` title (`area` maker; the titles are `TABS_TITLE`, `SETTINGS_TITLE`, `WIDGETS_TITLE` in `layout/areas.ts`).
+  - Tabs: a row of three Buttons (key `t:<category>`, label = the category with its first letter uppercased: `Toolbar`, `Statusbar`, `Infobar`). The active one has `variant: "primary"`, the others `dimColor`. The derived `menuView` gives the active tab (atom `tab`, initial `toolbar`) and its `menuItems`.
+  - Settings: the active tab's checkbox Button (key `c:<category>`, `ENABLE_LABEL` `Show`): `✔️ Show <Label>` when the place is enabled, `✖️ Show <Label>` when not.
+  - Widgets: per entry of the active tab (`menuItems`, saved order: its widgets and, in the Toolbar and Statusbar tabs, the place's spacer), one row `Box` per entry (so an arrow can never sit beside another entry's toggle), whose toggle sits in a fixed-width `cell` (`Box({ width, flexShrink: 0 })`, width = the longest toggle label in code points + 4), so the arrows align:
+    - toggles (`✔️`/`✖️ <title> (<plugin>)`, key `m:<plugin>/<id>`; the spacer's is `✔️`/`✖️ Spacer (widget-space)`, on or off from `spacers`, not `hidden`);
     - `↑` (key `u:<ref>`), dim when the widget is first;
     - `↓` (key `d:<ref>`), dim when the widget is last.
-  - `No widgets registered.` when the tab has none (only the Infobar tab can: the other two always list their spacer).
-  - Then `Close` (`role: "dismiss"`, key `m:close`).
+  - `No widgets registered.` instead of the row when the tab has none (only the Infobar tab can: the other two always list their spacer).
+  - There is no Close button: the Pane's title bar X closes it.
 
 ## Built-in statusbar widgets
 
@@ -95,12 +96,13 @@ widget-space owns five `statusbar` statustexts and one infobar infotext (plugin 
 - `registry/validate.ts`: `parseSetInput` and every deny text.
 - `render/atoms.ts`: the `claude-code` atoms of the six `$.state` keys (initials = the old fallbacks) and the derived draw values `rowView`, `statusView` (`line` + `split`), `hintView`, `menuView` (`tab` + `items`); exports only the derived values, which re-check the stored values (`readEnabled`, `readSpacers`, `isCategory`) like the old readers. Pure descriptions: `register.ts` reads them with `read($, …)`.
 - `render/view.ts`: `rowItems` (with the `spacer` item), `menuItems` (with the spacer rows), `statusText` (SGR), `statusSplit` (the parts before and after the statusbar spacer), `hintText`.
-- `render/pane.ts`: `PaneMakers`, `paneTree`: the pane tree over closures `register.ts` builds (button, note, row, column).
+- `render/pane.ts`: `PaneMakers` (button, note, row, column, area, cell), `paneTree`: the pane tree over closures `register.ts` builds.
 - `render/draw.ts`: `Makers`, `rowTree`, `statusTree`: the tree builders, over closures `register.ts` builds from the resolved factories (no `claude-code` import).
 - `layout/places.ts`: `CATEGORIES`, `isCategory`, `readOrder`, `sortByOrder`, `moveRef` (both generic over `{ plugin, id }` entries, so the spacers sort and move like widgets).
-- `layout/keys.ts`: `CLOSE_KEY`, `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey` (kinds `close`, `tab`, `enable`, `row`, `menu`, `move`).
+- `layout/keys.ts`: `rowKey`, `menuKey`, `moveKey`, `tabKey`, `readKey` (kinds `tab`, `enable`, `row`, `menu`, `move`).
 - `status/`: `path.ts`, `git.ts` (`gitBranch`, copied from `statusbar`), `types.ts`, `widgets.ts` (`statusWidgets`, `contextInfo`), `refresh.ts` (`refreshStatus`, `contextPercent`), `seed.ts` (`seedDefaults`, `DEFAULT_HIDDEN`), `run.ts` (`statusRunner`, `newStatusState`, `TICK_MS`).
 - `layout/texts.ts`: the menu, pane, batch, empty-tab, checkbox and tail-gap texts.
+- `layout/areas.ts`: the three area titles of the Pane (`TABS_TITLE`, `SETTINGS_TITLE`, `WIDGETS_TITLE`).
 - `layout/enabled.ts`: `enableKey`, `readEnabled`, `flipEnabled`.
 - `layout/spacer.ts`: `Spacer`, `SPACER_PLACES`, `withSpacers`, `readSpacers`, `flipSpacer`, `spacerPlace`.
 
@@ -161,6 +163,8 @@ Folders by responsibility: `registry/` (registering, checking and writing widget
   - the spacer refs `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`, their `Spacer` title and the `spacers` default in `layout/spacer.test.ts`;
   - the spacer labels `✔️ Spacer (widget-space)` / `✖️ Spacer (widget-space)` in `render/view.test.ts`.
 - `render/draw.test.ts`: the tree builders over plain-object makers.
+- `render/pane.test.ts`: `paneTree` over plain-object makers (the three areas, the one-row-per-entry table, the empty note, no Close).
+- `layout/areas.test.ts`: the three area titles pinned as literals (the only place they are).
 - `register.test.ts`: kit tests on `claude-code/testing` (`portable: "error"`), excluded from the root `vitest.config.mts`.
   - The kit's test `$` has no `$.state` noun, so widgets are seeded through the real path: inline kit plugins (`decide`, `jevfort`, `taskflow`) call `set_widget` with literal widgets from their `turn.start`.
   - Hidden refs, the order, the enabled places and the spacers are seeded through the fixture's `store.get` answers (`setup(on, { stored, order, enabled, spacers })`); the store key `spacers` is pinned there.
