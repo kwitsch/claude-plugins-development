@@ -56,5 +56,12 @@
         "default": 95
       }
     }
+  },
+  "pluginBuild": {
+    "assets": [
+      "README.md",
+      "LICENSE.md",
+      ".claude-plugin/icon.png"
+    ]
   }
 }
