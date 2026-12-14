@@ -6,20 +6,21 @@ export const AUTO_TOOL = `mcp__jevfort__${AUTO_NAME}`;
 /** The `auto` tool's spec for `$.tool.register`: hidden from the model, served at `tool.call`. */
 export const AUTO_SPEC = {
   name: AUTO_NAME,
-  description: "For the toolbar button only: turns jevfort's effort choice and Jev's decisions on or off for this session.",
+  description: "For the toolbar checkbox only: turns jevfort's effort choice and Jev's decisions on or off for this session.",
   isDeferred: true,
-  inputSchema: { type: "object", properties: { mode: { type: "string", enum: ["on", "off"] } }, required: ["mode"] },
+  inputSchema: { type: "object", properties: { checked: { type: "boolean" } }, required: ["checked"] },
 } as const;
 
 /**
  * Reads the `auto` tool's input (the `tool.call` event, whose input fields sit at top level).
  *
  * @param input - The event.
- * @returns `{ mode }`, or `{ error }`.
+ * @returns `{ mode }` (`checked` true is `on`, false is `off`), or `{ error }`.
  */
 export function parseAutoInput(input: unknown) {
-  const mode = typeof input === "object" && input !== null && "mode" in input ? input.mode : undefined;
+  if (typeof input === "object" && input !== null && "checked" in input && typeof input.checked === "boolean") {
+    return { mode: input.checked ? ("on" as const) : ("off" as const) };
+  }
 
-  return mode === "on" || mode === "off" ? { mode } : { error: "mode must be on or off" };
+  return { error: "checked must be a boolean" };
 }
-

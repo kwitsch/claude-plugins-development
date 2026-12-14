@@ -36,7 +36,7 @@ function partProps(part: Dict) {
 
 /**
  * The toolbar as widget-space would draw jevfort's two widgets, read from what was sent last: the effort row's texts
- * and the Auto button. A press runs the button's tool as widget-space's `ui.press` hook does.
+ * and the Auto checkbox (label `✔️ Jevfort` / `✖️ Jevfort`). A press flips it and runs the checkbox's `onChanged` tool with the new `checked`, as widget-space's `ui.press` hook does.
  *
  * @param $ - The test engine.
  * @returns `find`, `press` and `unmount` shaped like a mounted site.
@@ -45,9 +45,9 @@ export function mountBand($: Engine) {
   return {
     find: async (q: { type?: string; text?: string | RegExp; key?: string }) => {
       if (q.type === "Button") {
-        const label = latest(q.key ?? "")?.["label"];
+        const w = latest(q.key ?? "");
 
-        return label === undefined ? undefined : { props: { label } };
+        return w === undefined ? undefined : { props: { label: w["kind"] === "checkbox" ? `${w["checked"] === true ? "✔️" : "✖️"} ${String(w["label"])}` : w["label"] } };
       }
 
       const parts = latest("effort")?.["parts"];
@@ -56,15 +56,16 @@ export function mountBand($: Engine) {
       return part === undefined ? undefined : { props: partProps(part) };
     },
     press: async (q: { key: string }) => {
-      const press = latest(q.key)?.["press"];
+      const w = latest(q.key);
+      const call = w?.["kind"] === "checkbox" ? w["onChanged"] : undefined;
 
-      if (!isDict(press) || press["tool"] !== "mcp__jevfort__auto") {
-        throw new Error(`no button ${q.key}`);
+      if (w === undefined || !isDict(call) || call["tool"] !== "mcp__jevfort__auto") {
+        throw new Error(`no checkbox ${q.key}`);
       }
 
-      const input: Dict = isDict(press["input"]) ? press["input"] : {};
+      const input: Dict = isDict(call["input"]) ? call["input"] : {};
 
-      await $.tool.call({ ...input, tool: "mcp__jevfort__auto" });
+      await $.tool.call({ ...input, checked: w["checked"] !== true, tool: "mcp__jevfort__auto" });
     },
     unmount: async () => {},
   };
