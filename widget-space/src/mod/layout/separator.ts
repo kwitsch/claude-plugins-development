@@ -5,3 +5,6 @@
  * @returns Whether the statusbar widgets are apart by a separator.
  */
 export const readSeparator = (value: unknown) => value !== false;
+
+/** The label of the statusbar separator's checkbox, after its state glyph. */
+export const SEPARATOR_LABEL = "Separator";

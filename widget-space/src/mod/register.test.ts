@@ -37,6 +37,8 @@ const STATUSBAR_SPACER_REF = "widget-space/statusbar-spacer";
 
 const ALL = ["toolbar", "statusbar", "infobar"];
 
+const SEPARATOR_BTN = "s:separator";
+
 const EFFORT = {
   name: "jevfort",
   tier: "user" as const,
@@ -856,6 +858,26 @@ test("the active tab shows its Show checkbox with the capitalized place", async 
   await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
 
   expect((await pane.find({ type: "Button", key: enableKey("infobar") }))?.props["label"]).toBe("✔️ Show Infobar");
+
+  await pane.unmount();
+});
+
+test("the Statusbar tab's Settings area shows the Separator checkbox, the Toolbar and Infobar tabs do not", async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect(await pane.find({ type: "Button", key: SEPARATOR_BTN })).toBeUndefined();
+
+  await pane.press({ plugin: "widget-space", key: tabKey("statusbar") });
+
+  expect((await pane.find({ type: "Button", key: SEPARATOR_BTN }))?.props["label"]).toBe("✔️ Separator");
+
+  await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
+
+  expect(await pane.find({ type: "Button", key: SEPARATOR_BTN })).toBeUndefined();
 
   await pane.unmount();
 });
