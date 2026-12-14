@@ -5,7 +5,10 @@ import { readKey, rowKey } from "./layout/keys.js";
 import { moveRef, readOrder } from "./layout/places.js";
 import type { CATEGORIES } from "./layout/places.js";
 import { flipSpacer, readSpacers, spacerPlace, withSpacers } from "./layout/spacer.js";
-import { MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, TAIL_GAP } from "./layout/texts.js";
+import { MENU_BATCH_TEXT, MENU_TITLE, TAIL_GAP } from "./layout/texts.js";
+import { debug, log } from "./log.js";
+import { ensureRegistered } from "./registry/ensure-registered.js";
+import type { Reg } from "./registry/ensure-registered.js";
 import { readHidden, refOf, toggleHidden } from "./registry/registry.js";
 import { parseSetInput } from "./registry/validate.js";
 import { reseedWidgets, saveWidget } from "./registry/widget-write.js";
@@ -14,7 +17,7 @@ import { enabledView, hintView, menuView, rowView, statusView } from "./render/a
 import { rowTree, statusTree } from "./render/draw.js";
 import { paneTree } from "./render/pane.js";
 import type { statusSplit } from "./render/view.js";
-import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
+import { MENU_COMMAND, MENU_ID, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
 import { newStatusState, statusRunner } from "./status/run.js";
 import type { StatusState } from "./status/run.js";
 import { clean, messageOf } from "./text.js";
@@ -23,51 +26,7 @@ const REASON_MAX = 200;
 
 type Run = { batch: boolean; isCleared: boolean };
 
-type RegItem = { isDone: boolean; isLogged: boolean };
-
-type Reg = { tool: RegItem; command: RegItem };
-
 type Category = (typeof CATEGORIES)[number];
-
-function log($: EngineInterface, text: string, to: "transcript" | "debug" = "transcript") {
-  try {
-    $.ui.log(text, { to });
-  } catch (error) {
-    if (to === "transcript") {
-      log($, `a log line failed (${messageOf(error)}): ${text}`, "debug");
-    }
-  }
-}
-
-const debug = ($: EngineInterface, text: string) => log($, text, "debug");
-
-async function registerOne($: EngineInterface, item: RegItem, what: string, attempt: () => Promise<void>) {
-  if (item.isDone) {
-    return;
-  }
-
-  try {
-    await attempt();
-
-    item.isDone = true;
-  } catch (error) {
-    if (!item.isLogged) {
-      item.isLogged = true;
-
-      debug($, `registering ${what} failed, retrying at every turn start: ${messageOf(error)}`);
-    }
-  }
-}
-
-async function ensureRegistered($: EngineInterface, reg: Reg) {
-  await registerOne($, reg.tool, `the ${SET_TOOL} tool`, async () => {
-    await $.tool.register(SET_SPEC);
-  });
-
-  await registerOne($, reg.command, `/${MENU_COMMAND}`, async () => {
-    await $.command.register({ name: MENU_COMMAND, description: MENU_DESCRIPTION, immediate: true });
-  });
-}
 
 async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled" | "spacers", apply: (stored: unknown) => Promise<void>) {
   let stored: unknown;
