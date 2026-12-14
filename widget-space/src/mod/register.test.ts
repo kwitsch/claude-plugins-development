@@ -1506,7 +1506,6 @@ test("the statusbar shows the 5-hour reading another session shared through the 
 
   on("fs.read", () => ({ value: "ref: refs/heads/main\n" }));
 
-
   await $.session.start(START);
 
   await seed($);
