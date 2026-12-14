@@ -9,14 +9,14 @@ function cachePart(countdown: Countdown, now: number) {
   const left = countdown.expiresAt - now;
 
   if (left <= 0) {
-    return "cache cold";
+    return "♻️ cold";
   }
 
-  return `cache ${Math.floor(left / 60_000)}m`;
+  return `♻️ ${Math.floor(left / 60_000)}m`;
 }
 
 /**
- * The text of the infobar's cache widget: the 1-hour cache's whole minutes left, `cache cold` once it lapsed, or `compacted`.
+ * The text of the infobar's cache widget: the 1-hour cache's whole minutes left, `♻️ cold` once it lapsed, or `compacted`.
  *
  * @param countdown - The 1-hour cache, or `undefined` (none yet, or a 5-minute cache).
  * @param now - The time now.
