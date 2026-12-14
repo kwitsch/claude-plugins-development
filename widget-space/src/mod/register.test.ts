@@ -126,7 +126,7 @@ async function seed($: Engine) {
 
 const CONTEXT_INFO_REF = "widget-space/context-info";
 
-type Fixture = { deny?: boolean; stored?: Array<string>; seeded?: Array<string>; order?: Array<string>; enabled?: Array<string>; spacers?: Array<string>; separator?: boolean; failOrderSave?: boolean; failSpacersSave?: boolean; failSeparatorSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
+type Fixture = { deny?: boolean; stored?: Array<string>; seeded?: Array<string>; order?: Array<string>; enabled?: Array<string>; spacers?: Array<string>; separator?: boolean; failOrderSave?: boolean; failSpacersSave?: boolean; failSeparatorSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean; limits?: unknown };
 
 function readSaved(key: string, value: unknown) {
   if (key === "hidden") {
@@ -209,13 +209,14 @@ function setup(on: On, fx: Fixture = {}) {
     return { value: undefined };
   });
 
-  const saved = new Map<string, Array<string> | boolean | undefined>([
+  const saved = new Map<string, unknown>([
     ["hidden", fx.stored],
     ["seeded", fx.seeded ?? [CONTEXT_INFO_REF]],
     ["order", fx.order],
     ["enabled", fx.enabled],
     ["spacers", fx.spacers],
     ["separator", fx.separator],
+    ["limits", fx.limits],
   ]);
 
   let gets = 0;
@@ -1492,4 +1493,27 @@ test("a /clear makes the next turn read the saved separator again", { plugins: [
   await $.turn.start({ text: "Go.", turnId: "after-clear" });
 
   expect(separatorReads()).toBe(2);
+});
+
+test("the statusbar shows the 5-hour reading another session shared through the store", { plugins: [] }, async ($, on) => {
+  const w = setup(on, { enabled: ["statusbar"], limits: { at: 5000, rateLimits: [{ kind: "five_hour", percentUsed: 42 }] } });
+
+  on("session.cwd", () => ({ value: "/proj" }));
+  on("session.usage", () => ({ value: { startedAt: 0, context: { window: 100, percent: 10 }, rateLimits: [] } }));
+
+  on("fs.exists", (_$, e) => ({ value: String(e.path) === "/proj/.git/HEAD" }));
+
+  on("fs.read", () => ({ value: "ref: refs/heads/main\n" }));
+
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(STATUS);
+
+  expect(w.reads).toContain("limits");
+  expect(w.lines.at(-1)).toContain("42%");
+
+  await ui.unmount();
 });
