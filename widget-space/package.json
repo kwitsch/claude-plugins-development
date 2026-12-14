@@ -1,12 +1,15 @@
 {
   "name": "widget-space",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "description": "Adds widgets from other plugins above the prompt, in the status line and in the prompt hint, each one hideable and movable through /widgets.",
   "keywords": [
     "interaction",
     "ui"
   ],
+  "homepage": "https://github.com/kwitsch/claude-plugins/tree/main/plugins/widget-space",
+  "repository": "github:kwitsch/claude-plugins",
+  "license": "MIT",
   "author": {
     "name": "Kwitsch"
   },
@@ -26,6 +29,8 @@
   "pluginBuild": {
     "assets": [
       "README.md",
+      "LICENSE.md",
+      ".claude-plugin/icon.png",
       "types/widget-space.d.ts"
     ]
   }
