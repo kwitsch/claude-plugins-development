@@ -76,9 +76,7 @@ export function readReading(value: unknown) {
     rateLimits.push(windowOf(kind, percentUsed, resetsAt));
   }
 
-  const reading: Reading | undefined = rateLimits.length === 0 ? undefined : { at, rateLimits };
-
-  return reading;
+  return rateLimits.length === 0 ? undefined : { at, rateLimits };
 }
 
 async function readShared(io: LimitsIo) {
