@@ -1,6 +1,6 @@
 {
   "name": "widget-space",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "private": true,
   "description": "Adds widgets from other plugins above the prompt, in the status line and in the prompt hint, each one hideable and movable through /widgets.",
   "keywords": [
@@ -25,14 +25,7 @@
   },
   "claudePlugin": {
     "displayName": "Widget Space",
-    "icon": "./.claude-plugin/icon.png"
-  },
-  "pluginBuild": {
-    "assets": [
-      "README.md",
-      "LICENSE.md",
-      ".claude-plugin/icon.png",
-      "types/index.d.ts"
-    ]
+    "icon": "./.claude-plugin/icon.png",
+    "types": "./.claude-plugin/types.d.ts"
   }
 }

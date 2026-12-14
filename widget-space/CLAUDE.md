@@ -122,7 +122,7 @@ widget-space owns five `statusbar` statustexts and one infobar infotext (plugin 
 - `layout/enabled.ts`: `enableKey`, `readEnabled`, `flipEnabled`.
 - `layout/spacer.ts`: `Spacer`, `SPACER_PLACES`, `withSpacers`, `readSpacers`, `flipSpacer`, `spacerPlace`.
 
-Folders by responsibility: `registry/` (registering, checking and writing widgets), `render/` (state reads and draw values), `layout/` (places, keys, spacers, texts), `status/` (built-in widgets); the top level keeps `register.ts`, its tests, `spec.ts` and `text.ts`. The contract is `src/types/widget-space.d.ts`, shipped as `plugin/types/index.d.ts`, the default location, so the manifest has no `types` entry.
+Folders by responsibility: `registry/` (registering, checking and writing widgets), `render/` (state reads and draw values), `layout/` (places, keys, spacers, texts), `status/` (built-in widgets); the top level keeps `register.ts`, its tests, `spec.ts` and `text.ts`. The contract is `src/types/widget-space.d.ts`, shipped as `plugin/.claude-plugin/types.d.ts`, declared in `claudePlugin.types`.
 
 ## Decisions
 
