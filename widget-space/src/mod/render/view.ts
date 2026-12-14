@@ -21,6 +21,8 @@ const SGR_DIM = 2;
 
 const HINT_JOINER = " · ";
 
+const WIDGET_GAP = " ";
+
 function styleOf(part: WidgetPart) {
   const style: PartStyle = {};
 
@@ -140,13 +142,13 @@ export function statusText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray
     .filter((w): w is Extract<Widget, { kind: "statustext" }> => w.category === "statusbar" && w.kind === "statustext" && w.parts.length > 0 && !hidden.includes(refOf(w)))
     .map((w) => w.parts.map((p) => sgrOf(p)).join(""));
 
-  return texts.length > 0 ? texts.join(isSeparated ? `\u001b[${SGR_DIM}m${HINT_JOINER}\u001b[0m` : " ") : undefined;
+  return texts.length > 0 ? texts.join(isSeparated ? `\u001b[${SGR_DIM}m${HINT_JOINER}\u001b[0m` : WIDGET_GAP) : undefined;
 }
 
 /**
  * The status line split at the statusbar spacer: the styled parts of the shown statustexts before and after it, a
  * dim `{ text: " · ", style: { dimColor: true } }` entry (the infobar tail's joiner) between two widgets on the same
- * side, or a plain `{ text: " ", style: {} }` entry when the separator is off (none next to the spacer).
+ * side, or a plain `{ text: WIDGET_GAP, style: {} }` entry when the separator is off (none next to the spacer).
  *
  * @param widgets - The registry.
  * @param hidden - The hidden refs.
@@ -181,7 +183,7 @@ export function statusSplit(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArra
     }
 
     if (side.length > 0) {
-      side.push(isSeparated ? { text: HINT_JOINER, style: { dimColor: true } } : { text: " ", style: {} });
+      side.push(isSeparated ? { text: HINT_JOINER, style: { dimColor: true } } : { text: WIDGET_GAP, style: {} });
     }
 
     side.push(...w.parts.map((p) => ({ text: p.text, style: styleOf(p) })));

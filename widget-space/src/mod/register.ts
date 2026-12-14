@@ -6,10 +6,10 @@ import { moveRef, readOrder } from "./layout/places.js";
 import type { CATEGORIES } from "./layout/places.js";
 import { readSeparator } from "./layout/separator.js";
 import { flipSpacer, readSpacers, spacerPlace, withSpacers } from "./layout/spacer.js";
-import { MENU_BATCH_TEXT, MENU_TITLE, TAIL_GAP } from "./layout/texts.js";
+import { MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, TAIL_GAP } from "./layout/texts.js";
 import { debug, log } from "./log.js";
 import { ensureRegistered } from "./registry/ensure-registered.js";
-import type { Reg } from "./registry/ensure-registered.js";
+import type { Reg, RegCalls } from "./registry/ensure-registered.js";
 import { readHidden, refOf, toggleHidden } from "./registry/registry.js";
 import { parseSetInput } from "./registry/validate.js";
 import { reseedWidgets, saveWidget } from "./registry/widget-write.js";
@@ -18,7 +18,7 @@ import { enabledView, hintView, menuView, rowView, statusView } from "./render/a
 import { rowTree, statusTree } from "./render/draw.js";
 import { paneTree } from "./render/pane.js";
 import type { statusSplit } from "./render/view.js";
-import { MENU_COMMAND, MENU_ID, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
+import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
 import { newStatusState, statusRunner } from "./status/run.js";
 import type { StatusState } from "./status/run.js";
 import { clean, messageOf } from "./text.js";
@@ -224,6 +224,17 @@ async function afterClear($: EngineInterface, memory: Memory, status: StatusStat
   }
 }
 
+const regCallsOf = ($: EngineInterface) =>
+  ({
+    registerTool: async () => {
+      await $.tool.register(SET_SPEC);
+    },
+    registerCommand: async () => {
+      await $.command.register({ name: MENU_COMMAND, description: MENU_DESCRIPTION, immediate: true });
+    },
+    debug: (text: string) => debug($, text),
+  }) satisfies RegCalls;
+
 /**
  * Registers widget-space's hooks: the hidden `set_widget` tool, the `/widgets` command, the row above the prompt,
  * the status line text, the prompt hint tail, the widget menu with its Show checkboxes and spacer rows, and the presses
@@ -241,7 +252,7 @@ export function register(on: On) {
   on("session.start", async function onSessionStart($, e, next) {
     run.batch = e.isInteractive === false;
 
-    await ensureRegistered($, reg);
+    await ensureRegistered(reg, regCallsOf($));
 
     await ensureRestored($, restored);
 
@@ -292,7 +303,7 @@ export function register(on: On) {
 
   on("turn.start", async function onTurnStart($, e, next) {
     if (!reg.tool.isDone || !reg.command.isDone) {
-      await ensureRegistered($, reg);
+      await ensureRegistered(reg, regCallsOf($));
     }
 
     await ensureRestored($, restored);
