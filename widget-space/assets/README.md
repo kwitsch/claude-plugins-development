@@ -62,7 +62,7 @@ A checkbox registers the same way, with `checked` and `onChanged` in place of `l
 await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "checkbox", label: "Headless", checked: false, onChanged: { tool: "mcp__decide__headless", input: { scope: "session" } } });
 ```
 
-The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The types are in `types/index.d.ts` (`WidgetSpaceSetInput`, `WidgetSpaceWidget`, `WidgetSpaceCategory`, `PluginState["widget-space"]`).
+The answer is `{ result: "ok" }` or `{ deny: "set_widget: <reason>" }`. The types are in `.claude-code/types.d.ts` (`WidgetSpaceSetInput`, `WidgetSpaceWidget`, `WidgetSpaceCategory`, `PluginState["widget-space"]`).
 
 | Field       | Kind             | Rule                                                                                                                                                                                                                                       |
 | ----------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
