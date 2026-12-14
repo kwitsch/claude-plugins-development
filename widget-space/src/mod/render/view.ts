@@ -61,8 +61,8 @@ function sgrOf(part: WidgetPart) {
 
 /**
  * What the row draws: the toolbar widgets not hidden, in the user's order; a statustext with zero parts is left
- * out. The toolbar spacer is a `spacer` item at its slot when it is on; a row whose only item would be the spacer
- * is empty.
+ * out, and a checkbox is a `button` item labelled `✔️ <label>` when checked and `✖️ <label>` when not. The toolbar
+ * spacer is a `spacer` item at its slot when it is on; a row whose only item would be the spacer is empty.
  *
  * @param widgets - The registry.
  * @param hidden - The hidden refs.
@@ -94,6 +94,8 @@ export function rowItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<s
 
     if (w.kind === "button") {
       items.push({ kind: "button", ref, label: w.label });
+    } else if (w.kind === "checkbox") {
+      items.push({ kind: "button", ref, label: `${w.checked ? "✔️" : "✖️"} ${w.label}` });
     } else if (w.kind === "statustext" && w.parts.length > 0) {
       items.push({ kind: "statustext", ref, parts: w.parts.map((p) => ({ text: p.text, style: styleOf(p) })) });
     }

@@ -14,6 +14,10 @@ const HEADLESS: Widget = { plugin: "decide", id: "headless", title: "Headless", 
 
 const OTHER: Widget = { plugin: "x", id: "btn", title: "Other", category: "toolbar", kind: "button", label: "Other", press: { tool: "mcp__x__y" } };
 
+const BOX_ON: Widget = { plugin: "decide", id: "on", title: "On box", category: "toolbar", kind: "checkbox", label: "Run", checked: true, onChanged: { tool: "mcp__decide__toggle" } };
+
+const BOX_OFF: Widget = { plugin: "decide", id: "off", title: "Off box", category: "toolbar", kind: "checkbox", label: "Skip", checked: false, onChanged: { tool: "mcp__decide__toggle", input: { scope: "a" } } };
+
 const LOW: Widget = { plugin: "taskflow", id: "low", title: "Low", category: "statusbar", kind: "statustext", parts: [{ text: "low", color: "green" }] };
 
 const MID: Widget = { plugin: "taskflow", id: "mid", title: "Mid", category: "statusbar", kind: "statustext", parts: [{ text: "mid", color: "yellow", bold: true }] };
@@ -81,6 +85,19 @@ describe("rowItems", () => {
   it("keeps the spacer when the widget after it is hidden", () => {
     expect(rowItems([EFFORT, HEADLESS], ["decide/headless"], ["jevfort/effort", TOOLBAR_SPACER, "decide/headless"], ["toolbar"]).map((i) => i.ref)).toEqual(["jevfort/effort", "widget-space/toolbar-spacer"]);
   });
+
+  it("draws a checkbox as a button item whose label starts with ✔️ when checked and ✖️ when not", () => {
+    expect(rowItems([BOX_ON, BOX_OFF], [], [], [])).toEqual([
+      { kind: "button", ref: "decide/on", label: "✔️ Run" },
+      { kind: "button", ref: "decide/off", label: "✖️ Skip" },
+    ]);
+  });
+
+  it("leaves a hidden checkbox out and orders and spaces a checkbox like any widget", () => {
+    expect(rowItems([BOX_ON, BOX_OFF, EFFORT], ["decide/on"], [], []).map((i) => i.ref)).toEqual(["decide/off", "jevfort/effort"]);
+    expect(rowItems([BOX_ON, EFFORT], [], ["jevfort/effort", TOOLBAR_SPACER, "decide/on"], ["toolbar"]).map((i) => i.kind)).toEqual(["statustext", "spacer", "button"]);
+    expect(rowItems([BOX_ON], ["decide/on"], [], ["toolbar"])).toEqual([]);
+  });
 });
 
 describe("menuItems", () => {
@@ -127,6 +144,13 @@ describe("menuItems", () => {
 
   it("is empty for the infobar without widgets", () => {
     expect(menuItems([EFFORT], [], [], "infobar", [])).toEqual([]);
+  });
+
+  it("labels a checkbox by its hide state, not by checked", () => {
+    expect(menuItems([BOX_ON, BOX_OFF], ["decide/on"], [], "toolbar", []).slice(0, 2)).toEqual([
+      { ref: "decide/on", label: "✖️ On box (decide)", isFirst: true, isLast: false },
+      { ref: "decide/off", label: "✔️ Off box (decide)", isFirst: false, isLast: false },
+    ]);
   });
 });
 
