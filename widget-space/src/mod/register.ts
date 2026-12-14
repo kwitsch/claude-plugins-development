@@ -4,8 +4,11 @@ import { flipEnabled, readEnabled } from "./layout/enabled.js";
 import { readKey, rowKey } from "./layout/keys.js";
 import { moveRef, readOrder } from "./layout/places.js";
 import type { CATEGORIES } from "./layout/places.js";
+import { readSeparator } from "./layout/separator.js";
 import { flipSpacer, readSpacers, spacerPlace, withSpacers } from "./layout/spacer.js";
 import { MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, TAIL_GAP } from "./layout/texts.js";
+import { ensureRegistered } from "./registry/ensure-registered.js";
+import type { Reg, RegCalls } from "./registry/ensure-registered.js";
 import { readHidden, refOf, toggleHidden } from "./registry/registry.js";
 import { parseSetInput } from "./registry/validate.js";
 import { reseedWidgets, saveWidget } from "./registry/widget-write.js";
@@ -21,14 +24,6 @@ import { clean, messageOf } from "./text.js";
 
 const REASON_MAX = 200;
 
-type Run = { batch: boolean; isCleared: boolean };
-
-type RegItem = { isDone: boolean; isLogged: boolean };
-
-type Reg = { tool: RegItem; command: RegItem };
-
-type Category = (typeof CATEGORIES)[number];
-
 function log($: EngineInterface, text: string, to: "transcript" | "debug" = "transcript") {
   try {
     $.ui.log(text, { to });
@@ -41,35 +36,11 @@ function log($: EngineInterface, text: string, to: "transcript" | "debug" = "tra
 
 const debug = ($: EngineInterface, text: string) => log($, text, "debug");
 
-async function registerOne($: EngineInterface, item: RegItem, what: string, attempt: () => Promise<void>) {
-  if (item.isDone) {
-    return;
-  }
+type Run = { batch: boolean; isCleared: boolean };
 
-  try {
-    await attempt();
+type Category = (typeof CATEGORIES)[number];
 
-    item.isDone = true;
-  } catch (error) {
-    if (!item.isLogged) {
-      item.isLogged = true;
-
-      debug($, `registering ${what} failed, retrying at every turn start: ${messageOf(error)}`);
-    }
-  }
-}
-
-async function ensureRegistered($: EngineInterface, reg: Reg) {
-  await registerOne($, reg.tool, `the ${SET_TOOL} tool`, async () => {
-    await $.tool.register(SET_SPEC);
-  });
-
-  await registerOne($, reg.command, `/${MENU_COMMAND}`, async () => {
-    await $.command.register({ name: MENU_COMMAND, description: MENU_DESCRIPTION, immediate: true });
-  });
-}
-
-async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled" | "spacers", apply: (stored: unknown) => Promise<void>) {
+async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled" | "spacers" | "separator", apply: (stored: unknown) => Promise<void>) {
   let stored: unknown;
 
   try {
@@ -91,7 +62,7 @@ async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled
   return true;
 }
 
-type Restored = { hidden: boolean; order: boolean; enabled: boolean; spacers: boolean };
+type Restored = { hidden: boolean; order: boolean; enabled: boolean; spacers: boolean; separator: boolean };
 
 async function ensureRestored($: EngineInterface, restored: Restored) {
   if (!restored.hidden) {
@@ -115,6 +86,12 @@ async function ensureRestored($: EngineInterface, restored: Restored) {
   if (!restored.spacers) {
     restored.spacers = await restoreKey($, "spacers", async (v) => {
       await $.state.set({ plugin: "widget-space", key: "spacers" }, readSpacers(v));
+    });
+  }
+
+  if (!restored.separator) {
+    restored.separator = await restoreKey($, "separator", async (v) => {
+      await $.state.set({ plugin: "widget-space", key: "separator" }, readSeparator(v));
     });
   }
 }
@@ -234,6 +211,18 @@ async function switchEnabled($: EngineInterface, category: Category) {
   }
 }
 
+async function switchSeparator($: EngineInterface) {
+  try {
+    const next = !readSeparator(await $.store.get("separator"));
+
+    await $.store.set("separator", next);
+
+    await $.state.set({ plugin: "widget-space", key: "separator" }, next);
+  } catch (error) {
+    log($, `widget-space: saving the choice failed: ${messageOf(error)}`);
+  }
+}
+
 async function afterClear($: EngineInterface, memory: Memory, status: StatusState, run: Run) {
   try {
     await reseedWidgets($, memory);
@@ -246,6 +235,17 @@ async function afterClear($: EngineInterface, memory: Memory, status: StatusStat
   }
 }
 
+const regCallsOf = ($: EngineInterface) =>
+  ({
+    registerTool: async () => {
+      await $.tool.register(SET_SPEC);
+    },
+    registerCommand: async () => {
+      await $.command.register({ name: MENU_COMMAND, description: MENU_DESCRIPTION, immediate: true });
+    },
+    debug: (text: string) => debug($, text),
+  }) satisfies RegCalls;
+
 /**
  * Registers widget-space's hooks: the hidden `set_widget` tool, the `/widgets` command, the row above the prompt,
  * the status line text, the prompt hint tail, the widget menu with its Show checkboxes and spacer rows, and the presses
@@ -256,14 +256,14 @@ async function afterClear($: EngineInterface, memory: Memory, status: StatusStat
 export function register(on: On) {
   const run: Run = { batch: false, isCleared: false };
   const memory: Memory = { list: undefined, version: 0, chain: Promise.resolve(), carry: undefined };
-  const restored: Restored = { hidden: false, order: false, enabled: false, spacers: false };
+  const restored: Restored = { hidden: false, order: false, enabled: false, spacers: false, separator: false };
   const reg: Reg = { tool: { isDone: false, isLogged: false }, command: { isDone: false, isLogged: false } };
   const status = newStatusState();
 
   on("session.start", async function onSessionStart($, e, next) {
     run.batch = e.isInteractive === false;
 
-    await ensureRegistered($, reg);
+    await ensureRegistered(reg, regCallsOf($));
 
     await ensureRestored($, restored);
 
@@ -294,7 +294,7 @@ export function register(on: On) {
     if (e.reason === "clear") {
       memory.list = undefined;
 
-      Object.assign(restored, { hidden: false, order: false, enabled: false, spacers: false });
+      Object.assign(restored, { hidden: false, order: false, enabled: false, spacers: false, separator: false });
 
       run.isCleared = true;
 
@@ -314,7 +314,7 @@ export function register(on: On) {
 
   on("turn.start", async function onTurnStart($, e, next) {
     if (!reg.tool.isDone || !reg.command.isDone) {
-      await ensureRegistered($, reg);
+      await ensureRegistered(reg, regCallsOf($));
     }
 
     await ensureRestored($, restored);
@@ -452,6 +452,8 @@ export function register(on: On) {
         await move($, key.ref, key.by);
       } else if (key.kind === "enable") {
         await switchEnabled($, key.category);
+      } else if (key.kind === "separator") {
+        await switchSeparator($);
       }
     } catch (error) {
       debug($, `handling the press on ${e.element} failed: ${messageOf(error)}`);
@@ -478,13 +480,13 @@ export function register(on: On) {
     try {
       const { Box, Text, Button } = $.ui.resolve(e);
 
-      const { tab, items } = await read($, menuView);
+      const { tab, items, separator } = await read($, menuView);
 
       const enabled = await readEnabledPlaces($);
 
       const closure = (what: string) => () => debug($, `press reached the closure: ${what}`);
 
-      return paneTree<RenderElement>({ tab, items, enabled }, { button: (props) => Button({ ...props, onPress: closure(props.key) }), note: (text) => Text({ dimColor: true, children: [text] }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }), cell: (width, child) => Box({ width, flexShrink: 0, children: [child] }), area: (title, children) => Box({ flexDirection: "column", borderStyle: "round", borderDimColor: true, paddingX: 1, children: [Text({ bold: true, children: [title] }), ...children] }) });
+      return paneTree<RenderElement>({ tab, items, enabled, separator }, { button: (props) => Button({ ...props, onPress: closure(props.key) }), note: (text) => Text({ dimColor: true, children: [text] }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }), cell: (width, child) => Box({ width, flexShrink: 0, children: [child] }), area: (title, children) => Box({ flexDirection: "column", borderStyle: "round", borderDimColor: true, paddingX: 1, children: title === undefined ? children : [Text({ bold: true, children: [title] }), ...children] }) });
     } catch (error) {
       debug($, `drawing the widget menu failed: ${messageOf(error)}`);
 

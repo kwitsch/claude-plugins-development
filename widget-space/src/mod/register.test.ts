@@ -1,10 +1,11 @@
 import type { On, RenderElement } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { Engine, MountTarget } from "claude-code/testing";
-import { SETTINGS_TITLE, TABS_TITLE, WIDGETS_TITLE } from "./layout/areas.js";
+import { SETTINGS_TITLE, WIDGETS_TITLE } from "./layout/areas.js";
 import { enableKey, readEnabled } from "./layout/enabled.js";
 import { menuKey, moveKey, rowKey, tabKey } from "./layout/keys.js";
 import { readOrder } from "./layout/places.js";
+import { readSeparator } from "./layout/separator.js";
 import { readSpacers } from "./layout/spacer.js";
 import { readHidden } from "./registry/registry.js";
 import { MENU_COMMAND, MENU_ID, SET_TOOL_FULL } from "./spec.js";
@@ -36,6 +37,8 @@ const TOOLBAR_SPACER_REF = "widget-space/toolbar-spacer";
 const STATUSBAR_SPACER_REF = "widget-space/statusbar-spacer";
 
 const ALL = ["toolbar", "statusbar", "infobar"];
+
+const SEPARATOR_BTN = "s:separator";
 
 const EFFORT = {
   name: "jevfort",
@@ -77,17 +80,35 @@ const PLACES = {
   },
 };
 
+const PEER_REF = "decide/peer";
+
+const PEER = {
+  name: "decide",
+  tier: "user" as const,
+  register(on: On) {
+    on("turn.start", async ($, e, next) => {
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "peer", title: "Peer", category: "statusbar", kind: "statustext", parts: [{ text: "peer" }] });
+
+      return next(e);
+    });
+  },
+};
+
 async function seed($: Engine) {
   await $.turn.start({ text: "Go.", turnId: "seed" });
 }
 
 const CONTEXT_INFO_REF = "widget-space/context-info";
 
-type Fixture = { deny?: boolean; stored?: Array<string>; seeded?: Array<string>; order?: Array<string>; enabled?: Array<string>; spacers?: Array<string>; failOrderSave?: boolean; failSpacersSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
+type Fixture = { deny?: boolean; stored?: Array<string>; seeded?: Array<string>; order?: Array<string>; enabled?: Array<string>; spacers?: Array<string>; separator?: boolean; failOrderSave?: boolean; failSpacersSave?: boolean; failSeparatorSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean };
 
 function readSaved(key: string, value: unknown) {
   if (key === "hidden") {
     return readHidden(value);
+  }
+
+  if (key === "separator") {
+    return readSeparator(value);
   }
 
   if (key === "spacers") {
@@ -108,6 +129,7 @@ function setup(on: On, fx: Fixture = {}) {
   const stored: Array<{ key: string; value: unknown }> = [];
   const lines: Array<string | null> = [];
   const tails: Array<string | undefined> = [];
+  const reads: Array<string> = [];
 
   on("tool.register", (_$, e) => {
     registered.push(e.name);
@@ -151,18 +173,21 @@ function setup(on: On, fx: Fixture = {}) {
     return { value: undefined };
   });
 
-  const saved = new Map<string, Array<string> | undefined>([
+  const saved = new Map<string, Array<string> | boolean | undefined>([
     ["hidden", fx.stored],
     ["seeded", fx.seeded ?? [CONTEXT_INFO_REF]],
     ["order", fx.order],
     ["enabled", fx.enabled],
     ["spacers", fx.spacers],
+    ["separator", fx.separator],
   ]);
 
   let gets = 0;
 
   on("store.get", (_$, e) => {
     gets += 1;
+
+    reads.push(String(e.key));
 
     if (fx.failFirstGet === true && gets === 1) {
       throw new Error("store busy");
@@ -172,7 +197,7 @@ function setup(on: On, fx: Fixture = {}) {
   });
 
   on("store.set", (_$, e) => {
-    if ((fx.failOrderSave === true && e.key === "order") || (fx.failSpacersSave === true && e.key === "spacers")) {
+    if ((fx.failOrderSave === true && e.key === "order") || (fx.failSpacersSave === true && e.key === "spacers") || (fx.failSeparatorSave === true && e.key === "separator")) {
       throw new Error("disk full");
     }
 
@@ -199,7 +224,7 @@ function setup(on: On, fx: Fixture = {}) {
 
   on("turn.start", (_$, e) => ({ turnId: e.turnId }));
 
-  return { registered, commands, descriptions, calls, logs, opened, closed, stored, lines, tails };
+  return { registered, commands, descriptions, calls, logs, opened, closed, stored, lines, tails, reads };
 }
 
 test("set_widget is kept out of the model's tool list", async ($) => {
@@ -470,7 +495,7 @@ test("with no widget registered the Toolbar tab lists only its spacer, the Infob
   await pane.unmount();
 });
 
-test("the menu pane draws three round-bordered areas titled by the area constants", async ($, on) => {
+test("the menu pane draws three round-bordered areas, the Tabs area without a title", async ($, on) => {
   setup(on);
 
   await $.session.start(START);
@@ -481,9 +506,11 @@ test("the menu pane draws three round-bordered areas titled by the area constant
 
   expect(boxes).toHaveLength(3);
 
-  for (const title of [TABS_TITLE, SETTINGS_TITLE, WIDGETS_TITLE]) {
+  for (const title of [SETTINGS_TITLE, WIDGETS_TITLE]) {
     expect(await pane.find({ type: "Text", text: new RegExp(`^${title}$`) })).toBeDefined();
   }
+
+  expect(await pane.find({ type: "Text", text: /^Tabs$/ })).toBeUndefined();
 
   await pane.unmount();
 });
@@ -666,6 +693,20 @@ for (const [name, target, want] of statusRows) {
   });
 }
 
+test("the statusbar line joins two widgets with the dim middle dot by default", { plugins: [PLACES, PEER] }, async ($, on) => {
+  const w = setup(on, { enabled: ALL, order: [LOAD_REF, PEER_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(STATUS);
+
+  expect(w.lines.at(-1)).toBe(`cmd out\n${LOAD_SGR}\u001b[2m · \u001b[0mpeer`);
+
+  await ui.unmount();
+});
+
 const hintRows: Array<[string, typeof HINT, string]> = [
   ["after an earlier tail, two spaces apart", { ...HINT, props: { ...HINT.props, tail: "context 5%" } }, "context 5%  a · b"],
   ["as the only tail", HINT, "  a · b"],
@@ -826,6 +867,26 @@ test("the active tab shows its Show checkbox with the capitalized place", async 
   await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
 
   expect((await pane.find({ type: "Button", key: enableKey("infobar") }))?.props["label"]).toBe("✔️ Show Infobar");
+
+  await pane.unmount();
+});
+
+test("the Statusbar tab's Settings area shows the Separator checkbox, the Toolbar and Infobar tabs do not", async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect(await pane.find({ type: "Button", key: SEPARATOR_BTN })).toBeUndefined();
+
+  await pane.press({ plugin: "widget-space", key: tabKey("statusbar") });
+
+  expect((await pane.find({ type: "Button", key: SEPARATOR_BTN }))?.props["label"]).toBe("✔️ Separator");
+
+  await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
+
+  expect(await pane.find({ type: "Button", key: SEPARATOR_BTN })).toBeUndefined();
 
   await pane.unmount();
 });
@@ -1199,4 +1260,96 @@ test("the toolbar row sits in a round dim frame", { plugins: [EFFORT, HEADLESS] 
   expect(frame?.props["flexDirection"]).toBe("row");
 
   await row.unmount();
+});
+
+test("a press on the Separator checkbox switches the statusbar separator off and on, saves it and redraws the status line and the pane", { plugins: [PLACES, PEER] }, async ($, on) => {
+  const w = setup(on, { enabled: ALL, order: [LOAD_REF, PEER_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: tabKey("statusbar") });
+
+  expect((await pane.find({ type: "Button", key: SEPARATOR_BTN }))?.props["label"]).toBe("✔️ Separator");
+
+  await pane.press({ plugin: "widget-space", key: SEPARATOR_BTN });
+
+  expect(w.stored).toEqual([{ key: "separator", value: false }]);
+
+  expect((await pane.find({ type: "Button", key: SEPARATOR_BTN }))?.props["label"]).toBe("✖️ Separator");
+
+  const off = await $.ui.mount(STATUS);
+
+  expect(w.lines.at(-1)).toBe(`cmd out\n${LOAD_SGR} peer`);
+
+  await off.unmount();
+
+  await pane.press({ plugin: "widget-space", key: SEPARATOR_BTN });
+
+  expect(w.stored.at(-1)).toEqual({ key: "separator", value: true });
+
+  expect((await pane.find({ type: "Button", key: SEPARATOR_BTN }))?.props["label"]).toBe("✔️ Separator");
+
+  const shown = await $.ui.mount(STATUS);
+
+  expect(w.lines.at(-1)).toBe(`cmd out\n${LOAD_SGR}\u001b[2m · \u001b[0mpeer`);
+
+  await shown.unmount();
+
+  await pane.unmount();
+});
+
+test("a separator saved off in an earlier session applies from the start", { plugins: [PLACES, PEER] }, async ($, on) => {
+  const w = setup(on, { enabled: ["statusbar"], separator: false, order: [LOAD_REF, PEER_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(STATUS);
+
+  expect(w.lines.at(-1)).toBe(`cmd out\n${LOAD_SGR} peer`);
+
+  await ui.unmount();
+});
+
+test("a failed save of the separator writes one transcript line and changes nothing", { plugins: [PLACES, PEER] }, async ($, on) => {
+  const w = setup(on, { enabled: ALL, order: [LOAD_REF, PEER_REF], failSeparatorSave: true });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: tabKey("statusbar") });
+
+  await pane.press({ plugin: "widget-space", key: SEPARATOR_BTN });
+
+  expect(w.logs.filter((l) => l.startsWith("widget-space: saving the choice failed: "))).toHaveLength(1);
+
+  expect((await pane.find({ type: "Button", key: SEPARATOR_BTN }))?.props["label"]).toBe("✔️ Separator");
+
+  await pane.unmount();
+});
+
+test("a /clear makes the next turn read the saved separator again", { plugins: [PLACES, PEER] }, async ($, on) => {
+  const w = setup(on, { enabled: ["statusbar"], separator: false, order: [LOAD_REF, PEER_REF] });
+
+  on("session.end", (_$, e) => ({ sessionId: String(e.sessionId) }));
+
+  await $.session.start(START);
+
+  const separatorReads = () => w.reads.filter((key) => key === "separator").length;
+
+  expect(separatorReads()).toBe(1);
+
+  await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
+
+  await $.turn.start({ text: "Go.", turnId: "after-clear" });
+
+  expect(separatorReads()).toBe(2);
 });

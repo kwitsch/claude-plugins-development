@@ -19,9 +19,9 @@ const SGR_BOLD = 1;
 
 const SGR_DIM = 2;
 
-const STATUS_SEPARATOR = " | ";
-
 const HINT_JOINER = " · ";
+
+const WIDGET_GAP = " ";
 
 function styleOf(part: WidgetPart) {
   const style: PartStyle = {};
@@ -128,40 +128,46 @@ export function menuItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<
 
 /**
  * What the status line adds: the statusbar statustexts not hidden and with at least one part, in the user's order,
- * each part SGR-encoded, the widgets apart by a dim ` | `.
+ * each part SGR-encoded, the widgets apart by a dim ` · ` (the infobar tail's joiner) or, when the separator is off, by
+ * one plain space.
  *
  * @param widgets - The registry.
  * @param hidden - The hidden refs.
  * @param order - The refs in the user's order.
+ * @param isSeparated - Whether the widgets are apart by the dim ` · ` (true) or one plain space (false).
  * @returns The line, or undefined when there is nothing to show.
  */
-export function statusText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<string>, order: ReadonlyArray<string>) {
+export function statusText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<string>, order: ReadonlyArray<string>, isSeparated: boolean) {
   const texts = sortByOrder(widgets, order)
     .filter((w): w is Extract<Widget, { kind: "statustext" }> => w.category === "statusbar" && w.kind === "statustext" && w.parts.length > 0 && !hidden.includes(refOf(w)))
     .map((w) => w.parts.map((p) => sgrOf(p)).join(""));
 
-  return texts.length > 0 ? texts.join(`\u001b[${SGR_DIM}m${STATUS_SEPARATOR}\u001b[0m`) : undefined;
+  const gap = isSeparated ? `\u001b[${SGR_DIM}m${HINT_JOINER}\u001b[0m` : WIDGET_GAP;
+
+  return texts.length > 0 ? texts.join(gap) : undefined;
 }
 
 /**
  * The status line split at the statusbar spacer: the styled parts of the shown statustexts before and after it, a
- * dim `{ text: " | ", style: { dimColor: true } }` separator entry between two widgets on the same side (none next to
- * the spacer).
+ * dim `{ text: " · ", style: { dimColor: true } }` entry (the infobar tail's joiner) between two widgets on the same
+ * side, or a plain `{ text: WIDGET_GAP, style: {} }` entry when the separator is off (none next to the spacer).
  *
  * @param widgets - The registry.
  * @param hidden - The hidden refs.
  * @param order - The refs in the user's order.
  * @param spacers - The places whose spacer is on.
+ * @param isSeparated - Whether the entry between two widgets is the dim ` · ` (true) or one plain space (false).
  * @returns `{ left, right }` (`left` may be empty), or undefined when the statusbar spacer is off or no shown
  *   statustext with parts sits after it.
  */
-export function statusSplit(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<string>, order: ReadonlyArray<string>, spacers: ReadonlyArray<SpacerPlace>) {
+export function statusSplit(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<string>, order: ReadonlyArray<string>, spacers: ReadonlyArray<SpacerPlace>, isSeparated: boolean) {
   if (!spacers.includes("statusbar")) {
     return undefined;
   }
 
   const left: Array<StyledPart> = [];
   const right: Array<StyledPart> = [];
+  const gap: StyledPart = isSeparated ? { text: HINT_JOINER, style: { dimColor: true } } : { text: WIDGET_GAP, style: {} };
   let side = left;
 
   for (const w of sortByOrder(withSpacers(widgets), order)) {
@@ -180,7 +186,7 @@ export function statusSplit(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArra
     }
 
     if (side.length > 0) {
-      side.push({ text: STATUS_SEPARATOR, style: { dimColor: true } });
+      side.push({ ...gap, style: { ...gap.style } });
     }
 
     side.push(...w.parts.map((p) => ({ text: p.text, style: styleOf(p) })));

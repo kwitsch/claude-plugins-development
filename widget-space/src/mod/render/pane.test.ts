@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { SETTINGS_TITLE, TABS_TITLE, WIDGETS_TITLE } from "../layout/areas.js";
+import { SETTINGS_TITLE, WIDGETS_TITLE } from "../layout/areas.js";
 import { enableKey } from "../layout/enabled.js";
 import { menuKey, moveKey, tabKey } from "../layout/keys.js";
 import { NO_WIDGETS } from "../layout/texts.js";
 import { paneTree } from "./pane.js";
 import type { PaneMakers } from "./pane.js";
 
-type Node = { t: "button"; key: string; label: string; variant?: "primary"; dimColor?: true } | { t: "note"; text: string } | { t: "row" | "column"; children: Array<Node> } | { t: "area"; title: string; children: Array<Node> } | { t: "cell"; width: number; child: Node };
+type Node = { t: "button"; key: string; label: string; variant?: "primary"; dimColor?: true } | { t: "note"; text: string } | { t: "row" | "column"; children: Array<Node> } | { t: "area"; title: string | undefined; children: Array<Node> } | { t: "cell"; width: number; child: Node };
 
 type AreaNode = Extract<Node, { t: "area" }>;
 
@@ -42,14 +42,14 @@ function areasOf(tree: Node): Array<AreaNode> {
 }
 
 describe("paneTree", () => {
-  it("is a column of three areas titled Tabs, Settings and Widgets, in that order", () => {
-    const tree = paneTree({ tab: "toolbar", items: ENTRIES, enabled: ["toolbar"] }, make);
+  it("is a column of three areas: the tab row untitled, then Settings and Widgets", () => {
+    const tree = paneTree({ tab: "toolbar", items: ENTRIES, enabled: ["toolbar"], separator: true }, make);
 
-    expect(areasOf(tree).map((area) => area.title)).toEqual([TABS_TITLE, SETTINGS_TITLE, WIDGETS_TITLE]);
+    expect(areasOf(tree).map((area) => area.title)).toEqual([undefined, SETTINGS_TITLE, WIDGETS_TITLE]);
   });
 
   it("holds the tab row in the Tabs area, the active tab primary and the others dim", () => {
-    const [tabs] = areasOf(paneTree({ tab: "statusbar", items: ENTRIES, enabled: [] }, make));
+    const [tabs] = areasOf(paneTree({ tab: "statusbar", items: ENTRIES, enabled: [], separator: true }, make));
 
     expect(tabs?.children).toEqual([
       {
@@ -63,32 +63,47 @@ describe("paneTree", () => {
     ]);
   });
 
-  it("holds only the active place's checkbox in the Settings area, its state glyph following enabled", () => {
-    const on = areasOf(paneTree({ tab: "statusbar", items: ENTRIES, enabled: ["statusbar"] }, make))[1];
+  it("puts the Show checkbox of the Toolbar tab in the Settings area, its state glyph following enabled", () => {
+    const on = areasOf(paneTree({ tab: "toolbar", items: ENTRIES, enabled: ["toolbar"], separator: true }, make))[1];
 
-    const off = areasOf(paneTree({ tab: "statusbar", items: ENTRIES, enabled: ["toolbar"] }, make))[1];
+    const off = areasOf(paneTree({ tab: "toolbar", items: ENTRIES, enabled: [], separator: true }, make))[1];
 
-    expect(on?.children).toHaveLength(1);
+    expect(on?.children).toEqual([{ t: "button", key: enableKey("toolbar"), label: "✔️ Show Toolbar" }]);
 
-    expect(off?.children).toHaveLength(1);
+    expect(off?.children).toEqual([{ t: "button", key: enableKey("toolbar"), label: "✖️ Show Toolbar" }]);
+  });
 
-    const onBox = on?.children[0];
+  const separatorRows: Array<[boolean, string]> = [
+    [true, "✔️ Separator"],
+    [false, "✖️ Separator"],
+  ];
 
-    const offBox = off?.children[0];
+  it.each(separatorRows)("holds the Separator checkbox after the Show checkbox in the Statusbar tab's Settings area (separator %s)", (separator, label) => {
+    const settings = areasOf(paneTree({ tab: "statusbar", items: ENTRIES, enabled: ["statusbar"], separator }, make))[1];
 
-    expect(onBox?.t === "button" && onBox.key).toBe(enableKey("statusbar"));
+    expect(settings?.children).toEqual([
+      { t: "button", key: enableKey("statusbar"), label: "✔️ Show Statusbar" },
+      { t: "button", key: "s:separator", label },
+    ]);
+  });
 
-    expect(offBox?.t === "button" && offBox.key).toBe(enableKey("statusbar"));
+  const withoutSeparator: Array<["toolbar" | "infobar", string, boolean]> = [
+    ["toolbar", "✔️ Show Toolbar", true],
+    ["toolbar", "✔️ Show Toolbar", false],
+    ["infobar", "✔️ Show Infobar", true],
+    ["infobar", "✔️ Show Infobar", false],
+  ];
 
-    expect(onBox?.t === "button" && onBox.label.startsWith("✔️")).toBe(true);
+  it.each(withoutSeparator)("holds only the Show checkbox in the %s tab's Settings area (separator %s on the %s side)", (tab, label, separator) => {
+    const settings = areasOf(paneTree({ tab, items: ENTRIES, enabled: [tab], separator }, make))[1];
 
-    expect(offBox?.t === "button" && offBox.label.startsWith("✖️")).toBe(true);
+    expect(settings?.children).toEqual([{ t: "button", key: enableKey(tab), label }]);
 
-    expect(onBox).not.toEqual(offBox);
+    expect(JSON.stringify(paneTree({ tab, items: ENTRIES, enabled: [tab], separator }, make))).not.toContain("s:separator");
   });
 
   it("holds one row per entry in the Widgets area: a fixed-width toggle cell, then up and down", () => {
-    const widgets = areasOf(paneTree({ tab: "toolbar", items: ENTRIES, enabled: ["toolbar"] }, make))[2];
+    const widgets = areasOf(paneTree({ tab: "toolbar", items: ENTRIES, enabled: ["toolbar"], separator: true }, make))[2];
 
     const width = Array.from("✔️ Three (c)").length + 4;
 
@@ -98,15 +113,15 @@ describe("paneTree", () => {
   });
 
   it("holds only the note in the Widgets area when there are no entries", () => {
-    const widgets = areasOf(paneTree({ tab: "infobar", items: [], enabled: ["infobar"] }, make))[2];
+    const widgets = areasOf(paneTree({ tab: "infobar", items: [], enabled: ["infobar"], separator: true }, make))[2];
 
     expect(widgets?.children).toEqual([{ t: "note", text: NO_WIDGETS }]);
   });
 
   it("draws no Close button and no dismiss role", () => {
-    const withEntries = JSON.stringify(paneTree({ tab: "toolbar", items: ENTRIES, enabled: ["toolbar"] }, make));
+    const withEntries = JSON.stringify(paneTree({ tab: "toolbar", items: ENTRIES, enabled: ["toolbar"], separator: true }, make));
 
-    const empty = JSON.stringify(paneTree({ tab: "infobar", items: [], enabled: [] }, make));
+    const empty = JSON.stringify(paneTree({ tab: "infobar", items: [], enabled: [], separator: true }, make));
 
     for (const text of [withEntries, empty]) {
       expect(text).not.toContain("m:close");

@@ -131,16 +131,20 @@ describe("menuItems", () => {
 });
 
 describe("statusText", () => {
-  it("encodes each styled part as SGR and joins the widgets with a dim ` | `", () => {
-    expect(statusText([LOW, MID], [], [])).toBe("\u001b[32mlow\u001b[0m\u001b[2m | \u001b[0m\u001b[1;33mmid\u001b[0m");
+  it("encodes each styled part as SGR and joins the widgets with a dim ` · `", () => {
+    expect(statusText([LOW, MID], [], [], true)).toBe("\u001b[32mlow\u001b[0m\u001b[2m · \u001b[0m\u001b[1;33mmid\u001b[0m");
+  });
+
+  it("joins the widgets with one plain space when the separator is off", () => {
+    expect(statusText([LOW, MID], [], [], false)).toBe("\u001b[32mlow\u001b[0m \u001b[1;33mmid\u001b[0m");
   });
 
   it("leaves an unstyled part bare and concatenates a widget's parts", () => {
-    expect(statusText([PLAIN], [], [])).toBe("x \u001b[2my\u001b[0m");
+    expect(statusText([PLAIN], [], [], true)).toBe("x \u001b[2my\u001b[0m");
   });
 
   it("writes bold, dim and the color in that order", () => {
-    expect(statusText([{ ...LOW, parts: [{ text: "a", color: "red", bold: true, dim: true }] }], [], [])).toBe("\u001b[1;2;31ma\u001b[0m");
+    expect(statusText([{ ...LOW, parts: [{ text: "a", color: "red", bold: true, dim: true }] }], [], [], true)).toBe("\u001b[1;2;31ma\u001b[0m");
   });
 
   const colors: Array<[WidgetPart["color"], string]> = [
@@ -156,47 +160,63 @@ describe("statusText", () => {
   ];
 
   it.each(colors)("encodes %s", (color, want) => {
-    expect(statusText([ofColor(color)], [], [])).toBe(want);
+    expect(statusText([ofColor(color)], [], [], true)).toBe(want);
   });
 
   it("drops hidden widgets, empty ones and other places' widgets", () => {
-    expect(statusText([LOW, QUIET, MID, EFFORT], ["taskflow/mid"], [])).toBe("\u001b[32mlow\u001b[0m");
+    expect(statusText([LOW, QUIET, MID, EFFORT], ["taskflow/mid"], [], true)).toBe("\u001b[32mlow\u001b[0m");
   });
 
   it("follows the saved order", () => {
-    expect(statusText([LOW, MID], [], ["taskflow/mid"])).toBe("\u001b[1;33mmid\u001b[0m\u001b[2m | \u001b[0m\u001b[32mlow\u001b[0m");
+    expect(statusText([LOW, MID], [], ["taskflow/mid"], true)).toBe("\u001b[1;33mmid\u001b[0m\u001b[2m · \u001b[0m\u001b[32mlow\u001b[0m");
+    expect(statusText([LOW, MID], [], ["taskflow/mid"], false)).toBe("\u001b[1;33mmid\u001b[0m \u001b[32mlow\u001b[0m");
   });
 
   it("is unchanged by a spacer ref in the saved order", () => {
-    expect(statusText([LOW, MID], [], [STATUSBAR_SPACER, "taskflow/mid"])).toBe("\u001b[1;33mmid\u001b[0m\u001b[2m | \u001b[0m\u001b[32mlow\u001b[0m");
+    expect(statusText([LOW, MID], [], [STATUSBAR_SPACER, "taskflow/mid"], true)).toBe("\u001b[1;33mmid\u001b[0m\u001b[2m · \u001b[0m\u001b[32mlow\u001b[0m");
   });
 
-  it("is undefined when there is nothing to show", () => {
-    expect(statusText([EFFORT, QUIET], [], [])).toBeUndefined();
-    expect(statusText([LOW], ["taskflow/low"], [])).toBeUndefined();
+  it("is undefined when there is nothing to show, with the separator on or off", () => {
+    expect(statusText([EFFORT, QUIET], [], [], true)).toBeUndefined();
+    expect(statusText([LOW], ["taskflow/low"], [], true)).toBeUndefined();
+    expect(statusText([LOW], ["taskflow/low"], [], false)).toBeUndefined();
   });
 });
 
 describe("statusSplit", () => {
   it("is undefined when the statusbar spacer is off", () => {
-    expect(statusSplit([LOW, MID], [], [STATUSBAR_SPACER], [])).toBeUndefined();
-    expect(statusSplit([LOW, MID], [], [STATUSBAR_SPACER], ["toolbar"])).toBeUndefined();
+    expect(statusSplit([LOW, MID], [], [STATUSBAR_SPACER], [], true)).toBeUndefined();
+    expect(statusSplit([LOW, MID], [], [STATUSBAR_SPACER], ["toolbar"], true)).toBeUndefined();
   });
 
   it("is undefined when no shown widget with parts sits after the spacer", () => {
-    expect(statusSplit([LOW, MID], [], [], ["statusbar"])).toBeUndefined();
-    expect(statusSplit([LOW, MID, QUIET], ["taskflow/mid"], ["taskflow/low", STATUSBAR_SPACER, "taskflow/mid", "taskflow/quiet"], ["statusbar"])).toBeUndefined();
+    expect(statusSplit([LOW, MID], [], [], ["statusbar"], true)).toBeUndefined();
+    expect(statusSplit([LOW, MID, QUIET], ["taskflow/mid"], ["taskflow/low", STATUSBAR_SPACER, "taskflow/mid", "taskflow/quiet"], ["statusbar"], true)).toBeUndefined();
   });
 
   it("ignores toolbar widgets after the spacer and splits on the statusbar ones", () => {
-    expect(statusSplit([LOW, EFFORT], [], [STATUSBAR_SPACER, "taskflow/low"], ["statusbar"])).toEqual({ left: [], right: [{ text: "low", style: { color: "green" } }] });
+    expect(statusSplit([LOW, EFFORT], [], [STATUSBAR_SPACER, "taskflow/low"], ["statusbar"], true)).toEqual({ left: [], right: [{ text: "low", style: { color: "green" } }] });
   });
 
-  it("splits the shown statustexts at the spacer, one dim separator entry between two widgets on a side", () => {
-    expect(statusSplit([LOW, MID, PLAIN, QUIET], [], ["taskflow/low", "taskflow/mid", STATUSBAR_SPACER, "taskflow/quiet", "taskflow/plain"], ["statusbar"])).toEqual({
+  it("splits the shown statustexts at the spacer, one dim ` · ` entry between two widgets on a side", () => {
+    expect(statusSplit([LOW, MID, PLAIN, QUIET], [], ["taskflow/low", "taskflow/mid", STATUSBAR_SPACER, "taskflow/quiet", "taskflow/plain"], ["statusbar"], true)).toEqual({
       left: [
         { text: "low", style: { color: "green" } },
-        { text: " | ", style: { dimColor: true } },
+        { text: " · ", style: { dimColor: true } },
+        { text: "mid", style: { color: "yellow", bold: true } },
+      ],
+      right: [
+        { text: "x ", style: {} },
+        { text: "y", style: { dimColor: true } },
+      ],
+    });
+  });
+
+  it("puts one plain space entry between two widgets on a side when the separator is off, none next to the spacer", () => {
+    expect(statusSplit([LOW, MID, PLAIN, QUIET], [], ["taskflow/low", "taskflow/mid", STATUSBAR_SPACER, "taskflow/quiet", "taskflow/plain"], ["statusbar"], false)).toEqual({
+      left: [
+        { text: "low", style: { color: "green" } },
+        { text: " ", style: {} },
         { text: "mid", style: { color: "yellow", bold: true } },
       ],
       right: [
@@ -207,11 +227,11 @@ describe("statusSplit", () => {
   });
 
   it("leaves the left side empty when the spacer is first, and skips hidden widgets and other places", () => {
-    expect(statusSplit([LOW, MID, PLAIN, EFFORT], ["taskflow/plain"], [STATUSBAR_SPACER], ["statusbar"])).toEqual({
+    expect(statusSplit([LOW, MID, PLAIN, EFFORT], ["taskflow/plain"], [STATUSBAR_SPACER], ["statusbar"], true)).toEqual({
       left: [],
       right: [
         { text: "low", style: { color: "green" } },
-        { text: " | ", style: { dimColor: true } },
+        { text: " · ", style: { dimColor: true } },
         { text: "mid", style: { color: "yellow", bold: true } },
       ],
     });

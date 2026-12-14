@@ -41,6 +41,8 @@ declare module "claude-code" {
       enabled: Array<WidgetSpaceCategory>;
       /** Places whose built-in spacer is on; mirrors $.store "spacers". */
       spacers: Array<"toolbar" | "statusbar">;
+      /** Whether statusbar widgets are apart by a separator; mirrors $.store "separator". */
+      separator: boolean;
       /** The /widgets pane's active tab (session only). */
       tab: WidgetSpaceCategory;
     };
