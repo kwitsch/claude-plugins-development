@@ -1,16 +1,18 @@
-import { isObject, isPlainObject } from "./json.js";
-import type { Json, JsonObject } from "./json.js";
 import { isCategory } from "../layout/places.js";
-import { MAX_INPUT_JSON, MAX_LABEL, MAX_PARTS, MAX_TEXT, MAX_TITLE } from "./limits.js";
-import type { Widget, WidgetPart } from "./registry.js";
 import { COLORS } from "../spec.js";
 import { clean } from "../text.js";
+import { isObject, isPlainObject } from "./json.js";
+import type { Json, JsonObject } from "./json.js";
+import { MAX_INPUT_JSON, MAX_LABEL, MAX_PARTS, MAX_TEXT, MAX_TITLE } from "./limits.js";
+import type { Widget, WidgetPart } from "./registry.js";
 
 const ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
 const TOOL = /^mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+$/;
 
 const RESERVED_INPUT_KEYS = ["tool", "tool_use_id", "consent", "agentId", "requestMeta"];
+
+const RESERVED_ON_CHANGED_KEYS = [...RESERVED_INPUT_KEYS, "checked"];
 
 const NOT_PLUGINS = new Set(["", "widget-space", "engine", "client"]);
 
@@ -79,9 +81,11 @@ function parseParts(raw: Json | undefined) {
   return { parts };
 }
 
-function parseInput(input: Json | undefined) {
-  if (!isPlainObject(input) || RESERVED_INPUT_KEYS.some((k) => Object.hasOwn(input, k))) {
-    return { error: "press.input must be a plain object without a tool key" };
+function parseInput(input: Json | undefined, field: "press" | "onChanged") {
+  const reserved = field === "press" ? RESERVED_INPUT_KEYS : RESERVED_ON_CHANGED_KEYS;
+
+  if (!isPlainObject(input) || reserved.some((k) => Object.hasOwn(input, k))) {
+    return { error: field === "press" ? "press.input must be a plain object without a tool key" : "onChanged.input must be a plain object without a tool or checked key" };
   }
 
   let copy: unknown;
@@ -90,50 +94,88 @@ function parseInput(input: Json | undefined) {
     const json = JSON.stringify(input);
 
     if (json.length > MAX_INPUT_JSON) {
-      return { error: `press.input must be at most ${MAX_INPUT_JSON} characters of JSON` };
+      return { error: `${field}.input must be at most ${MAX_INPUT_JSON} characters of JSON` };
     }
 
     copy = JSON.parse(json);
   } catch {
-    return { error: "press.input must be JSON data" };
+    return { error: `${field}.input must be JSON data` };
   }
 
-  return isObject(copy) ? { input: copy } : { error: "press.input must be JSON data" };
+  return isObject(copy) ? { input: copy } : { error: `${field}.input must be JSON data` };
 }
 
-function parseButton(f: JsonObject, owner: string) {
-  const rawLabel = f["label"];
-  const label = typeof rawLabel === "string" ? clean(rawLabel, MAX_LABEL) : "";
+function parseLabel(f: JsonObject) {
+  const raw = f["label"];
+  const label = typeof raw === "string" ? clean(raw, MAX_LABEL) : "";
 
-  if (label === "") {
-    return { error: "label must be a non-empty string" };
+  return label === "" ? { error: "label must be a non-empty string" } : { label };
+}
+
+function parseCall(f: JsonObject, owner: string, field: "press" | "onChanged") {
+  const call = f[field];
+
+  if (!isObject(call)) {
+    return { error: `${field} must be an object with a tool` };
   }
 
-  const press = f["press"];
-
-  if (!isObject(press)) {
-    return { error: "press must be an object with a tool" };
-  }
-
-  const tool = press["tool"];
+  const tool = call["tool"];
 
   const prefix = `mcp__${owner}__`;
 
   if (typeof tool !== "string" || !TOOL.test(tool) || owner.includes("__") || owner.endsWith("_") || !tool.startsWith(prefix) || !/^[A-Za-z0-9](?:[A-Za-z0-9_-]*)$/.test(tool.slice(prefix.length)) || tool.slice(prefix.length).includes("__")) {
-    return { error: `press.tool must be a tool of the calling plugin: mcp__${owner}__<name>` };
+    return { error: `${field}.tool must be a tool of the calling plugin: mcp__${owner}__<name>` };
   }
 
-  if (press["input"] === undefined) {
-    return { label, press: { tool } };
+  if (call["input"] === undefined) {
+    return { call: { tool } };
   }
 
-  const read = parseInput(press["input"]);
+  const read = parseInput(call["input"], field);
 
   if ("error" in read) {
     return { error: String(read.error) };
   }
 
-  return { label, press: { tool, input: read.input } };
+  return { call: { tool, input: read.input } };
+}
+
+function parseButton(f: JsonObject, owner: string) {
+  const label = parseLabel(f);
+
+  if ("error" in label) {
+    return { error: String(label.error) };
+  }
+
+  const read = parseCall(f, owner, "press");
+
+  if ("error" in read) {
+    return { error: String(read.error) };
+  }
+
+  return { label: label.label, press: read.call };
+}
+
+function parseCheckbox(f: JsonObject, owner: string) {
+  const label = parseLabel(f);
+
+  if ("error" in label) {
+    return { error: String(label.error) };
+  }
+
+  const checked = f["checked"];
+
+  if (typeof checked !== "boolean") {
+    return { error: "checked must be a boolean" };
+  }
+
+  const read = parseCall(f, owner, "onChanged");
+
+  if ("error" in read) {
+    return { error: String(read.error) };
+  }
+
+  return { label: label.label, checked, onChanged: read.call };
 }
 
 function parseInfo(f: JsonObject) {
@@ -213,8 +255,20 @@ export function parseSetInput(e: unknown, owner: string | undefined) {
     return { widget };
   }
 
+  if (category === "toolbar" && kind === "checkbox") {
+    const read = parseCheckbox(e, owner);
+
+    if ("error" in read) {
+      return { error: String(read.error) };
+    }
+
+    const widget: Widget = { plugin: owner, id, title, category, kind: "checkbox", label: read.label, checked: read.checked, onChanged: read.onChanged };
+
+    return { widget };
+  }
+
   if (kind !== "statustext") {
-    return { error: category === "toolbar" ? "kind must be statustext or button in toolbar" : "kind must be statustext in statusbar" };
+    return { error: category === "toolbar" ? "kind must be statustext, button or checkbox in toolbar" : "kind must be statustext in statusbar" };
   }
 
   const parsed = parseParts(e["parts"]);
