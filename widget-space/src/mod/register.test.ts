@@ -120,6 +120,7 @@ function readSaved(key: string, value: unknown) {
 
 function setup(on: On, fx: Fixture = {}) {
   const registered: Array<unknown> = [];
+  const specs: Array<string> = [];
   const commands: Array<unknown> = [];
   const descriptions: Array<string> = [];
   const calls: Array<unknown> = [];
@@ -133,6 +134,8 @@ function setup(on: On, fx: Fixture = {}) {
 
   on("tool.register", (_$, e) => {
     registered.push(e.name);
+
+    specs.push(JSON.stringify(e));
 
     return fx.failFirstRegister === true && registered.length === 1 ? { deny: "the session is not bound yet" } : { value: { tool: SET_TOOL_FULL } };
   });
@@ -224,7 +227,7 @@ function setup(on: On, fx: Fixture = {}) {
 
   on("turn.start", (_$, e) => ({ turnId: e.turnId }));
 
-  return { registered, commands, descriptions, calls, logs, opened, closed, stored, lines, tails, reads };
+  return { registered, specs, commands, descriptions, calls, logs, opened, closed, stored, lines, tails, reads };
 }
 
 test("set_widget is kept out of the model's tool list", async ($) => {
@@ -239,6 +242,15 @@ test("session.start registers the set_widget tool and the /widgets command", asy
   expect(w.registered).toEqual(["set_widget"]);
   expect(w.commands).toEqual(["widgets"]);
   expect(w.descriptions).toEqual(["Show, hide and order the widgets"]);
+});
+
+test("session.start registers a set_widget schema that offers the checkbox kind with its checked and onChanged fields", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  expect(w.specs).toHaveLength(1);
+  expect(JSON.parse(w.specs[0] ?? "null")).toMatchObject({ name: "set_widget", inputSchema: { properties: { kind: { type: "string", enum: ["statustext", "button", "infotext", "checkbox"] }, checked: { type: "boolean" }, onChanged: { type: "object" } } } });
 });
 
 test("a failed tool registration is retried at the next turn start, once it succeeded no more", async ($, on) => {
