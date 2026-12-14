@@ -19,7 +19,7 @@ const SGR_BOLD = 1;
 
 const SGR_DIM = 2;
 
-const WIDGET_GAP = " ";
+const STATUS_SEPARATOR = " | ";
 
 const HINT_JOINER = " · ";
 
@@ -128,7 +128,7 @@ export function menuItems(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray<
 
 /**
  * What the status line adds: the statusbar statustexts not hidden and with at least one part, in the user's order,
- * each part SGR-encoded, the widgets one space apart.
+ * each part SGR-encoded, the widgets apart by a dim ` | `.
  *
  * @param widgets - The registry.
  * @param hidden - The hidden refs.
@@ -140,12 +140,13 @@ export function statusText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray
     .filter((w): w is Extract<Widget, { kind: "statustext" }> => w.category === "statusbar" && w.kind === "statustext" && w.parts.length > 0 && !hidden.includes(refOf(w)))
     .map((w) => w.parts.map((p) => sgrOf(p)).join(""));
 
-  return texts.length > 0 ? texts.join(WIDGET_GAP) : undefined;
+  return texts.length > 0 ? texts.join(`\u001b[${SGR_DIM}m${STATUS_SEPARATOR}\u001b[0m`) : undefined;
 }
 
 /**
  * The status line split at the statusbar spacer: the styled parts of the shown statustexts before and after it, a
- * `{ text: " ", style: {} }` gap entry between two widgets on the same side.
+ * dim `{ text: " | ", style: { dimColor: true } }` separator entry between two widgets on the same side (none next to
+ * the spacer).
  *
  * @param widgets - The registry.
  * @param hidden - The hidden refs.
@@ -179,7 +180,7 @@ export function statusSplit(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArra
     }
 
     if (side.length > 0) {
-      side.push({ text: WIDGET_GAP, style: {} });
+      side.push({ text: STATUS_SEPARATOR, style: { dimColor: true } });
     }
 
     side.push(...w.parts.map((p) => ({ text: p.text, style: styleOf(p) })));

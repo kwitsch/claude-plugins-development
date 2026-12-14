@@ -4,7 +4,7 @@ Adds widgets from other plugins in three places: the toolbar above the prompt, t
 
 ## The places
 
-- **Toolbar** (`toolbar`): one row directly above the prompt with status texts and buttons, one space apart. Shown by default.
+- **Toolbar** (`toolbar`): one row in a thin dim frame directly above the prompt with status texts and buttons, one space apart. Shown by default.
 - **Statusbar** (`statusbar`): one line of colored status texts under the output of your `statusLine` command. Off by default: turn it on with `Show Statusbar` in `/widgets`.
 - **Infobar** (`infobar`): plain info texts at the end of the hint line under the prompt, `·` apart, drawn dim. Only the terminal draws it. Shown by default.
 - A place is drawn only when it is switched on and has at least one shown widget with content.

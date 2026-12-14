@@ -131,8 +131,8 @@ describe("menuItems", () => {
 });
 
 describe("statusText", () => {
-  it("encodes each styled part as SGR and joins the widgets with a space", () => {
-    expect(statusText([LOW, MID], [], [])).toBe("\u001b[32mlow\u001b[0m \u001b[1;33mmid\u001b[0m");
+  it("encodes each styled part as SGR and joins the widgets with a dim ` | `", () => {
+    expect(statusText([LOW, MID], [], [])).toBe("\u001b[32mlow\u001b[0m\u001b[2m | \u001b[0m\u001b[1;33mmid\u001b[0m");
   });
 
   it("leaves an unstyled part bare and concatenates a widget's parts", () => {
@@ -164,11 +164,11 @@ describe("statusText", () => {
   });
 
   it("follows the saved order", () => {
-    expect(statusText([LOW, MID], [], ["taskflow/mid"])).toBe("\u001b[1;33mmid\u001b[0m \u001b[32mlow\u001b[0m");
+    expect(statusText([LOW, MID], [], ["taskflow/mid"])).toBe("\u001b[1;33mmid\u001b[0m\u001b[2m | \u001b[0m\u001b[32mlow\u001b[0m");
   });
 
   it("is unchanged by a spacer ref in the saved order", () => {
-    expect(statusText([LOW, MID], [], [STATUSBAR_SPACER, "taskflow/mid"])).toBe("\u001b[1;33mmid\u001b[0m \u001b[32mlow\u001b[0m");
+    expect(statusText([LOW, MID], [], [STATUSBAR_SPACER, "taskflow/mid"])).toBe("\u001b[1;33mmid\u001b[0m\u001b[2m | \u001b[0m\u001b[32mlow\u001b[0m");
   });
 
   it("is undefined when there is nothing to show", () => {
@@ -192,11 +192,11 @@ describe("statusSplit", () => {
     expect(statusSplit([LOW, EFFORT], [], [STATUSBAR_SPACER, "taskflow/low"], ["statusbar"])).toEqual({ left: [], right: [{ text: "low", style: { color: "green" } }] });
   });
 
-  it("splits the shown statustexts at the spacer, one gap entry between two widgets on a side", () => {
+  it("splits the shown statustexts at the spacer, one dim separator entry between two widgets on a side", () => {
     expect(statusSplit([LOW, MID, PLAIN, QUIET], [], ["taskflow/low", "taskflow/mid", STATUSBAR_SPACER, "taskflow/quiet", "taskflow/plain"], ["statusbar"])).toEqual({
       left: [
         { text: "low", style: { color: "green" } },
-        { text: " ", style: {} },
+        { text: " | ", style: { dimColor: true } },
         { text: "mid", style: { color: "yellow", bold: true } },
       ],
       right: [
@@ -211,7 +211,7 @@ describe("statusSplit", () => {
       left: [],
       right: [
         { text: "low", style: { color: "green" } },
-        { text: " ", style: {} },
+        { text: " | ", style: { dimColor: true } },
         { text: "mid", style: { color: "yellow", bold: true } },
       ],
     });
