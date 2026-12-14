@@ -34,14 +34,21 @@ export const moveKey = (ref: string, by: -1 | 1) => `${by === -1 ? "u" : "d"}:${
  */
 export const tabKey = (category: (typeof CATEGORIES)[number]) => `t:${category}`;
 
+/** The key of the statusbar separator's checkbox in the pane. */
+export const SEPARATOR_KEY = "s:separator";
+
 /**
  * Reads a pressed element's key.
  *
  * @param element - `e.element` of `ui.press`.
- * @returns `{ kind: "tab", category }`, `{ kind: "enable", category }`,
+ * @returns `{ kind: "tab", category }`, `{ kind: "enable", category }`, `{ kind: "separator" }`,
  *   `{ kind: "row" | "menu", ref }`, `{ kind: "move", ref, by }`, or undefined for a key that is not widget-space's.
  */
 export function readKey(element: string) {
+  if (element === SEPARATOR_KEY) {
+    return { kind: "separator" as const };
+  }
+
   const rest = element.slice(2);
 
   if (element.startsWith("t:")) {
