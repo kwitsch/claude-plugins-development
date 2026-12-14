@@ -1499,6 +1499,7 @@ test("the statusbar shows the 5-hour reading another session shared through the 
   const w = setup(on, { enabled: ["statusbar"], limits: { at: 5000, rateLimits: [{ kind: "five_hour", percentUsed: 42 }] } });
 
   on("session.cwd", () => ({ value: "/proj" }));
+
   on("session.usage", () => ({ value: { startedAt: 0, context: { window: 100, percent: 10 }, rateLimits: [] } }));
 
   on("fs.exists", (_$, e) => ({ value: String(e.path) === "/proj/.git/HEAD" }));
