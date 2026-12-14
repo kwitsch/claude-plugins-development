@@ -4,6 +4,7 @@ import { flipEnabled, readEnabled } from "./layout/enabled.js";
 import { readKey, rowKey } from "./layout/keys.js";
 import { moveRef, readOrder } from "./layout/places.js";
 import type { CATEGORIES } from "./layout/places.js";
+import { readSeparator } from "./layout/separator.js";
 import { flipSpacer, readSpacers, spacerPlace, withSpacers } from "./layout/spacer.js";
 import { MENU_BATCH_TEXT, MENU_TITLE, TAIL_GAP } from "./layout/texts.js";
 import { debug, log } from "./log.js";
@@ -28,7 +29,7 @@ type Run = { batch: boolean; isCleared: boolean };
 
 type Category = (typeof CATEGORIES)[number];
 
-async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled" | "spacers", apply: (stored: unknown) => Promise<void>) {
+async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled" | "spacers" | "separator", apply: (stored: unknown) => Promise<void>) {
   let stored: unknown;
 
   try {
@@ -50,7 +51,7 @@ async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled
   return true;
 }
 
-type Restored = { hidden: boolean; order: boolean; enabled: boolean; spacers: boolean };
+type Restored = { hidden: boolean; order: boolean; enabled: boolean; spacers: boolean; separator: boolean };
 
 async function ensureRestored($: EngineInterface, restored: Restored) {
   if (!restored.hidden) {
@@ -74,6 +75,12 @@ async function ensureRestored($: EngineInterface, restored: Restored) {
   if (!restored.spacers) {
     restored.spacers = await restoreKey($, "spacers", async (v) => {
       await $.state.set({ plugin: "widget-space", key: "spacers" }, readSpacers(v));
+    });
+  }
+
+  if (!restored.separator) {
+    restored.separator = await restoreKey($, "separator", async (v) => {
+      await $.state.set({ plugin: "widget-space", key: "separator" }, readSeparator(v));
     });
   }
 }
@@ -193,6 +200,18 @@ async function switchEnabled($: EngineInterface, category: Category) {
   }
 }
 
+async function switchSeparator($: EngineInterface) {
+  try {
+    const next = !readSeparator(await $.store.get("separator"));
+
+    await $.store.set("separator", next);
+
+    await $.state.set({ plugin: "widget-space", key: "separator" }, next);
+  } catch (error) {
+    log($, `widget-space: saving the choice failed: ${messageOf(error)}`);
+  }
+}
+
 async function afterClear($: EngineInterface, memory: Memory, status: StatusState, run: Run) {
   try {
     await reseedWidgets($, memory);
@@ -215,7 +234,7 @@ async function afterClear($: EngineInterface, memory: Memory, status: StatusStat
 export function register(on: On) {
   const run: Run = { batch: false, isCleared: false };
   const memory: Memory = { list: undefined, version: 0, chain: Promise.resolve(), carry: undefined };
-  const restored: Restored = { hidden: false, order: false, enabled: false, spacers: false };
+  const restored: Restored = { hidden: false, order: false, enabled: false, spacers: false, separator: false };
   const reg: Reg = { tool: { isDone: false, isLogged: false }, command: { isDone: false, isLogged: false } };
   const status = newStatusState();
 
@@ -253,7 +272,7 @@ export function register(on: On) {
     if (e.reason === "clear") {
       memory.list = undefined;
 
-      Object.assign(restored, { hidden: false, order: false, enabled: false, spacers: false });
+      Object.assign(restored, { hidden: false, order: false, enabled: false, spacers: false, separator: false });
 
       run.isCleared = true;
 
@@ -411,6 +430,8 @@ export function register(on: On) {
         await move($, key.ref, key.by);
       } else if (key.kind === "enable") {
         await switchEnabled($, key.category);
+      } else if (key.kind === "separator") {
+        await switchSeparator($);
       }
     } catch (error) {
       debug($, `handling the press on ${e.element} failed: ${messageOf(error)}`);
