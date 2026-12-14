@@ -24,7 +24,6 @@ import { clean, messageOf } from "./text.js";
 
 const REASON_MAX = 200;
 
-/** Writes one line to the transcript or to the debug log. A failing write is itself written to the debug log, never thrown. */
 function log($: EngineInterface, text: string, to: "transcript" | "debug" = "transcript") {
   try {
     $.ui.log(text, { to });

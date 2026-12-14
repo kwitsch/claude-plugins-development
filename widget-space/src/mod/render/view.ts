@@ -167,7 +167,7 @@ export function statusSplit(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArra
 
   const left: Array<StyledPart> = [];
   const right: Array<StyledPart> = [];
-  const gap = isSeparated ? { text: HINT_JOINER, style: { dimColor: true } } : { text: WIDGET_GAP, style: {} };
+  const gap: StyledPart = isSeparated ? { text: HINT_JOINER, style: { dimColor: true } } : { text: WIDGET_GAP, style: {} };
   let side = left;
 
   for (const w of sortByOrder(withSpacers(widgets), order)) {
