@@ -44,6 +44,14 @@ async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
   return { result: "ok" };
 }
 
+async function writeChecked($: EngineInterface, memory: Memory, widget: Checkbox) {
+  const res = await writeWidget($, memory, widget);
+
+  if ("deny" in res) {
+    throw new Error(String(res.deny));
+  }
+}
+
 async function reseed($: EngineInterface, memory: Memory) {
   if (memory.carry === undefined) {
     return;
@@ -112,11 +120,7 @@ export const flipChecked = ($: EngineInterface, memory: Memory, ref: string) =>
 
     const after: Checkbox = { ...entry, checked: !entry.checked };
 
-    const res = await writeWidget($, memory, after);
-
-    if ("deny" in res) {
-      throw new Error(String(res.deny));
-    }
+    await writeChecked($, memory, after);
 
     return after;
   });
@@ -142,11 +146,7 @@ export const restoreChecked = ($: EngineInterface, memory: Memory, flipped: Chec
 
     const back: Checkbox = { ...flipped, checked: !flipped.checked };
 
-    const res = await writeWidget($, memory, back);
-
-    if ("deny" in res) {
-      throw new Error(String(res.deny));
-    }
+    await writeChecked($, memory, back);
 
     return back;
   });
