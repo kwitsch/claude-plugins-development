@@ -1,7 +1,7 @@
 import type { On, RenderElement } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { Engine, MountTarget } from "claude-code/testing";
-import { SETTINGS_TITLE, TABS_TITLE, WIDGETS_TITLE } from "./layout/areas.js";
+import { SETTINGS_TITLE, WIDGETS_TITLE } from "./layout/areas.js";
 import { enableKey, readEnabled } from "./layout/enabled.js";
 import { menuKey, moveKey, rowKey, tabKey } from "./layout/keys.js";
 import { readOrder } from "./layout/places.js";
@@ -470,7 +470,7 @@ test("with no widget registered the Toolbar tab lists only its spacer, the Infob
   await pane.unmount();
 });
 
-test("the menu pane draws three round-bordered areas titled by the area constants", async ($, on) => {
+test("the menu pane draws three round-bordered areas, the Tabs area without a title", async ($, on) => {
   setup(on);
 
   await $.session.start(START);
@@ -481,9 +481,11 @@ test("the menu pane draws three round-bordered areas titled by the area constant
 
   expect(boxes).toHaveLength(3);
 
-  for (const title of [TABS_TITLE, SETTINGS_TITLE, WIDGETS_TITLE]) {
+  for (const title of [SETTINGS_TITLE, WIDGETS_TITLE]) {
     expect(await pane.find({ type: "Text", text: new RegExp(`^${title}$`) })).toBeDefined();
   }
+
+  expect(await pane.find({ type: "Text", text: /^Tabs$/ })).toBeUndefined();
 
   await pane.unmount();
 });

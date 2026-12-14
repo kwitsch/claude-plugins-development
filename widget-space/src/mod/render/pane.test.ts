@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { SETTINGS_TITLE, TABS_TITLE, WIDGETS_TITLE } from "../layout/areas.js";
+import { SETTINGS_TITLE, WIDGETS_TITLE } from "../layout/areas.js";
 import { enableKey } from "../layout/enabled.js";
 import { menuKey, moveKey, tabKey } from "../layout/keys.js";
 import { NO_WIDGETS } from "../layout/texts.js";
 import { paneTree } from "./pane.js";
 import type { PaneMakers } from "./pane.js";
 
-type Node = { t: "button"; key: string; label: string; variant?: "primary"; dimColor?: true } | { t: "note"; text: string } | { t: "row" | "column"; children: Array<Node> } | { t: "area"; title: string; children: Array<Node> } | { t: "cell"; width: number; child: Node };
+type Node = { t: "button"; key: string; label: string; variant?: "primary"; dimColor?: true } | { t: "note"; text: string } | { t: "row" | "column"; children: Array<Node> } | { t: "area"; title: string | undefined; children: Array<Node> } | { t: "cell"; width: number; child: Node };
 
 type AreaNode = Extract<Node, { t: "area" }>;
 
@@ -42,10 +42,10 @@ function areasOf(tree: Node): Array<AreaNode> {
 }
 
 describe("paneTree", () => {
-  it("is a column of three areas titled Tabs, Settings and Widgets, in that order", () => {
+  it("is a column of three areas: the tab row untitled, then Settings and Widgets", () => {
     const tree = paneTree({ tab: "toolbar", items: ENTRIES, enabled: ["toolbar"] }, make);
 
-    expect(areasOf(tree).map((area) => area.title)).toEqual([TABS_TITLE, SETTINGS_TITLE, WIDGETS_TITLE]);
+    expect(areasOf(tree).map((area) => area.title)).toEqual([undefined, SETTINGS_TITLE, WIDGETS_TITLE]);
   });
 
   it("holds the tab row in the Tabs area, the active tab primary and the others dim", () => {
