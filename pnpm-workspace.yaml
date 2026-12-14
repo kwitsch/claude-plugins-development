@@ -5,9 +5,9 @@ packages:
 
 catalog:
   "@cloudflare/oxlint-config": 0.2.0
-  "@ai-sdk/typesafe-ai": 3.0.50
+  "@ai-sdk/typesafe-ai": 3.0.51
   "@interfere/landmines": 0.4.0
-  ai: 7.1.4
+  ai: 7.1.5
   ai-sdk-provider-claude-code: 4.6.1
   "@kwitsch/claude-code-plugin-cli": 0.12.1
   "@kwitsch/tsdown-preset-claude-code": 0.14.0
@@ -30,11 +30,11 @@ catalog:
 # the release is a day old.
 minimumReleaseAgeExclude:
   - "@kwitsch/*"
-  - "@ai-sdk/gateway@4.0.166"
-  - "@ai-sdk/provider-utils@5.0.91"
-  - "@ai-sdk/typesafe-ai@3.0.50"
+  - "@ai-sdk/gateway@4.0.167"
+  - "@ai-sdk/provider-utils@5.0.92"
+  - "@ai-sdk/typesafe-ai@3.0.51"
   - ai-sdk-provider-claude-code@4.6.1
-  - ai@7.1.4
+  - ai@7.1.5
 
 permissions:
   "@cloudflare/oxlint-config":
