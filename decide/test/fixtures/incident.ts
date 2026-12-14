@@ -2,7 +2,7 @@
  * The incident's final message, reconstructed with the same structure: a hard stop line, a per-task table, the
  * reason, an "Open decision for you" paragraph ending in "Which way to go:", two option bullets, "I did not ask
  * now because the run is headless." and a list of assumptions. It holds no question mark. Shared by the mod test
- * (register.test.ts) and the unit tests in src/mod; see the plugin's CLAUDE.md, "The incident".
+ * (register.test.ts) and the unit tests in src/mod.
  */
 export const INCIDENT = [
   "build-task stopped at step 4.2 (Implement): Task 8 failed, so there is no review and no PR. Tasks 1-7 are committed on `feature/decide-plugin`.",

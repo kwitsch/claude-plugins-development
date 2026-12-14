@@ -264,8 +264,8 @@ function expectSet(stdout: string): void {
 
 const WORKSPACE_GLOBS = ["*", "development/scripts", "development/shared"];
 
-test("test-set.sh: docs paths that no test names add nothing and exit 0 (git grep status 1 is no error)", () => {
-  change({ "docs/fixture-note.md": "x\n", ".claude/rules/fixture.md": "x\n", "NOTES.md": "x\n" });
+test("test-set.sh: documentation paths that no test names add nothing and exit 0 (git grep status 1 is no error)", () => {
+  change({ "docs/fixture-note.md": "x\n", "p/AGENTS.md": "x\n", "NOTES.md": "x\n" });
 
   expectSet("");
 });

@@ -17,10 +17,10 @@ const DESIGN_REF = `${DESIGN_TASK}/workflows/design.md`;
 const BT_WF = `${SKILL}/workflows`;
 const AGENTS = `${PLUGIN}/agents`;
 const WORKFLOWS = `${PLUGIN}/workflows`;
-const DEV_NOTES = "taskflow/CLAUDE.md";
-const WF_RULE = "taskflow/.claude/rules/workflows.md";
-const DISPATCH_RULE = "taskflow/.claude/rules/dispatch-task.md";
-const TREE = [PLUGIN, DEV_NOTES, "taskflow/.claude/rules"];
+const DEV_NOTES = "taskflow/AGENTS.md";
+const WF_RULE = DEV_NOTES;
+const DISPATCH_RULE = DEV_NOTES;
+const TREE = [PLUGIN, DEV_NOTES];
 const NO_NARRATION_CONST = "const NO_NARRATION = \"No narrative text between tool calls — call tools silently and speak only in your final message (the report or structured output). Write that final message in English, whatever the language of the task or its inputs; commit messages are not covered.\";";
 const GERMAN = /\b(und|oder|nicht|wird|werden|auch|sowie|sind|eine|einen|kein|keine|wenn|dass|immer|nie|schritt)\b/i;
 const BT_NAMES = ["design", "spec", "plan", "implement", "ship"];
@@ -56,19 +56,6 @@ const AsyncFunction = (async () => {}).constructor;
 
 function parsesAsAsyncBody(src: string): void {
   Reflect.construct(AsyncFunction, [src.replace(/^export /m, "")]);
-}
-
-function section(rel: string, heading: string): string {
-  const lines = read(rel).split("\n");
-  const start = lines.indexOf(heading);
-
-  if (start < 0) {
-    return "";
-  }
-
-  const end = lines.findIndex((l, i) => i > start && l.startsWith("## "));
-
-  return lines.slice(start + 1, end < 0 ? undefined : end).join("\n");
 }
 
 function expectHas(rel: string, literals: Array<string>): void {
@@ -453,16 +440,8 @@ describe("model assignment", () => {
     expectHas(`${WORKFLOWS}/build-task-plan.workflow.js`, ["model: PLANNER.model, effort: \"medium\""]);
   });
 
-  test("the workflow rule's Model assignment section drops the Opus pin and documents the classifier", () => {
-    const s = section(WF_RULE, "## Model assignment");
-
-    expect(s.length).toBeGreaterThan(0);
-    expect(s).not.toContain("claude-opus-4-8");
-    expect(s).not.toContain("2026-08-12");
-    expect(s.toLowerCase()).not.toContain("exception");
-    expect(s).toContain("`sonnet`/`haiku`");
-    expect(s).toContain("`S → sonnet/medium`, `M → sonnet/high`, `L → opus/medium`, `XL → opus/high`");
-    expect(s).not.toContain("fable");
+  test("developer instructions describe workflow assets as shipped inputs", () => {
+    expectHas(DEV_NOTES, ["Workflow scripts are shipped assets.", "update the focused tests"]);
   });
 
   test("README and the design/delivery usage references carry no pinned model ID and no fable", () => {
@@ -977,8 +956,8 @@ describe("graphmind", () => {
     }
   });
 
-  test("the workflow rule documents the conditional graphmind path and README mentions graphmind", () => {
-    expectHas(WF_RULE, ["## Conditional graphmind path (build-task explorers, delivery planner)", "graphmindExplorePrompt"]);
+  test("developer instructions preserve taskflow's cross-plugin integrations and README mentions graphmind", () => {
+    expectHas(WF_RULE, ["Jev and Graphmind hints are integrations"]);
 
     expectHas(`${PLUGIN}/README.md`, ["the `get-environment` tool runs `graphmind which`"]);
   });
@@ -1534,7 +1513,7 @@ describe("review-task stage script", () => {
     expectLacks(REF, ["--fix", "--use-credits", "ponytailReview"]);
   });
 
-  test("review.md and CLAUDE.md document the branch guard", () => {
+  test("review.md documents the branch guard", () => {
     expectHas(REF, [
       "reports the branch and the HEAD and `BRANCH` commits",
       "a detached HEAD away from the `BRANCH` tip stops the run",
@@ -1874,7 +1853,7 @@ describe("jev-api hints always on (taskflow 3.8.0)", () => {
 
     expectLacks(`${PLUGIN}/README.md`, ["six booleans", "`jevApi`", "a jev-api or graphmind tool", "graphmind and jev-api hints"]);
 
-    expectHas(DEV_NOTES, ["`claudePlugin` in `package.json` holds only `dependencies: [\"jev-api\", \"decide\"]`", "the jev-api hints (planner complexity, ci-monitor failure cause) are always appended", "compaction and graphmind listing"]);
+    expectHas(DEV_NOTES, ["Jev and Graphmind hints are integrations"]);
 
     expectLacks(DEV_NOTES, ["JEV_AVAILABLE", "jev-api/graphmind listing", "is `{}`, deliberately"]);
   });
@@ -1965,11 +1944,7 @@ describe("explorers recall project memory themselves (taskflow 3.8.0)", () => {
 
     expectLacks(DESIGN_REF, ["`graphmind memory`", "memory recall", "memory-recall"]);
 
-    expectHas(WF_RULE, ["there is no separate memory job"]);
-
-    expectLacks(WF_RULE, ["graphmindRecallPrompt", "graphmind memory"]);
-
-    expectHas(DEV_NOTES, ["The explore file holds only explorer reports"]);
+    expectHas(DEV_NOTES, ["Pipeline artifacts and agent reports are written in English"]);
 
     expectLacks(DEV_NOTES, ["memory-recall"]);
   });
