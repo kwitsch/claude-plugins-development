@@ -53,7 +53,7 @@ function setup(on: On, fx: Fixture = {}) {
   const closed: Array<string> = [];
   const writes: Array<{ value: unknown; lasts: unknown }> = [];
   const passed: Array<string> = [];
-  const widgets: Array<{ label: unknown; press: unknown }> = [];
+  const widgets: Array<{ label: unknown; checked: unknown; onChanged: unknown }> = [];
   const jev = [...(fx.jev ?? [])];
   const queued = Object.fromEntries(Object.entries(fx.models ?? {}).map(([k, v]) => [k, [...v]]));
   const files = fx.files ?? {};
@@ -74,7 +74,7 @@ function setup(on: On, fx: Fixture = {}) {
     }
 
     if (e.tool === WIDGET_TOOL) {
-      widgets.push({ label: e["label"], press: e["press"] });
+      widgets.push({ label: e["label"], checked: e["checked"], onChanged: e["onChanged"] });
 
       return widgets.length <= (fx.widgetDenials ?? 0) ? { deny: "widget-space is not registered yet" } : { result: "ok" };
     }
@@ -794,11 +794,11 @@ test("a subagent's own background work, a typed lookalike notification and an ag
   expect(w.pushed.at(-1)).toBe(`${NOTICE.turnDone}Third done.`);
 });
 
-const ON_WIDGET = { label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } } };
+const ON_WIDGET = { label: "Headless", checked: true, onChanged: { tool: "mcp__decide__headless" } };
 
-const OFF_WIDGET = { label: "Headless ✖️", press: { tool: "mcp__decide__headless", input: { mode: "on" } } };
+const OFF_WIDGET = { label: "Headless", checked: false, onChanged: { tool: "mcp__decide__headless" } };
 
-test("session.start registers the toolbar button Headless ✖️ with a press that switches on", async ($, on) => {
+test("session.start registers the toolbar checkbox Headless, unchecked", async ($, on) => {
   const w = setup(on);
 
   await $.session.start(START);
@@ -806,7 +806,7 @@ test("session.start registers the toolbar button Headless ✖️ with a press th
   expect(w.widgets).toEqual([OFF_WIDGET]);
 });
 
-test("the headless tool re-sends the button with the other label and press, and nothing when the mode did not change", async ($, on) => {
+test("the headless tool re-sends the checkbox with the other state, and nothing when the mode did not change", async ($, on) => {
   const w = setup(on);
 
   await $.session.start(START);
@@ -818,6 +818,18 @@ test("the headless tool re-sends the button with the other label and press, and 
   await headless($, "status");
 
   await headless($, "off");
+
+  expect(w.widgets).toEqual([OFF_WIDGET, ON_WIDGET, OFF_WIDGET]);
+});
+
+test("the checkbox's checked flips headless and re-sends the widget with the new state", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  expect(await $.tool.call({ tool: "mcp__decide__headless", checked: true })).toMatchObject({ result: expect.stringContaining("headless: on") });
+
+  expect(await $.tool.call({ tool: "mcp__decide__headless", checked: false })).toMatchObject({ result: "headless: off" });
 
   expect(w.widgets).toEqual([OFF_WIDGET, ON_WIDGET, OFF_WIDGET]);
 });

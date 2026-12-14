@@ -4,7 +4,7 @@ import { messageOf } from "./text/chars.js";
 /** widget-space's registration tool, served to plugins that depend on it. */
 export const WIDGET_TOOL = "mcp__widget-space__set_widget";
 
-/** What was last sent to widget-space: the mode the button shows, and whether a failure was logged already. */
+/** What was last sent to widget-space: the state the checkbox shows, and whether a failure was logged already. */
 export type WidgetState = { sent: boolean | undefined; logged: boolean };
 
 /** What `register.ts` takes from the engine: the tool call and a debug log. */
@@ -21,8 +21,8 @@ export type WidgetIo = {
 export const freshWidgetState = () => ({ sent: undefined, logged: false }) satisfies WidgetState;
 
 /**
- * The toolbar button: `Headless ✔️` while headless is on, `Headless ✖️` while off; a press runs the headless tool with
- * the opposite mode.
+ * The toolbar checkbox `Headless`, checked while headless is on (widget-space draws `✔️ Headless` / `✖️ Headless`); a
+ * press makes widget-space run the headless tool with `checked`, the new state.
  *
  * @param isOn - Whether headless is on.
  * @returns The `set_widget` call (`tool` plus the widget's fields).
@@ -33,9 +33,10 @@ export function headlessWidget(isOn: boolean) {
     id: "headless",
     title: "Headless",
     category: "toolbar",
-    kind: "button",
-    label: `Headless ${isOn ? "✔️" : "✖️"}`,
-    press: { tool: `mcp__decide__${HEADLESS_TOOL}`, input: { mode: isOn ? "off" : "on" } },
+    kind: "checkbox",
+    label: "Headless",
+    checked: isOn,
+    onChanged: { tool: `mcp__decide__${HEADLESS_TOOL}` },
   } as const;
 }
 

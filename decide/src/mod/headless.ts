@@ -10,8 +10,10 @@ export const HEADLESS_SPEC = {
   isDeferred: true,
   inputSchema: {
     type: "object",
-    properties: { mode: { type: "string", enum: ["on", "off", "status"], description: "on, off, or status to report the mode." } },
-    required: ["mode"],
+    properties: {
+      mode: { type: "string", enum: ["on", "off", "status"], description: "on, off, or status to report the mode." },
+      checked: { type: "boolean", description: "The toolbar checkbox's new state: true is on, false is off. Wins over mode." },
+    },
   },
 } as const;
 
@@ -25,9 +27,15 @@ export const HEADLESS_ON_LINE = "At every turn end decide judges your final answ
  * Reads the `headless` tool's input (the `tool.call` event, whose input fields sit at top level).
  *
  * @param input - The event.
- * @returns `{ mode }`, or `{ error }`.
+ * @returns `{ mode }` (`checked` true is `on`, false is `off`; without it `mode` is read), or `{ error }`.
  */
 export function parseHeadlessInput(input: unknown) {
+  const checked = isRecord(input) ? input["checked"] : undefined;
+
+  if (typeof checked === "boolean") {
+    return { mode: checked ? ("on" as const) : ("off" as const) };
+  }
+
   const mode = isRecord(input) ? input["mode"] : undefined;
 
   if (mode === "on" || mode === "off" || mode === "status") {
