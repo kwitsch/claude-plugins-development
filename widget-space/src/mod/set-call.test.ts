@@ -350,16 +350,19 @@ it("an owner that registers the widget again from inside the failing call is not
   expect(env.w.logs).toEqual(["widget-space: Box failed: nope"]);
 });
 
-it("two presses at once flip twice: the final value is the start value and the owner is called twice", async () => {
+it("a second press while the owner call runs is ignored, a press after it settles flips again", async () => {
   const env = pressEnv();
 
   await Promise.all([env.press(), env.press()]);
 
+  expect((env.w.values.get("widgets") as Array<{ checked: boolean }>)[0]?.checked).toBe(true);
+  expect(env.w.calls).toHaveLength(1);
+  expect(env.w.sets).toBe(1);
+
+  await env.press();
+
   expect((env.w.values.get("widgets") as Array<{ checked: boolean }>)[0]?.checked).toBe(false);
   expect(env.w.calls).toHaveLength(2);
-  expect(env.w.calls.map((c) => c["checked"])).toContain(true);
-  expect(env.w.calls.map((c) => c["checked"])).toContain(false);
-  expect(env.w.sets).toBe(2);
 });
 
 it("a missed compare-and-set on the flip writes the failed line and does not call the owner", async () => {
