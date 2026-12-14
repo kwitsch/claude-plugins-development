@@ -100,7 +100,7 @@ function runnerOf($: EngineInterface, memory: Memory, status: StatusState) {
   return statusRunner(status, {
     cwd: () => $.session.cwd(),
     usage: () => $.session.usage(),
-    now: () => Date.now(),
+    now: () => $.clock.now(),
     readLimits: async () => readReading(await $.store.get("limits")),
     saveLimits: (reading) => $.store.set("limits", reading),
     exists: (path) => $.fs.exists(path),

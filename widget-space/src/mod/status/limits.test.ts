@@ -16,7 +16,7 @@ function env(initial?: unknown) {
   const s = { store: initial, now: 1000, saves: [] as Array<Reading>, log: [] as Array<string>, failRead: false, failSave: false };
 
   const io: LimitsIo = {
-    now: () => s.now,
+    now: async () => s.now,
     readLimits: async () => {
       if (s.failRead) {
         throw new Error("boom");

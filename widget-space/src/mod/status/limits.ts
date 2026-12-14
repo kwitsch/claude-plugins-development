@@ -13,8 +13,8 @@ export type OwnReading = { sig: string; at: number | undefined };
 
 /** The engine calls the sharing needs, as closures (`register.ts` owns `$`). */
 export type LimitsIo = {
-  /** `$.clock.now()`, in milliseconds. */
-  now(): number;
+  /** `await $.clock.now()`, in milliseconds. */
+  now(): Promise<number>;
   /** `readReading($.store.get("limits"))`: the shared reading, parsed at the boundary (undefined: none or invalid). */
   readLimits(): Promise<Reading | undefined>;
   /** `$.store.set("limits", reading)`. */
@@ -122,14 +122,14 @@ export async function sharedLimits(own: { current: OwnReading | undefined }, io:
   if (own.current === undefined) {
     own.current = { sig, at: undefined };
   } else if (own.current.sig !== sig) {
-    own.current = { sig, at: io.now() };
+    own.current = { sig, at: await io.now() };
   }
 
   const stamp = own.current.at;
 
   const shared = await readShared(io);
 
-  const now = io.now();
+  const now = await io.now();
 
   const openMine = mine.filter((w) => isOpen(w, now));
 

@@ -1498,6 +1498,8 @@ test("a /clear makes the next turn read the saved separator again", { plugins: [
 test("the statusbar shows the 5-hour reading another session shared through the store", { plugins: [] }, async ($, on) => {
   const w = setup(on, { enabled: ["statusbar"], limits: { at: 5000, rateLimits: [{ kind: "five_hour", percentUsed: 42 }] } });
 
+  on("clock.now", () => ({ value: 6000 }));
+
   on("session.cwd", () => ({ value: "/proj" }));
 
   on("session.usage", () => ({ value: { startedAt: 0, context: { window: 100, percent: 10 }, rateLimits: [] } }));
