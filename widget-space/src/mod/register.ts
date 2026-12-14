@@ -19,6 +19,7 @@ import { rowTree, statusTree } from "./render/draw.js";
 import { paneTree } from "./render/pane.js";
 import type { statusSplit } from "./render/view.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
+import { readReading } from "./status/limits.js";
 import { newStatusState, statusRunner } from "./status/run.js";
 import type { StatusState } from "./status/run.js";
 import { messageOf } from "./text.js";
@@ -99,6 +100,9 @@ function runnerOf($: EngineInterface, memory: Memory, status: StatusState) {
   return statusRunner(status, {
     cwd: () => $.session.cwd(),
     usage: () => $.session.usage(),
+    now: () => Date.now(),
+    readLimits: async () => readReading(await $.store.get("limits")),
+    saveLimits: (reading) => $.store.set("limits", reading),
     exists: (path) => $.fs.exists(path),
     read: (path) => $.fs.read(path),
     readStore: async (key) => readHidden(await $.store.get(key)),
