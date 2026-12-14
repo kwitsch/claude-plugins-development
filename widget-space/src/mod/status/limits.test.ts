@@ -140,7 +140,33 @@ describe("sharedLimits", () => {
 
     s.now = 1000;
 
-    expect(await sharedLimits(session(), io, [five(1)])).toEqual([seven(60, iso(1001))]);
+    expect(await sharedLimits(session(), io, [five(1)])).toEqual([seven(60, iso(1001)), five(1)]);
+  });
+
+  it("keeps the own kinds the shared reading lacks", async () => {
+    const { io } = env({ at: 5000, rateLimits: [five(50)] });
+
+    expect(await sharedLimits(session(), io, [five(1), seven(62)])).toEqual([five(50), seven(62)]);
+  });
+
+  it("does not publish when every shared window is closed and the stamps are older", async () => {
+    const { s, io } = env({ at: 200, rateLimits: [five(50, iso(1000))] });
+
+    s.now = 2000;
+
+    await sharedLimits({ current: { sig: JSON.stringify([five(1)]), at: 100 } }, io, [five(1)]);
+
+    expect(s.saves).toEqual([]);
+  });
+
+  it("does not publish own windows that have closed", async () => {
+    const { s, io } = env(undefined);
+
+    s.now = 2000;
+
+    await sharedLimits({ current: { sig: JSON.stringify([five(1, iso(1000))]), at: 1500 } }, io, [five(1, iso(1000))]);
+
+    expect(s.saves).toEqual([]);
   });
 
   it("falls back to the own reading when every shared window is closed", async () => {

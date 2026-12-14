@@ -94,10 +94,7 @@ async function readShared(io: LimitsIo) {
     return undefined;
   }
 
-  const now = io.now();
-  const rateLimits = reading.rateLimits.filter((w) => isOpen(w, now));
-
-  return rateLimits.length === 0 ? undefined : { at: reading.at, rateLimits };
+  return reading;
 }
 
 /**
@@ -107,7 +104,7 @@ async function readShared(io: LimitsIo) {
  * @param own - The session's stamp; updated in place (lives in `StatusState`, survives `/clear`).
  * @param io - The engine closures.
  * @param usageLimits - `$.session.usage().rateLimits`.
- * @returns The own limits unchanged when they win or nothing is shared, else the shared windows whose `resetsAt` has not passed.
+ * @returns The own limits unchanged when they win or nothing is shared, else the shared windows whose `resetsAt` has not passed, merged per kind over the own ones (own entries stay for kinds the shared reading lacks).
  */
 export async function sharedLimits(own: { current: OwnReading | undefined }, io: LimitsIo, usageLimits: Usage["rateLimits"]) {
   const mine: Array<Window> = [];
@@ -132,9 +129,13 @@ export async function sharedLimits(own: { current: OwnReading | undefined }, io:
 
   const shared = await readShared(io);
 
-  if (mine.length > 0 && stamp !== undefined && stamp > (shared?.at ?? Number.NEGATIVE_INFINITY)) {
+  const now = io.now();
+
+  const openMine = mine.filter((w) => isOpen(w, now));
+
+  if (openMine.length > 0 && stamp !== undefined && stamp > (shared?.at ?? Number.NEGATIVE_INFINITY)) {
     try {
-      await io.saveLimits({ at: stamp, rateLimits: mine });
+      await io.saveLimits({ at: stamp, rateLimits: openMine });
     } catch (error) {
       io.debug(`publishing the limits failed: ${messageOf(error)}`);
     }
@@ -144,5 +145,13 @@ export async function sharedLimits(own: { current: OwnReading | undefined }, io:
     return usageLimits;
   }
 
-  return shared.rateLimits;
+  const sharedOpen = shared.rateLimits.filter((w) => isOpen(w, now));
+
+  if (sharedOpen.length === 0) {
+    return usageLimits;
+  }
+
+  const kinds = new Set<string>(sharedOpen.map((w) => w.kind));
+
+  return [...sharedOpen, ...(usageLimits ?? []).filter((r) => !kinds.has(r.kind))];
 }
