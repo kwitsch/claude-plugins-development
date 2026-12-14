@@ -5,6 +5,18 @@ import { parseSetInput } from "./validate.js";
 
 const button = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "button", label: "Headless ✔️", press: { tool: "mcp__decide__headless", input: { mode: "off" } }, ...over });
 
+const checkbox = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "checkbox", label: "Headless", checked: false, onChanged: { tool: "mcp__decide__headless", input: { mode: "off" } }, ...over });
+
+const NO_CHECKED = { tool: "mcp__widget-space__set_widget", id: "headless", title: "Headless", category: "toolbar", kind: "checkbox", label: "Headless", onChanged: { tool: "mcp__decide__headless" } };
+
+const circularInput = (): JsonObject => {
+  const loop: JsonObject = {};
+
+  loop["self"] = loop;
+
+  return loop;
+};
+
 const status = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "effort", title: "Effort band", category: "toolbar", kind: "statustext", parts: [{ text: "low ", color: "blue", bold: true }, { text: "high", dim: true }], ...over });
 
 const info = (over: JsonObject = {}) => ({ tool: "mcp__widget-space__set_widget", id: "mode", title: "Mode", category: "infobar", kind: "infotext", text: "plan mode", ...over });
@@ -56,6 +68,19 @@ describe("parseSetInput accepts", () => {
     expect(parseSetInput(status({ id: "toolbar-spacer" }), "jevfort")).toMatchObject({ widget: { plugin: "jevfort", id: "toolbar-spacer" } });
     expect(parseSetInput(status({ id: "statusbar-spacer", category: "statusbar" }), "jevfort")).toMatchObject({ widget: { plugin: "jevfort", id: "statusbar-spacer" } });
   });
+
+  it("a checkbox of the caller's own tool, in both states", () => {
+    expect(parseSetInput(checkbox({ checked: true }), "decide")).toEqual({ widget: { plugin: "decide", id: "headless", title: "Headless", category: "toolbar", kind: "checkbox", label: "Headless", checked: true, onChanged: { tool: "mcp__decide__headless", input: { mode: "off" } } } });
+    expect(parseSetInput(checkbox({ checked: false }), "decide")).toEqual({ widget: { plugin: "decide", id: "headless", title: "Headless", category: "toolbar", kind: "checkbox", label: "Headless", checked: false, onChanged: { tool: "mcp__decide__headless", input: { mode: "off" } } } });
+  });
+
+  it("a checkbox without input, dropping fields of the other kinds", () => {
+    expect(parseSetInput(checkbox({ onChanged: { tool: "mcp__decide__headless" }, press: { tool: "mcp__other__x" }, parts: [{ text: "x" }], text: "t" }), "decide")).toEqual({ widget: { plugin: "decide", id: "headless", title: "Headless", category: "toolbar", kind: "checkbox", label: "Headless", checked: false, onChanged: { tool: "mcp__decide__headless" } } });
+  });
+
+  it("a button whose press input has a checked key (checked is reserved only for onChanged)", () => {
+    expect(parseSetInput(button({ press: { tool: "mcp__decide__headless", input: { checked: true } } }), "decide")).toMatchObject({ widget: { press: { input: { checked: true } } } });
+  });
 });
 
 describe("parseSetInput caps", () => {
@@ -94,6 +119,16 @@ describe("parseSetInput caps", () => {
     expect(parseSetInput(button({ press: { tool: "mcp__decide__headless", input: inputOfJsonLength(4096) } }), "decide")).toMatchObject({ widget: { press: { input: inputOfJsonLength(4096) } } });
     expect(parseSetInput(button({ press: { tool: "mcp__decide__headless", input: inputOfJsonLength(4097) } }), "decide")).toEqual({ error: "press.input must be at most 4096 characters of JSON" });
   });
+
+  it(`keeps ${MAX_LABEL} code points of a checkbox label and cuts ${MAX_LABEL + 1}`, () => {
+    expect(parseSetInput(checkbox({ label: "l".repeat(40) }), "decide")).toMatchObject({ widget: { label: "l".repeat(40) } });
+    expect(parseSetInput(checkbox({ label: "l".repeat(41) }), "decide")).toMatchObject({ widget: { label: "l".repeat(40) } });
+  });
+
+  it(`accepts ${MAX_INPUT_JSON} characters of onChanged input JSON and refuses ${MAX_INPUT_JSON + 1}`, () => {
+    expect(parseSetInput(checkbox({ onChanged: { tool: "mcp__decide__headless", input: inputOfJsonLength(4096) } }), "decide")).toMatchObject({ widget: { onChanged: { input: inputOfJsonLength(4096) } } });
+    expect(parseSetInput(checkbox({ onChanged: { tool: "mcp__decide__headless", input: inputOfJsonLength(4097) } }), "decide")).toEqual({ error: "onChanged.input must be at most 4096 characters of JSON" });
+  });
 });
 
 describe("parseSetInput refuses", () => {
@@ -114,8 +149,8 @@ describe("parseSetInput refuses", () => {
     ["an unknown category", status({ category: "Footer" }), "jevfort", "category must be toolbar, statusbar or infobar"],
     ["an old category name", status({ category: "AbovePrompt" }), "jevfort", "category must be toolbar, statusbar or infobar"],
     ["a category with an upper-case first letter", status({ category: "Statusbar" }), "jevfort", "category must be toolbar, statusbar or infobar"],
-    ["an unknown kind in toolbar", button({ kind: "slider" }), "decide", "kind must be statustext or button in toolbar"],
-    ["an infotext in toolbar", info({ category: "toolbar" }), "taskflow", "kind must be statustext or button in toolbar"],
+    ["an unknown kind in toolbar", button({ kind: "slider" }), "decide", "kind must be statustext, button or checkbox in toolbar"],
+    ["an infotext in toolbar", info({ category: "toolbar" }), "taskflow", "kind must be statustext, button or checkbox in toolbar"],
     ["a button in statusbar", button({ category: "statusbar" }), "decide", "kind must be statustext in statusbar"],
     ["an infotext in statusbar", info({ category: "statusbar" }), "taskflow", "kind must be statustext in statusbar"],
     ["a statustext in infobar", status({ category: "infobar" }), "jevfort", "kind must be infotext in infobar"],
@@ -144,11 +179,31 @@ describe("parseSetInput refuses", () => {
     ["a tool name that starts with an underscore", button({ press: { tool: "mcp__decide___x" } }), "decide", "press.tool must be a tool of the calling plugin: mcp__decide__<name>"],
     ["an owner that ends with an underscore", button({ press: { tool: "mcp__a___b" } }), "a_", "press.tool must be a tool of the calling plugin: mcp__a___<name>"],
     ["an input that is an array", button({ press: { tool: "mcp__decide__headless", input: ["off"] } }), "decide", "press.input must be a plain object without a tool key"],
-    ["a spacer kind in toolbar", status({ kind: "spacer" }), "jevfort", "kind must be statustext or button in toolbar"],
+    ["a spacer kind in toolbar", status({ kind: "spacer" }), "jevfort", "kind must be statustext, button or checkbox in toolbar"],
     ["a spacer kind in statusbar", status({ kind: "spacer", category: "statusbar" }), "jevfort", "kind must be statustext in statusbar"],
     ["a spacer kind in infobar", info({ kind: "spacer" }), "taskflow", "kind must be infotext in infobar"],
     ["the toolbar spacer's id from widget-space itself", status({ id: "toolbar-spacer" }), "widget-space", "only plugins can set widgets"],
     ["the statusbar spacer's id from widget-space itself", status({ id: "statusbar-spacer", category: "statusbar" }), "widget-space", "only plugins can set widgets"],
+    ["a missing checked", NO_CHECKED, "decide", "checked must be a boolean"],
+    ["a null checked", checkbox({ checked: null }), "decide", "checked must be a boolean"],
+    ["a string checked", checkbox({ checked: "true" }), "decide", "checked must be a boolean"],
+    ["a number checked", checkbox({ checked: 1 }), "decide", "checked must be a boolean"],
+    ["an empty checkbox label", checkbox({ label: "" }), "decide", "label must be a non-empty string"],
+    ["an empty label before a missing checked", { ...NO_CHECKED, label: "" }, "decide", "label must be a non-empty string"],
+    ["a missing onChanged", checkbox({ onChanged: null }), "decide", "onChanged must be an object with a tool"],
+    ["an onChanged that is no object", checkbox({ onChanged: "x" }), "decide", "onChanged must be an object with a tool"],
+    ["a foreign onChanged tool", checkbox({ onChanged: { tool: "mcp__other__x" } }), "decide", "onChanged.tool must be a tool of the calling plugin: mcp__decide__<name>"],
+    ["a built-in onChanged tool", checkbox({ onChanged: { tool: "Bash" } }), "decide", "onChanged.tool must be a tool of the calling plugin: mcp__decide__<name>"],
+    ["an onChanged tool name with a double underscore", checkbox({ onChanged: { tool: "mcp__decide__x__run" } }), "decide", "onChanged.tool must be a tool of the calling plugin: mcp__decide__<name>"],
+    ["an onChanged input that is an array", checkbox({ onChanged: { tool: "mcp__decide__headless", input: ["off"] } }), "decide", "onChanged.input must be a plain object without a tool or checked key"],
+    ["an onChanged input with a tool key", checkbox({ onChanged: { tool: "mcp__decide__headless", input: { tool: "Bash" } } }), "decide", "onChanged.input must be a plain object without a tool or checked key"],
+    ["an onChanged input with a checked key", checkbox({ onChanged: { tool: "mcp__decide__headless", input: { checked: true } } }), "decide", "onChanged.input must be a plain object without a tool or checked key"],
+    ["an onChanged input with a consent key", checkbox({ onChanged: { tool: "mcp__decide__headless", input: { consent: "yes" } } }), "decide", "onChanged.input must be a plain object without a tool or checked key"],
+    ["an oversized onChanged input", checkbox({ onChanged: { tool: "mcp__decide__headless", input: inputOfJsonLength(4097) } }), "decide", "onChanged.input must be at most 4096 characters of JSON"],
+    ["an onChanged input that is no JSON", checkbox({ onChanged: { tool: "mcp__decide__headless", input: circularInput() } }), "decide", "onChanged.input must be JSON data"],
+    ["a checkbox in statusbar", checkbox({ category: "statusbar" }), "decide", "kind must be statustext in statusbar"],
+    ["a checkbox in infobar", checkbox({ category: "infobar" }), "decide", "kind must be infotext in infobar"],
+    ["a button whose press input carries a tool key keeps its own text", button({ press: { tool: "mcp__decide__headless", input: { tool: "x" } } }), "decide", "press.input must be a plain object without a tool key"],
   ];
 
   it.each(rows)("%s", (_name, input, owner, error) => {
