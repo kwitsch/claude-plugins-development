@@ -77,6 +77,20 @@ const PLACES = {
   },
 };
 
+const PEER_REF = "decide/peer";
+
+const PEER = {
+  name: "decide",
+  tier: "user" as const,
+  register(on: On) {
+    on("turn.start", async ($, e, next) => {
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "peer", title: "Peer", category: "statusbar", kind: "statustext", parts: [{ text: "peer" }] });
+
+      return next(e);
+    });
+  },
+};
+
 async function seed($: Engine) {
   await $.turn.start({ text: "Go.", turnId: "seed" });
 }
@@ -667,6 +681,20 @@ for (const [name, target, want] of statusRows) {
     await ui.unmount();
   });
 }
+
+test("the statusbar line joins two widgets with the dim middle dot by default", { plugins: [PLACES, PEER] }, async ($, on) => {
+  const w = setup(on, { enabled: ALL, order: [LOAD_REF, PEER_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(STATUS);
+
+  expect(w.lines.at(-1)).toBe(`cmd out\n${LOAD_SGR}\u001b[2m · \u001b[0mpeer`);
+
+  await ui.unmount();
+});
 
 const hintRows: Array<[string, typeof HINT, string]> = [
   ["after an earlier tail, two spaces apart", { ...HINT, props: { ...HINT.props, tail: "context 5%" } }, "context 5%  a · b"],
