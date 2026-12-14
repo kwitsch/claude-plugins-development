@@ -2618,7 +2618,7 @@ test("A refused widget call is retried at the next sync and logged once", async 
   expect(logged.filter((l) => l.includes("sending the toolbar widgets failed"))).toEqual(["sending the toolbar widgets failed, retrying at the next sync: widget-space is not registered yet"]);
 });
 
-test("The Auto tool is hidden from the model and refuses a bad mode", async ($, on) => {
+test("The Auto tool is hidden from the model and refuses a bad input", async ($, on) => {
   const offers: Array<unknown> = [];
 
   setup(on, { messages: [], jev: () => undefined });
@@ -2629,9 +2629,9 @@ test("The Auto tool is hidden from the model and refuses a bad mode", async ($, 
 
   await $.session.start(START);
 
-  expect(await $.tool.call({ tool: "mcp__jevfort__auto", mode: "maybe" })).toMatchObject({ deny: "auto: mode must be on or off" });
+  expect(await $.tool.call({ tool: "mcp__jevfort__auto", checked: "maybe" })).toMatchObject({ deny: "auto: checked must be a boolean" });
 
-  expect(await $.tool.call({ tool: "mcp__jevfort__auto", mode: "off" })).toMatchObject({ result: "jevfort: off" });
+  expect(await $.tool.call({ tool: "mcp__jevfort__auto", checked: false })).toMatchObject({ result: "jevfort: off" });
 
   expect(widgetLog.at(-1)).toMatchObject({ id: "auto", label: "Jevfort", checked: false });
 
