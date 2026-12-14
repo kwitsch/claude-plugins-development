@@ -392,14 +392,14 @@ test("session start sends the infobar widget empty, the cache measure then the c
 
   await clock.settle();
 
-  expect(texts(state)).toEqual(["", "cache 60m"]);
+  expect(texts(state)).toEqual(["", "♻️ 60m"]);
 
   await $.session.measure(MEASURE(3_600_000));
 
-  expect(texts(state)).toEqual(["", "cache 60m"]);
+  expect(texts(state)).toEqual(["", "♻️ 60m"]);
 });
 
-test("the widget's minutes move with the ticker and read cache cold once the cache lapsed", async ($, on) => {
+test("the widget's minutes move with the ticker and read ♻️ cold once the cache lapsed", async ($, on) => {
   const { state, clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
@@ -408,19 +408,19 @@ test("the widget's minutes move with the ticker and read cache cold once the cac
 
   await clock.settle();
 
-  expect(last(state)).toBe("cache 60m");
+  expect(last(state)).toBe("♻️ 60m");
 
   await clock.advance(41 * 60_000);
 
-  expect(last(state)).toBe("cache 19m");
+  expect(last(state)).toBe("♻️ 19m");
 
   await clock.advance(18 * 60_000 + 30_000);
 
-  expect(last(state)).toBe("cache 0m");
+  expect(last(state)).toBe("♻️ 0m");
 
   await clock.advance(90_000);
 
-  expect(last(state)).toBe("cache cold");
+  expect(last(state)).toBe("♻️ cold");
 });
 
 test("after the cold-cache compaction the widget says compacted instead of the time", async ($, on) => {
@@ -440,7 +440,7 @@ test("after the cold-cache compaction the widget says compacted instead of the t
 
   await clock.settle();
 
-  expect(last(state)).toMatch(/^cache \d+m$/);
+  expect(last(state)).toMatch(/^♻️ \d+m$/);
 });
 
 test("any completed compaction replaces the cache part with compacted until the next cache measure", async ($, on) => {
@@ -462,7 +462,7 @@ test("any completed compaction replaces the cache part with compacted until the 
 
   await clock.settle();
 
-  expect(last(state)).toMatch(/^cache \d+m$/);
+  expect(last(state)).toMatch(/^♻️ \d+m$/);
 });
 
 test("a session end that is no clear sends no widget call (at shutdown the tool call is unavailable)", async ($, on) => {
@@ -474,7 +474,7 @@ test("a session end that is no clear sends no widget call (at shutdown the tool 
 
   await clock.settle();
 
-  expect(last(state)).toBe("cache 60m");
+  expect(last(state)).toBe("♻️ 60m");
 
   const before = state.widgets.length;
 
@@ -516,7 +516,7 @@ test("a refused widget call is retried at the next refresh and logged once", asy
 
   await clock.advance(30_000);
 
-  expect(texts(state)).toEqual(["", "cache 60m", "cache 59m"]);
+  expect(texts(state)).toEqual(["", "♻️ 60m", "♻️ 59m"]);
 
   expect(state.logs.filter((l) => l.includes("sending the cache widget failed"))).toEqual(["sending the cache widget failed, retrying at the next refresh: widget-space is not registered yet"]);
 });
