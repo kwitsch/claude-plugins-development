@@ -10,7 +10,7 @@ type Hook = (...args: Array<unknown>) => Promise<Answer>;
 
 type Ref = { key: string };
 
-function hookOf(event: string) {
+function hooksOf() {
   const hooks = new Map<string, Hook>();
 
   const on = (name: string, ...rest: Array<Hook>) => {
@@ -23,19 +23,25 @@ function hookOf(event: string) {
 
   register(on);
 
-  const hook = hooks.get(event);
+  return (event: string) => {
+    const hook = hooks.get(event);
 
-  if (!hook) {
-    throw new Error(`register added no ${event} hook`);
-  }
+    if (!hook) {
+      throw new Error(`register added no ${event} hook`);
+    }
 
-  return hook;
+    return hook;
+  };
 }
+
+const hookOf = (event: string) => hooksOf()(event);
 
 function fakeEngine(misses = 0, seed: Array<unknown> = []) {
   const values = new Map<string, unknown>();
   const snapshot = new Map<string, unknown>();
-  const w = { sets: 0, values };
+  const logs: Array<string> = [];
+  const calls: Array<Record<string, unknown>> = [];
+  const w = { sets: 0, values, logs, calls, answer: async (_input: Record<string, unknown>): Promise<{ deny?: string; isError?: boolean }> => ({}) };
   let missed = 0;
 
   if (seed.length > 0) {
@@ -59,7 +65,20 @@ function fakeEngine(misses = 0, seed: Array<unknown> = []) {
         return { isSet: true, version: w.sets };
       },
     },
-    ui: { log: () => undefined },
+    tool: {
+      call: async (input: Record<string, unknown>) => {
+        calls.push(input);
+
+        return w.answer(input);
+      },
+    },
+    ui: {
+      log: (text: string, opts?: { to?: string }) => {
+        if (opts?.to === "transcript") {
+          logs.push(text);
+        }
+      },
+    },
   };
 
   return { $, w };
@@ -212,4 +231,155 @@ it("restoreChecked skips when a later flip replaced the entry", async () => {
   expect(await restoreChecked($, memory, first)).toBeUndefined();
   expect(w.sets).toBe(2);
   expect(written(w)[0]?.checked).toBe(false);
+});
+
+const BOX_INPUT = { id: "box", title: "Box", category: "toolbar", kind: "checkbox", label: "Run", checked: false, onChanged: { tool: "mcp__jevfort__toggle", input: { scope: "a" } } };
+
+const OWNER_NEXT = Object.assign(async () => ({ deny: "beneath" }), { origin: { plugin: "jevfort" } });
+
+const PRESS = { element: "w:jevfort/box" };
+
+const TOGGLE_CALL = { scope: "a", tool: "mcp__jevfort__toggle" };
+
+function pressEnv(seed: Array<unknown> = [{ plugin: "jevfort", ...BOX_INPUT }], misses = 0) {
+  const { $, w } = fakeEngine(misses, seed);
+  const hook = hooksOf();
+
+  return {
+    $,
+    w,
+    press: () => hook("ui.press")($, PRESS, async () => ({})),
+    set: (over: Record<string, unknown>) => hook("tool.call")($, { tool: SET_TOOL_FULL, ...BOX_INPUT, ...over }, OWNER_NEXT),
+  };
+}
+
+it("an owner update through set_widget replaces the checkbox in place and keeps its position", async () => {
+  const { $, w } = fakeEngine();
+  const hook = hooksOf()("tool.call");
+
+  await hook($, { tool: SET_TOOL_FULL, ...EFFORT }, OWNER_NEXT);
+  await hook($, { tool: SET_TOOL_FULL, ...BOX_INPUT }, OWNER_NEXT);
+  await hook($, { tool: SET_TOOL_FULL, ...BOX_INPUT, checked: true }, OWNER_NEXT);
+
+  const list = w.values.get("widgets") as Array<{ id: string; plugin: string; checked: boolean }>;
+
+  expect(list.map((e) => e.id)).toEqual(["effort", "box"]);
+  expect(list[1]).toMatchObject({ plugin: "jevfort", id: "box", checked: true });
+});
+
+it("another plugin registering the same id adds its own widget and leaves the first untouched", async () => {
+  const { $, w } = fakeEngine();
+  const hook = hooksOf()("tool.call");
+  const other = Object.assign(async () => ({ deny: "beneath" }), { origin: { plugin: "taskflow" } });
+
+  await hook($, { tool: SET_TOOL_FULL, ...BOX_INPUT }, OWNER_NEXT);
+  await hook($, { tool: SET_TOOL_FULL, ...BOX_INPUT, checked: true, onChanged: { tool: "mcp__taskflow__toggle" } }, other);
+
+  const list = w.values.get("widgets") as Array<{ plugin: string; checked: boolean }>;
+
+  expect(list).toHaveLength(2);
+  expect(list[0]).toEqual({ plugin: "jevfort", ...BOX_INPUT });
+  expect(list[1]).toMatchObject({ plugin: "taskflow", checked: true });
+});
+
+it("a checkbox whose onChanged tool is another plugin's is denied with the pinned text and writes nothing", async () => {
+  const env = pressEnv([]);
+
+  expect(await env.set({ onChanged: { tool: "mcp__other__toggle" } })).toEqual({ deny: "set_widget: onChanged.tool must be a tool of the calling plugin: mcp__jevfort__<name>" });
+  expect(env.w.sets).toBe(0);
+});
+
+it("a press flips an unchecked checkbox to checked and the owner's tool sees checked: true", async () => {
+  const env = pressEnv();
+
+  await env.press();
+
+  expect((env.w.values.get("widgets") as Array<{ checked: boolean }>)[0]?.checked).toBe(true);
+  expect(env.w.calls).toEqual([{ ...TOGGLE_CALL, checked: true }]);
+  expect(env.w.logs).toEqual([]);
+});
+
+it("a press flips a checked checkbox to unchecked and the owner's tool sees checked: false", async () => {
+  const env = pressEnv([{ plugin: "jevfort", ...BOX_INPUT, checked: true }]);
+
+  await env.press();
+
+  expect((env.w.values.get("widgets") as Array<{ checked: boolean }>)[0]?.checked).toBe(false);
+  expect(env.w.calls).toEqual([{ ...TOGGLE_CALL, checked: false }]);
+});
+
+const failedCalls: Array<[string, () => Promise<{ deny?: string; isError?: boolean }>, string]> = [
+  ["a denied call", async () => ({ deny: "nope" }), "widget-space: Box failed: nope"],
+  ["an error result", async () => ({ isError: true }), "widget-space: Box failed: the tool reported an error"],
+  [
+    "a rejected call",
+    async () => {
+      throw new Error("boom");
+    },
+    "widget-space: Box failed: boom",
+  ],
+];
+
+for (const [name, answer, line] of failedCalls) {
+  it(`${name} restores the written widgets to the original value and writes the failed line`, async () => {
+    const env = pressEnv();
+
+    env.w.answer = answer;
+
+    await env.press();
+
+    expect(env.w.values.get("widgets")).toEqual([{ plugin: "jevfort", ...BOX_INPUT }]);
+    expect(env.w.sets).toBe(2);
+    expect(env.w.logs).toEqual([line]);
+  });
+}
+
+it("an owner that registers the widget again from inside the failing call is not overwritten by the restore", async () => {
+  const env = pressEnv();
+
+  env.w.answer = async () => {
+    await env.set({ label: "New label", checked: true });
+
+    return { deny: "nope" };
+  };
+
+  await env.press();
+
+  expect(env.w.values.get("widgets")).toEqual([{ plugin: "jevfort", ...BOX_INPUT, label: "New label", checked: true }]);
+  expect(env.w.sets).toBe(2);
+  expect(env.w.logs).toEqual(["widget-space: Box failed: nope"]);
+});
+
+it("two presses at once flip twice: the final value is the start value and the owner is called twice", async () => {
+  const env = pressEnv();
+
+  await Promise.all([env.press(), env.press()]);
+
+  expect((env.w.values.get("widgets") as Array<{ checked: boolean }>)[0]?.checked).toBe(false);
+  expect(env.w.calls).toHaveLength(2);
+  expect(env.w.calls.map((c) => c["checked"])).toContain(true);
+  expect(env.w.calls.map((c) => c["checked"])).toContain(false);
+  expect(env.w.sets).toBe(2);
+});
+
+it("a missed compare-and-set on the flip writes the failed line and does not call the owner", async () => {
+  const env = pressEnv(undefined, 1);
+
+  await env.press();
+
+  expect(env.w.logs).toEqual(["widget-space: Box failed: the widgets changed under the write, try again"]);
+  expect(env.w.calls).toEqual([]);
+  expect(env.w.values.has("widgets")).toBe(false);
+});
+
+it("a press on a hidden checkbox flips nothing, calls nothing and writes no transcript line", async () => {
+  const env = pressEnv();
+  const state = { ...env.$.state, get: async (ref: Ref) => (ref.key === "hidden" ? { value: ["jevfort/box"], version: 0 } : env.$.state.get(ref)) };
+  const hook = hooksOf();
+
+  await hook("ui.press")({ ...env.$, state }, PRESS, async () => ({}));
+
+  expect(env.w.sets).toBe(0);
+  expect(env.w.calls).toEqual([]);
+  expect(env.w.logs).toEqual([]);
 });

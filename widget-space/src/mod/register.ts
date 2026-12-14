@@ -9,9 +9,10 @@ import { flipSpacer, readSpacers, spacerPlace, withSpacers } from "./layout/spac
 import { MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, TAIL_GAP } from "./layout/texts.js";
 import { ensureRegistered } from "./registry/ensure-registered.js";
 import type { Reg, RegCalls } from "./registry/ensure-registered.js";
-import { readHidden, refOf, toggleHidden } from "./registry/registry.js";
+import { pressWidget } from "./registry/press.js";
+import { readHidden, toggleHidden } from "./registry/registry.js";
 import { parseSetInput } from "./registry/validate.js";
-import { reseedWidgets, saveWidget } from "./registry/widget-write.js";
+import { flipChecked, reseedWidgets, restoreChecked, saveWidget } from "./registry/widget-write.js";
 import type { Memory } from "./registry/widget-write.js";
 import { enabledView, hintView, menuView, rowView, statusView } from "./render/atoms.js";
 import { rowTree, statusTree } from "./render/draw.js";
@@ -20,9 +21,7 @@ import type { statusSplit } from "./render/view.js";
 import { MENU_COMMAND, MENU_ID, SET_SPEC, SET_TOOL, SET_TOOL_FULL } from "./spec.js";
 import { newStatusState, statusRunner } from "./status/run.js";
 import type { StatusState } from "./status/run.js";
-import { clean, messageOf } from "./text.js";
-
-const REASON_MAX = 200;
+import { messageOf } from "./text.js";
 
 function log($: EngineInterface, text: string, to: "transcript" | "debug" = "transcript") {
   try {
@@ -129,26 +128,19 @@ async function readEnabledPlaces($: EngineInterface) {
 
 const isMcpName = (tool: string): tool is McpToolName => tool.startsWith("mcp__");
 
-async function pressRow($: EngineInterface, ref: string) {
-  const widget = (await readWidgets($)).find((w) => refOf(w) === ref);
-
-  const hidden = await readHiddenRefs($);
-
-  if (widget?.kind !== "button" || hidden.includes(ref) || !isMcpName(widget.press.tool)) {
-    debug($, `a press on ${ref} found no shown button`);
-
-    return;
-  }
-
-  try {
-    const r = await $.tool.call({ ...widget.press.input, tool: widget.press.tool });
-
-    if (r.deny !== undefined || r.isError === true) {
-      log($, `widget-space: ${widget.title} failed: ${clean(r.deny ?? "the tool reported an error", REASON_MAX)}`);
-    }
-  } catch (error) {
-    log($, `widget-space: ${widget.title} failed: ${clean(messageOf(error), REASON_MAX)}`);
-  }
+async function pressRow($: EngineInterface, ref: string, memory: Memory) {
+  await pressWidget(
+    {
+      widgets: () => readWidgets($),
+      hidden: () => readHiddenRefs($),
+      flip: (r) => flipChecked($, memory, r),
+      restore: (c) => restoreChecked($, memory, c),
+      call: (tool, input) => (isMcpName(tool) ? $.tool.call({ ...input, tool }) : Promise.reject(new Error("not a tool name"))),
+      log: (t) => log($, t),
+      debug: (t) => debug($, t),
+    },
+    ref,
+  );
 }
 
 async function toggle($: EngineInterface, ref: string) {
@@ -441,7 +433,7 @@ export function register(on: On) {
 
     try {
       if (key.kind === "row") {
-        await pressRow($, key.ref);
+        await pressRow($, key.ref, memory);
       } else if (key.kind === "menu") {
         const place = spacerPlace(key.ref);
 
