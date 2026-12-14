@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 import { register } from "./register.js";
+import { flipChecked, restoreChecked, saveWidget } from "./registry/widget-write.js";
+import type { Memory } from "./registry/widget-write.js";
 import { SET_TOOL_FULL } from "./spec.js";
 
 type Answer = { result?: string; deny?: string };
@@ -30,11 +32,15 @@ function hookOf(event: string) {
   return hook;
 }
 
-function fakeEngine(misses = 0) {
+function fakeEngine(misses = 0, seed: Array<unknown> = []) {
   const values = new Map<string, unknown>();
   const snapshot = new Map<string, unknown>();
   const w = { sets: 0, values };
   let missed = 0;
+
+  if (seed.length > 0) {
+    snapshot.set("widgets", seed);
+  }
 
   const $ = {
     state: {
@@ -109,4 +115,101 @@ it("a missed compare-and-set denies at once and the next dispatch re-reads and l
 
   expect(await hook($, { tool: SET_TOOL_FULL, ...EFFORT }, next)).toEqual({ result: "ok" });
   expect(w.sets).toBe(2);
+});
+
+const BOX = { plugin: "jevfort", id: "box", title: "Box", category: "toolbar", kind: "checkbox", label: "Run", checked: false, onChanged: { tool: "mcp__jevfort__toggle", input: { scope: "a" } } };
+
+const NOTE = { plugin: "jevfort", id: "effort", title: "Effort band", category: "toolbar", kind: "statustext", parts: [{ text: "low " }] };
+
+const freshMemory = (): Memory => ({ list: undefined, version: 0, chain: Promise.resolve(), carry: undefined });
+
+const written = (w: { values: Map<string, unknown> }) => w.values.get("widgets") as Array<{ checked: boolean; label: string }>;
+
+it("flipChecked writes the flipped copy and resolves the very object it wrote", async () => {
+  const { $, w } = fakeEngine(0, [BOX]);
+
+  const flipped = await flipChecked($, freshMemory(), "jevfort/box");
+
+  expect(flipped).toEqual({ ...BOX, checked: true });
+  expect(written(w)[0]).toBe(flipped);
+  expect(w.sets).toBe(1);
+});
+
+it("two flips at once each flip once: the new value is decided inside the chain", async () => {
+  const { $, w } = fakeEngine(0, [BOX]);
+  const memory = freshMemory();
+
+  const both = await Promise.all([flipChecked($, memory, "jevfort/box"), flipChecked($, memory, "jevfort/box")]);
+
+  expect(both.map((b) => b?.checked)).toEqual([true, false]);
+  expect(written(w)[0]?.checked).toBe(false);
+  expect(w.sets).toBe(2);
+});
+
+it("flipChecked resolves undefined and writes nothing for a missing ref or a widget that is no checkbox", async () => {
+  const { $, w } = fakeEngine(0, [BOX, NOTE]);
+  const memory = freshMemory();
+
+  expect(await flipChecked($, memory, "jevfort/nope")).toBeUndefined();
+  expect(await flipChecked($, memory, "jevfort/effort")).toBeUndefined();
+  expect(w.sets).toBe(0);
+});
+
+it("a missed compare-and-set on the flip rejects and the chain stays alive", async () => {
+  const { $, w } = fakeEngine(1, [BOX]);
+  const memory = freshMemory();
+
+  await expect(flipChecked($, memory, "jevfort/box")).rejects.toThrow("the widgets changed under the write, try again");
+
+  expect((await flipChecked($, memory, "jevfort/box"))?.checked).toBe(true);
+  expect(w.sets).toBe(2);
+});
+
+it("restoreChecked writes the previous value back while nothing replaced the flipped entry", async () => {
+  const { $, w } = fakeEngine(0, [BOX]);
+  const memory = freshMemory();
+
+  const flipped = await flipChecked($, memory, "jevfort/box");
+
+  if (flipped === undefined) {
+    throw new Error("the flip resolved nothing");
+  }
+
+  expect(await restoreChecked($, memory, flipped)).toEqual(BOX);
+  expect(written(w)).toEqual([BOX]);
+  expect(w.sets).toBe(2);
+});
+
+it("restoreChecked skips when the owner registered the widget again meanwhile, even with the same checked value", async () => {
+  const { $, w } = fakeEngine(0, [BOX]);
+  const memory = freshMemory();
+
+  const flipped = await flipChecked($, memory, "jevfort/box");
+
+  if (flipped === undefined) {
+    throw new Error("the flip resolved nothing");
+  }
+
+  await saveWidget($, memory, { ...BOX, label: "New label", checked: true } as never);
+
+  expect(await restoreChecked($, memory, flipped)).toBeUndefined();
+  expect(w.sets).toBe(2);
+  expect(written(w)).toEqual([{ ...BOX, label: "New label", checked: true }]);
+});
+
+it("restoreChecked skips when a later flip replaced the entry", async () => {
+  const { $, w } = fakeEngine(0, [BOX]);
+  const memory = freshMemory();
+
+  const first = await flipChecked($, memory, "jevfort/box");
+
+  await flipChecked($, memory, "jevfort/box");
+
+  if (first === undefined) {
+    throw new Error("the flip resolved nothing");
+  }
+
+  expect(await restoreChecked($, memory, first)).toBeUndefined();
+  expect(w.sets).toBe(2);
+  expect(written(w)[0]?.checked).toBe(false);
 });
