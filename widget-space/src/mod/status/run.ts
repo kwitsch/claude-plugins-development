@@ -1,3 +1,4 @@
+import { messageOf } from "../text.js";
 import { refreshStatus } from "./refresh.js";
 import type { StatusCache, StatusIo } from "./refresh.js";
 
@@ -14,8 +15,6 @@ export type StatusDeps = StatusIo & {
   /** A debug log line. */
   debug(text: string): void;
 };
-
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * A fresh state for the statusbar widgets' refresh.
