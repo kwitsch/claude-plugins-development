@@ -29,5 +29,5 @@ export type StatusInput = {
 /** The part of `$.session.usage()` the widgets read. */
 export type Usage = {
   context: { percent?: number | null; tokens?: number | null; window?: number | null };
-  rateLimits?: ReadonlyArray<{ kind: string; percentUsed?: number | null }>;
+  rateLimits?: ReadonlyArray<{ kind: string; percentUsed?: number | null; resetsAt?: string }>;
 };
