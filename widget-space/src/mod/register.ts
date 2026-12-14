@@ -7,7 +7,6 @@ import type { CATEGORIES } from "./layout/places.js";
 import { readSeparator } from "./layout/separator.js";
 import { flipSpacer, readSpacers, spacerPlace, withSpacers } from "./layout/spacer.js";
 import { MENU_BATCH_TEXT, MENU_DESCRIPTION, MENU_TITLE, TAIL_GAP } from "./layout/texts.js";
-import { debug, log } from "./log.js";
 import { ensureRegistered } from "./registry/ensure-registered.js";
 import type { Reg, RegCalls } from "./registry/ensure-registered.js";
 import { readHidden, refOf, toggleHidden } from "./registry/registry.js";
@@ -24,6 +23,19 @@ import type { StatusState } from "./status/run.js";
 import { clean, messageOf } from "./text.js";
 
 const REASON_MAX = 200;
+
+/** Writes one line to the transcript or to the debug log. A failing write is itself written to the debug log, never thrown. */
+function log($: EngineInterface, text: string, to: "transcript" | "debug" = "transcript") {
+  try {
+    $.ui.log(text, { to });
+  } catch (error) {
+    if (to === "transcript") {
+      log($, `a log line failed (${messageOf(error)}): ${text}`, "debug");
+    }
+  }
+}
+
+const debug = ($: EngineInterface, text: string) => log($, text, "debug");
 
 type Run = { batch: boolean; isCleared: boolean };
 

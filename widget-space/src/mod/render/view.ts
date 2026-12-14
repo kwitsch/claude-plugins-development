@@ -142,7 +142,9 @@ export function statusText(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArray
     .filter((w): w is Extract<Widget, { kind: "statustext" }> => w.category === "statusbar" && w.kind === "statustext" && w.parts.length > 0 && !hidden.includes(refOf(w)))
     .map((w) => w.parts.map((p) => sgrOf(p)).join(""));
 
-  return texts.length > 0 ? texts.join(isSeparated ? `\u001b[${SGR_DIM}m${HINT_JOINER}\u001b[0m` : WIDGET_GAP) : undefined;
+  const gap = isSeparated ? `\u001b[${SGR_DIM}m${HINT_JOINER}\u001b[0m` : WIDGET_GAP;
+
+  return texts.length > 0 ? texts.join(gap) : undefined;
 }
 
 /**
@@ -165,6 +167,7 @@ export function statusSplit(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArra
 
   const left: Array<StyledPart> = [];
   const right: Array<StyledPart> = [];
+  const gap = isSeparated ? { text: HINT_JOINER, style: { dimColor: true } } : { text: WIDGET_GAP, style: {} };
   let side = left;
 
   for (const w of sortByOrder(withSpacers(widgets), order)) {
@@ -183,7 +186,7 @@ export function statusSplit(widgets: ReadonlyArray<Widget>, hidden: ReadonlyArra
     }
 
     if (side.length > 0) {
-      side.push(isSeparated ? { text: HINT_JOINER, style: { dimColor: true } } : { text: WIDGET_GAP, style: {} });
+      side.push({ ...gap, style: { ...gap.style } });
     }
 
     side.push(...w.parts.map((p) => ({ text: p.text, style: styleOf(p) })));
