@@ -14,7 +14,7 @@ catalog:
   "@kwitsch/vitest-plugin-claude-code-mod": 0.53.1
   "@modelcontextprotocol/server": 2.5.0
   "@prettier/plugin-php": 0.26.0
-  "@types/node": 26.6.11
+  "@types/node": 26.6.12
   oxlint: 1.97.0
   oxlint-tsgolint: 7.0.2009
   prettier: 3.10.2
