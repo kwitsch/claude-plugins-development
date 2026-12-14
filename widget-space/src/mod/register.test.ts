@@ -64,6 +64,32 @@ const HEADLESS = {
   },
 };
 
+const BOX_REF = "decide/box";
+
+const BOX_OFF = {
+  name: "decide",
+  tier: "user" as const,
+  register(on: On) {
+    on("turn.start", async ($, e, next) => {
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "box", title: "Box", category: "toolbar", kind: "checkbox", label: "Run", checked: false, onChanged: { tool: "mcp__decide__toggle", input: { scope: "a" } } });
+
+      return next(e);
+    });
+  },
+};
+
+const BOX_ON = {
+  name: "decide",
+  tier: "user" as const,
+  register(on: On) {
+    on("turn.start", async ($, e, next) => {
+      await $.tool.call({ tool: "mcp__widget-space__set_widget", id: "box", title: "Box", category: "toolbar", kind: "checkbox", label: "Run", checked: true, onChanged: { tool: "mcp__decide__toggle", input: { scope: "a" } } });
+
+      return next(e);
+    });
+  },
+};
+
 const PLACES = {
   name: "taskflow",
   tier: "user" as const,
@@ -120,9 +146,11 @@ function readSaved(key: string, value: unknown) {
 
 function setup(on: On, fx: Fixture = {}) {
   const registered: Array<unknown> = [];
+  const specs: Array<string> = [];
   const commands: Array<unknown> = [];
   const descriptions: Array<string> = [];
   const calls: Array<unknown> = [];
+  const checks: Array<{ checked: unknown; scope: unknown }> = [];
   const logs: Array<string> = [];
   const opened: Array<{ id: string; title: unknown }> = [];
   const closed: Array<string> = [];
@@ -133,6 +161,8 @@ function setup(on: On, fx: Fixture = {}) {
 
   on("tool.register", (_$, e) => {
     registered.push(e.name);
+
+    specs.push(JSON.stringify(e));
 
     return fx.failFirstRegister === true && registered.length === 1 ? { deny: "the session is not bound yet" } : { value: { tool: SET_TOOL_FULL } };
   });
@@ -146,6 +176,12 @@ function setup(on: On, fx: Fixture = {}) {
   });
 
   on("tool.call", (_$, e, next) => {
+    if (e.tool === "mcp__decide__toggle") {
+      checks.push({ checked: e["checked"], scope: e["scope"] });
+
+      return fx.deny === true ? { deny: "decide is busy" } : { result: "toggled" };
+    }
+
     if (e.tool !== "mcp__decide__headless") {
       return next(e);
     }
@@ -224,7 +260,7 @@ function setup(on: On, fx: Fixture = {}) {
 
   on("turn.start", (_$, e) => ({ turnId: e.turnId }));
 
-  return { registered, commands, descriptions, calls, logs, opened, closed, stored, lines, tails, reads };
+  return { registered, specs, commands, descriptions, calls, checks, logs, opened, closed, stored, lines, tails, reads };
 }
 
 test("set_widget is kept out of the model's tool list", async ($) => {
@@ -239,6 +275,15 @@ test("session.start registers the set_widget tool and the /widgets command", asy
   expect(w.registered).toEqual(["set_widget"]);
   expect(w.commands).toEqual(["widgets"]);
   expect(w.descriptions).toEqual(["Show, hide and order the widgets"]);
+});
+
+test("session.start registers a set_widget schema that offers the checkbox kind with its checked and onChanged fields", async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  expect(w.specs).toHaveLength(1);
+  expect(JSON.parse(w.specs[0] ?? "null")).toMatchObject({ name: "set_widget", inputSchema: { properties: { kind: { type: "string", enum: ["statustext", "button", "infotext", "checkbox"] }, checked: { type: "boolean" }, onChanged: { type: "object" } } } });
 });
 
 test("a failed tool registration is retried at the next turn start, once it succeeded no more", async ($, on) => {
@@ -365,6 +410,101 @@ test("a press whose tool denies writes one transcript line naming the widget", {
 
   expect(w.calls).toEqual(["off"]);
   expect(w.logs).toContain("widget-space: Headless failed: decide is busy");
+
+  await ui.unmount();
+});
+
+const boxRows: Array<[string, typeof BOX_OFF, string]> = [
+  ["unchecked", BOX_OFF, "✖️ Run"],
+  ["checked", BOX_ON, "✔️ Run"],
+];
+
+for (const [name, plugin, want] of boxRows) {
+  test(`an ${name} checkbox is drawn as a button labelled ${want}`, { plugins: [plugin] }, async ($, on) => {
+    setup(on);
+
+    await $.session.start(START);
+
+    await seed($);
+
+    const ui = await $.ui.mount(ROW);
+
+    expect((await ui.find({ type: "Button", key: rowKey(BOX_REF) }))?.props["label"]).toBe(want);
+
+    await ui.unmount();
+  });
+}
+
+test("a press on a checkbox redraws the flipped label and the owner's tool sees checked with its input", { plugins: [BOX_OFF] }, async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(ROW);
+
+  await ui.press({ plugin: "widget-space", key: rowKey(BOX_REF) });
+
+  expect(w.checks).toEqual([{ checked: true, scope: "a" }]);
+  expect(w.logs.filter((l) => l.startsWith("widget-space:"))).toEqual([]);
+
+  expect((await ui.find({ type: "Button", key: rowKey(BOX_REF) }))?.props["label"]).toBe("✔️ Run");
+
+  await ui.unmount();
+});
+
+test("a press on a checked checkbox calls the owner with checked: false and draws ✖️", { plugins: [BOX_ON] }, async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(ROW);
+
+  await ui.press({ plugin: "widget-space", key: rowKey(BOX_REF) });
+
+  expect(w.checks).toEqual([{ checked: false, scope: "a" }]);
+
+  expect((await ui.find({ type: "Button", key: rowKey(BOX_REF) }))?.props["label"]).toBe("✖️ Run");
+
+  await ui.unmount();
+});
+
+test("a checkbox press whose tool denies returns the label to the original and writes the failed line", { plugins: [BOX_OFF] }, async ($, on) => {
+  const w = setup(on, { deny: true });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(ROW);
+
+  await ui.press({ plugin: "widget-space", key: rowKey(BOX_REF) });
+
+  expect(w.checks).toEqual([{ checked: true, scope: "a" }]);
+  expect(w.logs).toContain("widget-space: Box failed: decide is busy");
+
+  expect((await ui.find({ type: "Button", key: rowKey(BOX_REF) }))?.props["label"]).toBe("✖️ Run");
+
+  await ui.unmount();
+});
+
+// WARNING: the kit presses only drawn Buttons, so a press on a hidden checkbox is tested in set-call.test.ts.
+test("a hidden checkbox is not drawn, so it offers no press", { plugins: [EFFORT, BOX_OFF] }, async ($, on) => {
+  const w = setup(on, { stored: [BOX_REF] });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const ui = await $.ui.mount(ROW);
+
+  expect(await ui.find({ type: "Button", key: rowKey(BOX_REF) })).toBeUndefined();
+
+  expect(w.checks).toEqual([]);
+  expect(w.logs.filter((l) => l.startsWith("widget-space:"))).toEqual([]);
 
   await ui.unmount();
 });

@@ -1,7 +1,7 @@
-import { MAX_HIDDEN, MAX_PER_PLUGIN, MAX_WIDGETS } from "./counts.js";
-import type { JsonObject } from "./json.js";
 import type { CATEGORIES } from "../layout/places.js";
 import type { COLORS } from "../spec.js";
+import { MAX_HIDDEN, MAX_PER_PLUGIN, MAX_WIDGETS } from "./counts.js";
+import type { JsonObject } from "./json.js";
 
 type Category = (typeof CATEGORIES)[number];
 
@@ -12,7 +12,8 @@ export type WidgetPart = { text: string; color?: (typeof COLORS)[number]; bold?:
 export type Widget =
   | { plugin: string; id: string; title: string; category: Extract<Category, "toolbar" | "statusbar">; kind: "statustext"; parts: Array<WidgetPart> }
   | { plugin: string; id: string; title: string; category: Extract<Category, "toolbar">; kind: "button"; label: string; press: { tool: string; input?: JsonObject } }
-  | { plugin: string; id: string; title: string; category: Extract<Category, "infobar">; kind: "infotext"; text: string };
+  | { plugin: string; id: string; title: string; category: Extract<Category, "infobar">; kind: "infotext"; text: string }
+  | { plugin: string; id: string; title: string; category: Extract<Category, "toolbar">; kind: "checkbox"; label: string; checked: boolean; onChanged: { tool: string; input?: JsonObject } };
 
 /**
  * A widget's ref: its address in the registry, the hidden list and the element keys.

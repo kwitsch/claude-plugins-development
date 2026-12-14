@@ -6,7 +6,9 @@ import type { Widget } from "./registry.js";
 /** The registry copy of the write chain: `carry` holds the widgets a `/clear` took out of `$.state`, until `reseedWidgets` writes them back. */
 export type Memory = { list: ReadonlyArray<Widget> | undefined; version: number; chain: Promise<unknown>; carry: ReadonlyArray<Widget> | undefined };
 
-async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
+type Checkbox = Extract<Widget, { kind: "checkbox" }>;
+
+async function loadList($: EngineInterface, memory: Memory) {
   if (memory.list === undefined) {
     const read = await $.state.get({ plugin: "widget-space", key: "widgets" });
 
@@ -15,7 +17,13 @@ async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
     memory.version = read.version;
   }
 
-  const up = upsert(memory.list, widget);
+  return memory.list;
+}
+
+async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
+  const list = await loadList($, memory);
+
+  const up = upsert(list, widget);
 
   if ("error" in up) {
     return { deny: `${SET_TOOL}: ${String(up.error)}` };
@@ -34,6 +42,14 @@ async function writeWidget($: EngineInterface, memory: Memory, widget: Widget) {
   memory.version = set.version;
 
   return { result: "ok" };
+}
+
+async function writeChecked($: EngineInterface, memory: Memory, widget: Checkbox) {
+  const res = await writeWidget($, memory, widget);
+
+  if ("deny" in res) {
+    throw new Error(String(res.deny));
+  }
 }
 
 async function reseed($: EngineInterface, memory: Memory) {
@@ -83,3 +99,54 @@ export const saveWidget = ($: EngineInterface, memory: Memory, widget: Widget) =
  * @returns A promise that settles when the write is done.
  */
 export const reseedWidgets = ($: EngineInterface, memory: Memory) => chained(memory, () => reseed($, memory));
+
+/**
+ * Flips one checkbox's `checked` inside the write chain: the new value is decided from the chain's copy, so two presses each flip once. The entry is written through the same compare-and-set as every registration.
+ *
+ * @param $ - The engine.
+ * @param memory - The write chain's state.
+ * @param ref - The checkbox's ref (`<plugin>/<id>`).
+ * @returns The entry object that was written, or undefined when the ref is missing or no checkbox. Rejects when the write is denied or misses the compare-and-set.
+ */
+export const flipChecked = ($: EngineInterface, memory: Memory, ref: string) =>
+  chained(memory, async () => {
+    const list = await loadList($, memory);
+
+    const entry = list.find((w) => refOf(w) === ref);
+
+    if (entry?.kind !== "checkbox") {
+      return undefined;
+    }
+
+    const after: Checkbox = { ...entry, checked: !entry.checked };
+
+    await writeChecked($, memory, after);
+
+    return after;
+  });
+
+// WARNING: identity relies on upsert placing the written object into memory.list by reference (list.map((w, i) => (i === at ? widget : w))); a change that copies entries on write breaks restoreChecked.
+/**
+ * Writes a flipped checkbox's previous value back, but only while the chain's copy still holds that very entry object: an owner re-registration, a later flip, a removal or a compare-and-set re-seed all replace it, and then the restore is skipped.
+ *
+ * @param $ - The engine.
+ * @param memory - The write chain's state.
+ * @param flipped - The entry `flipChecked` resolved.
+ * @returns The restored entry, or undefined when the entry was replaced meanwhile. Rejects when the write is denied or misses the compare-and-set.
+ */
+export const restoreChecked = ($: EngineInterface, memory: Memory, flipped: Checkbox) =>
+  chained(memory, async () => {
+    const list = await loadList($, memory);
+
+    const entry = list.find((w) => refOf(w) === refOf(flipped));
+
+    if (entry !== flipped) {
+      return undefined;
+    }
+
+    const back: Checkbox = { ...flipped, checked: !flipped.checked };
+
+    await writeChecked($, memory, back);
+
+    return back;
+  });

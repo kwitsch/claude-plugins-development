@@ -2,7 +2,7 @@
 
 Mod-only plugin (`src/mod/register.ts`, the only module that touches `$` or calls `on`). Other plugins register widgets through the hidden tool `mcp__widget-space__set_widget`, each in one place (`category`):
 
-- `toolbar`: widget-space's own row of the `AbovePrompt` band.
+- `toolbar`: widget-space's own row of the `AbovePrompt` band: statustexts, buttons and checkboxes.
 - `statusbar`: one SGR line appended to the `StatusLine` `text`.
 - `infobar`: infotexts appended to the `PromptHint` `tail`.
 
@@ -36,7 +36,7 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
   - Reads the derived `rowView` (`render/atoms.ts`) over the atoms `widgets`, `hidden`, `order` and `spacers`. The read subscribes the row to every source, so every write redraws it without `$.ui.invalidate` (host types L4920); `rowItems` runs again only when a source's version moved.
   - Reads `$.state` `enabled` first (`readEnabledPlaces`, the derived `enabledView` = `readEnabled` over the atom; a missing or invalid value is the default). Without `toolbar` it passes to `next`. A throw is the debug line `drawing the row failed: …` and `next(e)`.
   - `rowItems` gives the toolbar widgets in the saved order, plus a `spacer` item at the toolbar spacer's slot when `$.state` `spacers` holds `toolbar` (a source of `rowView`); a row whose only item would be the spacer is empty and draws nothing.
-  - `rowTree` (`render/draw.ts`) builds the row through closures over the resolved factories (the `row` closure in `register.ts` gives the frame: round dim border, `paddingX: 1`): one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button, a `Box({ flexGrow: 1 })` per `spacer` item, and a `Text(" ")` between items.
+  - `rowTree` (`render/draw.ts`) builds the row through closures over the resolved factories (the `row` closure in `register.ts` gives the frame: round dim border, `paddingX: 1`): one `Box` with a `Text` per part, a `Button` (key `w:<plugin>/<id>`) per button and per checkbox (`rowItems` maps a checkbox to the same `button` item with the label `✔️ <label>` when checked and `✖️ <label>` when not, so `draw.ts` and the Button maker are shared), a `Box({ flexGrow: 1 })` per `spacer` item, and a `Text(" ")` between items.
   - No `$` writes while drawing.
 - `ui.render` on `StatusLine`:
   - Not in batch.
@@ -52,7 +52,12 @@ The toolbar and the statusbar each have one built-in spacer (`widget-space/toolb
   - `hintText` gives the infobar infotexts that are not hidden and not empty, joined with `·`. The text is appended to `tail` after `TAIL_GAP` (two spaces), keeping an earlier tail (smart-compact's shape).
   - Sets only `tail`, never `hint`. Calls `next` exactly once and makes no `$` writes. A throw is the debug line `drawing the prompt hint failed: …`.
 - `ui.press` (no matcher: widget-space's own presses):
-  - `w:` keys call the owner's tool in-frame (`$.tool.call({ ...press.input, tool })`). A deny, an error or a rejection is the transcript line `widget-space: <title> failed: <reason cut to 200>`.
+  - `w:` keys run `pressRow` -> `pressWidget` (`registry/press.ts`, over a `PressIo` closure record that `register.ts` builds):
+    - A button calls the owner's tool in-frame (`$.tool.call({ ...press.input, tool })`). A deny, an error or a rejection is the transcript line `widget-space: <title> failed: <reason cut to 200>`.
+    - A checkbox is flipped first: `flipChecked` decides the new `checked` inside the write chain and writes it through the registry CAS (the row redraws at once through the atoms), then `onChanged.tool` is called in-frame with `{ ...onChanged.input, checked: <new state> }` (tool, input and value come from the flipped entry). A deny, an error or a rejection runs `restoreChecked`, then writes the same transcript line. A flip that fails (CAS miss, state error) writes the line and does not call the owner; a vanished checkbox, a skipped restore and a failed restore are debug lines.
+    - A press on a checkbox whose owner call is still running is ignored (a debug line; `pending` in `registry/press.ts`), so the flips, owner calls and restores of one checkbox never overlap and a failed call cannot leave the box and the owner apart.
+    - `restoreChecked` writes the previous value back only while the chain's copy still holds the very entry object `flipChecked` wrote (identity), so an owner re-registration during the call, a later press, a removal or a CAS re-seed is never overwritten: the owner's latest registration wins. It relies on `upsert` placing the written object into the list by reference (WARNING comment in `registry/widget-write.ts`).
+    - A missing, hidden or other-kind widget, or a tool that is no `mcp__` name, is the debug line `a press on <ref> found no shown button or checkbox`.
   - `m:` keys of a spacer ref (`spacerPlace`: `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) run `switchSpacer`: it reads `$.store` `spacers`, applies `flipSpacer`, then calls `$.store.set` and `$.state.set` on `spacers`, so the row, the status line and the Pane redraw. It never touches `hidden`. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
   - Other `m:` keys run `toggle`: it reads `$.store` `hidden`, applies `toggleHidden`, then calls `$.store.set` and `$.state.set` so the row and the Pane redraw. A failure is the transcript line `widget-space: saving the choice failed: <reason>`.
   - `t:<category>` keys write `$.state` `tab` (`switchTab`). A failure is a debug line; a lost tab switch loses no data.
@@ -95,7 +100,9 @@ widget-space owns five `statusbar` statustexts and one infobar infotext (plugin 
 - `text.ts`: `clean`, `messageOf`.
 - `registry/json.ts`: `Json`, `isObject`, `isPlainObject`.
 - `registry/registry.ts`: `Widget`, `refOf` (takes any `{ plugin, id }`), `upsert`, `toggleHidden`, `readHidden`.
-- `registry/validate.ts`: `parseSetInput` and every deny text.
+- `registry/validate.ts`: `parseSetInput` and every deny text; `press` and `onChanged` are parsed by one `parseCall(f, owner, field)`.
+- `registry/press.ts`: `PressIo`, `pressWidget` (button call; checkbox flip, call, restore; `REASON_MAX`), `$`-free over closures.
+- `registry/widget-write.ts`: the registry write chain (`saveWidget`, `reseedWidgets`) and the checkbox chain functions `flipChecked`, `restoreChecked`.
 - `render/atoms.ts`: the `claude-code` atoms of the six `$.state` keys (initials = the old fallbacks) and the derived draw values `rowView`, `statusView` (`line` + `split`), `hintView`, `menuView` (`tab` + `items`); exports only the derived values, which re-check the stored values (`readEnabled`, `readSpacers`, `isCategory`) like the old readers. Pure descriptions: `register.ts` reads them with `read($, …)`.
 - `render/view.ts`: `rowItems` (with the `spacer` item), `menuItems` (with the spacer rows), `statusText` (SGR), `statusSplit` (the parts before and after the statusbar spacer), `hintText`.
 - `render/pane.ts`: `PaneMakers` (button, note, row, column, area, cell), `paneTree`: the pane tree over closures `register.ts` builds.
@@ -115,11 +122,11 @@ Folders by responsibility: `registry/` (registering, checking and writing widget
 
 - Registration is a hidden registered tool, not an `engine.create` noun: there is no repo precedent, and a wrong step unloads the plugin. One upsert tool covers register and update; there is no removal.
 - Owner = `next.origin.plugin`. `engine`, `client`, `hook:*`, `widget-space` and a missing origin are no plugin.
-- A button may only name a tool `mcp__<owner>__<name>` (no `__` in owner or name; the owner may not end with `_`; the name must start with a letter or digit and use only `[A-Za-z0-9_-]`). `press.input` may not carry `tool`, `tool_use_id`, `consent`, `agentId` or `requestMeta`.
-- `press.input` is typed as JSON (`WidgetSpaceJson`) instead of `Record<string, unknown>` (lint `quality/no-unsafe-dictionary-type`) and stored as a JSON round trip.
+- A button's `press.tool` and a checkbox's `onChanged.tool` may only name a tool `mcp__<owner>__<name>` (no `__` in owner or name; the owner may not end with `_`; the name must start with a letter or digit and use only `[A-Za-z0-9_-]`); both go through one parser (`parseCall`) parameterised by the field name. `press.input` may not carry `tool`, `tool_use_id`, `consent`, `agentId` or `requestMeta`; `onChanged.input` may not carry those or `checked` (widget-space sets it; denied at registration instead of silently overwritten, so a misconfigured owner learns early).
+- A press or change input (`press.input`, `onChanged.input`) is typed as JSON (`WidgetSpaceJson`) instead of `Record<string, unknown>` (lint `quality/no-unsafe-dictionary-type`) and stored as a JSON round trip.
 - Presses run in a `ui.press` hook (in-frame `$.tool.call`), not in `onPress`. `onPress` is core's bottom of the chain and runs after the frame.
 - `category` is required, with no default. The allowed pairs:
-  - toolbar: statustext or button.
+  - toolbar: statustext, button or checkbox.
   - statusbar: statustext.
   - infobar: infotext, one plain `text`, cleaned and cut to 80. An empty text draws nothing.
 - The ref stays `<plugin>/<id>`, without the category:
@@ -149,7 +156,9 @@ Folders by responsibility: `registry/` (registering, checking and writing widget
 - The spacers are built in and never stored in `widgets`: two constant entries (`widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`) appended in memory (`withSpacers`), so plugins cannot register, replace, hide or count them. `NOT_PLUGINS` already denies the owner `widget-space` and the kind check denies `spacer` (pinned in `registry/validate.test.ts`). One per place by construction; none in the infobar (`tail` is a string).
 - A spacer's slot is its ref in the existing `order` list, moved with the existing ↑/↓. Its default slot is the end of its place, so switching it on changes nothing visible until it is moved up. A place whose only shown item is the spacer does not draw.
 - Draw hooks read state through `claude-code` atoms and `derive` (`render/atoms.ts`, since 0.5.0; vitest kit 0.53.0 aliases the bare `claude-code` import). The `enabled` gate stays its own read before the derived one, so a disabled place subscribes to `enabled` only. Writes keep `$.state.set`: the `registry/widget-write.ts` CAS chain (several writes per dispatch) and the `$.store` → `$.state` mirrors do not fit `update`.
-- `register.ts` stays under the 500-line cap by keeping the tree builders in the `$`-free `render/draw.ts`.
+- `register.ts` stays under the 500-line cap by keeping the tree builders in the `$`-free `render/draw.ts` and the press logic in the `$`-free `registry/press.ts`.
+- A checkbox is optimistic: the press flips `checked` in the registry first (the row redraws at once), then tells the owner; a failure restores it, guarded by entry identity so the owner's latest registration wins. The owner pushes state by calling `set_widget` again with the same id and a new `checked` (replace in place). A checkbox's menu label in `/widgets` is the hide state, not `checked`; `menuItems` is kind-agnostic.
+- `onChanged` reuses the contract type `WidgetSpacePress` (same `{ tool, input? }` shape); there is no separate `WidgetSpaceOnChanged`.
 - A spacer's on/off is its own key `spacers` (`$.store`, mirrored to `$.state`, default `[]`), not `enabled` (its reader is all-or-nothing) and not `hidden` (its inverted default would make "hidden" mean "shown" for two refs). The spacer row reuses the `m:<ref>` key; `onPress` routes spacer refs to `switchSpacer`. No new key kind.
 - Known risks (follow-ups):
   - The repo's `statusbar` plugin replaces `text`. If its hook runs after widget-space's, the statusbar widgets vanish.
@@ -159,12 +168,14 @@ Folders by responsibility: `registry/` (registering, checking and writing widget
 
 - Unit tests sit beside each pure module, and caps are tested on both sides of each edge. Pinned texts:
   - the deny texts in `registry/validate.test.ts`;
+  - the checkbox glyph labels `✔️ <label>` / `✖️ <label>` in `render/view.test.ts`, and the checkbox deny texts in `registry/validate.test.ts`;
   - `SET_SPEC` in `spec.test.ts`;
   - the keys in `layout/keys.test.ts`;
   - the SGR codes in `render/view.test.ts`;
   - the `c:` key and the enabled default in `layout/enabled.test.ts`;
   - the spacer refs `widget-space/toolbar-spacer`, `widget-space/statusbar-spacer`, their `Spacer` title and the `spacers` default in `layout/spacer.test.ts`;
   - the spacer labels `✔️ Spacer (widget-space)` / `✖️ Spacer (widget-space)` in `render/view.test.ts`.
+- `registry/press.test.ts`: `pressWidget` over a fake `PressIo` (button unchanged, checkbox flip/call/restore, debug lines).
 - `render/draw.test.ts`: the tree builders over plain-object makers.
 - `render/pane.test.ts`: `paneTree` over plain-object makers (the three areas, the one-row-per-entry table, the empty note, no Close).
 - `layout/areas.test.ts`: the Settings and Widgets area titles pinned as literals (the only place they are).
@@ -173,7 +184,8 @@ Folders by responsibility: `registry/` (registering, checking and writing widget
   - Hidden refs, the order, the enabled places and the spacers are seeded through the fixture's `store.get` answers (`setup(on, { stored, order, enabled, spacers })`); the store key `spacers` is pinned there.
   - Bottom `ui.render` hooks on `StatusLine` and `PromptHint` in `setup` record the `text` and `tail` widget-space passes on.
   - Presses name the plugin: `ui.press({ plugin: "widget-space", key })`.
-- `set-call.test.ts`: plain vitest that drives the `tool.call` hook by hand with `next.origin.plugin` set, since the kit gives test-fired events the origin `engine`. Like jevfort's `own-call-check.test.ts`, it is excluded from oxlint.
+  - A test-level `tool.call` stub for `mcp__decide__toggle` records `checked` and `scope` (`checks`), and `setup` records the spec of every `tool.register` event (`specs`), which pins that the registered `set_widget` schema offers the checkbox kind.
+- `set-call.test.ts`: plain vitest that drives the `tool.call` hook by hand with `next.origin.plugin` set, since the kit gives test-fired events the origin `engine`. Like jevfort's `own-call-check.test.ts`, it is excluded from oxlint. Its checkbox cases cover the owner update through `set_widget`, the press flip in both states, the failed-call restore, an owner re-registration during the call, two presses at once and a CAS miss on the flip, driving the `ui.press` hook with `element: "w:jevfort/box"`.
 - `registry/set-input-type.test.ts`: type cases of `WidgetSpaceSetInput`, checked by `pnpm lint`.
 - Before commit: `pnpm lint && pnpm --filter widget-space build && pnpm --filter widget-space test`, then `claude plugin validate widget-space/plugin` and `node development/scripts/check-plugin-layout.ts widget-space`.
 
