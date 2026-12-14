@@ -1,7 +1,7 @@
 /**
  * Classify a lint-tool exit code into "clean" | "issues" | "skip" (crashed / usage
  * error / config problem -- not a real lint finding). Per-tool contracts verified
- * against each tool's official docs (see the design notes in `.claude/rules/hook-design.md`). Never
+ * against each tool's official docs. Never
  * consulted for checkstyle -- see classifyCheckstyleOutput.
  *
  * @param toolName - Name of the lint tool.

@@ -6,7 +6,7 @@ argument-hint: "<plugin-name> <scenario>"
 
 # live-verify
 
-Recipe worked out for the dprint plugin; see `.claude/rules/claude-code-tool-hook-facts.md` (tool hooks, FileChanged, watchPaths), `.claude/rules/claude-code-hook-facts.md` (mods engine `$`) and `.claude/rules/claude-code-skill-facts.md` (tools a skill uses) for the facts it established.
+Use the repository's root `AGENTS.md` for general hook, mod, skill, and build conventions. Verify Claude Code-specific behavior in the target client version rather than assuming old observations still apply.
 
 ## Setup (always a throwaway)
 
@@ -37,4 +37,4 @@ claude -p --plugin-dir <worktree>/<plugin>/plugin \
 
 ## Report
 
-Numbers from one machine, the Claude Code version, what was not exercised. Report the results in the answer or PR, put a Claude Code behaviour that holds beyond the plugin into the matching `.claude/rules/claude-code-*-facts.md`, and stop when the next run would repeat an earlier one.
+Report the Claude Code version and what was not exercised. Keep machine-specific observations in the verification report; update an `AGENTS.md` only with concise, durable constraints that cannot be derived from the source.
