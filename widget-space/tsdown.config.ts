@@ -8,6 +8,6 @@ const claudePlugin: PresetOptions["manifest"] = typeof pkg === "object" && pkg !
 
 export default await pluginConfig({
   hooksTemplate: "hooks.template.json",
-  manifest: { ...claudePlugin, displayName: "Widget Space", icon: "./.claude-plugin/icon.png" },
+  manifest: claudePlugin,
   files: { "types/widget-space.d.ts": "src/types/widget-space.d.ts" },
 });

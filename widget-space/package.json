@@ -24,6 +24,8 @@
     "tsdown": "catalog:"
   },
   "claudePlugin": {
+    "displayName": "Widget Space",
+    "icon": "./.claude-plugin/icon.png",
     "types": "./types/widget-space.d.ts"
   },
   "pluginBuild": {
