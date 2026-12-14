@@ -26,7 +26,7 @@ export const freshWidgetState = () => ({ sent: undefined, logged: false }) satis
  * @returns The `set_widget` call.
  */
 export function cacheWidget(text: string) {
-  return { tool: WIDGET_TOOL, id: "cache", title: "♻️ Countdown", category: "infobar", kind: "infotext", text } as const;
+  return { tool: WIDGET_TOOL, id: "cache", title: "Prompt cache", category: "infobar", kind: "infotext", text } as const;
 }
 
 /**
