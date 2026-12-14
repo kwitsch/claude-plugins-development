@@ -440,7 +440,7 @@ test("after the cold-cache compaction the widget says compacted instead of the t
 
   await clock.settle();
 
-  expect(last(state)).toMatch(/^cache \d+m$/);
+  expect(last(state)).toMatch(/^♻️ \d+m$/);
 });
 
 test("any completed compaction replaces the cache part with compacted until the next cache measure", async ($, on) => {
@@ -462,7 +462,7 @@ test("any completed compaction replaces the cache part with compacted until the 
 
   await clock.settle();
 
-  expect(last(state)).toMatch(/^cache \d+m$/);
+  expect(last(state)).toMatch(/^♻️ \d+m$/);
 });
 
 test("a session end that is no clear sends no widget call (at shutdown the tool call is unavailable)", async ($, on) => {
