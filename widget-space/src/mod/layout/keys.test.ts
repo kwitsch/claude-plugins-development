@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { menuKey, moveKey, readKey, rowKey, tabKey } from "./keys.js";
+import { menuKey, moveKey, readKey, rowKey, SEPARATOR_KEY, tabKey } from "./keys.js";
 
 describe("keys", () => {
   it("are pinned literals", () => {
@@ -8,6 +8,7 @@ describe("keys", () => {
     expect(moveKey("decide/headless", -1)).toBe("u:decide/headless");
     expect(moveKey("decide/headless", 1)).toBe("d:decide/headless");
     expect(tabKey("statusbar")).toBe("t:statusbar");
+    expect(SEPARATOR_KEY).toBe("s:separator");
   });
 });
 
@@ -27,6 +28,9 @@ describe("readKey", () => {
     ["c:infobar", { kind: "enable", category: "infobar" }],
     ["c:AbovePrompt", undefined],
     ["c:decide/headless", undefined],
+    ["s:separator", { kind: "separator" }],
+    ["s:other", undefined],
+    ["s:", undefined],
     ["t:decide/headless", undefined],
     ["w:noslash", undefined],
     ["m:noslash", undefined],
