@@ -1,0 +1,57 @@
+{
+  "lspServers": {
+    "vtsls": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@vtsls/language-server@0.3.0",
+        "--stdio"
+      ],
+      "fileExtensions": {
+        ".ts": "typescript",
+        ".js": "javascript",
+        ".mts": "typescript"
+      },
+      "startupTimeout": 60000
+    },
+    "jsonls": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "-p",
+        "vscode-langservers-extracted@4.10.0",
+        "vscode-json-language-server",
+        "--stdio"
+      ],
+      "fileExtensions": {
+        ".json": "json"
+      },
+      "startupTimeout": 60000
+    },
+    "yamlls": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "yaml-language-server@1.15.0",
+        "--stdio"
+      ],
+      "fileExtensions": {
+        ".yml": "yaml",
+        ".yaml": "yaml"
+      },
+      "startupTimeout": 60000
+    },
+    "bashls": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "bash-language-server@5.6.0",
+        "start"
+      ],
+      "fileExtensions": {
+        ".sh": "shellscript"
+      },
+      "startupTimeout": 60000
+    }
+  }
+}
