@@ -1,5 +1,6 @@
 import { read } from "claude-code";
 import type { EngineInterface, McpToolName, On, RenderElement } from "claude-code";
+import { readBorder } from "./layout/border.js";
 import { flipEnabled, readEnabled } from "./layout/enabled.js";
 import { readKey, rowKey } from "./layout/keys.js";
 import { moveRef, readOrder } from "./layout/places.js";
@@ -40,7 +41,9 @@ type Run = { batch: boolean; isCleared: boolean };
 
 type Category = (typeof CATEGORIES)[number];
 
-async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled" | "spacers" | "separator", apply: (stored: unknown) => Promise<void>) {
+type StoreKey = "hidden" | "order" | "enabled" | "spacers" | "separator" | "border";
+
+async function restoreKey($: EngineInterface, key: StoreKey, apply: (stored: unknown) => Promise<void>) {
   let stored: unknown;
 
   try {
@@ -62,37 +65,22 @@ async function restoreKey($: EngineInterface, key: "hidden" | "order" | "enabled
   return true;
 }
 
-type Restored = { hidden: boolean; order: boolean; enabled: boolean; spacers: boolean; separator: boolean };
+type Restored = Record<StoreKey, boolean>;
 
 async function ensureRestored($: EngineInterface, restored: Restored) {
-  if (!restored.hidden) {
-    restored.hidden = await restoreKey($, "hidden", async (v) => {
-      await $.state.set({ plugin: "widget-space", key: "hidden" }, readHidden(v));
-    });
-  }
+  const entries: Array<[StoreKey, (v: unknown) => Promise<void>]> = [
+    ["hidden", async (v) => { await $.state.set({ plugin: "widget-space", key: "hidden" }, readHidden(v)); }],
+    ["order", async (v) => { await $.state.set({ plugin: "widget-space", key: "order" }, readOrder(v)); }],
+    ["enabled", async (v) => { await $.state.set({ plugin: "widget-space", key: "enabled" }, readEnabled(v)); }],
+    ["spacers", async (v) => { await $.state.set({ plugin: "widget-space", key: "spacers" }, readSpacers(v)); }],
+    ["separator", async (v) => { await $.state.set({ plugin: "widget-space", key: "separator" }, readSeparator(v)); }],
+    ["border", async (v) => { await $.state.set({ plugin: "widget-space", key: "border" }, readBorder(v)); }],
+  ];
 
-  if (!restored.order) {
-    restored.order = await restoreKey($, "order", async (v) => {
-      await $.state.set({ plugin: "widget-space", key: "order" }, readOrder(v));
-    });
-  }
-
-  if (!restored.enabled) {
-    restored.enabled = await restoreKey($, "enabled", async (v) => {
-      await $.state.set({ plugin: "widget-space", key: "enabled" }, readEnabled(v));
-    });
-  }
-
-  if (!restored.spacers) {
-    restored.spacers = await restoreKey($, "spacers", async (v) => {
-      await $.state.set({ plugin: "widget-space", key: "spacers" }, readSpacers(v));
-    });
-  }
-
-  if (!restored.separator) {
-    restored.separator = await restoreKey($, "separator", async (v) => {
-      await $.state.set({ plugin: "widget-space", key: "separator" }, readSeparator(v));
-    });
+  for (const [key, apply] of entries) {
+    if (!restored[key]) {
+      restored[key] = await restoreKey($, key, apply);
+    }
   }
 }
 
@@ -207,13 +195,13 @@ async function switchEnabled($: EngineInterface, category: Category) {
   }
 }
 
-async function switchSeparator($: EngineInterface) {
+async function switchFlag($: EngineInterface, key: "separator" | "border", readFlag: (value: unknown) => boolean) {
   try {
-    const next = !readSeparator(await $.store.get("separator"));
+    const next = !readFlag(await $.store.get(key));
 
-    await $.store.set("separator", next);
+    await $.store.set(key, next);
 
-    await $.state.set({ plugin: "widget-space", key: "separator" }, next);
+    await $.state.set({ plugin: "widget-space", key }, next);
   } catch (error) {
     log($, `widget-space: saving the choice failed: ${messageOf(error)}`);
   }
@@ -252,7 +240,7 @@ const regCallsOf = ($: EngineInterface) =>
 export function register(on: On) {
   const run: Run = { batch: false, isCleared: false };
   const memory: Memory = { list: undefined, version: 0, chain: Promise.resolve(), carry: undefined };
-  const restored: Restored = { hidden: false, order: false, enabled: false, spacers: false, separator: false };
+  const restored: Restored = { hidden: false, order: false, enabled: false, spacers: false, separator: false, border: false };
   const reg: Reg = { tool: { isDone: false, isLogged: false }, command: { isDone: false, isLogged: false } };
   const status = newStatusState();
 
@@ -290,7 +278,7 @@ export function register(on: On) {
     if (e.reason === "clear") {
       memory.list = undefined;
 
-      Object.assign(restored, { hidden: false, order: false, enabled: false, spacers: false, separator: false });
+      Object.assign(restored, { hidden: false, order: false, enabled: false, spacers: false, separator: false, border: false });
 
       run.isCleared = true;
 
@@ -351,10 +339,10 @@ export function register(on: On) {
       if ((await readEnabledPlaces($)).includes("toolbar")) {
         const ui = $.ui.resolve(e);
 
-        const items = await read($, rowView);
+        const { items, border } = await read($, rowView);
 
         if (items.length > 0) {
-          row = rowTree<RenderElement>(items, { text: (part) => ui.Text({ ...part.style, children: [part.text] }), button: (ref, label) => ui.Button({ key: rowKey(ref), label, onPress: () => debug($, `press reached the closure: ${ref}`) }), filler: () => ui.Box({ flexGrow: 1 }), row: (children) => ui.Box({ flexDirection: "row", borderStyle: "round", borderDimColor: true, paddingX: 1, children }) });
+          row = rowTree<RenderElement>(items, { text: (part) => ui.Text({ ...part.style, children: [part.text] }), button: (ref, label) => ui.Button({ key: rowKey(ref), label, onPress: () => debug($, `press reached the closure: ${ref}`) }), filler: () => ui.Box({ flexGrow: 1 }), row: (children) => ui.Box(border ? { flexDirection: "row", borderStyle: "round", borderDimColor: true, paddingX: 1, children } : { flexDirection: "row", children }) });
         }
       }
     } catch (error) {
@@ -449,7 +437,9 @@ export function register(on: On) {
       } else if (key.kind === "enable") {
         await switchEnabled($, key.category);
       } else if (key.kind === "separator") {
-        await switchSeparator($);
+        await switchFlag($, "separator", readSeparator);
+      } else if (key.kind === "border") {
+        await switchFlag($, "border", readBorder);
       }
     } catch (error) {
       debug($, `handling the press on ${e.element} failed: ${messageOf(error)}`);
@@ -476,13 +466,13 @@ export function register(on: On) {
     try {
       const { Box, Text, Button } = $.ui.resolve(e);
 
-      const { tab, items, separator } = await read($, menuView);
+      const { tab, items, separator, border } = await read($, menuView);
 
       const enabled = await readEnabledPlaces($);
 
       const closure = (what: string) => () => debug($, `press reached the closure: ${what}`);
 
-      return paneTree<RenderElement>({ tab, items, enabled, separator }, { button: (props) => Button({ ...props, onPress: closure(props.key) }), note: (text) => Text({ dimColor: true, children: [text] }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }), cell: (width, child) => Box({ width, flexShrink: 0, children: [child] }), area: (title, children) => Box({ flexDirection: "column", borderStyle: "round", borderDimColor: true, paddingX: 1, children: title === undefined ? children : [Text({ bold: true, children: [title] }), ...children] }) });
+      return paneTree<RenderElement>({ tab, items, enabled, separator, border }, { button: (props) => Button({ ...props, onPress: closure(props.key) }), note: (text) => Text({ dimColor: true, children: [text] }), row: (children) => Box({ flexDirection: "row", children }), column: (children) => Box({ flexDirection: "column", children }), cell: (width, child) => Box({ width, flexShrink: 0, children: [child] }), area: (title, children) => Box({ flexDirection: "column", borderStyle: "round", borderDimColor: true, paddingX: 1, children: title === undefined ? children : [Text({ bold: true, children: [title] }), ...children] }) });
     } catch (error) {
       debug($, `drawing the widget menu failed: ${messageOf(error)}`);
 

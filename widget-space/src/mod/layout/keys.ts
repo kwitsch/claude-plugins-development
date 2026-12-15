@@ -1,3 +1,4 @@
+import { BORDER_KEY } from "./border.js";
 import type { CATEGORIES } from "./places.js";
 import { isCategory } from "./places.js";
 
@@ -42,11 +43,15 @@ export const SEPARATOR_KEY = "s:separator";
  *
  * @param element - `e.element` of `ui.press`.
  * @returns `{ kind: "tab", category }`, `{ kind: "enable", category }`, `{ kind: "separator" }`,
- *   `{ kind: "row" | "menu", ref }`, `{ kind: "move", ref, by }`, or undefined for a key that is not widget-space's.
+ *   `{ kind: "border" }`, `{ kind: "row" | "menu", ref }`, `{ kind: "move", ref, by }`, or undefined for a key that is not widget-space's.
  */
 export function readKey(element: string) {
   if (element === SEPARATOR_KEY) {
     return { kind: "separator" as const };
+  }
+
+  if (element === BORDER_KEY) {
+    return { kind: "border" as const };
   }
 
   const rest = element.slice(2);

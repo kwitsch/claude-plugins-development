@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BORDER_KEY } from "./border.js";
 import { menuKey, moveKey, readKey, rowKey, SEPARATOR_KEY, tabKey } from "./keys.js";
 
 describe("keys", () => {
@@ -9,6 +10,7 @@ describe("keys", () => {
     expect(moveKey("decide/headless", 1)).toBe("d:decide/headless");
     expect(tabKey("statusbar")).toBe("t:statusbar");
     expect(SEPARATOR_KEY).toBe("s:separator");
+    expect(BORDER_KEY).toBe("s:border");
   });
 });
 
@@ -29,6 +31,7 @@ describe("readKey", () => {
     ["c:AbovePrompt", undefined],
     ["c:decide/headless", undefined],
     ["s:separator", { kind: "separator" }],
+    ["s:border", { kind: "border" }],
     ["s:other", undefined],
     ["s:", undefined],
     ["t:decide/headless", undefined],
