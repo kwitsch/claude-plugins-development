@@ -2,6 +2,7 @@ import type { On, RenderElement } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { Engine, MountTarget } from "claude-code/testing";
 import { SETTINGS_TITLE, WIDGETS_TITLE } from "./layout/areas.js";
+import { readBorder } from "./layout/border.js";
 import { enableKey, readEnabled } from "./layout/enabled.js";
 import { menuKey, moveKey, rowKey, tabKey } from "./layout/keys.js";
 import { readOrder } from "./layout/places.js";
@@ -39,6 +40,8 @@ const STATUSBAR_SPACER_REF = "widget-space/statusbar-spacer";
 const ALL = ["toolbar", "statusbar", "infobar"];
 
 const SEPARATOR_BTN = "s:separator";
+
+const BORDER_BTN = "s:border";
 
 const EFFORT = {
   name: "jevfort",
@@ -126,7 +129,7 @@ async function seed($: Engine) {
 
 const CONTEXT_INFO_REF = "widget-space/context-info";
 
-type Fixture = { deny?: boolean; stored?: Array<string>; seeded?: Array<string>; order?: Array<string>; enabled?: Array<string>; spacers?: Array<string>; separator?: boolean; failOrderSave?: boolean; failSpacersSave?: boolean; failSeparatorSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean; limits?: unknown };
+type Fixture = { deny?: boolean; stored?: Array<string>; seeded?: Array<string>; order?: Array<string>; enabled?: Array<string>; spacers?: Array<string>; separator?: boolean; border?: boolean; failOrderSave?: boolean; failSpacersSave?: boolean; failSeparatorSave?: boolean; failBorderSave?: boolean; failFirstRegister?: boolean; failFirstGet?: boolean; limits?: unknown };
 
 function readSaved(key: string, value: unknown) {
   if (key === "hidden") {
@@ -135,6 +138,10 @@ function readSaved(key: string, value: unknown) {
 
   if (key === "separator") {
     return readSeparator(value);
+  }
+
+  if (key === "border") {
+    return readBorder(value);
   }
 
   if (key === "spacers") {
@@ -216,6 +223,7 @@ function setup(on: On, fx: Fixture = {}) {
     ["enabled", fx.enabled],
     ["spacers", fx.spacers],
     ["separator", fx.separator],
+    ["border", fx.border],
     ["limits", fx.limits],
   ]);
 
@@ -234,7 +242,7 @@ function setup(on: On, fx: Fixture = {}) {
   });
 
   on("store.set", (_$, e) => {
-    if ((fx.failOrderSave === true && e.key === "order") || (fx.failSpacersSave === true && e.key === "spacers") || (fx.failSeparatorSave === true && e.key === "separator")) {
+    if ((fx.failOrderSave === true && e.key === "order") || (fx.failSpacersSave === true && e.key === "spacers") || (fx.failSeparatorSave === true && e.key === "separator") || (fx.failBorderSave === true && e.key === "border")) {
       throw new Error("disk full");
     }
 
@@ -1518,4 +1526,128 @@ test("the statusbar shows the 5-hour reading another session shared through the 
   expect(w.lines.at(-1)).toContain("42%");
 
   await ui.unmount();
+});
+
+test("the Toolbar tab's Settings area shows the Border checkbox, the Statusbar and Infobar tabs do not", async ($, on) => {
+  setup(on);
+
+  await $.session.start(START);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: BORDER_BTN }))?.props["label"]).toBe("✔️ Border");
+
+  await pane.press({ plugin: "widget-space", key: tabKey("statusbar") });
+
+  expect(await pane.find({ type: "Button", key: BORDER_BTN })).toBeUndefined();
+
+  await pane.press({ plugin: "widget-space", key: tabKey("infobar") });
+
+  expect(await pane.find({ type: "Button", key: BORDER_BTN })).toBeUndefined();
+
+  await pane.unmount();
+});
+
+test("a press on the Border checkbox switches the toolbar border off and on, saves it and redraws the row and the pane", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  const w = setup(on);
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  const pane = await $.ui.mount(PANE);
+
+  expect((await pane.find({ type: "Button", key: BORDER_BTN }))?.props["label"]).toBe("✔️ Border");
+
+  expect((await row.find({ type: "Box" }))?.props["borderStyle"]).toBe("round");
+
+  await pane.press({ plugin: "widget-space", key: BORDER_BTN });
+
+  expect(w.stored).toEqual([{ key: "border", value: false }]);
+
+  expect((await pane.find({ type: "Button", key: BORDER_BTN }))?.props["label"]).toBe("✖️ Border");
+
+  const unframed = await row.find({ type: "Box" });
+
+  expect(unframed?.props["borderStyle"]).toBeUndefined();
+
+  expect(unframed?.props["borderDimColor"]).toBeUndefined();
+
+  expect(unframed?.props["paddingX"]).toBeUndefined();
+
+  expect(unframed?.props["flexDirection"]).toBe("row");
+
+  await pane.press({ plugin: "widget-space", key: BORDER_BTN });
+
+  expect(w.stored.at(-1)).toEqual({ key: "border", value: true });
+
+  expect((await pane.find({ type: "Button", key: BORDER_BTN }))?.props["label"]).toBe("✔️ Border");
+
+  const framed = await row.find({ type: "Box" });
+
+  expect(framed?.props["borderStyle"]).toBe("round");
+
+  expect(framed?.props["borderDimColor"]).toBe(true);
+
+  expect(framed?.props["paddingX"]).toBe(1);
+
+  await pane.unmount();
+
+  await row.unmount();
+});
+
+test("a border saved off in an earlier session applies from the start", { plugins: [EFFORT, HEADLESS] }, async ($, on) => {
+  setup(on, { border: false });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const row = await $.ui.mount(ROW);
+
+  const frame = await row.find({ type: "Box" });
+
+  expect(frame?.props["borderStyle"]).toBeUndefined();
+
+  expect(frame?.props["flexDirection"]).toBe("row");
+
+  await row.unmount();
+});
+
+test("a failed save of the border writes one transcript line and changes nothing", async ($, on) => {
+  const w = setup(on, { failBorderSave: true });
+
+  await $.session.start(START);
+
+  await seed($);
+
+  const pane = await $.ui.mount(PANE);
+
+  await pane.press({ plugin: "widget-space", key: BORDER_BTN });
+
+  expect(w.logs.filter((l) => l.startsWith("widget-space: saving the choice failed: "))).toHaveLength(1);
+
+  expect((await pane.find({ type: "Button", key: BORDER_BTN }))?.props["label"]).toBe("✔️ Border");
+
+  await pane.unmount();
+});
+
+test("a /clear makes the next turn read the saved border again", async ($, on) => {
+  const w = setup(on, { border: false });
+
+  on("session.end", (_$, e) => ({ sessionId: String(e.sessionId) }));
+
+  await $.session.start(START);
+
+  const borderReads = () => w.reads.filter((key) => key === "border").length;
+
+  expect(borderReads()).toBe(1);
+
+  await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
+
+  await $.turn.start({ text: "Go.", turnId: "after-clear" });
+
+  expect(borderReads()).toBe(2);
 });
