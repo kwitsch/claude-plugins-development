@@ -201,7 +201,11 @@ async function switchFlag($: EngineInterface, key: "separator" | "border", readF
 
     await $.store.set(key, next);
 
-    await $.state.set({ plugin: "widget-space", key }, next);
+    if (key === "border") {
+      await $.state.set({ plugin: "widget-space", key: "border" }, next);
+    } else {
+      await $.state.set({ plugin: "widget-space", key: "separator" }, next);
+    }
   } catch (error) {
     log($, `widget-space: saving the choice failed: ${messageOf(error)}`);
   }
