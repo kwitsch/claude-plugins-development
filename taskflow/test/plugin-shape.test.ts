@@ -1531,11 +1531,11 @@ describe("review-task stage script", () => {
     expectHas(`${REVIEW_TASK}/workflows/review.md`, ["one re-dispatch", "returned no parsable report after its one re-dispatch", "without a schema"]);
   });
 
-  test("package.json lists both new files under pluginBuild.assets", () => {
+  test("package.json lists the workflow scripts and workflow docs as globs under pluginBuild.assets", () => {
     const assets: Array<string> = JSON.parse(read("taskflow/package.json")).pluginBuild.assets;
 
-    expect(assets).toContain("workflows/review-task-stages.workflow.js");
-    expect(assets).toContain("skills/review-task/workflows/review.md");
+    expect(assets).toContain("workflows/*.workflow.js");
+    expect(assets).toContain("skills/*/workflows/*.md");
   });
 });
 
@@ -1840,10 +1840,10 @@ describe("jev-api 0.8 tool name and permissions (taskflow 3.7.4)", () => {
 });
 
 describe("jev-api as a declared dependency (taskflow 3.8.0)", () => {
-  test("package.json declares jev-api and decide as the only claudePlugin entries, without userConfig", () => {
+  test("package.json declares jev-api and decide as its dependencies (besides the icon), without userConfig", () => {
     const pkg: { claudePlugin: object } = JSON.parse(read("taskflow/package.json"));
 
-    expect(pkg.claudePlugin).toEqual({ dependencies: ["jev-api", "decide"] });
+    expect(pkg.claudePlugin).toEqual({ icon: "./.claude-plugin/icon.png", dependencies: ["jev-api", "decide"] });
   });
 });
 

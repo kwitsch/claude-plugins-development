@@ -1,6 +1,6 @@
 {
   "name": "dprint",
-  "version": "0.15.5",
+  "version": "0.15.6",
   "private": true,
   "description": "Formats project files with dprint and helps install, configure, and check the formatter.",
   "keywords": [
@@ -8,6 +8,7 @@
     "formatter",
     "installer"
   ],
+  "license": "MIT",
   "author": {
     "name": "Kwitsch"
   },
@@ -24,5 +25,7 @@
     "@modelcontextprotocol/server": "catalog:",
     "tsdown": "catalog:"
   },
-  "claudePlugin": {}
+  "claudePlugin": {
+    "icon": "./.claude-plugin/icon.png"
+  }
 }

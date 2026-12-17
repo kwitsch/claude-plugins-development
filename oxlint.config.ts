@@ -35,7 +35,6 @@ export default defineConfig({
     "taskflow/src/mod/abandoned.test.ts",
     "taskflow/src/mod/own-call-check.test.ts",
     "widget-space/src/mod/set-call.test.ts",
-    "**/claude-tests/**",
   ],
   rules: {
     ...debt,
@@ -94,7 +93,7 @@ export default defineConfig({
       rules: { "landmines/no-cold-start-in-test": "off" },
     },
     {
-      files: ["**/*.test.ts", "**/test/**", "*/claude-tests/**"],
+      files: ["**/*.test.ts", "**/test/**"],
       rules: { "landmines/no-explicit-return-types": "off" },
     },
     {
@@ -109,7 +108,7 @@ export default defineConfig({
       rules: { "no-console": "off" },
     },
     {
-      files: ["**/test/**", "**/*.test.ts", "*/claude-tests/**"],
+      files: ["**/test/**", "**/*.test.ts"],
       rules: relaxedInTests,
     },
   ],

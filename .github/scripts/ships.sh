@@ -6,7 +6,7 @@
 #            (Dependabot) ships with the next bump
 #   content  build inputs changed, version did not: pr.yml fails (Dependabot excepted), release.yml skips it
 #   version  version changed, build inputs did not (also not since the previous release): nothing ships
-#   none     neither (tests, scripts/, claude-tests/, AGENTS.md, .claude/; plugin/ is git-ignored build output)
+#   none     neither (tests, scripts/, AGENTS.md, .claude/; plugin/ is git-ignored build output)
 # Build inputs are listed in `inputs` and `manifest` below.
 set -euo pipefail
 p=$1 from=$2 to=$3

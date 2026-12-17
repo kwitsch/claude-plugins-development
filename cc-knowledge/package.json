@@ -1,6 +1,6 @@
 {
   "name": "cc-knowledge",
-  "version": "2.2.8",
+  "version": "2.2.9",
   "private": true,
   "description": "Answers questions about Claude Code plugins and helps audit, create, compress, and review them.",
   "keywords": [
@@ -10,6 +10,7 @@
     "hooks",
     "reference"
   ],
+  "license": "MIT",
   "author": {
     "name": "Kwitsch"
   },
@@ -23,7 +24,9 @@
     "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
     "tsdown": "catalog:"
   },
-  "claudePlugin": {},
+  "claudePlugin": {
+    "icon": "./.claude-plugin/icon.png"
+  },
   "pluginBuild": {
     "assets": [
       "skills/repository-audit/templates/init-dev-environment/SKILL.md.tmpl",

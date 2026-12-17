@@ -1,6 +1,6 @@
 {
   "name": "widget-space",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "private": true,
   "description": "Adds widgets from other plugins above the prompt, in the status line and in the prompt hint, each one hideable and movable through /widgets.",
   "keywords": [
