@@ -1840,10 +1840,10 @@ describe("jev-api 0.8 tool name and permissions (taskflow 3.7.4)", () => {
 });
 
 describe("jev-api as a declared dependency (taskflow 3.8.0)", () => {
-  test("package.json declares jev-api and decide as the only claudePlugin entries, without userConfig", () => {
+  test("package.json declares jev-api and decide as its dependencies (besides the icon), without userConfig", () => {
     const pkg: { claudePlugin: object } = JSON.parse(read("taskflow/package.json"));
 
-    expect(pkg.claudePlugin).toEqual({ dependencies: ["jev-api", "decide"] });
+    expect(pkg.claudePlugin).toEqual({ icon: "./.claude-plugin/icon.png", dependencies: ["jev-api", "decide"] });
   });
 });
 
