@@ -24,7 +24,9 @@
     "@kwitsch/vitest-plugin-claude-code-mod": "catalog:",
     "tsdown": "catalog:"
   },
-  "claudePlugin": {},
+  "claudePlugin": {
+    "icon": "./.claude-plugin/icon.png"
+  },
   "pluginBuild": {
     "assets": [
       "skills/repository-audit/templates/init-dev-environment/SKILL.md.tmpl",

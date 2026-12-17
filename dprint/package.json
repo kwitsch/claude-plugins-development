@@ -25,5 +25,7 @@
     "@modelcontextprotocol/server": "catalog:",
     "tsdown": "catalog:"
   },
-  "claudePlugin": {}
+  "claudePlugin": {
+    "icon": "./.claude-plugin/icon.png"
+  }
 }

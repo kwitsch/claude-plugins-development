@@ -27,7 +27,9 @@
     "sh-syntax": "catalog:",
     "tsdown": "catalog:"
   },
-  "claudePlugin": {},
+  "claudePlugin": {
+    "icon": "./.claude-plugin/icon.png"
+  },
   "pluginBuild": {
     "assets": [
       "mcp/main.wasm",

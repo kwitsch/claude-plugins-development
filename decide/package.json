@@ -23,6 +23,7 @@
     "tsdown": "catalog:"
   },
   "claudePlugin": {
+    "icon": "./.claude-plugin/icon.png",
     "dependencies": [
       "jev-api",
       {

@@ -27,5 +27,7 @@
     "tsdown": "catalog:",
     "zod": "catalog:"
   },
-  "claudePlugin": {}
+  "claudePlugin": {
+    "icon": "./.claude-plugin/icon.png"
+  }
 }
