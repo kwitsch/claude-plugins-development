@@ -323,18 +323,6 @@ importers:
         specifier: 'catalog:'
         version: 0.23.10
 
-  graphmind-helper:
-    devDependencies:
-      '@kwitsch/tsdown-preset-claude-code':
-        specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
-      '@kwitsch/vitest-plugin-claude-code-mod':
-        specifier: 'catalog:'
-        version: 0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
-      tsdown:
-        specifier: 'catalog:'
-        version: 0.23.10
-
   jev-api:
     devDependencies:
       '@ai-sdk/typesafe-ai':
@@ -372,18 +360,6 @@ importers:
         version: 0.23.10
 
   smart-compact:
-    devDependencies:
-      '@kwitsch/tsdown-preset-claude-code':
-        specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
-      '@kwitsch/vitest-plugin-claude-code-mod':
-        specifier: 'catalog:'
-        version: 0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
-      tsdown:
-        specifier: 'catalog:'
-        version: 0.23.10
-
-  statusbar:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
