@@ -8,3 +8,6 @@ pnpm-lock.yaml                    linguist-generated
 # Binary files a vendored bundle loads at runtime (universal-format: copied from node_modules by its build into the git-ignored plugin/).
 # After `* text=auto`: a later line wins, and these must never be EOL-translated or diffed as text.
 *.wasm                            binary linguist-generated
+
+# Images: never EOL-translated or diffed as text, whatever the auto-detection thinks.
+*.png                             binary
