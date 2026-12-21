@@ -7,7 +7,7 @@ catalog:
   "@cloudflare/oxlint-config": 0.3.0
   "@ai-sdk/typesafe-ai": 3.0.50
   "@interfere/landmines": 0.4.0
-  ai: 7.1.4
+  ai: 7.1.14
   ai-sdk-provider-claude-code: 4.7.0
   "@kwitsch/claude-code-plugin-cli": 0.12.1
   "@kwitsch/tsdown-preset-claude-code": 0.14.0
