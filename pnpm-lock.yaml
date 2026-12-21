@@ -184,8 +184,8 @@ settings:
 catalogs:
   default:
     '@ai-sdk/typesafe-ai':
-      specifier: 3.0.50
-      version: 3.0.50
+      specifier: 3.0.56
+      version: 3.0.56
     '@cloudflare/oxlint-config':
       specifier: 0.3.0
       version: 0.3.0
@@ -327,7 +327,7 @@ importers:
     devDependencies:
       '@ai-sdk/typesafe-ai':
         specifier: 'catalog:'
-        version: 3.0.50(zod@4.6.7)
+        version: 3.0.56(zod@4.6.7)
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
         version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
@@ -462,8 +462,8 @@ packages:
     resolution: {integrity: sha512-DjOYOdZ3dzi5aexmgNpea2TXVOCFqgnfpMmOovSzo8QOXwVLHI4PiG6Xm6YPL283bcPzJ/lfv1QTtdD0HnzTmg==}
     engines: {node: '>=22'}
 
-  '@ai-sdk/typesafe-ai@3.0.50':
-    resolution: {integrity: sha512-S0793QQ3KmxobEJ/0r6ltPmO0F9pcmOTefVc3uvzwx0Kvin0Wv9mlVNKqvAC/7TF+/Xo/z2GXAVDLF53x0vR7A==}
+  '@ai-sdk/typesafe-ai@3.0.56':
+    resolution: {integrity: sha512-hGUKzL1pSY2VCx66/Fr+t4oErxt5asytbK9YHi9O436k9sJ285JEDISfihEd4d4/i9ZwUnHstW5YV9Xhnvh0ug==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
@@ -2416,10 +2416,10 @@ snapshots:
     dependencies:
       json-schema: 0.4.0
 
-  '@ai-sdk/typesafe-ai@3.0.50(zod@4.6.7)':
+  '@ai-sdk/typesafe-ai@3.0.56(zod@4.6.7)':
     dependencies:
-      '@ai-sdk/provider': 4.0.40
-      '@ai-sdk/provider-utils': 5.0.91(zod@4.6.7)
+      '@ai-sdk/provider': 4.0.43
+      '@ai-sdk/provider-utils': 5.0.96(zod@4.6.7)
       zod: 4.6.7
 
   '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.347':

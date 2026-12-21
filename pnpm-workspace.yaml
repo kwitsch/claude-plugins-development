@@ -5,7 +5,7 @@ packages:
 
 catalog:
   "@cloudflare/oxlint-config": 0.3.0
-  "@ai-sdk/typesafe-ai": 3.0.50
+  "@ai-sdk/typesafe-ai": 3.0.56
   "@interfere/landmines": 0.4.0
   ai: 7.1.14
   ai-sdk-provider-claude-code: 4.7.0
