@@ -65,7 +65,7 @@ describe("the request tool", () => {
 
     await vi.waitFor(() => expect(t.resultOf(2)).toBeDefined());
 
-    expect(t.resultOf(2)).toMatchObject({ content: [{ type: "text", text: JSON.stringify([{ type: "noul", noul: 0.5 }]) }] });
+    expect(t.resultOf(2)).toMatchObject({ content: [{ type: "text", text: JSON.stringify([{ type: "noul", noul: 0.5, model: "claude-haiku-5-5" }]) }] });
     expect(t.resultOf(2)).not.toHaveProperty("structuredContent");
   });
 

@@ -1,4 +1,5 @@
 import type { JevAnswer } from "../jev/answer.js";
+import { thresholdsOf } from "../jev/thresholds.js";
 import { findQuestions, lastParagraph } from "../text/prose.js";
 import { isTaskState } from "./request.js";
 import type { TaskState } from "./request.js";
@@ -8,9 +9,6 @@ import type { TaskState } from "./request.js";
  * (`findQuestions`).
  */
 export const MIN_TOP = 0.45;
-
-/** At or above this probability the paragraph check (`noul`) makes the answer an open decision. */
-export const NOUL_OPEN = 0.5;
 
 /**
  * What the judge says about a main-loop final answer. `excerpt` is the paragraph that holds the open question or
@@ -46,7 +44,7 @@ export function fallbackVerdict(answer: string) {
 }
 
 /**
- * The verdict from jev's answers: open when the state is `open_decision` or the paragraph check reached `NOUL_OPEN`;
+ * The verdict from jev's answers: open when the state is `open_decision` or the paragraph check reached the answering model's `noulOpen`;
  * else the state, unless its top probability is under `MIN_TOP` with no paragraph located (then the fallback).
  *
  * @param answers - The parsed verdict answers (state, paragraph), or undefined when the request failed.
@@ -64,7 +62,7 @@ export function readVerdict(answers: ReadonlyArray<JevAnswer> | undefined, parag
 
   const located = locatedParagraph(answers, paragraphs);
 
-  if (st.choice === "open_decision" || (noul !== undefined && noul >= NOUL_OPEN)) {
+  if (st.choice === "open_decision" || (noul !== undefined && noul >= thresholdsOf(st.model).noulOpen)) {
     return { state: "open_decision", excerpt: located ?? (findQuestions(answer) || lastParagraph(answer)), source: "jev" } satisfies Verdict;
   }
 

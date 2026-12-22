@@ -1,7 +1,7 @@
 import { isRecord } from "../text/json.js";
 
-/** One parsed jev answer. */
-export type JevAnswer = { type: "choice"; choice: string; probabilities: Record<string, number> } | { type: "noul"; noul: number };
+/** One parsed jev answer; `model` is the model that gave it, when jev-api named one. */
+export type JevAnswer = ({ type: "choice"; choice: string; probabilities: Record<string, number> } | { type: "noul"; noul: number }) & { model?: string | undefined };
 
 const isProbability = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1;
 
@@ -10,10 +10,12 @@ function parseOne(raw: unknown, type: JevAnswer["type"]) {
     return undefined;
   }
 
+  const model = typeof raw["model"] === "string" ? raw["model"] : undefined;
+
   if (type === "noul") {
     const p = raw["noul"];
 
-    return isProbability(p) ? ({ type, noul: p } satisfies JevAnswer) : undefined;
+    return isProbability(p) ? ({ type, noul: p, model } satisfies JevAnswer) : undefined;
   }
 
   const choice = raw["choice"];
@@ -25,7 +27,7 @@ function parseOne(raw: unknown, type: JevAnswer["type"]) {
 
   const entries = Object.entries(probabilities);
 
-  return entries.every(([, v]) => isProbability(v)) ? ({ type, choice, probabilities: Object.fromEntries(entries.map(([k, v]) => [k, Number(v)])) } satisfies JevAnswer) : undefined;
+  return entries.every(([, v]) => isProbability(v)) ? ({ type, choice, probabilities: Object.fromEntries(entries.map(([k, v]) => [k, Number(v)])), model } satisfies JevAnswer) : undefined;
 }
 
 /**

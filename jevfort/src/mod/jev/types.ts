@@ -17,4 +17,4 @@ export type ScoreAnswer = { type: "score"; score: number; probabilities: Record<
 export type Answer = NoulAnswer | ChoiceAnswer | ScoreAnswer;
 
 /** What one `askJev` came back with. */
-export type JevResult = { ok: true; answers: Record<string, Answer> } | { ok: false; error: string };
+export type JevResult = { ok: true; answers: Record<string, Answer>; model: string | undefined } | { ok: false; error: string };

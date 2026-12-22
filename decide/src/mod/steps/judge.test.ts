@@ -3,8 +3,8 @@ import { ANSWER, choice, EXCERPT, fakeIo } from "../../../test/support/fake-io.t
 import { judge } from "./judge.ts";
 
 describe("judge", () => {
-  it("a located paragraph gets the paragraph check; at 0.5 the answer is open", async () => {
-    const f = fakeIo({ jev: [[choice("done", { done: 0.9, open_decision: 0.1 }), choice("p2", { none: 0.1, p2: 0.9 })], [{ type: "noul", noul: 0.5 }]] });
+  it("a located paragraph gets the paragraph check; at 0.7 the answer is open", async () => {
+    const f = fakeIo({ jev: [[choice("done", { done: 0.9, open_decision: 0.1 }), choice("p2", { none: 0.1, p2: 0.9 })], [{ type: "noul", noul: 0.7 }]] });
 
     expect(await judge(f.io, ANSWER)).toEqual({ state: "open_decision", excerpt: EXCERPT, source: "jev" });
 

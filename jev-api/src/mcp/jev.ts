@@ -4,6 +4,7 @@ import { isRecord, messageOf } from "../shared/basics.js";
 import type { Deps } from "./deps.js";
 import { isUnit } from "./guards.js";
 import { askHaiku, hasAnswerShape } from "./haiku.js";
+import { withMeanScores } from "./median-score.js";
 import { HAIKU_MAX_CHARS } from "./options.js";
 import type { Overflow } from "./options.js";
 import { apiErrorReason, apiErrorRedactor, endpoint } from "./provider.js";
@@ -161,7 +162,7 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
         body: typeof init?.body === "string" ? init.body : "",
       }, init?.signal ?? requestSignal);
 
-      return new Response([204, 205, 304].includes(response.status) ? null : response.text, { status: response.status, headers: { "content-type": "application/json" } });
+      return new Response([204, 205, 304].includes(response.status) ? null : response.status === 200 ? withMeanScores(response.text) : response.text, { status: response.status, headers: { "content-type": "application/json" } });
     },
   });
 
@@ -205,7 +206,7 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
       list.push(answer);
     }
 
-    return ok(JSON.stringify(list));
+    return ok(list, result.response.modelId);
   } catch (error) {
     const stop = stopped(signal, timeout, timeoutMs);
 

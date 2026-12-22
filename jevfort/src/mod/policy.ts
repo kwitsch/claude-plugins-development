@@ -6,6 +6,9 @@ import type { EstimateModel } from "./effort/estimate.js";
  */
 export const EVERY_TURN_MODELS: ReadonlyArray<EstimateModel> = ["sonnet", "opus"];
 
+/** The least probability of the action Jev takes itself. */
+export const TAKE_THRESHOLD = 0.85;
+
 /**
  * Whether a file lies inside this session's scratchpad directory, `<root>/claude-<digits>/<project slug>/<session id>/scratchpad/<at least one segment>`.
  * The project slug is not checked: it comes from the session-start directory, which differs from the cwd in a worktree.

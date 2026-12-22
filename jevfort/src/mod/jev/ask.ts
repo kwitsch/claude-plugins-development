@@ -1,7 +1,7 @@
 import { clip } from "../context/context.js";
 import type { Io } from "../engine/io.js";
 import { turn } from "../state/turn.js";
-import { isAnswer } from "./answers.js";
+import { isAnswer, isRecord } from "./answers.js";
 import { HAIKU_API_TIMEOUT_S, HAIKU_TIMEOUT_MS } from "./model-timeouts.js";
 import { jevPause, pauseAfterTimeout } from "./pause.js";
 import { resultText } from "./result.js";
@@ -49,7 +49,10 @@ async function requestAnswers(io: Io, state: unknown, entries: ReadonlyArray<[st
     throw new Error(`request: expected ${entries.length} answers`);
   }
 
-  return Object.fromEntries(entries.map(([id, q], i) => {
+  const first: unknown = list[0];
+  const model = isRecord(first) && typeof first["model"] === "string" ? first["model"] : undefined;
+
+  const answers = Object.fromEntries(entries.map(([id, q], i) => {
     const answer: unknown = list[i];
 
     if (!isAnswer(answer, q.type)) {
@@ -58,6 +61,8 @@ async function requestAnswers(io: Io, state: unknown, entries: ReadonlyArray<[st
 
     return [id, answer];
   }));
+
+  return { answers, model };
 }
 
 /**
@@ -93,9 +98,9 @@ export async function askJev(io: Io, state: unknown, questions: Record<string, Q
   const timer = deadline(io, budgetMs);
 
   try {
-    const answers = await Promise.race([call, timer.elapsed]);
+    const read = await Promise.race([call, timer.elapsed]);
 
-    if (!answers) {
+    if (!read) {
       pauseAfterTimeout(startedAt, budgetMs, `timeout after ${budgetMs}ms`);
 
       return clipped({ ok: false, error: `timeout after ${budgetMs}ms` });
@@ -104,7 +109,7 @@ export async function askJev(io: Io, state: unknown, questions: Record<string, Q
     jevPause.ms = 0;
     jevPause.until = 0;
 
-    return clipped({ ok: true, answers });
+    return clipped({ ok: true, ...read });
   } catch (error_) {
     const error = error_ instanceof Error ? error_.message : String(error_);
     const timedOut = API_TIMEOUT.exec(error);

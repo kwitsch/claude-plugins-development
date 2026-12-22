@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { JevAnswer } from "../jev/answer.ts";
-import { choiceRequest, DECIDE_TOP, jevDecisions } from "./jev.ts";
+import { thresholdsOf } from "../jev/thresholds.ts";
 import type { OpenQuestion } from "../questions/options.ts";
+import { choiceRequest, jevDecisions } from "./jev.ts";
 
+const DECIDE_TOP = thresholdsOf(undefined).decideTop;
 const Q1: OpenQuestion = { id: "q1", question: "Which way?", options: [{ label: "A", text: "keep it" }, { label: "B", text: "drop it" }] };
 const Q2: OpenQuestion = { id: "q2", question: "Which name?", options: [{ label: "x", text: "x" }, { label: "y", text: "y" }, { label: "z", text: "z" }] };
 
@@ -22,7 +24,7 @@ describe("tier 0: jev", () => {
   });
 
   it(`decides at ${DECIDE_TOP} for the chosen option; just under, or a choice that is not the highest, escalates`, () => {
-    expect(jevDecisions([pick("o2", { o1: 0.1, o2: DECIDE_TOP + 0.05 })], [Q1])).toEqual([{ question: "Which way?", answer: "B: drop it", by: "jev" }]);
+    expect(jevDecisions([pick("o2", { o1: 0.1, o2: DECIDE_TOP })], [Q1])).toEqual([{ question: "Which way?", answer: "B: drop it", by: "jev" }]);
     expect(jevDecisions([pick("o2", { o1: 0.21, o2: DECIDE_TOP - 0.01 })], [Q1])).toEqual([undefined]);
     expect(jevDecisions([pick("o1", { o1: 0.05, o2: 0.95 })], [Q1])).toEqual([undefined]);
     expect(jevDecisions([pick("o1", { o1: DECIDE_TOP, o2: DECIDE_TOP })], [Q1])).toEqual([undefined]);

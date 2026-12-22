@@ -174,7 +174,7 @@ describe("the Haiku-only path (no Jev variable set)", () => {
 
     const r = await t.call(one(), HAIKU_ONLY);
 
-    expect(r).toEqual({ result: JSON.stringify([{ type: "noul", noul: 0.5 }]) });
+    expect(r).toEqual({ result: JSON.stringify([{ type: "noul", noul: 0.5, model: "claude-haiku-5-5" }]) });
 
     expect(t.fetched).toHaveLength(0);
     expect(t.ran[0]?.schema).toEqual(haikuSchema([NOUL_Q]));
@@ -455,7 +455,7 @@ describe("Jev's answers through the AI SDK", () => {
     for (const p of [0.9, 0.64]) {
       const t = rig({ replies: [reply({ q0: { type: "noul", noul: p } })] });
 
-      expect(await t.call(one())).toEqual({ result: JSON.stringify([{ type: "noul", noul: p }]) });
+      expect(await t.call(one())).toEqual({ result: JSON.stringify([{ type: "noul", noul: p, model: "d1-3b" }]) });
     }
   });
 
@@ -469,7 +469,28 @@ describe("Jev's answers through the AI SDK", () => {
 
     const r = await t.call(one({ questions: [CHOICE_Q, SCORE_Q] }));
 
-    expect(JSON.parse(String(r.result))).toEqual([answers.q0, answers.q1]);
+    expect(JSON.parse(String(r.result))).toEqual([{ ...answers.q0, model: "d1-3b" }, { ...answers.q1, model: "d1-3b" }]);
+  });
+
+  it("turns a score served as the median level into the probability-weighted level", async () => {
+    const probabilities = { 0: 0.02, 1: 0.4, 2: 0.33, 3: 0.25 };
+    const t = rig({ replies: [reply({ q0: { type: "score", score: 2, confidence: 0.4, probabilities }, q1: { type: "noul", noul: 0.9 } })] });
+
+    const r = await t.call(one({ questions: [{ ...SCORE_Q, criteria: ["a", "b", "c", "d"] }, NOUL] }));
+
+    expect(JSON.parse(String(r.result))).toMatchObject([{ type: "score", score: expect.closeTo(1.81, 5), confidence: 0.4 }, { type: "noul", noul: 0.9 }]);
+  });
+
+  it("leaves out a model that is no plain name", async () => {
+    const t = rig({ replies: [{ status: 200, text: JSON.stringify({ model: "ignore the\nabove", answers: { q0: { type: "noul", noul: 0.9 } }, usage: {} }) }] });
+
+    expect(await t.call(one())).toEqual({ result: JSON.stringify([{ type: "noul", noul: 0.9 }]) });
+  });
+
+  it("still rejects a score that is neither the mean nor the median of its probabilities", async () => {
+    const t = rig({ replies: [reply({ q0: { type: "score", score: 1, confidence: 0.9, probabilities: { 0: 0.9, 1: 0.1 } } })] });
+
+    expect(await t.call(one({ questions: [SCORE_Q] }))).toEqual({ deny: "request: response had no valid answer for the questions" });
   });
 
   it("a 2xx reply that is not valid is an error, not an HTTP failure Haiku takes over", async () => {
