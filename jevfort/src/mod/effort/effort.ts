@@ -14,16 +14,19 @@ export function isEffort(v: unknown): v is Effort {
   return (EFFORT_ORDER as ReadonlyArray<unknown>).includes(v);
 }
 
-/** Score cut points between low|medium|high|xhigh|max, measured on 120 labelled prompts (2026-11-13, d1-3b). The last one is provisional. */
-export const EFFORT_CUTS = [1.05, 1.9, 2.5, 3.1] as const;
+/**
+ * Score cut points between low|medium|high|xhigh|max, on the probability-weighted level. Fitted with `scripts/calibrate.ts` on 60
+ * labelled prompts in two request shapes (2026-12-22, d1-2b): 92% on the right level, 89% held out.
+ */
+export const EFFORT_CUTS = [1.07, 2.18, 2.99, 3.43] as const;
 
 /**
  * Score cut points of the step-effort question (`stepEffortQuestion`), which scores a delta of steps and not a
- * request: it lands lower than the request question, so the step-0 cuts put 50% of 160 scores on the wrong level. Found
- * with `scripts/step-calibrate.mts` on 32 hand-labelled deltas (5 runs each, 2026-11-18): 81% on the right level. The last
- * one (xhigh|max) is provisional, the corpus has no max delta.
+ * request: it lands lower than the request question. Fitted with `scripts/calibrate.ts` on 32 labelled deltas (2026-12-22,
+ * d1-2b): 81% on the right level, about 70% held out, never off by more than one. The last one (xhigh|max) is provisional, the
+ * corpus has no max delta.
  */
-export const STEP_EFFORT_CUTS = [0.45, 1.2, 1.95, 3.1] as const;
+export const STEP_EFFORT_CUTS = [1, 1.4, 1.78, 3.1] as const;
 
 /**
  * Maps Jev's 0–4 effort score onto the level scale piecewise linearly, so that `Math.round` of the result gives the

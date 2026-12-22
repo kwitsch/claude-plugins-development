@@ -43,24 +43,24 @@ test("a low confidence score still counts, a NaN score does not", async ($, on) 
 });
 
 test("estimateEffort gives a mechanical prompt minEffort, whatever the score", async ($, on) => {
-  setup(on, { messages: PROMPT, jev: byId({ mechanical: mech(0.95) }) });
+  setup(on, { messages: PROMPT, jev: byId({ mechanical: mech(0.9) }) });
 
   expect(await effortOf(on)($)).toEqual({ effort: "low", source: "mechanical" });
 });
 
 test("estimateEffort gives a mechanical prompt a raised minEffort", { options: { minEffort: "medium" } }, async ($, on) => {
-  setup(on, { messages: PROMPT, jev: byId({ mechanical: mech(0.95) }) });
+  setup(on, { messages: PROMPT, jev: byId({ mechanical: mech(0.9) }) });
 
   expect(await effortOf(on)($)).toEqual({ effort: "medium", source: "mechanical" });
 });
 
-test("below MECHANICAL_FROM (0.95) the score decides: 0.9 and 0.5 do not count as mechanical", async ($, on) => {
-  let mechanical = 0.9;
+test("below MECHANICAL_FROM (0.9) the score decides: 0.89 and 0.5 do not count as mechanical", async ($, on) => {
+  let mechanical = 0.89;
 
   setup(on, {
     messages: PROMPT,
     jev: byId({
-      effort: scored(2),
+      effort: scored(2.4),
       get mechanical() {
         return mech(mechanical);
       },
@@ -94,10 +94,14 @@ test("the score's cut points map to the rounded levels, clamped to 0..4", { opti
   const levels: Array<[number, string]> = [
     [-1, "low"],
     [0, "low"],
-    [1.05, "medium"],
-    [1.9, "high"],
-    [2.5, "xhigh"],
-    [3.1, "max"],
+    [1.06, "low"],
+    [1.07, "medium"],
+    [2.17, "medium"],
+    [2.18, "high"],
+    [2.98, "high"],
+    [2.99, "xhigh"],
+    [3.42, "xhigh"],
+    [3.43, "max"],
     [9, "max"],
   ];
 

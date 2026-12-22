@@ -1,6 +1,6 @@
 {
   "name": "jevfort",
-  "version": "0.19.1",
+  "version": "0.19.2",
   "private": true,
   "description": "Lets Jev answer simple prompts itself and pick each turn's effort.",
   "keywords": [
@@ -17,6 +17,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
+    "calibrate": "node scripts/calibrate.ts",
     "test": "vitest run"
   },
   "devDependencies": {

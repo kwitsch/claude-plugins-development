@@ -13,7 +13,7 @@ import { choice, noul, score } from "../jev/answers.js";
 import { askJev } from "../jev/ask.js";
 import { jevMissing } from "../jev/readiness.js";
 import type { Question } from "../jev/types.js";
-import { EVERY_TURN_MODELS } from "../policy.js";
+import { EVERY_TURN_MODELS, SINGLE_ACTION, TAKE_THRESHOLD } from "../policy.js";
 import type { Config } from "../state/config.js";
 import type { Session } from "../state/session.js";
 import { dropTurnReads, turn as turnState } from "../state/turn.js";
@@ -23,9 +23,6 @@ import { firstEstimate } from "./first-turn.js";
 import { gatherCandidates } from "./gather.js";
 import { stepModelOf, stepRouted } from "./step-effort.js";
 import type { JevState, StepEnv } from "./types.js";
-
-const SINGLE_ACTION = 0.8;
-const TAKE_THRESHOLD = 0.85;
 
 /**
  * One `turn.step`: (with jev-api present) Jev's effort estimate, step estimate and bypass pick before the step goes on to the model.

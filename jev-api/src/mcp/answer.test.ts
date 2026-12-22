@@ -472,6 +472,21 @@ describe("Jev's answers through the AI SDK", () => {
     expect(JSON.parse(String(r.result))).toEqual([answers.q0, answers.q1]);
   });
 
+  it("turns a score served as the median level into the probability-weighted level", async () => {
+    const probabilities = { 0: 0.02, 1: 0.4, 2: 0.33, 3: 0.25 };
+    const t = rig({ replies: [reply({ q0: { type: "score", score: 2, confidence: 0.4, probabilities }, q1: { type: "noul", noul: 0.9 } })] });
+
+    const r = await t.call(one({ questions: [{ ...SCORE_Q, criteria: ["a", "b", "c", "d"] }, NOUL] }));
+
+    expect(JSON.parse(String(r.result))).toMatchObject([{ type: "score", score: expect.closeTo(1.81, 5), confidence: 0.4 }, { type: "noul", noul: 0.9 }]);
+  });
+
+  it("still rejects a score that is neither the mean nor the median of its probabilities", async () => {
+    const t = rig({ replies: [reply({ q0: { type: "score", score: 1, confidence: 0.9, probabilities: { 0: 0.9, 1: 0.1 } } })] });
+
+    expect(await t.call(one({ questions: [SCORE_Q] }))).toEqual({ deny: "request: response had no valid answer for the questions" });
+  });
+
   it("a 2xx reply that is not valid is an error, not an HTTP failure Haiku takes over", async () => {
     const t = rig({ replies: [{ status: 200, text: "<html>" }] });
 

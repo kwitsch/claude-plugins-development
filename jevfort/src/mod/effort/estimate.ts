@@ -1,13 +1,13 @@
+import type { ScoreAnswer } from "../jev/types.js";
 import { EFFORT_CUTS, EFFORT_ORDER, effortLevel, isEffort } from "./effort.js";
 import type { Effort } from "./effort.js";
-import type { ScoreAnswer } from "../jev/types.js";
 
 /** The model families the estimate knows, cheapest first. */
 export type EstimateModel = "haiku" | "sonnet" | "opus" | "fable";
 
 const ESTIMATE_MODELS: ReadonlyArray<EstimateModel> = ["haiku", "sonnet", "opus", "fable"];
 
-const MECHANICAL_FROM = 0.95;
+const MECHANICAL_FROM = 0.9;
 
 /** What the estimate needs besides the prompt. */
 export type EstimateBounds = {
@@ -61,7 +61,7 @@ export function bounds(min: unknown, max: unknown) {
 
 /**
  * The single effort rule of turn-start routing and step effort, in this order: a mechanical prompt (Jev p ≥
- * {@link MECHANICAL_FROM}) gets `minEffort`; without a finite score (missing or malformed) `defaultEffort` is
+ * {@link MECHANICAL_FROM}; d1-2b gives no labelled medium prompt more than 0.86) gets `minEffort`; without a finite score (missing or malformed) `defaultEffort` is
  * returned unclamped (the score's confidence is not checked: the discarded scores were as accurate as the kept ones);
  * otherwise Jev's 0–4 score mapped by {@link effortLevel}, rounded and clamped to
  * `minEffort`..`maxEffort`.
