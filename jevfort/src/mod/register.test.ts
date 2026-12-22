@@ -753,13 +753,14 @@ test("After /clear (session.end and a new session id) the new scratchpad is allo
   expect(await decision($, { tool: "Write", input: { file_path: `${SP}/x` }, tool_use_id: "toolu_sp7" })).toBe("ask");
 });
 
-function wholeTurn(on: On, single: number) {
+function wholeTurn(on: On, single: number, jevModel?: string) {
   const messages: Array<Msg> = [user("run the tests")];
   const seen: Array<unknown> = [];
   const asked: Array<string> = [];
 
   setup(on, {
     messages,
+    jevModel,
     packageJson: { scripts: { test: "node --test" } },
     jev: byId({
       next_action: { type: "choice", choice: "run npm test", probabilities: { "run npm test": 0.95, claude: 0.05 }, confidence: 0.9 },
@@ -795,6 +796,17 @@ for (const single of [0.95, 0.9]) {
     expect(seen.length).toBe(0);
     expect(second.chunks.find((c) => c.kind === "text" && c.index === 0)).toEqual({ kind: "text", index: 0, text: "All 3 tests passed." });
     expect(asked[0]).toContain("# pass 3");
+  });
+}
+
+for (const [model, single, takes] of [["d1-3b", 0.8, true], ["claude-haiku-5-5", 0.8, true], ["d1-3b", 0.79, false], ["d9-9b", 1, false]] as const) {
+  test(`Whole-turn bypass with single_action=${single} from ${model}: ${takes}`, async ($, on) => {
+    const { seen } = wholeTurn(on, single, model);
+
+    const first = await drain($.turn.step(step));
+
+    expect(toolId(first.chunks) !== "").toBe(takes);
+    expect(seen.length).toBe(takes ? 0 : 1);
   });
 }
 
@@ -1885,6 +1897,24 @@ test("Jev auto off with stepEffort asks no step_effort", { options: { stepEffort
   expect(seen.map((s) => s.effort)).toEqual(["high", "high"]);
 
   await ui.unmount();
+});
+
+test("a model without an entry is estimated with the d1-2b cuts and named in the debug log", async ($, on) => {
+  const logged: Array<string> = [];
+
+  setup(on, { messages: [user("what does this project do?")], jevModel: "d9-9b", jev: byId({ effort: scored(2.5) }) });
+
+  claudeBeneath(on, []);
+
+  on("ui.log", (_$, e) => {
+    logged.push(String(e.text));
+
+    return { value: undefined };
+  });
+
+  await drain($.turn.step(stepAt(0, "claude-opus-5-5", "medium")));
+
+  expect(logged).toEqual(["effort claude-opus-5-5: session medium → high · jev (score 2.50) · model d9-9b not calibrated, bypass off"]);
 });
 
 test("stepEffort writes a step line to the debug log", { options: { stepEffort: true } }, async ($, on) => {

@@ -206,7 +206,7 @@ export async function ask(deps: Deps, state: string, questions: Array<Question>,
       list.push(answer);
     }
 
-    return ok(JSON.stringify(list));
+    return ok(list, result.response.modelId);
   } catch (error) {
     const stop = stopped(signal, timeout, timeoutMs);
 

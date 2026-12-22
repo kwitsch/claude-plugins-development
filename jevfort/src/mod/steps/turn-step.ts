@@ -7,13 +7,14 @@ import { previousReply, readMessages, turnOf } from "../context/read.js";
 import { stepEffortQuestion } from "../effort/effort-questions.js";
 import { isEffort } from "../effort/effort.js";
 import { estimateEffort } from "../effort/estimate.js";
+import { profileOf } from "../effort/profiles.js";
 import type { Step, StepRun } from "../engine/hooks.js";
 import type { Io } from "../engine/io.js";
 import { choice, noul, score } from "../jev/answers.js";
 import { askJev } from "../jev/ask.js";
 import { jevMissing } from "../jev/readiness.js";
 import type { Question } from "../jev/types.js";
-import { EVERY_TURN_MODELS, SINGLE_ACTION, TAKE_THRESHOLD } from "../policy.js";
+import { EVERY_TURN_MODELS, TAKE_THRESHOLD } from "../policy.js";
 import type { Config } from "../state/config.js";
 import type { Session } from "../state/session.js";
 import { dropTurnReads, turn as turnState } from "../state/turn.js";
@@ -148,16 +149,18 @@ export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, n
     return yield* go(stepRouted(env, ctx, stepModel, r));
   }
 
+  const { profile, note } = profileOf(r.model);
+
   if (estimate) {
     const mechanical = noul(r.answers, "mechanical");
     const effortAnswer = score(r.answers, "effort");
-    const est = estimateEffort(effortAnswer, mechanical, estimate);
+    const est = estimateEffort(effortAnswer, mechanical, estimate, { cuts: profile.effortCuts, mechanicalFrom: profile.mechanicalFrom });
 
     if (firstTurn) {
       firstTurn.effort = est.effort;
     }
 
-    applyEstimate(env, est.effort, `${est.source}${effortAnswer ? ` (score ${effortAnswer.score.toFixed(2)})` : ""}`);
+    applyEstimate(env, est.effort, `${est.source}${effortAnswer ? ` (score ${effortAnswer.score.toFixed(2)})` : ""}${note}`);
 
     if (!ses.autoOff && stepEstimate) {
       record.initial = est.effort;
@@ -169,7 +172,7 @@ export async function* runTurnStep(io: Io, cfg: Config, ses: Session, e: Step, n
   const answer = choice(r.answers, "next_action");
   const singleAction = noul(r.answers, "single_action") ?? 0;
   const picked = pickCandidate(answer, candidates, TAKE_THRESHOLD);
-  const pick = ses.autoOff || singleAction < SINGLE_ACTION || (picked?.tool !== "Read" && picked?.tool !== "Bash") ? undefined : picked;
+  const pick = ses.autoOff || singleAction < profile.singleAction || (picked?.tool !== "Read" && picked?.tool !== "Bash") ? undefined : picked;
 
   if (pick) {
     return yield* takePick(env, pick);

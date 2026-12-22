@@ -1,8 +1,9 @@
 import type { TurnContext } from "../context/transcript.js";
-import { isEffort, STEP_EFFORT_CUTS } from "../effort/effort.js";
+import { isEffort } from "../effort/effort.js";
 import type { Effort } from "../effort/effort.js";
 import { estimateEffort, modelFamily } from "../effort/estimate.js";
 import type { EstimateModel } from "../effort/estimate.js";
+import { profileOf } from "../effort/profiles.js";
 import { score } from "../jev/answers.js";
 import type { JevResult } from "../jev/types.js";
 import { EVERY_TURN_MODELS } from "../policy.js";
@@ -56,9 +57,10 @@ export function stepRouted(env: StepEnv, ctx: TurnContext, stepModel: StepModel 
   turn.seenKey = JSON.stringify(ctx.steps.at(-1));
 
   const answer = score(r.answers, "step_effort");
-  const est = estimateEffort(answer, undefined, { model: family, defaultEffort: fallback, ...cfg.effortRange }, STEP_EFFORT_CUTS);
+  const { profile, note } = profileOf(r.model);
+  const est = estimateEffort(answer, undefined, { model: family, defaultEffort: fallback, ...cfg.effortRange }, { cuts: profile.stepCuts, mechanicalFrom: profile.mechanicalFrom });
 
-  applyEstimate(env, est.effort, `step ${e.index} · ${est.source}${answer ? ` (score ${answer.score.toFixed(2)})` : ""}`);
+  applyEstimate(env, est.effort, `step ${e.index} · ${est.source}${answer ? ` (score ${answer.score.toFixed(2)})` : ""}${note}`);
 
   return routed(env, e);
 }

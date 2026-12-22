@@ -6,9 +6,6 @@ import type { EstimateModel } from "./effort/estimate.js";
  */
 export const EVERY_TURN_MODELS: ReadonlyArray<EstimateModel> = ["sonnet", "opus"];
 
-/** The least probability that one read-only action answers the whole prompt: d1-2b gives 0.94 or more to such prompts and 0.81 to "explain this file". */
-export const SINGLE_ACTION = 0.9;
-
 /** The least probability of the action Jev takes itself. */
 export const TAKE_THRESHOLD = 0.85;
 

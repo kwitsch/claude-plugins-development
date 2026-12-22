@@ -104,7 +104,7 @@ describe("askHaiku", () => {
   });
 
   it("reads the structured answers", async () => {
-    expect((await ask(answered({ q0: { type: "noul", noul: 0.5 } }))).res).toEqual({ result: JSON.stringify([{ type: "noul", noul: 0.5 }]) });
+    expect((await ask(answered({ q0: { type: "noul", noul: 0.5 } }))).res).toEqual({ result: JSON.stringify([{ type: "noul", noul: 0.5, model: "claude-haiku-5-5" }]) });
   });
 
   it("a generator error is a fallback error with its message", async () => {
@@ -148,9 +148,9 @@ describe("askHaiku", () => {
 
     expect(Number((await first(answered({ q0: { type: "noul", noul: 0.8 } })))?.["noul"]) > 0.95).toBe(true);
 
-    expect(await first(answered({ q0: { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.6, question: 0.6 } } }), [CHOICE])).toEqual({ type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.5, question: 0.5 } });
+    expect(await first(answered({ q0: { type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.6, question: 0.6 } } }), [CHOICE])).toEqual({ type: "choice", choice: "greeting", confidence: 0.8, probabilities: { greeting: 0.5, question: 0.5 }, model: "claude-haiku-5-5" });
 
-    expect(await first(answered({ q0: { type: "score", score: 4, confidence: 0.5, probabilities: { 0: 0.5, 1: 0.5, 2: 1 } } }), [SCORE])).toEqual({ type: "score", score: 1.25, confidence: 0.5, legend: { 0: "negative", 1: "neutral", 2: "positive" }, probabilities: { 0: 0.25, 1: 0.25, 2: 0.5 } });
+    expect(await first(answered({ q0: { type: "score", score: 4, confidence: 0.5, probabilities: { 0: 0.5, 1: 0.5, 2: 1 } } }), [SCORE])).toEqual({ type: "score", score: 1.25, confidence: 0.5, legend: { 0: "negative", 1: "neutral", 2: "positive" }, probabilities: { 0: 0.25, 1: 0.25, 2: 0.5 }, model: "claude-haiku-5-5" });
   });
 
   it("refuses to start inside a jev-api Haiku child", async () => {

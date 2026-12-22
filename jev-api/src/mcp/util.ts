@@ -2,6 +2,8 @@ import process from "node:process";
 import { TOOL } from "./types.js";
 import type { ToolResult } from "./types.js";
 
+const MODEL_NAME = /^[\w.:/@-]{1,100}$/;
+
 /** The most bytes the server reads of one HTTP body. */
 export const MAX_BODY_BYTES = 1_048_576;
 
@@ -27,13 +29,15 @@ export function fail(reason: string) {
 }
 
 /**
- * Builds a tool success.
+ * Builds a tool success: every answer names the model that gave it, since thresholds on the numbers hold for one model.
  *
- * @param answers - The answers as the JSON array text.
- * @returns The success answer.
+ * @param answers - The answers in question order.
+ * @param model - The model as the endpoint names it; left out when it is no plain model name.
+ * @returns The success answer, its text a JSON array.
  */
-export function ok(answers: string) {
-  const answer: ToolResult = { result: answers };
+export function ok(answers: ReadonlyArray<object>, model: string) {
+  const named = MODEL_NAME.test(model) ? { model } : {};
+  const answer: ToolResult = { result: JSON.stringify(answers.map((a) => ({ ...a, ...named }))) };
 
   return answer;
 }

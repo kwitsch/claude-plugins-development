@@ -18,7 +18,7 @@ export const effortQuestion: Question = {
 /**
  * How much reasoning effort the next model call needs, judged only by the steps in `delta` since Jev's last effort answer.
  * The text asks for the difficulty of what follows the delta: without it a tool result that states requirements or a
- * failing test scored under the {@link EFFORT_CUTS} low cut like a trivial read.
+ * failing test scored under the low cut like a trivial read.
  */
 export const stepEffortQuestion: Question = {
   type: "score",

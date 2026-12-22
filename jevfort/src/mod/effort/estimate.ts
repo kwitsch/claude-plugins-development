@@ -1,13 +1,11 @@
 import type { ScoreAnswer } from "../jev/types.js";
-import { EFFORT_CUTS, EFFORT_ORDER, effortLevel, isEffort } from "./effort.js";
+import { EFFORT_ORDER, effortLevel, isEffort } from "./effort.js";
 import type { Effort } from "./effort.js";
 
 /** The model families the estimate knows, cheapest first. */
 export type EstimateModel = "haiku" | "sonnet" | "opus" | "fable";
 
 const ESTIMATE_MODELS: ReadonlyArray<EstimateModel> = ["haiku", "sonnet", "opus", "fable"];
-
-const MECHANICAL_FROM = 0.9;
 
 /** What the estimate needs besides the prompt. */
 export type EstimateBounds = {
@@ -61,7 +59,7 @@ export function bounds(min: unknown, max: unknown) {
 
 /**
  * The single effort rule of turn-start routing and step effort, in this order: a mechanical prompt (Jev p ≥
- * {@link MECHANICAL_FROM}; d1-2b gives no labelled medium prompt more than 0.86) gets `minEffort`; without a finite score (missing or malformed) `defaultEffort` is
+ * `scale.mechanicalFrom`) gets `minEffort`; without a finite score (missing or malformed) `defaultEffort` is
  * returned unclamped (the score's confidence is not checked: the discarded scores were as accurate as the kept ones);
  * otherwise Jev's 0–4 score mapped by {@link effortLevel}, rounded and clamped to
  * `minEffort`..`maxEffort`.
@@ -69,11 +67,11 @@ export function bounds(min: unknown, max: unknown) {
  * @param effort - Jev's effort score answer, `undefined` when missing or Jev was unreachable.
  * @param mechanical - Jev's probability that the prompt is purely mechanical, `undefined` when missing.
  * @param b - The default and the bounds (the model is not used); the bounds must be valid ({@link bounds}).
- * @param cuts - The score cut points of the question that gave the score; the request question's by default.
+ * @param scale - The cut points of the question that gave the score and the mechanical threshold, for the model that answered.
  * @returns The effort and its source.
  */
-export function estimateEffort(effort: ScoreAnswer | undefined, mechanical: number | undefined, b: EstimateBounds, cuts: ReadonlyArray<number> = EFFORT_CUTS) {
-  if (mechanical !== undefined && mechanical >= MECHANICAL_FROM) {
+export function estimateEffort(effort: ScoreAnswer | undefined, mechanical: number | undefined, b: EstimateBounds, scale: { cuts: ReadonlyArray<number>; mechanicalFrom: number }) {
+  if (mechanical !== undefined && mechanical >= scale.mechanicalFrom) {
     return { effort: b.minEffort, source: "mechanical" };
   }
 
@@ -81,7 +79,7 @@ export function estimateEffort(effort: ScoreAnswer | undefined, mechanical: numb
     return { effort: b.defaultEffort, source: "fallback" };
   }
 
-  const i = Math.round(effortLevel(effort.score, cuts));
+  const i = Math.round(effortLevel(effort.score, scale.cuts));
   const clamped = Math.min(Math.max(i, EFFORT_ORDER.indexOf(b.minEffort)), EFFORT_ORDER.indexOf(b.maxEffort));
 
   return { effort: EFFORT_ORDER[clamped], source: "jev" };

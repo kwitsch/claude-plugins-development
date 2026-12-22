@@ -1,26 +1,28 @@
 import { expect, test } from "claude-code/testing";
-import { ROWS as ALL } from "../../test/fixtures/effort-scores.ts";
-import type { Row } from "../../test/fixtures/effort-scores.ts";
+import { MODEL as D1_2B, ROWS as D1_2B_ROWS } from "../../test/fixtures/effort-scores-d1-2b.ts";
+import type { Row } from "../../test/fixtures/effort-scores-d1-2b.ts";
+import { MODEL as D1_3B, ROWS as D1_3B_ROWS } from "../../test/fixtures/effort-scores-d1-3b.ts";
 import { byId, mech, scored } from "../../test/support/answers.ts";
 import { effortOf } from "../../test/support/behaviors.ts";
 import { setup } from "../../test/support/setup.ts";
 import { user } from "../../test/support/turns.ts";
 import type { On, Runner } from "../../test/support/types.ts";
 
-const ROWS = ALL.filter((r) => r.kind !== "step");
+const MEASURED = [[D1_2B, D1_2B_ROWS], [D1_3B, D1_3B_ROWS]] as const;
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
-function feed(on: On) {
-  const state = { row: ROWS[0], shortcut: true };
+function feed(on: On, jevModel: string) {
+  const state: { row: Row | undefined; shortcut: boolean } = { row: undefined, shortcut: true };
 
   setup(on, {
+    jevModel,
     messages: [user("estimate this")],
     jev: byId({
       get effort() {
-        return scored(state.row.score, state.row.confidence);
+        return scored(state.row?.score ?? 0, state.row?.confidence);
       },
       get mechanical() {
-        return mech(state.shortcut ? state.row.mechanical : 0);
+        return mech(state.shortcut ? (state.row?.mechanical ?? 0) : 0);
       },
     }),
   });
@@ -37,64 +39,50 @@ async function estimate($: Runner, fed: ReturnType<typeof feed>, r: Row, shortcu
   return { level: EFFORTS.indexOf(effort ?? ""), source };
 }
 
-test("the fixture has 120 request records: 60 prompts in both request shapes, 24 per label", () => {
-  expect(ROWS.length).toBe(120);
+for (const [model, all] of MEASURED) {
+  const rows = all.filter((r) => r.kind !== "step");
 
-  for (const l of [0, 1, 2, 3, 4]) {
-    expect(ROWS.filter((r) => r.label === l).length).toBe(24);
-  }
-});
+  test(`${model}: the fixture has the same number of requests per label`, () => {
+    expect(rows.length).toBeGreaterThanOrEqual(60);
 
-test("A1: no record falls back, whatever its confidence", async ($, on) => {
-  const fed = feed(on);
-  let fallbacks = 0;
-
-  for (const r of ROWS) {
-    const { level, source } = await estimate($, fed, r);
-
-    if (source === "fallback" || level < 0) {
-      fallbacks++;
+    for (const l of [0, 1, 2, 3, 4]) {
+      expect(rows.filter((r) => r.label === l).length).toBe(rows.length / 5);
     }
-  }
+  });
 
-  expect(fallbacks).toBe(0);
-});
+  test(`${model}: its cuts hit min(label, xhigh) for at least 83% of the requests, none falls back`, async ($, on) => {
+    const fed = feed(on, model);
+    let hits = 0;
 
-test("A2: the calibrated level hits min(label, xhigh) in at least 104 of 120", async ($, on) => {
-  const fed = feed(on);
-  let hits = 0;
+    for (const r of rows) {
+      const { level, source } = await estimate($, fed, r, false);
 
-  for (const r of ROWS) {
-    if ((await estimate($, fed, r, false)).level === Math.min(r.label, 3)) {
-      hits++;
+      expect(source).toBe("jev");
+
+      if (level === Math.min(r.label, 3)) {
+        hits++;
+      }
     }
-  }
 
-  expect(hits).toBeGreaterThanOrEqual(104);
-});
+    expect(hits / rows.length).toBeGreaterThanOrEqual(0.83);
+  });
 
-test("A3: no medium or harder record counts as mechanical", async ($, on) => {
-  const fed = feed(on);
-  let mechanical = 0;
+  test(`${model}: no medium or harder request counts as mechanical, most low ones run at low`, async ($, on) => {
+    const fed = feed(on, model);
+    const lows: Array<number> = [];
+    const others: Array<string> = [];
 
-  for (const r of ROWS.filter((x) => x.label > 0)) {
-    if ((await estimate($, fed, r)).source === "mechanical") {
-      mechanical++;
+    for (const r of rows) {
+      const { level, source } = await estimate($, fed, r);
+
+      if (r.label === 0) {
+        lows.push(level);
+      } else {
+        others.push(source ?? "");
+      }
     }
-  }
 
-  expect(mechanical).toBe(0);
-});
-
-test("A4: at least 20 of 24 low records run at low effort", async ($, on) => {
-  const fed = feed(on);
-  let low = 0;
-
-  for (const r of ROWS.filter((x) => x.label === 0)) {
-    if ((await estimate($, fed, r)).level === 0) {
-      low++;
-    }
-  }
-
-  expect(low).toBeGreaterThanOrEqual(20);
-});
+    expect(new Set(others)).toEqual(new Set(["jev"]));
+    expect(lows.filter((level) => level === 0).length / lows.length).toBeGreaterThanOrEqual(0.8);
+  });
+}

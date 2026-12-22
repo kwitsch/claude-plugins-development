@@ -102,9 +102,10 @@ describe("question keys", () => {
 });
 
 describe("answers", () => {
-  it("fail prefixes the tool name as a deny, ok carries the answers text as the result", () => {
+  it("fail prefixes the tool name as a deny, ok names the model in every answer unless it is no plain name", () => {
     expect(fail("boom")).toEqual({ deny: "request: boom" });
-    expect(ok("[]")).toEqual({ result: "[]" });
+    expect(ok([{ a: 1 }, { a: 2 }], "d1-2b")).toEqual({ result: JSON.stringify([{ a: 1, model: "d1-2b" }, { a: 2, model: "d1-2b" }]) });
+    expect(ok([{ a: 1 }], "two words")).toEqual({ result: JSON.stringify([{ a: 1 }]) });
   });
 });
 

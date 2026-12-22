@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { URL } from "node:url";
-import { EFFORT_CUTS, STEP_EFFORT_CUTS } from "../src/mod/effort/effort.ts";
+import { profileOf } from "../src/mod/effort/profiles.ts";
 import { measure } from "./calibrate-requests.ts";
 import type { Scored } from "./calibrate-requests.ts";
 
@@ -77,18 +77,23 @@ function reportThresholds(items: ReadonlyArray<Scored>) {
 function writeFixture(model: string, items: ReadonlyArray<Scored>) {
   const rows = items.map((x) => `  ${JSON.stringify({ id: x.id, kind: x.kind, label: x.label, score: Number(x.score.toFixed(2)), confidence: round(x.confidence), mechanical: round(x.mechanical) })},`);
 
-  writeFileSync(new URL("../test/fixtures/effort-scores.ts", import.meta.url), `${[
-    "/** One recorded answer: the prompt or delta, its request shape, its label (0 low .. 4 max) and what Jev answered. */",
-    "export type Row = { id: number; kind: string; label: number; score: number; confidence: number; mechanical: number };",
-    "",
-    "/** The model that answered. */",
-    `export const MODEL = ${JSON.stringify(model)};`,
-    "",
-    "/** The records, written by `scripts/calibrate.ts --write`. */",
-    "export const ROWS: Array<Row> = [",
-    ...rows,
-    "];",
-  ].join("\n")}\n`);
+  writeFileSync(
+    new URL(`../test/fixtures/effort-scores-${model.replaceAll(/[^\w.-]/g, "_")}.ts`, import.meta.url),
+    `${
+      [
+        "/** One recorded answer: the prompt or delta, its request shape, its label (0 low .. 4 max) and what Jev answered. */",
+        "export type Row = { id: number; kind: string; label: number; score: number; confidence: number; mechanical: number };",
+        "",
+        "/** The model that answered. */",
+        `export const MODEL = ${JSON.stringify(model)};`,
+        "",
+        "/** The records, written by `scripts/calibrate.ts --write`. */",
+        "export const ROWS: Array<Row> = [",
+        ...rows,
+        "];",
+      ].join("\n")
+    }\n`,
+  );
 }
 
 const quick = process.argv.includes("--quick");
@@ -100,10 +105,12 @@ if (quick && write) {
 
 const { model, items } = await measure(quick);
 
-console.log(`model: ${model}`);
+const { profile, note } = profileOf(model);
 
-const requestOk = report("request effort", items.filter((x) => x.kind !== "step"), EFFORT_CUTS, REQUEST_BAR);
-const stepOk = report("step effort", items.filter((x) => x.kind === "step"), STEP_EFFORT_CUTS, STEP_BAR);
+console.log(`model: ${model}${note}`);
+
+const requestOk = report("request effort", items.filter((x) => x.kind !== "step"), profile.effortCuts, REQUEST_BAR);
+const stepOk = report("step effort", items.filter((x) => x.kind === "step"), profile.stepCuts, STEP_BAR);
 
 reportThresholds(items.filter((x) => x.kind !== "step"));
 
@@ -111,8 +118,8 @@ if (write) {
   writeFixture(model, items);
 }
 
-if (!requestOk || !stepOk) {
-  console.error("\nThe shipped cut points no longer fit this model: recalibrate.");
+if (note || !requestOk || !stepOk) {
+  console.error(`\n${note ? "This model has no entry" : "The entry of this model no longer fits"}: set it in src/mod/effort/profiles.ts from the best cuts above.`);
 
   process.exitCode = 1;
 }

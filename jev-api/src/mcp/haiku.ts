@@ -315,7 +315,7 @@ export async function askHaiku(runHaiku: RunHaiku, state: string, questions: Arr
       list.push(answer);
     }
 
-    return ok(JSON.stringify(list));
+    return ok(list, HAIKU_MODEL);
   } catch (error) {
     return stopped(signal, timeout, timeoutMs, "fallback: ") ?? fail(`fallback: ${cutHead(messageOf(error), REASON_MAX_CHARS)}`);
   }

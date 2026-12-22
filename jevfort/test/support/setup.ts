@@ -9,7 +9,7 @@ import { NEUTRAL, questionId, REQUEST_TOOL } from "./world.ts";
 import type { Dict } from "./world.ts";
 
 /** The options of `setup`: the messages, Jev's answers and what the environment holds; `wrapMocks` lets `over` reach the clock and store stubs (see {@link overridable}). */
-export type SetupOpts = { messages: Array<Msg>; jev: Jev; cwd?: () => string; files?: Array<string>; links?: Array<string>; packageJson?: object | string; makefile?: string; env?: Record<string, string>; store?: Dict; existsDenied?: boolean; statHangs?: boolean; locks?: Array<string>; sizes?: Record<string, number>; tools?: Array<{ name: string; description: string; mcp: boolean }> | null; wrapMocks?: boolean };
+export type SetupOpts = { messages: Array<Msg>; jev: Jev; jevModel?: string; cwd?: () => string; files?: Array<string>; links?: Array<string>; packageJson?: object | string; makefile?: string; env?: Record<string, string>; store?: Dict; existsDenied?: boolean; statHangs?: boolean; locks?: Array<string>; sizes?: Record<string, number>; tools?: Array<{ name: string; description: string; mcp: boolean }> | null; wrapMocks?: boolean };
 
 /**
  * Answers every call the mod makes on `$` (one stub per event). The request tool is listed and answered from `jev` in
@@ -121,7 +121,7 @@ export function setup(testOn: On, opts: SetupOpts) {
     }
 
     const raw = answers.find((a) => typeof a === "string");
-    const text = raw ?? JSON.stringify(answers.map((a, i) => a ?? NEUTRAL[asked[i].type]));
+    const text = raw ?? JSON.stringify(answers.map((a, i) => ({ model: opts.jevModel ?? "d1-2b", ...(isRecord(a) ? a : NEUTRAL[asked[i].type]) })));
 
     return { result: [{ type: "text", text }], text };
   });
