@@ -9,8 +9,8 @@ catalog:
   "@interfere/landmines": 0.4.0
   ai: 7.1.14
   ai-sdk-provider-claude-code: 4.7.0
-  "@kwitsch/claude-code-plugin-cli": 0.12.1
-  "@kwitsch/tsdown-preset-claude-code": 0.14.0
+  "@kwitsch/claude-code-plugin-cli": 0.12.2
+  "@kwitsch/tsdown-preset-claude-code": 0.15.0
   "@kwitsch/vitest-plugin-claude-code-mod": 0.53.2
   "@modelcontextprotocol/server": 2.6.0
   "@prettier/plugin-php": 0.26.0
@@ -21,7 +21,7 @@ catalog:
   prettier-plugin-java: 2.12.0
   prettier-plugin-sh: 0.20.2
   sh-syntax: 0.8.7
-  tsdown: 0.23.10
+  tsdown: 0.23.11
   vitest: 5.1.2
   zod: 4.6.7
 
