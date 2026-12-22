@@ -1,14 +1,10 @@
 import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { URL } from "node:url";
+import { askEndpoint } from "../../development/scripts/jev-endpoint.ts";
 import { nextActionQuestion, singleActionQuestion } from "../src/mod/candidates/actions.ts";
 import { effortQuestion, mechanicalQuestion, stepEffortQuestion } from "../src/mod/effort/effort-questions.ts";
 import type { Io } from "../src/mod/engine/io.ts";
 import type { Answer, Question } from "../src/mod/jev/types.ts";
-
-registerHooks({ resolve: (specifier, context, next) => next(specifier.startsWith(".") && /\/(jevfort|jev-api)\/src\//.test(context.parentURL ?? "") ? specifier.replace(/\.js$/, ".ts") : specifier, context) });
-
-const { withMeanScores } = await import("../../jev-api/src/mcp/median-score.ts");
 
 const { buildCandidates } = await import("../src/mod/candidates/build.ts");
 
@@ -36,26 +32,7 @@ const projectIo: Partial<Io> = {
   storeSet: () => Promise.resolve(),
 };
 
-const trim = (name: string) => process.env[name]?.trim() || undefined;
-
-async function ask(state: unknown, questions: Record<string, Question>) {
-  const key = trim("TYPESAFE_API_KEY");
-  const url = trim("JEV_URL") ?? `${(trim("TYPESAFE_BASE_URL") ?? "https://api.typesafe.ai").replace(/\/+$/, "")}/v1/systemone`;
-  const headers = new Headers({ "Content-Type": "application/json" });
-
-  if (key && /^https:/i.test(url)) {
-    headers.set("Authorization", `Bearer ${key}`);
-  }
-
-  const res = await fetch(url, { method: "POST", headers, body: JSON.stringify({ model: trim("TYPESAFE_DEFAULT_MODEL") ?? "jev-latest", state: JSON.stringify(state), questions }), signal: AbortSignal.timeout(30_000) });
-
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
-  }
-
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a developer script; a malformed answer fails below
-  return JSON.parse(withMeanScores(await res.text())) as { model: string; answers: Record<string, Answer> };
-}
+const ask = async (state: unknown, questions: Record<string, Question>) => await askEndpoint<Answer>(JSON.stringify(state), questions);
 
 function scored(answers: Record<string, Answer>, id: string) {
   const answer = score(answers, id);

@@ -1555,13 +1555,13 @@ describe("jev-api hints: planner (taskflow 3.5.9)", () => {
   const F = `${WORKFLOWS}/build-task-plan.workflow.js`;
 
   test("the planner hint is a choice question over trivial/standard/complex, read at probabilities[choice] >= 0.5", () => {
-    expectHas(F, ["\"type\": \"choice\"", "probabilities[choice] >= 0.5", "not measured for complexity", "\"trivial\": \"one small mechanical edit in one place", "pick the larger one", "never use it"]);
+    expectHas(F, ["\"type\": \"choice\"", "probabilities[choice] >= 0.5", "Measured with scripts/calibrate.ts", "\"trivial\": \"one small mechanical edit in one place", "pick the larger one", "never use it"]);
 
     expectLacks(F, ["\"type\": \"score\"", "confidence >= 0.6", "difficulty", "classifyPrompt", "PINNED_OPUS", "tasks.length > 4"]);
   });
 
   test("plan.md documents the choice question and the 0.5 bar", () => {
-    expectHas(PLAN_REF, ["probabilities[choice] >= 0.5", "not measured for complexity"]);
+    expectHas(PLAN_REF, ["probabilities[choice] >= 0.5", "measured with `scripts/calibrate.ts`"]);
 
     expectLacks(PLAN_REF, ["confidence >= 0.6", "`score` question"]);
   });
@@ -1580,7 +1580,7 @@ describe("jev-api hints: CI (taskflow 3.5.9)", () => {
       "required: [\"name\"]",
       "const RERUN_MIN_PROBABILITY = 0.7;",
       "function rerunSignal",
-      "NOT calibrated",
+      "measured with scripts/calibrate.ts",
       "A rerun was ALREADY tried",
       "probabilities[choice]",
       "never from your own judgment",

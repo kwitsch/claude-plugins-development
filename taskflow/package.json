@@ -1,6 +1,6 @@
 {
   "name": "taskflow",
-  "version": "4.0.3",
+  "version": "4.0.4",
   "private": true,
   "description": "Runs a spec-driven design and delivery pipeline for a task and reviews and fixes a branch's changes.",
   "license": "MIT",
@@ -10,6 +10,7 @@
   "type": "module",
   "scripts": {
     "build": "tsdown",
+    "calibrate": "node scripts/calibrate.ts",
     "test": "vitest run"
   },
   "devDependencies": {

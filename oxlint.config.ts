@@ -99,8 +99,10 @@ export default defineConfig({
     {
       files: [
         "cc-knowledge/src/skills/*/scripts/*.ts",
+        "decide/scripts/*.ts",
         "development/scripts/*.ts",
         "jevfort/scripts/*.ts",
+        "taskflow/scripts/*.ts",
         "universal-format/src/skills/universal-format/format-files.ts",
         "universal-lint/scripts/*.ts",
         "universal-lint/src/skills/universal-lint/lint-files.ts",

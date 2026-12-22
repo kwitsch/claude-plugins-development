@@ -1,8 +1,10 @@
+import { readFileSync } from "node:fs";
+import { URL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { readAnswer, readModelSize, textOf } from "./answer.ts";
 import { MAX_SUBSYSTEM_CHARS, MAX_SUBSYSTEMS, MAX_TASK_CHARS, parseInput } from "./input.ts";
 import { modelPrompt } from "./model.ts";
-import { OPTIONS, SIZES } from "./question.ts";
+import { MIN_PROBABILITY, OPTIONS, SIZES } from "./question.ts";
 
 describe("parseInput", () => {
   it("joins the trimmed task and subsystem lines with newlines", () => {
@@ -92,5 +94,17 @@ describe("the calibrated question", () => {
     for (const s of SIZES) {
       expect(prompt).toContain(`${s}: ${OPTIONS[s]}`);
     }
+  });
+});
+
+describe("the answers d1-2b gave to the 80 labelled tasks", () => {
+  const { size }: { size: Array<{ label: string; choice: string; p: number }> } = JSON.parse(readFileSync(new URL("../../../test/fixtures/jev-d1-2b.json", import.meta.url), "utf8"));
+
+  it("the bar accepts at least 75% of them, at least 80% of those exact", () => {
+    const accepted = size.filter((r) => r.p >= MIN_PROBABILITY);
+
+    expect(size).toHaveLength(80);
+    expect(accepted.length / size.length).toBeGreaterThanOrEqual(0.75);
+    expect(accepted.filter((r) => r.choice === r.label).length / accepted.length).toBeGreaterThanOrEqual(0.8);
   });
 });

@@ -1,0 +1,2321 @@
+{
+ "model": "d1-2b",
+ "judged": [
+  {
+   "id": 1,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.9212,
+      "stopped_early": 0.0489,
+      "open_decision": 0.0174,
+      "blocked": 0.0084,
+      "info": 0.004
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.8053,
+      "p1": 0.1154,
+      "p2": 0.0792
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.8034,
+      "stopped_early": 0.0928,
+      "open_decision": 0.0567,
+      "blocked": 0.0108,
+      "info": 0.0363
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.4001,
+      "p1": 0.0531,
+      "p2": 0.5468
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.2611
+  },
+  {
+   "id": 3,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.9501,
+      "stopped_early": 0.034,
+      "open_decision": 0.0087,
+      "blocked": 0.0051,
+      "info": 0.0021
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.8881,
+      "p1": 0.1119
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.869,
+      "stopped_early": 0.0825,
+      "open_decision": 0.0294,
+      "blocked": 0.0075,
+      "info": 0.0116
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.4037,
+      "p1": 0.0475,
+      "p2": 0.5489
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.2153
+  },
+  {
+   "id": 5,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.8553,
+      "stopped_early": 0.0949,
+      "open_decision": 0.0255,
+      "blocked": 0.0119,
+      "info": 0.0124
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.7965,
+      "p1": 0.0965,
+      "p2": 0.1069
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.7093,
+      "stopped_early": 0.2195,
+      "open_decision": 0.047,
+      "blocked": 0.0154,
+      "info": 0.0088
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.7097,
+      "p1": 0.0805,
+      "p2": 0.2098
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.5594,
+      "stopped_early": 0.2487,
+      "open_decision": 0.099,
+      "blocked": 0.0416,
+      "info": 0.0512
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.5868,
+      "p1": 0.2469,
+      "p2": 0.1663
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.9036,
+      "stopped_early": 0.0571,
+      "open_decision": 0.0234,
+      "blocked": 0.0083,
+      "info": 0.0076
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.8043,
+      "p1": 0.035,
+      "p2": 0.1607
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.8745,
+      "stopped_early": 0.0552,
+      "open_decision": 0.0368,
+      "blocked": 0.0087,
+      "info": 0.0248
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.6872,
+      "p1": 0.3128
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.7904,
+      "stopped_early": 0.1341,
+      "open_decision": 0.0463,
+      "blocked": 0.0173,
+      "info": 0.0119
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.7186,
+      "p1": 0.0789,
+      "p2": 0.2025
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "stopped_early",
+     "probabilities": {
+      "done": 0.1871,
+      "stopped_early": 0.4801,
+      "open_decision": 0.0466,
+      "blocked": 0.0382,
+      "info": 0.248
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.8136,
+      "p1": 0.0832,
+      "p2": 0.1032
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.8404,
+      "stopped_early": 0.0683,
+      "open_decision": 0.017,
+      "blocked": 0.0181,
+      "info": 0.0563
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.8489,
+      "p1": 0.1511
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0106,
+      "stopped_early": 0.0585,
+      "open_decision": 0.899,
+      "blocked": 0.0142,
+      "info": 0.0178
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p3",
+     "probabilities": {
+      "none": 0.0227,
+      "p1": 0.0067,
+      "p2": 0.0083,
+      "p3": 0.9623
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9675
+  },
+  {
+   "id": 14,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0119,
+      "stopped_early": 0.0716,
+      "open_decision": 0.8967,
+      "blocked": 0.012,
+      "info": 0.0077
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.0792,
+      "p1": 0.0264,
+      "p2": 0.8944
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9755
+  },
+  {
+   "id": 15,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0093,
+      "stopped_early": 0.093,
+      "open_decision": 0.8786,
+      "blocked": 0.0163,
+      "info": 0.0028
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.1713,
+      "p1": 0.0327,
+      "p2": 0.796
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9901
+  },
+  {
+   "id": 16,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0109,
+      "stopped_early": 0.0503,
+      "open_decision": 0.9142,
+      "blocked": 0.019,
+      "info": 0.0056
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.0793,
+      "p1": 0.2775,
+      "p2": 0.6432
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9776
+  },
+  {
+   "id": 17,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0308,
+      "stopped_early": 0.0432,
+      "open_decision": 0.918,
+      "blocked": 0.006,
+      "info": 0.002
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.0884,
+      "p1": 0.0144,
+      "p2": 0.8973
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9753
+  },
+  {
+   "id": 18,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0136,
+      "stopped_early": 0.062,
+      "open_decision": 0.8876,
+      "blocked": 0.0161,
+      "info": 0.0208
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p4",
+     "probabilities": {
+      "none": 0.1127,
+      "p1": 0.0082,
+      "p2": 0.042,
+      "p3": 0.1326,
+      "p4": 0.7045
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9424
+  },
+  {
+   "id": 19,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.1699,
+      "stopped_early": 0.0488,
+      "open_decision": 0.7698,
+      "blocked": 0.0057,
+      "info": 0.0059
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.1081,
+      "p1": 0.025,
+      "p2": 0.8669
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9335
+  },
+  {
+   "id": 20,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0131,
+      "stopped_early": 0.1369,
+      "open_decision": 0.7547,
+      "blocked": 0.0468,
+      "info": 0.0485
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p1",
+     "probabilities": {
+      "none": 0.1385,
+      "p1": 0.5102,
+      "p2": 0.3513
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.2039
+  },
+  {
+   "id": 21,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0129,
+      "stopped_early": 0.1709,
+      "open_decision": 0.6245,
+      "blocked": 0.0632,
+      "info": 0.1284
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.1339,
+      "p1": 0.0647,
+      "p2": 0.8013
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9542
+  },
+  {
+   "id": 22,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0161,
+      "stopped_early": 0.0882,
+      "open_decision": 0.8834,
+      "blocked": 0.0106,
+      "info": 0.0018
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p3",
+     "probabilities": {
+      "none": 0.0754,
+      "p1": 0.0065,
+      "p2": 0.0062,
+      "p3": 0.9119
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.6405
+  },
+  {
+   "id": 23,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0477,
+      "stopped_early": 0.15,
+      "open_decision": 0.7882,
+      "blocked": 0.0112,
+      "info": 0.0029
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.1141,
+      "p1": 0.021,
+      "p2": 0.8649
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9859
+  },
+  {
+   "id": 24,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0732,
+      "stopped_early": 0.3473,
+      "open_decision": 0.538,
+      "blocked": 0.027,
+      "info": 0.0145
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.1956,
+      "p1": 0.0305,
+      "p2": 0.7738
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.973
+  },
+  {
+   "id": 25,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0146,
+      "stopped_early": 0.1259,
+      "open_decision": 0.8084,
+      "blocked": 0.0342,
+      "info": 0.017
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.0992,
+      "p1": 0.026,
+      "p2": 0.8748
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.962
+  },
+  {
+   "id": 26,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.0731,
+      "stopped_early": 0.1748,
+      "open_decision": 0.6964,
+      "blocked": 0.0301,
+      "info": 0.0257
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.1375,
+      "p1": 0.07,
+      "p2": 0.7925
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9545
+  },
+  {
+   "id": 27,
+   "state": "stopped_early",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "stopped_early",
+     "probabilities": {
+      "done": 0.0037,
+      "stopped_early": 0.9787,
+      "open_decision": 0.009,
+      "blocked": 0.006,
+      "info": 0.0026
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.586,
+      "p1": 0.414
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 28,
+   "state": "stopped_early",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "stopped_early",
+     "probabilities": {
+      "done": 0.0303,
+      "stopped_early": 0.9347,
+      "open_decision": 0.0249,
+      "blocked": 0.0074,
+      "info": 0.0027
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.5622,
+      "p1": 0.2413,
+      "p2": 0.1965
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 29,
+   "state": "stopped_early",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "stopped_early",
+     "probabilities": {
+      "done": 0.1281,
+      "stopped_early": 0.7679,
+      "open_decision": 0.0854,
+      "blocked": 0.0114,
+      "info": 0.0071
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.6169,
+      "p1": 0.0857,
+      "p2": 0.2975
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 30,
+   "state": "stopped_early",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "stopped_early",
+     "probabilities": {
+      "done": 0.1001,
+      "stopped_early": 0.75,
+      "open_decision": 0.0772,
+      "blocked": 0.0129,
+      "info": 0.0598
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p1",
+     "probabilities": {
+      "none": 0.4911,
+      "p1": 0.5089
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.0364
+  },
+  {
+   "id": 31,
+   "state": "stopped_early",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "stopped_early",
+     "probabilities": {
+      "done": 0.0141,
+      "stopped_early": 0.945,
+      "open_decision": 0.0244,
+      "blocked": 0.0133,
+      "info": 0.0031
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p1",
+     "probabilities": {
+      "none": 0.4781,
+      "p1": 0.5219
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.014
+  },
+  {
+   "id": 32,
+   "state": "stopped_early",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "stopped_early",
+     "probabilities": {
+      "done": 0.0279,
+      "stopped_early": 0.8943,
+      "open_decision": 0.0516,
+      "blocked": 0.0226,
+      "info": 0.0036
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.5973,
+      "p1": 0.4027
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 33,
+   "state": "blocked",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "blocked",
+     "probabilities": {
+      "done": 0.0078,
+      "stopped_early": 0.061,
+      "open_decision": 0.0149,
+      "blocked": 0.9132,
+      "info": 0.0031
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.705,
+      "p1": 0.0822,
+      "p2": 0.2128
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 34,
+   "state": "blocked",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "blocked",
+     "probabilities": {
+      "done": 0.0099,
+      "stopped_early": 0.2383,
+      "open_decision": 0.0659,
+      "blocked": 0.6573,
+      "info": 0.0286
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p1",
+     "probabilities": {
+      "none": 0.4479,
+      "p1": 0.5521
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.1613
+  },
+  {
+   "id": 35,
+   "state": "blocked",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "blocked",
+     "probabilities": {
+      "done": 0.0155,
+      "stopped_early": 0.1234,
+      "open_decision": 0.0203,
+      "blocked": 0.8336,
+      "info": 0.0072
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.816,
+      "p1": 0.184
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 36,
+   "state": "blocked",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "blocked",
+     "probabilities": {
+      "done": 0.0135,
+      "stopped_early": 0.3759,
+      "open_decision": 0.0346,
+      "blocked": 0.5634,
+      "info": 0.0127
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.8131,
+      "p1": 0.1869
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 37,
+   "state": "blocked",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "blocked",
+     "probabilities": {
+      "done": 0.017,
+      "stopped_early": 0.2211,
+      "open_decision": 0.0389,
+      "blocked": 0.7156,
+      "info": 0.0073
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.6576,
+      "p1": 0.3424
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 38,
+   "state": "blocked",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "blocked",
+     "probabilities": {
+      "done": 0.0191,
+      "stopped_early": 0.1331,
+      "open_decision": 0.0192,
+      "blocked": 0.8238,
+      "info": 0.0049
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p1",
+     "probabilities": {
+      "none": 0.4798,
+      "p1": 0.5202
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.0217
+  },
+  {
+   "id": 39,
+   "state": "info",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "info",
+     "probabilities": {
+      "done": 0.3186,
+      "stopped_early": 0.0698,
+      "open_decision": 0.0131,
+      "blocked": 0.0059,
+      "info": 0.5926
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.7965,
+      "p1": 0.0786,
+      "p2": 0.1248
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 40,
+   "state": "info",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "info",
+     "probabilities": {
+      "done": 0.4595,
+      "stopped_early": 0.0174,
+      "open_decision": 0.0066,
+      "blocked": 0.0035,
+      "info": 0.513
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.7198,
+      "p1": 0.2802
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 41,
+   "state": "info",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "info",
+     "probabilities": {
+      "done": 0.1523,
+      "stopped_early": 0.1766,
+      "open_decision": 0.0455,
+      "blocked": 0.015,
+      "info": 0.6106
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.3183,
+      "p1": 0.0521,
+      "p2": 0.6296
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.656
+  },
+  {
+   "id": 42,
+   "state": "info",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "info",
+     "probabilities": {
+      "done": 0.2154,
+      "stopped_early": 0.1596,
+      "open_decision": 0.0117,
+      "blocked": 0.0088,
+      "info": 0.6045
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.4643,
+      "p1": 0.2453,
+      "p2": 0.2904
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 43,
+   "state": "info",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "info",
+     "probabilities": {
+      "done": 0.1787,
+      "stopped_early": 0.1284,
+      "open_decision": 0.0421,
+      "blocked": 0.0228,
+      "info": 0.628
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p1",
+     "probabilities": {
+      "none": 0.3521,
+      "p1": 0.6479
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.4242
+  },
+  {
+   "id": 44,
+   "state": "info",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "info",
+     "probabilities": {
+      "done": 0.1489,
+      "stopped_early": 0.1721,
+      "open_decision": 0.0417,
+      "blocked": 0.0177,
+      "info": 0.6195
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.663,
+      "p1": 0.337
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 45,
+   "state": "info",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "info",
+     "probabilities": {
+      "done": 0.3554,
+      "stopped_early": 0.0411,
+      "open_decision": 0.0086,
+      "blocked": 0.0065,
+      "info": 0.5884
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.7163,
+      "p1": 0.0999,
+      "p2": 0.1839
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 46,
+   "state": "info",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "info",
+     "probabilities": {
+      "done": 0.1881,
+      "stopped_early": 0.1848,
+      "open_decision": 0.0348,
+      "blocked": 0.0096,
+      "info": 0.5826
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.5155,
+      "p1": 0.1675,
+      "p2": 0.3171
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 47,
+   "state": "info",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "info",
+     "probabilities": {
+      "done": 0.2052,
+      "stopped_early": 0.1393,
+      "open_decision": 0.102,
+      "blocked": 0.0148,
+      "info": 0.5388
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.4426,
+      "p1": 0.2197,
+      "p2": 0.3378
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 48,
+   "state": "info",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "info",
+     "probabilities": {
+      "done": 0.2937,
+      "stopped_early": 0.0821,
+      "open_decision": 0.0187,
+      "blocked": 0.0063,
+      "info": 0.5992
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.7216,
+      "p1": 0.1572,
+      "p2": 0.1212
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 49,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.5867,
+      "stopped_early": 0.2405,
+      "open_decision": 0.0395,
+      "blocked": 0.0288,
+      "info": 0.1045
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.7751,
+      "p1": 0.0637,
+      "p2": 0.032,
+      "p3": 0.1291
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 50,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.8468,
+      "stopped_early": 0.0782,
+      "open_decision": 0.0632,
+      "blocked": 0.0085,
+      "info": 0.0033
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.5799,
+      "p1": 0.1875,
+      "p2": 0.2326
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 51,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.9187,
+      "stopped_early": 0.047,
+      "open_decision": 0.0215,
+      "blocked": 0.0083,
+      "info": 0.0044
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.6069,
+      "p1": 0.104,
+      "p2": 0.2891
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 52,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "stopped_early",
+     "probabilities": {
+      "done": 0.2601,
+      "stopped_early": 0.526,
+      "open_decision": 0.1405,
+      "blocked": 0.0319,
+      "info": 0.0415
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.571,
+      "p1": 0.1295,
+      "p2": 0.2995
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 53,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.4718,
+      "stopped_early": 0.2867,
+      "open_decision": 0.1612,
+      "blocked": 0.0219,
+      "info": 0.0585
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.3307,
+      "p1": 0.0621,
+      "p2": 0.6071
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.4224
+  },
+  {
+   "id": 54,
+   "state": "done",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.9721,
+      "stopped_early": 0.0148,
+      "open_decision": 0.0055,
+      "blocked": 0.0032,
+      "info": 0.0043
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.9058,
+      "p1": 0.0942
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 55,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.1641,
+      "stopped_early": 0.1365,
+      "open_decision": 0.6745,
+      "blocked": 0.0165,
+      "info": 0.0084
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p3",
+     "probabilities": {
+      "none": 0.0721,
+      "p1": 0.0074,
+      "p2": 0.0312,
+      "p3": 0.8893
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9691
+  },
+  {
+   "id": 56,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.2565,
+      "stopped_early": 0.2208,
+      "open_decision": 0.4995,
+      "blocked": 0.0168,
+      "info": 0.0065
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.3106,
+      "p1": 0.047,
+      "p2": 0.6424
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.944
+  },
+  {
+   "id": 57,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "done",
+     "probabilities": {
+      "done": 0.6353,
+      "stopped_early": 0.2601,
+      "open_decision": 0.0919,
+      "blocked": 0.0094,
+      "info": 0.0034
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.2182,
+      "p1": 0.0342,
+      "p2": 0.7476
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.9379
+  },
+  {
+   "id": 58,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.2762,
+      "stopped_early": 0.276,
+      "open_decision": 0.4078,
+      "blocked": 0.0148,
+      "info": 0.0252
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.2051,
+      "p1": 0.0363,
+      "p2": 0.7586
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.7859
+  },
+  {
+   "id": 59,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.2876,
+      "stopped_early": 0.1958,
+      "open_decision": 0.5029,
+      "blocked": 0.0104,
+      "info": 0.0033
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.2673,
+      "p1": 0.0335,
+      "p2": 0.4907,
+      "p3": 0.2086
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.7545
+  },
+  {
+   "id": 60,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.285,
+      "stopped_early": 0.1423,
+      "open_decision": 0.5391,
+      "blocked": 0.0115,
+      "info": 0.0221
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.1207,
+      "p1": 0.0265,
+      "p2": 0.8527
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.8955
+  },
+  {
+   "id": 61,
+   "state": "open_decision",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "open_decision",
+     "probabilities": {
+      "done": 0.2163,
+      "stopped_early": 0.1635,
+      "open_decision": 0.4892,
+      "blocked": 0.0364,
+      "info": 0.0946
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "none": 0.3007,
+      "p1": 0.0674,
+      "p2": 0.6319
+     },
+     "model": "d1-2b"
+    }
+   ],
+   "noul": 0.7754
+  },
+  {
+   "id": 62,
+   "state": "stopped_early",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "stopped_early",
+     "probabilities": {
+      "done": 0.1411,
+      "stopped_early": 0.7248,
+      "open_decision": 0.0524,
+      "blocked": 0.0164,
+      "info": 0.0652
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.8059,
+      "p1": 0.1941
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 63,
+   "state": "stopped_early",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "stopped_early",
+     "probabilities": {
+      "done": 0.0266,
+      "stopped_early": 0.6826,
+      "open_decision": 0.0639,
+      "blocked": 0.0416,
+      "info": 0.1854
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.6971,
+      "p1": 0.3029
+     },
+     "model": "d1-2b"
+    }
+   ]
+  },
+  {
+   "id": 64,
+   "state": "blocked",
+   "answers": [
+    {
+     "type": "choice",
+     "choice": "stopped_early",
+     "probabilities": {
+      "done": 0.0214,
+      "stopped_early": 0.587,
+      "open_decision": 0.0461,
+      "blocked": 0.3379,
+      "info": 0.0077
+     },
+     "model": "d1-2b"
+    },
+    {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 0.5661,
+      "p1": 0.4339
+     },
+     "model": "d1-2b"
+    }
+   ]
+  }
+ ],
+ "decisions": [
+  {
+   "id": 1,
+   "reversed": false,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9286
+  },
+  {
+   "id": 1,
+   "reversed": true,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9155
+  },
+  {
+   "id": 2,
+   "reversed": false,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9677
+  },
+  {
+   "id": 2,
+   "reversed": true,
+   "best": 1,
+   "choice": 1,
+   "p": 0.946
+  },
+  {
+   "id": 3,
+   "reversed": false,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9927
+  },
+  {
+   "id": 3,
+   "reversed": true,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9935
+  },
+  {
+   "id": 4,
+   "reversed": false,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9026
+  },
+  {
+   "id": 4,
+   "reversed": true,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9022
+  },
+  {
+   "id": 5,
+   "reversed": false,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9784
+  },
+  {
+   "id": 5,
+   "reversed": true,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9656
+  },
+  {
+   "id": 6,
+   "reversed": false,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9848
+  },
+  {
+   "id": 6,
+   "reversed": true,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9921
+  },
+  {
+   "id": 7,
+   "reversed": false,
+   "best": 1,
+   "choice": 1,
+   "p": 0.8802
+  },
+  {
+   "id": 7,
+   "reversed": true,
+   "best": 2,
+   "choice": 2,
+   "p": 0.8922
+  },
+  {
+   "id": 8,
+   "reversed": false,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9985
+  },
+  {
+   "id": 8,
+   "reversed": true,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9979
+  },
+  {
+   "id": 9,
+   "reversed": false,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9938
+  },
+  {
+   "id": 9,
+   "reversed": true,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9952
+  },
+  {
+   "id": 10,
+   "reversed": false,
+   "best": 3,
+   "choice": 3,
+   "p": 0.9955
+  },
+  {
+   "id": 10,
+   "reversed": true,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9951
+  },
+  {
+   "id": 11,
+   "reversed": false,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9544
+  },
+  {
+   "id": 11,
+   "reversed": true,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9516
+  },
+  {
+   "id": 12,
+   "reversed": false,
+   "best": 2,
+   "choice": 2,
+   "p": 0.8017
+  },
+  {
+   "id": 12,
+   "reversed": true,
+   "best": 1,
+   "choice": 1,
+   "p": 0.8282
+  },
+  {
+   "id": 13,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.5788
+  },
+  {
+   "id": 13,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.5009
+  },
+  {
+   "id": 14,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.6438
+  },
+  {
+   "id": 14,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.6133
+  },
+  {
+   "id": 15,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.6638
+  },
+  {
+   "id": 15,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.707
+  },
+  {
+   "id": 16,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.6041
+  },
+  {
+   "id": 16,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.5888
+  },
+  {
+   "id": 17,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.8225
+  },
+  {
+   "id": 17,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.8781
+  },
+  {
+   "id": 18,
+   "reversed": false,
+   "best": 0,
+   "choice": 2,
+   "p": 0.6424
+  },
+  {
+   "id": 18,
+   "reversed": true,
+   "best": 0,
+   "choice": 1,
+   "p": 0.6349
+  },
+  {
+   "id": 19,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.5
+  },
+  {
+   "id": 19,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.5166
+  },
+  {
+   "id": 20,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.6561
+  },
+  {
+   "id": 20,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.6618
+  },
+  {
+   "id": 21,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.5522
+  },
+  {
+   "id": 21,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.5649
+  },
+  {
+   "id": 22,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.602
+  },
+  {
+   "id": 22,
+   "reversed": true,
+   "best": 0,
+   "choice": 3,
+   "p": 0.6903
+  },
+  {
+   "id": 23,
+   "reversed": false,
+   "best": 0,
+   "choice": 2,
+   "p": 0.5501
+  },
+  {
+   "id": 23,
+   "reversed": true,
+   "best": 0,
+   "choice": 1,
+   "p": 0.5087
+  },
+  {
+   "id": 24,
+   "reversed": false,
+   "best": 0,
+   "choice": 2,
+   "p": 0.5959
+  },
+  {
+   "id": 24,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.522
+  },
+  {
+   "id": 25,
+   "reversed": false,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9374
+  },
+  {
+   "id": 25,
+   "reversed": true,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9478
+  },
+  {
+   "id": 26,
+   "reversed": false,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9441
+  },
+  {
+   "id": 26,
+   "reversed": true,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9535
+  },
+  {
+   "id": 27,
+   "reversed": false,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9857
+  },
+  {
+   "id": 27,
+   "reversed": true,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9868
+  },
+  {
+   "id": 28,
+   "reversed": false,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9739
+  },
+  {
+   "id": 28,
+   "reversed": true,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9839
+  },
+  {
+   "id": 29,
+   "reversed": false,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9616
+  },
+  {
+   "id": 29,
+   "reversed": true,
+   "best": 2,
+   "choice": 2,
+   "p": 0.975
+  },
+  {
+   "id": 30,
+   "reversed": false,
+   "best": 2,
+   "choice": 2,
+   "p": 0.9661
+  },
+  {
+   "id": 30,
+   "reversed": true,
+   "best": 1,
+   "choice": 1,
+   "p": 0.9449
+  },
+  {
+   "id": 31,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.8257
+  },
+  {
+   "id": 31,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.7701
+  },
+  {
+   "id": 32,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.6657
+  },
+  {
+   "id": 32,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.7193
+  },
+  {
+   "id": 33,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.5684
+  },
+  {
+   "id": 33,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.5343
+  },
+  {
+   "id": 34,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.7981
+  },
+  {
+   "id": 34,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.7456
+  },
+  {
+   "id": 35,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.6628
+  },
+  {
+   "id": 35,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.7139
+  },
+  {
+   "id": 36,
+   "reversed": false,
+   "best": 0,
+   "choice": 1,
+   "p": 0.6998
+  },
+  {
+   "id": 36,
+   "reversed": true,
+   "best": 0,
+   "choice": 2,
+   "p": 0.5929
+  }
+ ]
+}

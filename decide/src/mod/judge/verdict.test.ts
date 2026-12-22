@@ -3,9 +3,12 @@ import { INCIDENT } from "../../../test/fixtures/incident.ts";
 import { JUDGE_CASES } from "../../../test/fixtures/judge-cases.ts";
 import type { JudgeCase } from "../../../test/fixtures/judge-cases.ts";
 import { parseAnswers } from "../jev/answer.ts";
+import { thresholdsOf } from "../jev/thresholds.ts";
 import { judgeParagraphs } from "./excerpt.ts";
 import { verdictRequest } from "./request.ts";
-import { fallbackVerdict, locatedParagraph, MIN_TOP, NOUL_OPEN, readVerdict } from "./verdict.ts";
+import { fallbackVerdict, locatedParagraph, MIN_TOP, readVerdict } from "./verdict.ts";
+
+const NOUL_OPEN = thresholdsOf(undefined).noulOpen;
 
 const STATE_NAMES = ["done", "stopped_early", "open_decision", "blocked", "info"];
 
@@ -90,5 +93,4 @@ describe("fallbackVerdict", () => {
     expect(fallbackVerdict(INCIDENT)).toEqual({ state: "done", excerpt: "", source: "fallback" });
     expect(fallbackVerdict("Use A?")).toEqual({ state: "open_decision", excerpt: "Use A?", source: "fallback" });
   });
-
 });
