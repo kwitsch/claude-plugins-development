@@ -4,7 +4,7 @@ import type { Countdown } from "./countdown.js";
 import { limitsFrom } from "./limits.js";
 import type { Limits } from "./limits.js";
 import { coldCacheDelay, coldCacheDue, turnEndTrigger } from "./policy.js";
-import { AUTO_COMPACT_WARNING, CONTINUE_AFTER_COMPACT, QUEUED_TEXT } from "./texts.js";
+import { AUTO_COMPACT_WARNING, CONTINUE_AFTER_COMPACT, HARD_STOP_TEXT, QUEUED_TEXT } from "./texts.js";
 import { COMPACT_SPEC, COMPACT_TOOL, parseCompactInput } from "./tool.js";
 import { freshWidgetState, sendCache } from "./widget.js";
 import type { WidgetState } from "./widget.js";
@@ -19,6 +19,8 @@ type Memory = WidgetState & {
   queued: boolean;
   epoch: number;
   requested: { instructions: string | undefined } | undefined;
+  // WARNING: stays set after a stop at the hard limit until the fill was seen below it, so that a compaction without effect cannot cause a stop loop.
+  hardStopped: boolean;
   compactedFor: number;
   countdown: Countdown | undefined;
   ticker: { cancel(): void } | undefined;
@@ -26,7 +28,7 @@ type Memory = WidgetState & {
 };
 
 const freshMemory = () => {
-  const fresh: Memory = { running: false, registered: false, queued: false, epoch: 0, requested: undefined, compactedFor: 0, countdown: undefined, ...freshWidgetState(), ticker: undefined, timer: undefined };
+  const fresh: Memory = { running: false, registered: false, queued: false, epoch: 0, requested: undefined, hardStopped: false, compactedFor: 0, countdown: undefined, ...freshWidgetState(), ticker: undefined, timer: undefined };
 
   return fresh;
 };
@@ -106,6 +108,9 @@ async function atTurnEnd($: EngineInterface, mem: Memory, limits: Limits, reason
   mem.requested = undefined;
 
   if (reason !== "answer") {
+    // WARNING: no compaction ran, so the next turn must be checked against the hard limit again.
+    mem.hardStopped = false;
+
     return;
   }
 
@@ -120,6 +125,29 @@ async function atTurnEnd($: EngineInterface, mem: Memory, limits: Limits, reason
   if (trigger !== undefined) {
     compactNow($, mem, `${trigger} limit`);
   }
+}
+
+async function stopsAtHardLimit($: EngineInterface, mem: Memory, limits: Limits) {
+  const percent = await fillPercent($);
+
+  if (turnEndTrigger(percent, limits) !== "hard") {
+    // WARNING: 0 means "no figure yet" (also right after a compaction), which does not prove the fill went down.
+    if (percent > 0) {
+      mem.hardStopped = false;
+    }
+
+    return false;
+  }
+
+  if (mem.hardStopped) {
+    return false;
+  }
+
+  mem.hardStopped = true;
+
+  mem.requested ??= { instructions: undefined };
+
+  return true;
 }
 
 async function coldCacheCheck($: EngineInterface, mem: Memory, limits: Limits) {
@@ -224,6 +252,9 @@ export function register(on: On, options: PluginOptions) {
   const limits = limitsFrom(options);
   const mem = freshMemory();
 
+  // WARNING: not a Memory field: reset() also runs at /clear, which does not change whether a person is at the prompt and may raise no new session.start.
+  let isHeadless = false;
+
   const reset = () => {
     const epoch = mem.epoch + 1;
 
@@ -237,6 +268,8 @@ export function register(on: On, options: PluginOptions) {
   };
 
   on("session.start", async function onSessionStart($, e, next) {
+    isHeadless = e.isInteractive === false;
+
     reset();
 
     mem.ticker = $.clock.every(TICK_MS, () => refreshQuietly($, mem));
@@ -286,6 +319,30 @@ export function register(on: On, options: PluginOptions) {
     await ensureTool($, mem);
 
     return next(e);
+  });
+
+  on("turn.step", async function* onTurnStep($, e, next) {
+    let stops = false;
+
+    // WARNING: a headless run may exit before the continue prompt runs, so a forced stop would leave its task unfinished.
+    if (e.agentId === undefined && !isHeadless) {
+      try {
+        stops = await stopsAtHardLimit($, mem, limits);
+      } catch (error) {
+        debug($, `hard-limit check failed: ${messageOf(error)}`);
+      }
+    }
+
+    if (!stops) {
+      return yield* next(e);
+    }
+
+    // WARNING: the engine rejects a compaction while a turn runs, so the step is answered without a model request: the turn ends, and its end compacts and continues.
+    yield { kind: "text", index: 0, text: HARD_STOP_TEXT };
+
+    yield { kind: "stop", stopReason: "end_turn", usage: null };
+
+    return { turnId: e.turnId, index: e.index, answer: HARD_STOP_TEXT, toolUses: [], stopReason: "end_turn", usage: null };
   });
 
   on("tool.call", { tool: `mcp__smart-compact__${COMPACT_TOOL}` }, function onToolCall(_$, e, next) {

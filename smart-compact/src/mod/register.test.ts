@@ -1,5 +1,6 @@
 import type { On, SessionCompactResult } from "claude-code";
 import { expect, mock, test } from "claude-code/testing";
+import type { Engine } from "claude-code/testing";
 import { WIDGET_TOOL } from "./widget.ts";
 
 const TOOL = "mcp__smart-compact__compact";
@@ -10,7 +11,7 @@ type Fx = { widgetDenials?: number; percent?: number; ttl?: "5m" | "1h"; expires
 const compacted = (value: SessionCompactResult) => Object.assign({ messages: [] }, { value });
 
 function setup(on: On, fx: Fx = {}) {
-  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, logs: [] as Array<string>, widgets: [] as Array<{ id: unknown; category: unknown; kind: unknown; text: unknown }>, widgetDenials: fx.widgetDenials ?? 0, sets: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0 };
+  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, logs: [] as Array<string>, widgets: [] as Array<{ id: unknown; category: unknown; kind: unknown; text: unknown }>, widgetDenials: fx.widgetDenials ?? 0, sets: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0, requests: 0 };
   const clock = mock.clock(on);
 
   on("tool.register", (_$, e) => {
@@ -48,6 +49,16 @@ function setup(on: On, fx: Fx = {}) {
   on("session.end", (_$, e) => ({ sessionId: String(e.sessionId) }));
 
   on("turn.start", (_$, e) => ({ turnId: e.turnId }));
+
+  on("turn.step", async function*(_$, e) {
+    state.requests++;
+
+    yield { kind: "text", index: 0, text: "from claude" };
+
+    yield { kind: "stop", stopReason: "end_turn", usage: null };
+
+    return { turnId: e.turnId, index: e.index, answer: "from claude", toolUses: [], stopReason: "end_turn", usage: null };
+  });
 
   on("turn.complete", () => ({ text: "" }));
 
@@ -509,4 +520,179 @@ test("a refused widget call is retried at the next refresh and logged once", asy
   expect(texts(state)).toEqual(["♻️ empty", "♻️ hot", "♻️ hot"]);
 
   expect(state.logs.filter((l) => l.includes("sending the cache widget failed"))).toEqual(["sending the cache widget failed, retrying at the next refresh: widget-space is not registered yet"]);
+});
+
+const HARD_STOP = "smart-compact: the context is almost full. The conversation is compacted now and then continues.";
+
+const CONTINUE = "smart-compact: the requested compaction is over. Continue with the task where you left off.";
+
+const STOP_CHUNKS = [{ kind: "text", index: 0, text: HARD_STOP }, { kind: "stop", stopReason: "end_turn", usage: null }];
+
+const CLAUDE_CHUNKS = [{ kind: "text", index: 0, text: "from claude" }, { kind: "stop", stopReason: "end_turn", usage: null }];
+
+const runStep = async ($: Engine, index: number, extra: { agentId?: string } = {}) => {
+  const chunks: Array<unknown> = [];
+
+  for await (const chunk of $.turn.step({ turnId: "t", index, model: "m", messageCount: 1, ...extra })) {
+    chunks.push(chunk);
+  }
+
+  return chunks;
+};
+
+test("at the hard limit a main step is answered without a request; the turn end compacts once and continues", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 95 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(await runStep($, 3)).toEqual(STOP_CHUNKS);
+
+  await clock.settle();
+
+  expect(state.requests).toBe(0);
+  expect(state.compacts).toEqual([]);
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([undefined]);
+  expect(state.prompts).toEqual([CONTINUE]);
+});
+
+test("the first step of a turn is checked too", async ($, on) => {
+  const { state } = setup(on, { percent: 95 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(await runStep($, 0)).toEqual(STOP_CHUNKS);
+
+  expect(state.requests).toBe(0);
+});
+
+test("below the hard limit a main step reaches the model", async ($, on) => {
+  const { state } = setup(on, { percent: 94 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(await runStep($, 1)).toEqual(CLAUDE_CHUNKS);
+
+  expect(state.requests).toBe(1);
+});
+
+test("hard_limit 0 never stops a turn", { options: { hard_limit: 0 } }, async ($, on) => {
+  const { state } = setup(on, { percent: 100 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(await runStep($, 1)).toEqual(CLAUDE_CHUNKS);
+
+  expect(state.requests).toBe(1);
+});
+
+test("a subagent's step is not stopped at the hard limit", async ($, on) => {
+  const { state } = setup(on, { percent: 95 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(await runStep($, 1, { agentId: "a1" })).toEqual(CLAUDE_CHUNKS);
+
+  expect(state.requests).toBe(1);
+});
+
+test("a headless run is not stopped during a turn; its turn end compacts without a continue prompt", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 95 });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  expect(await runStep($, 1)).toEqual(CLAUDE_CHUNKS);
+
+  expect(state.requests).toBe(1);
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([undefined]);
+  expect(state.prompts).toEqual([]);
+});
+
+test("a headless run is still not stopped after a clear", async ($, on) => {
+  const { state } = setup(on, { percent: 95 });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
+
+  expect(await runStep($, 1)).toEqual(CLAUDE_CHUNKS);
+
+  expect(state.requests).toBe(1);
+});
+
+test("after a stop the turn is not stopped again until the fill was seen below the limit", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 95, skip: true });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(await runStep($, 1)).toEqual(STOP_CHUNKS);
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(await runStep($, 0)).toEqual(CLAUDE_CHUNKS);
+
+  state.percent = 0;
+
+  expect(await runStep($, 1)).toEqual(CLAUDE_CHUNKS);
+
+  state.percent = 95;
+
+  expect(await runStep($, 2)).toEqual(CLAUDE_CHUNKS);
+
+  state.percent = 50;
+
+  expect(await runStep($, 3)).toEqual(CLAUDE_CHUNKS);
+
+  state.percent = 95;
+
+  expect(await runStep($, 4)).toEqual(STOP_CHUNKS);
+
+  expect(state.requests).toBe(4);
+});
+
+test("a stop at the hard limit keeps the instructions the compact tool queued and compacts once", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 95 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.tool.call({ tool: TOOL, instructions: "keep the plan" });
+
+  expect(await runStep($, 1)).toEqual(STOP_CHUNKS);
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual(["keep the plan"]);
+  expect(state.prompts).toEqual([CONTINUE]);
+});
+
+test("an aborted turn after a stop compacts nothing, and the next turn is stopped again", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 95 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(await runStep($, 1)).toEqual(STOP_CHUNKS);
+
+  await $.turn.complete({ ...END, reason: "aborted", answer: "", isAborted: true });
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([]);
+  expect(state.prompts).toEqual([]);
+
+  expect(await runStep($, 0)).toEqual(STOP_CHUNKS);
+
+  expect(state.requests).toBe(0);
 });
