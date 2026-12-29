@@ -4,9 +4,9 @@ packages:
   - "development/shared"
 
 catalog:
-  "@cloudflare/oxlint-config": 0.3.0
+  "@cloudflare/oxlint-config": 0.4.0
   "@ai-sdk/typesafe-ai": 3.0.59
-  "@interfere/landmines": 0.4.0
+  "@interfere/landmines": 0.5.0
   ai: 7.1.20
   ai-sdk-provider-claude-code: 4.7.0
   "@kwitsch/claude-code-plugin-cli": 0.12.1
@@ -15,7 +15,7 @@ catalog:
   "@modelcontextprotocol/server": 2.6.0
   "@prettier/plugin-php": 0.26.0
   "@types/node": 26.6.12
-  oxlint: 1.98.0
+  oxlint: 1.99.0
   oxlint-tsgolint: 7.1.2000
   prettier: 3.10.3
   prettier-plugin-java: 2.12.0
