@@ -2,7 +2,7 @@
   "name": "smart-compact",
   "version": "0.4.0",
   "private": true,
-  "description": "Compacts the conversation at the right moment: before a cold prompt cache, at a turn end, on demand from a skill, and warns while the built-in auto-compact is on.",
+  "description": "Compacts the conversation at the right moment: before a cold prompt cache, at a turn end, or on demand from a skill, also in headless runs.",
   "keywords": [
     "compact",
     "context",

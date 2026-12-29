@@ -1,15 +1,14 @@
 import type { EngineInterface, On, PluginOptions } from "claude-code";
 import { cacheText } from "./countdown.js";
-import type { Countdown } from "./countdown.js";
 import { limitsFrom } from "./limits.js";
 import type { Limits } from "./limits.js";
+import { freshMemory } from "./memory.js";
+import type { Memory } from "./memory.js";
 import { coldCacheDelay, coldCacheDue, turnEndTrigger } from "./policy.js";
-import { freshStopState, stopsTurn } from "./stop.js";
-import type { StopState } from "./stop.js";
+import { stopsTurn } from "./stop.js";
 import { AUTO_COMPACT_WARNING, CONTINUE_AFTER_COMPACT, FOLLOW_UP_WARNING, HARD_STOP_TEXT, HEADLESS_QUEUED_TEXT, QUEUED_TEXT } from "./texts.js";
 import { COMPACT_SPEC, COMPACT_TOOL, parseCompactInput } from "./tool.js";
-import { freshWidgetState, sendCache } from "./widget.js";
-import type { WidgetState } from "./widget.js";
+import { sendCache } from "./widget.js";
 
 const TOAST_MS = 10_000;
 
@@ -17,25 +16,7 @@ const TICK_MS = 15_000;
 
 const NOW_PERCENT = 1;
 
-type Memory = WidgetState & StopState & {
-  running: boolean;
-  registered: boolean;
-  queued: boolean;
-  owesFollowUp: boolean;
-  isHeadless: boolean;
-  autoAt: number | undefined;
-  epoch: number;
-  compactedFor: number;
-  countdown: Countdown | undefined;
-  ticker: { cancel(): void } | undefined;
-  timer: { cancel(): void } | undefined;
-};
-
-const freshMemory = () => {
-  const fresh: Memory = { running: false, registered: false, queued: false, owesFollowUp: false, isHeadless: false, autoAt: undefined, epoch: 0, compactedFor: 0, countdown: undefined, ...freshStopState(), ...freshWidgetState(), ticker: undefined, timer: undefined };
-
-  return fresh;
-};
+const MAX_WINDOW = "1000000";
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -83,7 +64,7 @@ function sendFollowUp($: EngineInterface) {
 
 async function setAutoCompact($: EngineInterface, mem: Memory, percent: number) {
   if (mem.autoAt === percent) {
-    return;
+    return true;
   }
 
   mem.autoAt = percent;
@@ -99,6 +80,8 @@ async function setAutoCompact($: EngineInterface, mem: Memory, percent: number) 
     if (deny !== undefined) {
       throw new Error(deny);
     }
+
+    return true;
   } catch (error) {
     mem.autoAt = undefined;
 
@@ -107,7 +90,16 @@ async function setAutoCompact($: EngineInterface, mem: Memory, percent: number) 
     if (!mem.isHeadless) {
       $.ui.toast(AUTO_COMPACT_WARNING, { timeoutMs: TOAST_MS });
     }
+
+    return false;
   }
+}
+
+// WARNING: the limit acts on subagents too, so it stays at the hard limit until the last of them has ended.
+async function setNextLimit($: EngineInterface, mem: Memory, limits: Limits, percent: number) {
+  mem.nextAt = percent;
+
+  return setAutoCompact($, mem, mem.agents.size > 0 ? limits.hardLimit : percent);
 }
 
 function compactNow($: EngineInterface, mem: Memory, why: string, instructions?: string, continues = false) {
@@ -155,10 +147,15 @@ function compactNow($: EngineInterface, mem: Memory, why: string, instructions?:
   $.session.waitUntil(work, { label: "smart-compact" });
 }
 
+const betweenTurns = (limits: Limits) => (limits.weakLimit > 0 ? limits.weakLimit : limits.hardLimit);
+
 async function atTurnEnd($: EngineInterface, mem: Memory, limits: Limits, reason: string) {
   // WARNING: a compaction behind the last answer would empty a headless run's result; from here on the next turn's first request compacts.
   if (mem.isHeadless) {
-    await setAutoCompact($, mem, limits.weakLimit > 0 ? limits.weakLimit : limits.hardLimit);
+    // WARNING: a compact call that ended the turn has not been served yet.
+    if (mem.nextAt !== NOW_PERCENT) {
+      await setNextLimit($, mem, limits, betweenTurns(limits));
+    }
 
     return;
   }
@@ -214,7 +211,7 @@ async function coldCacheCheck($: EngineInterface, mem: Memory, limits: Limits) {
     mem.compactedFor = cache.expiresAt;
 
     if (mem.isHeadless) {
-      await setAutoCompact($, mem, limits.coldCache);
+      await setNextLimit($, mem, limits, limits.coldCache);
     } else {
       compactNow($, mem, "cold cache");
     }
@@ -255,6 +252,43 @@ async function armFromUsage($: EngineInterface, mem: Memory, limits: Limits) {
   }
 }
 
+// WARNING: models with a 200K window ignore the percentage unless a window is set; the engine caps it at the model's own.
+async function ensureWindow($: EngineInterface, mem: Memory) {
+  try {
+    const { autoCompactWindow, modelSettings } = await $.settings.read();
+
+    const isChosen = autoCompactWindow !== undefined || JSON.stringify(modelSettings ?? {}).includes("autoCompactWindow");
+
+    if (isChosen || (await $.env.get("CLAUDE_CODE_AUTO_COMPACT_WINDOW")) !== undefined) {
+      return;
+    }
+
+    const r = await $.env.set("CLAUDE_CODE_AUTO_COMPACT_WINDOW", MAX_WINDOW);
+
+    if (r.deny === undefined) {
+      mem.ownsWindow = true;
+    } else {
+      debug($, `setting the auto-compact window was denied: ${r.deny}`);
+    }
+  } catch (error) {
+    debug($, `setting the auto-compact window failed: ${messageOf(error)}`);
+  }
+}
+
+async function releaseAutoCompact($: EngineInterface, ownsWindow: boolean) {
+  try {
+    if (ownsWindow) {
+      await $.env.set("CLAUDE_CODE_AUTO_COMPACT_WINDOW", undefined);
+    }
+
+    await $.env.set("DISABLE_AUTO_COMPACT", undefined);
+
+    await $.env.set("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", undefined);
+  } catch (error) {
+    debug($, `giving auto-compact back failed: ${messageOf(error)}`);
+  }
+}
+
 async function allowAutoCompact($: EngineInterface) {
   try {
     const row = (await $.config.list()).find((r) => r.key === "autoCompact");
@@ -285,7 +319,7 @@ export function register(on: On, options: PluginOptions) {
 
   const reset = () => {
     // WARNING: a /clear may raise no new session.start, so isHeadless must survive it.
-    const { isHeadless, autoAt } = mem;
+    const { isHeadless, autoAt, ownsWindow } = mem;
     const epoch = mem.epoch + 1;
 
     mem.timer?.cancel();
@@ -299,6 +333,8 @@ export function register(on: On, options: PluginOptions) {
     mem.isHeadless = isHeadless;
 
     mem.autoAt = autoAt;
+
+    mem.ownsWindow = ownsWindow;
   };
 
   on("session.start", async function onSessionStart($, e, next) {
@@ -313,9 +349,13 @@ export function register(on: On, options: PluginOptions) {
     await refreshView($, mem);
 
     if (mem.isHeadless) {
-      await allowAutoCompact($);
+      if (betweenTurns(limits) > 0) {
+        await allowAutoCompact($);
 
-      await setAutoCompact($, mem, limits.weakLimit > 0 ? limits.weakLimit : limits.hardLimit);
+        await ensureWindow($, mem);
+      }
+
+      await setNextLimit($, mem, limits, betweenTurns(limits));
     } else {
       await setAutoCompact($, mem, 0);
     }
@@ -324,7 +364,13 @@ export function register(on: On, options: PluginOptions) {
   });
 
   on("session.end", async function onSessionEnd($, e, next) {
+    const { ownsWindow } = mem;
+
     reset();
+
+    if (e.reason === "unload") {
+      await releaseAutoCompact($, ownsWindow);
+    }
 
     if (e.reason === "clear") {
       mem.ticker = $.clock.every(TICK_MS, () => refreshQuietly($, mem));
@@ -340,6 +386,10 @@ export function register(on: On, options: PluginOptions) {
       mem.running = true;
 
       mem.timer?.cancel();
+    } else if (mem.isHeadless) {
+      mem.agents.add(e.agentId);
+
+      await setNextLimit($, mem, limits, mem.nextAt);
     }
 
     await ensureTool($, mem);
@@ -353,7 +403,7 @@ export function register(on: On, options: PluginOptions) {
     if (e.agentId === undefined) {
       try {
         if (mem.isHeadless) {
-          await setAutoCompact($, mem, limits.hardLimit);
+          await setNextLimit($, mem, limits, limits.hardLimit);
         } else {
           stops = stopsTurn(mem, await fillPercent($), limits);
         }
@@ -387,9 +437,7 @@ export function register(on: On, options: PluginOptions) {
 
     // WARNING: a headless run cannot hand instructions to the built-in auto-compact.
     if (mem.isHeadless) {
-      await setAutoCompact($, mem, NOW_PERCENT);
-
-      return { result: HEADLESS_QUEUED_TEXT };
+      return (await setNextLimit($, mem, limits, NOW_PERCENT)) ? { result: HEADLESS_QUEUED_TEXT } : { deny: "smart-compact: the compaction could not be arranged in this session." };
     }
 
     const joined = [mem.requested?.instructions, parsed.instructions].filter((s) => s !== undefined).join("\n");
@@ -413,6 +461,8 @@ export function register(on: On, options: PluginOptions) {
         } catch (error) {
           debug($, `turn end: ${messageOf(error)}`);
         }
+      } else if (mem.agents.delete(e.agentId)) {
+        await setNextLimit($, mem, limits, mem.nextAt);
       }
     }
   });

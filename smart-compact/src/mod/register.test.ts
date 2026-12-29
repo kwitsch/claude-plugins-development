@@ -5,7 +5,7 @@ import { WIDGET_TOOL } from "./widget.ts";
 
 const TOOL = "mcp__smart-compact__compact";
 
-type Fx = { widgetDenials?: number; percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; skip?: boolean; dropPrompt?: string; holdCompact?: boolean; denyEnv?: boolean };
+type Fx = { widgetDenials?: number; percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; skip?: boolean; dropPrompt?: string; holdCompact?: boolean; denyEnv?: boolean; envWindow?: string; settings?: { modelSettings?: Record<string, { autoCompactWindow: number }> } };
 
 // WARNING: the kit answers a `$.session.compact` call from a `{ value }`, though the hook type says SessionCompactResult.
 const compacted = (value: SessionCompactResult) => Object.assign({ messages: [] }, { value });
@@ -13,7 +13,7 @@ const compacted = (value: SessionCompactResult) => Object.assign({ messages: [] 
 function setup(on: On, fx: Fx = {}) {
   const waiting: Array<() => void> = [];
 
-  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, logs: [] as Array<string>, widgets: [] as Array<{ id: unknown; category: unknown; kind: unknown; text: unknown }>, widgetDenials: fx.widgetDenials ?? 0, sets: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0, requests: 0, env: {} as Record<string, string>, releaseCompact: () => waiting.splice(0).forEach((resolve) => resolve()) };
+  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, logs: [] as Array<string>, widgets: [] as Array<{ id: unknown; category: unknown; kind: unknown; text: unknown }>, widgetDenials: fx.widgetDenials ?? 0, sets: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0, requests: 0, env: {} as Record<string, string>, windows: [] as Array<string | undefined>, releaseCompact: () => waiting.splice(0).forEach((resolve) => resolve()) };
   const clock = mock.clock(on);
 
   on("tool.register", (_$, e) => {
@@ -82,12 +82,18 @@ function setup(on: On, fx: Fx = {}) {
     return fx.skip === true ? compacted({ skip: "off" }) : compacted({ messages: [] });
   });
 
+  on("env.get", (_$, e) => ({ value: e.name === "CLAUDE_CODE_AUTO_COMPACT_WINDOW" ? fx.envWindow : undefined }));
+
+  on("settings.read", () => ({ value: fx.settings ?? {} }));
+
   on("env.set", (_$, e) => {
     if (fx.denyEnv === true) {
       return { deny: "managed by policy" };
     }
 
-    if (e.value === undefined) {
+    if (e.name === "CLAUDE_CODE_AUTO_COMPACT_WINDOW") {
+      state.windows.push(e.value);
+    } else if (e.value === undefined) {
       delete state.env[e.name];
     } else {
       state.env[e.name] = e.value;
@@ -689,6 +695,99 @@ test("the compact tool of a headless run compacts before the next step, once", a
   await runStep($, 1);
 
   expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "95" });
+});
+
+test("a headless compact call that ends the turn is served by the next turn", async ($, on) => {
+  const { state } = setup(on, { percent: 5 });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  await runStep($, 0);
+
+  await $.tool.call({ tool: TOOL });
+
+  await $.turn.complete(END);
+
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "1" });
+
+  await runStep($, 0);
+
+  await $.turn.complete(END);
+
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "60" });
+});
+
+test("a headless compact call is denied when the limit cannot be set", async ($, on) => {
+  setup(on, { denyEnv: true });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  expect(await $.tool.call({ tool: TOOL })).toEqual({ deny: "smart-compact: the compaction could not be arranged in this session." });
+});
+
+test("a lower limit waits until the last subagent has ended", async ($, on) => {
+  const { state } = setup(on, { percent: 5 });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  await runStep($, 0);
+
+  await $.turn.start({ turnId: "a", text: "go", agentId: "a1" });
+
+  await $.tool.call({ tool: TOOL });
+
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "95" });
+
+  await $.turn.complete({ ...END, turnId: "a", agentId: "a1" });
+
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "1" });
+});
+
+test("without any limit a headless run does not touch the setting", { options: { weak_limit: 0, hard_limit: 0 } }, async ($, on) => {
+  const { state } = setup(on);
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  expect(state.sets).toEqual([]);
+  expect(state.env).toEqual({ DISABLE_AUTO_COMPACT: "1" });
+});
+
+test("a headless run sets the auto-compact window once and gives it back at an unload", async ($, on) => {
+  const { state } = setup(on);
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  expect(state.windows).toEqual(["1000000"]);
+
+  await $.session.end({ reason: "unload", sessionId: "s1", resume: { id: "s1" } });
+
+  expect(state.windows).toEqual(["1000000", undefined]);
+});
+
+test("a window from the environment is kept", async ($, on) => {
+  const { state } = setup(on, { envWindow: "300000" });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  expect(state.windows).toEqual([]);
+});
+
+test("a window from the settings, also one per model, is kept", async ($, on) => {
+  const { state } = setup(on, { settings: { modelSettings: { haiku: { autoCompactWindow: 300_000 } } } });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  expect(state.windows).toEqual([]);
+});
+
+test("unloading the plugin gives the built-in auto-compact back to the session", async ($, on) => {
+  const { state } = setup(on);
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.session.end({ reason: "unload", sessionId: "s1", resume: { id: "s1" } });
+
+  expect(state.env).toEqual({});
 });
 
 test("the cold-cache rule lowers a headless session's limit for its next turn", async ($, on) => {

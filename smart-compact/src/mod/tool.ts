@@ -4,7 +4,7 @@ export const COMPACT_TOOL = "compact";
 /** The tool a skill or the model calls to have the conversation compacted. */
 export const COMPACT_SPEC = {
   name: COMPACT_TOOL,
-  description: "Compacts the conversation. A running turn cannot be compacted, so the call only queues it: it runs when the turn ends, then the conversation continues with a prompt to go on. Use it between the phases of a long task, with `instructions` naming what the summary must keep.",
+  description: "Has the conversation compacted; the answer says when: at an interactive session's next turn end, after which it continues with a prompt to go on, or before the next step of a headless run. Use it between the phases of a long task, with `instructions` naming what the summary must keep.",
   isDeferred: true,
   inputSchema: {
     type: "object",
