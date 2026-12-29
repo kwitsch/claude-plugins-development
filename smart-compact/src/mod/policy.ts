@@ -6,19 +6,18 @@ export const CACHE_WINDOW_MS = 10 * 60_000;
 const reached = (percent: number, limit: number) => limit > 0 && percent >= limit;
 
 /**
- * What a turn end calls for. The hard limit ignores background work, the weak one waits until none runs.
+ * What a turn end calls for. Background work that is still running does not matter: the conversation is idle either way.
  *
  * @param percent - The context fill.
- * @param background - Whether background work the conversation waits on is running.
  * @param limits - The thresholds.
  * @returns `"hard"`, `"weak"`, or `undefined` for no compaction.
  */
-export function turnEndTrigger(percent: number, background: boolean, limits: Limits) {
+export function turnEndTrigger(percent: number, limits: Limits) {
   if (reached(percent, limits.hardLimit)) {
     return "hard";
   }
 
-  return !background && reached(percent, limits.weakLimit) ? "weak" : undefined;
+  return reached(percent, limits.weakLimit) ? "weak" : undefined;
 }
 
 /**

@@ -5,12 +5,18 @@ const MIN = 60_000;
 const hour = (left: number) => ({ expiresAt: left * MIN, compacted: false });
 
 describe("cacheText", () => {
-  test("without a 1-hour cache the text is empty", () => {
-    expect(cacheText(undefined, 0)).toBe("");
+  test("without a 1-hour cache the text reads ♻️ empty", () => {
+    expect(cacheText(undefined, 0)).toBe("♻️ empty");
   });
 
-  test("a 1-hour cache reads its whole minutes left", () => {
-    expect(cacheText(hour(60), 0)).toBe("♻️ 60m");
+  test("more than 55 minutes left read ♻️ hot, compared in milliseconds", () => {
+    expect(cacheText(hour(60), 0)).toBe("♻️ hot");
+    expect(cacheText({ expiresAt: 55 * MIN + 1, compacted: false }, 0)).toBe("♻️ hot");
+  });
+
+  test("a 1-hour cache with 55 minutes or less reads its whole minutes left", () => {
+    expect(cacheText(hour(55), 0)).toBe("♻️ 55m");
+    expect(cacheText({ expiresAt: 55 * MIN - 1, compacted: false }, 0)).toBe("♻️ 54m");
   });
 
   test("minutes are floored: 1 ms, half a minute and under a minute left read 0m, a full minute reads 1m", () => {
