@@ -252,7 +252,7 @@ test("a 1-hour cache below the fill limit is left alone", async ($, on) => {
   expect(state.compacts).toEqual([]);
 });
 
-test("a 5-minute cache gets an empty cache widget and no cold-cache compaction", async ($, on) => {
+test("a 5-minute cache reads ♻️ empty and gets no cold-cache compaction", async ($, on) => {
   const { state, clock } = setup(on, { percent: 90, ttl: "5m", expiresAt: 300_000 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
@@ -263,7 +263,7 @@ test("a 5-minute cache gets an empty cache widget and no cold-cache compaction",
 
   expect(state.compacts).toEqual([]);
 
-  expect(texts(state)).toEqual([""]);
+  expect(texts(state)).toEqual(["♻️ empty"]);
 });
 
 test("a running turn holds the cold-cache compaction back", async ($, on) => {
@@ -379,27 +379,27 @@ const texts = (state: { widgets: Array<{ text: unknown }> }) => state.widgets.ma
 
 const last = (state: { widgets: Array<{ text: unknown }> }) => state.widgets.at(-1)?.text;
 
-test("session start sends the infobar widget empty, the cache measure then the countdown; unchanged text is not sent again", async ($, on) => {
+test("session start sends the infobar widget as ♻️ empty, the cache measure then ♻️ hot; unchanged text is not sent again", async ($, on) => {
   const { state, clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
 
   await clock.settle();
 
-  expect(state.widgets).toEqual([{ id: "cache", category: "infobar", kind: "infotext", text: "" }]);
+  expect(state.widgets).toEqual([{ id: "cache", category: "infobar", kind: "infotext", text: "♻️ empty" }]);
 
   await $.session.measure(MEASURE(3_600_000));
 
   await clock.settle();
 
-  expect(texts(state)).toEqual(["", "♻️ 60m"]);
+  expect(texts(state)).toEqual(["♻️ empty", "♻️ hot"]);
 
   await $.session.measure(MEASURE(3_600_000));
 
-  expect(texts(state)).toEqual(["", "♻️ 60m"]);
+  expect(texts(state)).toEqual(["♻️ empty", "♻️ hot"]);
 });
 
-test("the widget's minutes move with the ticker and read ♻️ cold once the cache lapsed", async ($, on) => {
+test("the widget moves with the ticker from ♻️ hot to the minutes and reads ♻️ cold once the cache lapsed", async ($, on) => {
   const { state, clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
@@ -408,7 +408,7 @@ test("the widget's minutes move with the ticker and read ♻️ cold once the ca
 
   await clock.settle();
 
-  expect(last(state)).toBe("♻️ 60m");
+  expect(last(state)).toBe("♻️ hot");
 
   await clock.advance(41 * 60_000);
 
@@ -440,7 +440,7 @@ test("after the cold-cache compaction the widget says compacted instead of the t
 
   await clock.settle();
 
-  expect(last(state)).toMatch(/^♻️ \d+m$/);
+  expect(last(state)).toBe("♻️ hot");
 });
 
 test("any completed compaction replaces the cache part with compacted until the next cache measure", async ($, on) => {
@@ -462,7 +462,7 @@ test("any completed compaction replaces the cache part with compacted until the 
 
   await clock.settle();
 
-  expect(last(state)).toMatch(/^♻️ \d+m$/);
+  expect(last(state)).toBe("♻️ hot");
 });
 
 test("a session end that is no clear sends no widget call (at shutdown the tool call is unavailable)", async ($, on) => {
@@ -474,7 +474,7 @@ test("a session end that is no clear sends no widget call (at shutdown the tool 
 
   await clock.settle();
 
-  expect(last(state)).toBe("♻️ 60m");
+  expect(last(state)).toBe("♻️ hot");
 
   const before = state.widgets.length;
 
@@ -485,7 +485,7 @@ test("a session end that is no clear sends no widget call (at shutdown the tool 
   expect(state.widgets.length).toBe(before);
 });
 
-test("a clear empties the widget and keeps the ticker running", async ($, on) => {
+test("a clear sets the widget back to ♻️ empty and keeps the ticker running", async ($, on) => {
   const { state, clock } = setup(on, { percent: 5, expiresAt: 3_600_000 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
@@ -498,7 +498,7 @@ test("a clear empties the widget and keeps the ticker running", async ($, on) =>
 
   await clock.settle();
 
-  expect(last(state)).toBe("");
+  expect(last(state)).toBe("♻️ empty");
 
   const before = state.reads;
 
@@ -516,7 +516,7 @@ test("a refused widget call is retried at the next refresh and logged once", asy
 
   await clock.advance(30_000);
 
-  expect(texts(state)).toEqual(["", "♻️ 60m", "♻️ 59m"]);
+  expect(texts(state)).toEqual(["♻️ empty", "♻️ hot", "♻️ hot"]);
 
   expect(state.logs.filter((l) => l.includes("sending the cache widget failed"))).toEqual(["sending the cache widget failed, retrying at the next refresh: widget-space is not registered yet"]);
 });

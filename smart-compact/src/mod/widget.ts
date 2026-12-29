@@ -22,7 +22,7 @@ export const freshWidgetState = () => ({ sent: undefined, logged: false }) satis
 /**
  * The infobar widget of the prompt cache.
  *
- * @param text - The widget text; empty draws nothing.
+ * @param text - The widget text.
  * @returns The `set_widget` call.
  */
 export function cacheWidget(text: string) {
