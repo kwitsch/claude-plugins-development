@@ -3,18 +3,13 @@ import { turnEndTrigger } from "./policy.js";
 
 const MAX_HOLDS = 5;
 
-/** What the stop check remembers. */
+/** What the hard limit's check in an interactive session remembers. */
 export type StopState = {
-  isHeadless: boolean;
-  /** A compaction was asked for and is not over yet. */
-  queued: boolean;
-  /** The conversation has to be continued once the compaction is over. */
-  owesFollowUp: boolean;
   requested: { instructions: string | undefined } | undefined;
   /** A turn was stopped and has not ended yet. */
   stopPending: boolean;
-  // WARNING: stays set after a stop until the fill was seen below that limit, so that a compaction without effect cannot cause a stop loop.
-  stoppedAt: "hard" | "weak" | undefined;
+  // WARNING: stays set after a stop until the fill was seen below the limit, so that a compaction without effect cannot cause a stop loop.
+  hardStopped: boolean;
   holds: number;
 };
 
@@ -24,66 +19,45 @@ export type StopState = {
  * @returns The fresh state.
  */
 export const freshStopState = () => {
-  const fresh: StopState = { isHeadless: false, queued: false, owesFollowUp: false, requested: undefined, stopPending: false, stoppedAt: undefined, holds: 0 };
+  const fresh: StopState = { requested: undefined, stopPending: false, hardStopped: false, holds: 0 };
 
   return fresh;
 };
 
 /**
- * Whether a step must be ended again because a compaction is still to come: a Stop hook kept the stopped turn going, or,
- * in a headless run, another prompt was served before the queued `/compact`.
- *
- * @param st - The state; a hold is counted and the continue prompt becomes due.
- * @returns Whether to end the turn without a model request.
- */
-export function holdsTurn(st: StopState) {
-  if (!st.stopPending && !(st.isHeadless && st.queued)) {
-    st.holds = 0;
-
-    return false;
-  }
-
-  if (st.holds >= MAX_HOLDS) {
-    return false;
-  }
-
-  st.holds++;
-
-  if (st.queued) {
-    st.owesFollowUp = true;
-  }
-
-  return true;
-}
-
-/**
- * Whether a main-loop step must not reach the model because the context is too full. The hard limit counts at every
- * step. The weak one counts at a turn end; a headless run catches up on it at the first step of its next turn, because a
- * compaction behind the last answer would leave the run with an empty result.
+ * Whether a main-loop step must not reach the model because the hard limit is reached. A stopped turn that a Stop hook
+ * keeps going is stopped again, a few times at most.
  *
  * @param st - The state; a stop is recorded and requests a compaction.
  * @param percent - The context fill, 0 when unknown.
  * @param limits - The thresholds.
- * @param index - The step's index in its turn.
  * @returns Whether to end the turn without a model request.
  */
-export function stopsTurn(st: StopState, percent: number, limits: Limits, index: number) {
-  const trigger = turnEndTrigger(percent, limits);
+export function stopsTurn(st: StopState, percent: number, limits: Limits) {
+  if (st.stopPending) {
+    st.holds++;
 
-  // WARNING: 0 means "no figure yet" (also right after a compaction), which does not prove the fill went down.
-  if (percent > 0 && (trigger === undefined || (trigger === "weak" && st.stoppedAt === "hard"))) {
-    st.stoppedAt = undefined;
+    return st.holds <= MAX_HOLDS;
   }
 
-  const isDue = trigger === "hard" || (trigger === "weak" && st.isHeadless && index === 0);
+  if (turnEndTrigger(percent, limits) !== "hard") {
+    // WARNING: 0 means "no figure yet" (also right after a compaction), which does not prove the fill went down.
+    if (percent > 0) {
+      st.hardStopped = false;
+    }
 
-  if (!isDue || st.stoppedAt === trigger) {
     return false;
   }
 
-  st.stoppedAt = trigger;
+  if (st.hardStopped) {
+    return false;
+  }
+
+  st.hardStopped = true;
 
   st.stopPending = true;
+
+  st.holds = 0;
 
   st.requested ??= { instructions: undefined };
 

@@ -5,19 +5,15 @@ import { WIDGET_TOOL } from "./widget.ts";
 
 const TOOL = "mcp__smart-compact__compact";
 
-type Fx = { widgetDenials?: number; percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; skip?: boolean; dropPrompt?: string; holdCommand?: boolean; failCommand?: boolean; lockAutoCompact?: boolean };
+type Fx = { widgetDenials?: number; percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; skip?: boolean; dropPrompt?: string; holdCompact?: boolean; denyEnv?: boolean };
 
 // WARNING: the kit answers a `$.session.compact` call from a `{ value }`, though the hook type says SessionCompactResult.
 const compacted = (value: SessionCompactResult) => Object.assign({ messages: [] }, { value });
 
 function setup(on: On, fx: Fx = {}) {
-  let releaseCommand = () => {};
+  const waiting: Array<() => void> = [];
 
-  const gate = new Promise<void>((resolve) => {
-    releaseCommand = resolve;
-  });
-
-  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, logs: [] as Array<string>, widgets: [] as Array<{ id: unknown; category: unknown; kind: unknown; text: unknown }>, widgetDenials: fx.widgetDenials ?? 0, sets: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0, requests: 0, order: [] as Array<string>, releaseCommand: () => releaseCommand() };
+  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, logs: [] as Array<string>, widgets: [] as Array<{ id: unknown; category: unknown; kind: unknown; text: unknown }>, widgetDenials: fx.widgetDenials ?? 0, sets: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0, requests: 0, env: {} as Record<string, string>, releaseCompact: () => waiting.splice(0).forEach((resolve) => resolve()) };
   const clock = mock.clock(on);
 
   on("tool.register", (_$, e) => {
@@ -39,7 +35,7 @@ function setup(on: On, fx: Fx = {}) {
   on("config.set", (_$, e) => {
     state.sets.push(e.value);
 
-    return fx.lockAutoCompact === true ? { deny: "managed by policy" } : { value: e.value };
+    return { value: e.value };
   });
 
   on("config.list", () => ({ value: [{ key: "autoCompact", label: "Auto-compact", kind: "boolean" as const, value: fx.autoCompact ?? false, provider: { plugin: "engine", tier: "core" as const }, isLocked: false as const }] }));
@@ -74,30 +70,34 @@ function setup(on: On, fx: Fx = {}) {
 
   on("session.measure", (_$, e) => ({ changed: e.changed }));
 
-  on("session.compact", (_$, e) => {
+  on("session.compact", async (_$, e) => {
     state.compacts.push(e.instructions);
+
+    if (fx.holdCompact === true) {
+      await new Promise<void>((resolve) => {
+        waiting.push(resolve);
+      });
+    }
 
     return fx.skip === true ? compacted({ skip: "off" }) : compacted({ messages: [] });
   });
 
-  on("command.run", async (_$, e) => {
-    state.order.push(`/${e.command} ${e.args}`.trim());
-
-    if (fx.failCommand === true) {
-      throw new Error("no command here");
+  on("env.set", (_$, e) => {
+    if (fx.denyEnv === true) {
+      return { deny: "managed by policy" };
     }
 
-    if (fx.holdCommand === true) {
-      await gate;
+    if (e.value === undefined) {
+      delete state.env[e.name];
+    } else {
+      state.env[e.name] = e.value;
     }
 
-    return {};
+    return { value: {} };
   });
 
   on("prompt.submit", (_$, e) => {
     state.prompts.push(String(e.text));
-
-    state.order.push(String(e.text));
 
     if (fx.dropPrompt !== undefined) {
       return { drop: fx.dropPrompt };
@@ -114,8 +114,6 @@ function setup(on: On, fx: Fx = {}) {
 
   return { state, clock };
 }
-
-const row = (value: boolean) => ({ key: "autoCompact", value, previous: !value, provider: { plugin: "engine", tier: "core" as const }, origin: { kind: "composer" as const } });
 
 const END = { turnId: "t", reason: "answer", answer: "Done.", durationMs: 1, isAborted: false } as const;
 
@@ -184,7 +182,7 @@ test("the compact tool queues a compaction for the turn end, then continues the 
   await clock.settle();
 
   expect(state.compacts).toEqual(["keep the plan"]);
-  expect(state.prompts).toEqual(["smart-compact: the compaction is over. If the user's latest message is not answered yet, answer it first; otherwise continue with the task where you left off."]);
+  expect(state.prompts).toEqual(["smart-compact: the compaction is over. If any messages of the user are not answered yet, answer all of them first; otherwise continue with the task where you left off."]);
 });
 
 test("the compact tool refuses a non-string instructions input", async ($, on) => {
@@ -203,52 +201,22 @@ test("the tool is registered at session start", async ($, on) => {
   expect(state.registered).toEqual(["compact"]);
 });
 
-test("a session start switches the built-in auto-compact off without a toast", async ($, on) => {
+test("an interactive session switches the built-in auto-compact off for its process only", async ($, on) => {
   const { state } = setup(on, { autoCompact: true });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
 
-  expect(state.sets).toEqual([false]);
-  expect(state.toasts).toEqual([]);
-});
-
-test("a session start whose auto-compact row is locked falls back to the toast", async ($, on) => {
-  const { state } = setup(on, { autoCompact: true, lockAutoCompact: true });
-
-  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
-
-  expect(state.toasts).toEqual(["smart-compact: built-in auto-compact is on and could not be switched off. It can compact at a bad moment: turn it off in /config."]);
-});
-
-test("a session start with auto-compact off sets nothing and toasts nothing", async ($, on) => {
-  const { state } = setup(on, { autoCompact: false });
-
-  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
-
+  expect(state.env).toEqual({ DISABLE_AUTO_COMPACT: "1" });
   expect(state.sets).toEqual([]);
   expect(state.toasts).toEqual([]);
 });
 
-test("turning auto-compact on in /config is answered with off", async ($, on) => {
-  const { state } = setup(on);
+test("a refused switch is toasted in an interactive session", async ($, on) => {
+  const { state } = setup(on, { denyEnv: true });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
 
-  const r = await $.config.set(row(true));
-
-  expect(r.value).toBe(false);
-  expect(state.sets).toEqual([false]);
-  expect(state.toasts).toEqual([]);
-});
-
-test("turning auto-compact off in /config passes through", async ($, on) => {
-  const { state } = setup(on);
-
-  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
-
-  await $.config.set(row(false));
-
-  expect(state.sets).toEqual([false]);
+  expect(state.toasts).toEqual(["smart-compact: built-in auto-compact could not be switched off for this session. It can compact at a bad moment: turn it off in /config."]);
 });
 
 test("a 1-hour cache compacts once 10 minutes are left and the context is 20 % full", async ($, on) => {
@@ -350,7 +318,7 @@ test("a requested compaction that is skipped still continues the conversation", 
 
   await clock.settle();
 
-  expect(state.prompts).toEqual(["smart-compact: the compaction is over. If the user's latest message is not answered yet, answer it first; otherwise continue with the task where you left off."]);
+  expect(state.prompts).toEqual(["smart-compact: the compaction is over. If any messages of the user are not answered yet, answer all of them first; otherwise continue with the task where you left off."]);
 });
 
 test("a dropped continue prompt is logged and toasted", async ($, on) => {
@@ -565,7 +533,7 @@ test("a refused widget call is retried at the next refresh and logged once", asy
 
 const HARD_STOP = "smart-compact: the context limit is reached. The conversation is compacted now and then continues.";
 
-const CONTINUE = "smart-compact: the compaction is over. If the user's latest message is not answered yet, answer it first; otherwise continue with the task where you left off.";
+const CONTINUE = "smart-compact: the compaction is over. If any messages of the user are not answered yet, answer all of them first; otherwise continue with the task where you left off.";
 
 const STOP_CHUNKS = [{ kind: "text", index: 0, text: HARD_STOP }, { kind: "stop", stopReason: "end_turn", usage: null }];
 
@@ -641,115 +609,99 @@ test("a subagent's step is not stopped at the hard limit", async ($, on) => {
   expect(state.requests).toBe(1);
 });
 
-test("a headless run is stopped at the hard limit, compacts with /compact and continues only afterwards", async ($, on) => {
+test("a headless run leaves compaction to the built-in auto-compact: weak limit before a turn, hard limit during it", async ($, on) => {
   const { state, clock } = setup(on, { percent: 95 });
 
   await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
 
-  expect(await runStep($, 1)).toEqual(STOP_CHUNKS);
+  expect(state.sets).toEqual([true]);
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "60" });
+
+  expect(await runStep($, 0)).toEqual(CLAUDE_CHUNKS);
+
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "95" });
 
   await $.turn.complete(END);
 
   await clock.settle();
 
-  expect(state.requests).toBe(0);
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "60" });
   expect(state.compacts).toEqual([]);
-  expect(state.order).toEqual(["/compact", CONTINUE]);
+  expect(state.prompts).toEqual([]);
 });
 
-test("a headless run hands the compact tool's instructions to /compact", async ($, on) => {
-  const { state, clock } = setup(on, { percent: 5 });
+test("a headless session with auto-compact on does not write the setting", async ($, on) => {
+  const { state } = setup(on, { autoCompact: true });
 
   await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
 
-  await $.tool.call({ tool: TOOL, instructions: "keep the plan" });
-
-  await $.turn.complete(END);
-
-  await clock.settle();
-
-  expect(state.order).toEqual(["/compact keep the plan", CONTINUE]);
+  expect(state.sets).toEqual([]);
 });
 
-test("a headless run never compacts behind an answer; the next turn catches up on the weak limit", async ($, on) => {
-  const { state, clock } = setup(on, { percent: 70 });
+test("a subagent's step does not change the headless limit", async ($, on) => {
+  const { state } = setup(on);
 
   await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
 
-  expect(await runStep($, 1)).toEqual(CLAUDE_CHUNKS);
+  await runStep($, 0, { agentId: "a1" });
 
-  await $.turn.complete(END);
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "60" });
+});
 
-  await clock.settle();
+test("a headless run without a weak limit keeps the hard limit between turns", { options: { weak_limit: 0 } }, async ($, on) => {
+  const { state } = setup(on);
 
-  expect(state.order).toEqual([]);
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
 
-  expect(await runStep($, 0)).toEqual(STOP_CHUNKS);
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "95" });
+});
 
-  await $.turn.complete(END);
+test("a headless run without a hard limit has auto-compact off during a turn", { options: { hard_limit: 0 } }, async ($, on) => {
+  const { state } = setup(on);
 
-  await clock.settle();
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
 
-  expect(state.order).toEqual(["/compact", CONTINUE]);
+  await runStep($, 0);
+
+  expect(state.env).toEqual({ DISABLE_AUTO_COMPACT: "1" });
 });
 
 test("a headless run stays headless after a clear", async ($, on) => {
-  const { state, clock } = setup(on, { percent: 95 });
+  setup(on, { percent: 95 });
 
   await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
 
   await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
 
-  expect(await runStep($, 1)).toEqual(STOP_CHUNKS);
+  expect(await runStep($, 1)).toEqual(CLAUDE_CHUNKS);
+});
 
-  await $.turn.complete(END);
+test("the compact tool of a headless run compacts before the next step, once", async ($, on) => {
+  const { state } = setup(on, { percent: 5 });
 
-  await clock.settle();
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  const r = await $.tool.call({ tool: TOOL });
+
+  expect(r.result).toContain("compacted before your next step");
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "1" });
+
+  await runStep($, 1);
+
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "95" });
+});
+
+test("the cold-cache rule lowers a headless session's limit for its next turn", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 25, ttl: "1h", expiresAt: 3_600_000 });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  await $.session.measure(MEASURE(3_600_000));
+
+  await clock.advance(51 * 60_000);
 
   expect(state.compacts).toEqual([]);
-  expect(state.order).toEqual(["/compact", CONTINUE]);
-});
-
-test("a prompt served before the queued /compact does not reach the model, and one continue prompt follows", async ($, on) => {
-  const { state, clock } = setup(on, { percent: 95, holdCommand: true });
-
-  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
-
-  await runStep($, 1);
-
-  await $.turn.complete(END);
-
-  expect(await runStep($, 0)).toEqual(STOP_CHUNKS);
-
-  await $.turn.complete(END);
-
-  await clock.settle();
-
-  expect(state.order).toEqual(["/compact"]);
-
-  state.releaseCommand();
-
-  await clock.settle();
-
-  expect(state.requests).toBe(0);
-  expect(state.order).toEqual(["/compact", CONTINUE]);
-});
-
-test("a failed /compact is logged and the headless run still continues", async ($, on) => {
-  const { state, clock } = setup(on, { percent: 95, failCommand: true });
-
-  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
-
-  await runStep($, 1);
-
-  await $.turn.complete(END);
-
-  await clock.settle();
-
-  expect(state.logs.some((l) => l.startsWith("compaction (requested) failed"))).toBe(true);
-  expect(state.prompts).toEqual([CONTINUE]);
-
-  expect(await runStep($, 0)).toEqual(CLAUDE_CHUNKS);
+  expect(state.env).toEqual({ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: "20" });
 });
 
 test("a stopped turn that a Stop hook keeps going is stopped again", async ($, on) => {
@@ -771,9 +723,9 @@ test("a stopped turn that a Stop hook keeps going is stopped again", async ($, o
 });
 
 test("a clear during the compaction sends no continue prompt into the new conversation", async ($, on) => {
-  const { state, clock } = setup(on, { percent: 95, holdCommand: true });
+  const { state, clock } = setup(on, { percent: 95, holdCompact: true });
 
-  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
 
   await runStep($, 1);
 
@@ -783,11 +735,12 @@ test("a clear during the compaction sends no continue prompt into the new conver
 
   await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
 
-  state.releaseCommand();
+  state.releaseCompact();
 
   await clock.settle();
 
-  expect(state.order).toEqual(["/compact"]);
+  expect(state.compacts).toEqual([undefined]);
+  expect(state.prompts).toEqual([]);
 });
 
 test("after a stop the turn is not stopped again until the fill was seen below the limit", async ($, on) => {

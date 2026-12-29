@@ -1,9 +1,8 @@
 # smart-compact
 
-- This plugin owns automatic compaction policy and disables Claude Code's built-in `autoCompact` setting while active.
+- This plugin owns the automatic compaction policy. An interactive session switches the built-in auto-compact off with `DISABLE_AUTO_COMPACT` for its own process and never writes the `autoCompact` setting.
 - The `compact` tool queues a request for the next eligible turn end; do not call session compaction while a turn is running.
 - The mid-turn hard limit never compacts inside the turn: it ends the turn by answering `turn.step` without a model request, then compacts at that turn end and sends the continue prompt.
-- Headless runs (`isInteractive: false`): the engine rejects `$.session.compact`, so compact with `$.command.run({ command: "compact" })`. Never compact behind the last answer, the run's result would be empty; the weak limit is caught up on at the first step of the next turn.
-- A headless session serves prompts before a queued command. Send the continue prompt only after the compaction, and end any turn that starts in between without a model request (`holdsTurn`).
+- Headless runs (`isInteractive: false`): the engine rejects `$.session.compact`, and it drops a queued `/compact` once the host has ended its input, so never end a turn there to compact. The mod only moves the built-in auto-compact's limit (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`): the engine checks it before `turn.step` is raised, so a step sets the hard limit and a turn end the weak one.
 - A turn end with background work still running is an ordinary turn end; do not track background tasks to hold a compaction back.
 - The cache countdown is registered through widget-space as an infobar widget. Keep the widget contract and retry behavior compatible with widget-space.
