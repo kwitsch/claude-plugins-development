@@ -1,6 +1,6 @@
 {
   "name": "smart-compact",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "private": true,
   "description": "Compacts the conversation at the right moment: before a cold prompt cache, at a turn end, on demand from a skill, and warns while the built-in auto-compact is on.",
   "keywords": [
@@ -42,15 +42,15 @@
       "weak_limit": {
         "type": "number",
         "title": "Turn-end compaction from context fill (%)",
-        "description": "At a turn end with no background work running, the chat is compacted when the context is at least this full. 0 turns it off.",
+        "description": "At a turn end, also while subagents or background scripts are still running, the chat is compacted when the context is at least this full. 0 turns it off.",
         "min": 0,
         "max": 100,
         "default": 60
       },
       "hard_limit": {
         "type": "number",
-        "title": "Forced turn-end compaction from context fill (%)",
-        "description": "At a turn end, background work or not, the chat is compacted when the context is at least this full. 0 turns it off.",
+        "title": "Forced mid-turn compaction from context fill (%)",
+        "description": "Also during a running turn: when the context is at least this full, the turn is stopped, the chat is compacted and then continues. Headless runs: at a turn end only. 0 turns it off.",
         "min": 0,
         "max": 100,
         "default": 95
