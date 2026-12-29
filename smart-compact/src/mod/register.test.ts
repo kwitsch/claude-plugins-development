@@ -5,13 +5,19 @@ import { WIDGET_TOOL } from "./widget.ts";
 
 const TOOL = "mcp__smart-compact__compact";
 
-type Fx = { widgetDenials?: number; percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; skip?: boolean; lockAutoCompact?: boolean };
+type Fx = { widgetDenials?: number; percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; skip?: boolean; dropPrompt?: string; holdCommand?: boolean; failCommand?: boolean; lockAutoCompact?: boolean };
 
 // WARNING: the kit answers a `$.session.compact` call from a `{ value }`, though the hook type says SessionCompactResult.
 const compacted = (value: SessionCompactResult) => Object.assign({ messages: [] }, { value });
 
 function setup(on: On, fx: Fx = {}) {
-  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, logs: [] as Array<string>, widgets: [] as Array<{ id: unknown; category: unknown; kind: unknown; text: unknown }>, widgetDenials: fx.widgetDenials ?? 0, sets: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0, requests: 0 };
+  let releaseCommand = () => {};
+
+  const gate = new Promise<void>((resolve) => {
+    releaseCommand = resolve;
+  });
+
+  const state = { percent: fx.percent ?? 0, compacts: [] as Array<string | undefined>, prompts: [] as Array<string>, toasts: [] as Array<string>, registered: [] as Array<unknown>, logs: [] as Array<string>, widgets: [] as Array<{ id: unknown; category: unknown; kind: unknown; text: unknown }>, widgetDenials: fx.widgetDenials ?? 0, sets: [] as Array<unknown>, expiresAt: fx.expiresAt, reads: 0, requests: 0, order: [] as Array<string>, releaseCommand: () => releaseCommand() };
   const clock = mock.clock(on);
 
   on("tool.register", (_$, e) => {
@@ -74,8 +80,28 @@ function setup(on: On, fx: Fx = {}) {
     return fx.skip === true ? compacted({ skip: "off" }) : compacted({ messages: [] });
   });
 
+  on("command.run", async (_$, e) => {
+    state.order.push(`/${e.command} ${e.args}`.trim());
+
+    if (fx.failCommand === true) {
+      throw new Error("no command here");
+    }
+
+    if (fx.holdCommand === true) {
+      await gate;
+    }
+
+    return {};
+  });
+
   on("prompt.submit", (_$, e) => {
     state.prompts.push(String(e.text));
+
+    state.order.push(String(e.text));
+
+    if (fx.dropPrompt !== undefined) {
+      return { drop: fx.dropPrompt };
+    }
 
     return { text: String(e.text) };
   });
@@ -158,7 +184,7 @@ test("the compact tool queues a compaction for the turn end, then continues the 
   await clock.settle();
 
   expect(state.compacts).toEqual(["keep the plan"]);
-  expect(state.prompts).toEqual(["smart-compact: the requested compaction is over. Continue with the task where you left off."]);
+  expect(state.prompts).toEqual(["smart-compact: the compaction is over. If the user's latest message is not answered yet, answer it first; otherwise continue with the task where you left off."]);
 });
 
 test("the compact tool refuses a non-string instructions input", async ($, on) => {
@@ -324,7 +350,22 @@ test("a requested compaction that is skipped still continues the conversation", 
 
   await clock.settle();
 
-  expect(state.prompts).toEqual(["smart-compact: the requested compaction is over. Continue with the task where you left off."]);
+  expect(state.prompts).toEqual(["smart-compact: the compaction is over. If the user's latest message is not answered yet, answer it first; otherwise continue with the task where you left off."]);
+});
+
+test("a dropped continue prompt is logged and toasted", async ($, on) => {
+  const { state, clock } = setup(on, { dropPrompt: "refused" });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  await $.tool.call({ tool: TOOL });
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.logs).toContain("the follow-up prompt failed: refused");
+  expect(state.toasts).toEqual(["smart-compact: the conversation could not be continued by itself. Ask Claude to continue the task."]);
 });
 
 test("an aborted turn drops a requested compaction and sends no continue prompt", async ($, on) => {
@@ -522,9 +563,9 @@ test("a refused widget call is retried at the next refresh and logged once", asy
   expect(state.logs.filter((l) => l.includes("sending the cache widget failed"))).toEqual(["sending the cache widget failed, retrying at the next refresh: widget-space is not registered yet"]);
 });
 
-const HARD_STOP = "smart-compact: the context is almost full. The conversation is compacted now and then continues.";
+const HARD_STOP = "smart-compact: the context limit is reached. The conversation is compacted now and then continues.";
 
-const CONTINUE = "smart-compact: the requested compaction is over. Continue with the task where you left off.";
+const CONTINUE = "smart-compact: the compaction is over. If the user's latest message is not answered yet, answer it first; otherwise continue with the task where you left off.";
 
 const STOP_CHUNKS = [{ kind: "text", index: 0, text: HARD_STOP }, { kind: "stop", stopReason: "end_turn", usage: null }];
 
@@ -600,33 +641,153 @@ test("a subagent's step is not stopped at the hard limit", async ($, on) => {
   expect(state.requests).toBe(1);
 });
 
-test("a headless run is not stopped during a turn; its turn end compacts without a continue prompt", async ($, on) => {
+test("a headless run is stopped at the hard limit, compacts with /compact and continues only afterwards", async ($, on) => {
   const { state, clock } = setup(on, { percent: 95 });
 
   await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
 
-  expect(await runStep($, 1)).toEqual(CLAUDE_CHUNKS);
-
-  expect(state.requests).toBe(1);
+  expect(await runStep($, 1)).toEqual(STOP_CHUNKS);
 
   await $.turn.complete(END);
 
   await clock.settle();
 
-  expect(state.compacts).toEqual([undefined]);
-  expect(state.prompts).toEqual([]);
+  expect(state.requests).toBe(0);
+  expect(state.compacts).toEqual([]);
+  expect(state.order).toEqual(["/compact", CONTINUE]);
 });
 
-test("a headless run is still not stopped after a clear", async ($, on) => {
-  const { state } = setup(on, { percent: 95 });
+test("a headless run hands the compact tool's instructions to /compact", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 5 });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  await $.tool.call({ tool: TOOL, instructions: "keep the plan" });
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.order).toEqual(["/compact keep the plan", CONTINUE]);
+});
+
+test("a headless run never compacts behind an answer; the next turn catches up on the weak limit", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 70 });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  expect(await runStep($, 1)).toEqual(CLAUDE_CHUNKS);
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.order).toEqual([]);
+
+  expect(await runStep($, 0)).toEqual(STOP_CHUNKS);
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.order).toEqual(["/compact", CONTINUE]);
+});
+
+test("a headless run stays headless after a clear", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 95 });
 
   await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
 
   await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
 
-  expect(await runStep($, 1)).toEqual(CLAUDE_CHUNKS);
+  expect(await runStep($, 1)).toEqual(STOP_CHUNKS);
 
-  expect(state.requests).toBe(1);
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.compacts).toEqual([]);
+  expect(state.order).toEqual(["/compact", CONTINUE]);
+});
+
+test("a prompt served before the queued /compact does not reach the model, and one continue prompt follows", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 95, holdCommand: true });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  await runStep($, 1);
+
+  await $.turn.complete(END);
+
+  expect(await runStep($, 0)).toEqual(STOP_CHUNKS);
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.order).toEqual(["/compact"]);
+
+  state.releaseCommand();
+
+  await clock.settle();
+
+  expect(state.requests).toBe(0);
+  expect(state.order).toEqual(["/compact", CONTINUE]);
+});
+
+test("a failed /compact is logged and the headless run still continues", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 95, failCommand: true });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  await runStep($, 1);
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.logs.some((l) => l.startsWith("compaction (requested) failed"))).toBe(true);
+  expect(state.prompts).toEqual([CONTINUE]);
+
+  expect(await runStep($, 0)).toEqual(CLAUDE_CHUNKS);
+});
+
+test("a stopped turn that a Stop hook keeps going is stopped again", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 95 });
+
+  await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
+
+  expect(await runStep($, 1)).toEqual(STOP_CHUNKS);
+
+  expect(await runStep($, 2)).toEqual(STOP_CHUNKS);
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  expect(state.requests).toBe(0);
+  expect(state.compacts).toEqual([undefined]);
+  expect(state.prompts).toEqual([CONTINUE]);
+});
+
+test("a clear during the compaction sends no continue prompt into the new conversation", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 95, holdCommand: true });
+
+  await $.session.start({ cwd: "/p", surface: null, isInteractive: false });
+
+  await runStep($, 1);
+
+  await $.turn.complete(END);
+
+  await clock.settle();
+
+  await $.session.end({ reason: "clear", sessionId: "s1", resume: { id: "s1" } });
+
+  state.releaseCommand();
+
+  await clock.settle();
+
+  expect(state.order).toEqual(["/compact"]);
 });
 
 test("after a stop the turn is not stopped again until the fill was seen below the limit", async ($, on) => {

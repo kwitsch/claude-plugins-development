@@ -4,7 +4,9 @@ import type { Countdown } from "./countdown.js";
 import { limitsFrom } from "./limits.js";
 import type { Limits } from "./limits.js";
 import { coldCacheDelay, coldCacheDue, turnEndTrigger } from "./policy.js";
-import { AUTO_COMPACT_WARNING, CONTINUE_AFTER_COMPACT, HARD_STOP_TEXT, QUEUED_TEXT } from "./texts.js";
+import { freshStopState, holdsTurn, stopsTurn } from "./stop.js";
+import type { StopState } from "./stop.js";
+import { AUTO_COMPACT_WARNING, CONTINUE_AFTER_COMPACT, FOLLOW_UP_WARNING, HARD_STOP_TEXT, QUEUED_TEXT } from "./texts.js";
 import { COMPACT_SPEC, COMPACT_TOOL, parseCompactInput } from "./tool.js";
 import { freshWidgetState, sendCache } from "./widget.js";
 import type { WidgetState } from "./widget.js";
@@ -13,14 +15,10 @@ const TOAST_MS = 10_000;
 
 const TICK_MS = 15_000;
 
-type Memory = WidgetState & {
+type Memory = WidgetState & StopState & {
   running: boolean;
   registered: boolean;
-  queued: boolean;
   epoch: number;
-  requested: { instructions: string | undefined } | undefined;
-  // WARNING: stays set after a stop at the hard limit until the fill was seen below it, so that a compaction without effect cannot cause a stop loop.
-  hardStopped: boolean;
   compactedFor: number;
   countdown: Countdown | undefined;
   ticker: { cancel(): void } | undefined;
@@ -28,7 +26,7 @@ type Memory = WidgetState & {
 };
 
 const freshMemory = () => {
-  const fresh: Memory = { running: false, registered: false, queued: false, epoch: 0, requested: undefined, hardStopped: false, compactedFor: 0, countdown: undefined, ...freshWidgetState(), ticker: undefined, timer: undefined };
+  const fresh: Memory = { running: false, registered: false, epoch: 0, compactedFor: 0, countdown: undefined, ...freshStopState(), ...freshWidgetState(), ticker: undefined, timer: undefined };
 
   return fresh;
 };
@@ -59,17 +57,43 @@ async function fillPercent($: EngineInterface) {
   return typeof percent === "number" && Number.isFinite(percent) ? percent : 0;
 }
 
-function compactNow($: EngineInterface, mem: Memory, why: string, instructions?: string, followUp?: string) {
-  const sendFollowUp = () => {
-    if (followUp !== undefined) {
-      // WARNING: not awaited, a default prompt.submit resolves only once the session is idle.
-      void $.prompt.submit({ text: followUp }).catch((error: unknown) => debug($, `the follow-up prompt failed: ${messageOf(error)}`));
-    }
-  };
+function followUpFailed($: EngineInterface, why: string) {
+  debug($, `the follow-up prompt failed: ${why}`);
+
+  $.ui.toast(FOLLOW_UP_WARNING, { timeoutMs: TOAST_MS });
+}
+
+function sendFollowUp($: EngineInterface) {
+  // WARNING: not awaited, a default prompt.submit resolves only once the session is idle.
+  void $.prompt
+    .submit({ text: CONTINUE_AFTER_COMPACT })
+    .then((r) => {
+      if (r.drop !== undefined) {
+        followUpFailed($, r.drop);
+      }
+    })
+    .catch((error: unknown) => followUpFailed($, messageOf(error)));
+}
+
+async function runCompaction($: EngineInterface, mem: Memory, instructions: string | undefined) {
+  if (!mem.isHeadless) {
+    return (await $.session.compact(instructions === undefined ? undefined : { instructions })).skip;
+  }
+
+  // WARNING: the engine rejects $.session.compact in a headless session; there only the command compacts.
+  const { text } = await $.command.run({ command: "compact", args: instructions ?? "" });
+
+  if (text !== undefined && text !== "") {
+    debug($, `/compact answered: ${text}`);
+  }
+
+  return undefined;
+}
+
+function compactNow($: EngineInterface, mem: Memory, why: string, instructions?: string, continues = false) {
+  mem.owesFollowUp ||= continues;
 
   if (mem.queued) {
-    sendFollowUp();
-
     return;
   }
 
@@ -77,11 +101,10 @@ function compactNow($: EngineInterface, mem: Memory, why: string, instructions?:
 
   mem.queued = true;
 
-  const work = $.session
-    .compact(instructions === undefined ? undefined : { instructions })
-    .then((r) => {
-      if (r.skip !== undefined) {
-        debug($, `compaction (${why}) skipped: ${String(r.skip)}`);
+  const work = runCompaction($, mem, instructions)
+    .then((skip) => {
+      if (skip !== undefined) {
+        debug($, `compaction (${why}) skipped: ${skip}`);
       } else {
         if (mem.countdown !== undefined) {
           mem.countdown.compacted = true;
@@ -92,11 +115,21 @@ function compactNow($: EngineInterface, mem: Memory, why: string, instructions?:
     })
     .catch((error: unknown) => debug($, `compaction (${why}) failed: ${messageOf(error)}`))
     .finally(() => {
-      if (mem.epoch === epoch) {
-        mem.queued = false;
+      // WARNING: after a /clear the continue prompt would land in the new conversation.
+      if (mem.epoch !== epoch) {
+        return;
       }
 
-      sendFollowUp();
+      const continuesNow = mem.owesFollowUp;
+
+      mem.queued = false;
+
+      mem.owesFollowUp = false;
+
+      // WARNING: only now, because a headless session serves a prompt before a queued command.
+      if (continuesNow) {
+        sendFollowUp($);
+      }
     });
 
   $.session.waitUntil(work, { label: "smart-compact" });
@@ -107,16 +140,23 @@ async function atTurnEnd($: EngineInterface, mem: Memory, limits: Limits, reason
 
   mem.requested = undefined;
 
+  mem.stopPending = false;
+
   if (reason !== "answer") {
-    // WARNING: no compaction ran, so the next turn must be checked against the hard limit again.
-    mem.hardStopped = false;
+    // WARNING: no compaction ran, so the next turn must be checked against the limits again.
+    mem.stoppedAt = undefined;
 
     return;
   }
 
   if (request !== undefined) {
-    compactNow($, mem, "requested", request.instructions, CONTINUE_AFTER_COMPACT);
+    compactNow($, mem, "requested", request.instructions, true);
 
+    return;
+  }
+
+  // WARNING: a compaction behind the last answer empties a headless run's result, so stopsTurn catches up on it if another turn begins.
+  if (mem.isHeadless) {
     return;
   }
 
@@ -125,29 +165,6 @@ async function atTurnEnd($: EngineInterface, mem: Memory, limits: Limits, reason
   if (trigger !== undefined) {
     compactNow($, mem, `${trigger} limit`);
   }
-}
-
-async function stopsAtHardLimit($: EngineInterface, mem: Memory, limits: Limits) {
-  const percent = await fillPercent($);
-
-  if (turnEndTrigger(percent, limits) !== "hard") {
-    // WARNING: 0 means "no figure yet" (also right after a compaction), which does not prove the fill went down.
-    if (percent > 0) {
-      mem.hardStopped = false;
-    }
-
-    return false;
-  }
-
-  if (mem.hardStopped) {
-    return false;
-  }
-
-  mem.hardStopped = true;
-
-  mem.requested ??= { instructions: undefined };
-
-  return true;
 }
 
 async function coldCacheCheck($: EngineInterface, mem: Memory, limits: Limits) {
@@ -252,10 +269,9 @@ export function register(on: On, options: PluginOptions) {
   const limits = limitsFrom(options);
   const mem = freshMemory();
 
-  // WARNING: not a Memory field: reset() also runs at /clear, which does not change whether a person is at the prompt and may raise no new session.start.
-  let isHeadless = false;
-
   const reset = () => {
+    // WARNING: a /clear may raise no new session.start, so isHeadless must survive it.
+    const { isHeadless } = mem;
     const epoch = mem.epoch + 1;
 
     mem.timer?.cancel();
@@ -265,12 +281,14 @@ export function register(on: On, options: PluginOptions) {
     Object.assign(mem, freshMemory());
 
     mem.epoch = epoch;
+
+    mem.isHeadless = isHeadless;
   };
 
   on("session.start", async function onSessionStart($, e, next) {
-    isHeadless = e.isInteractive === false;
-
     reset();
+
+    mem.isHeadless = e.isInteractive === false;
 
     mem.ticker = $.clock.every(TICK_MS, () => refreshQuietly($, mem));
 
@@ -324,12 +342,11 @@ export function register(on: On, options: PluginOptions) {
   on("turn.step", async function* onTurnStep($, e, next) {
     let stops = false;
 
-    // WARNING: a headless run may exit before the continue prompt runs, so a forced stop would leave its task unfinished.
-    if (e.agentId === undefined && !isHeadless) {
+    if (e.agentId === undefined) {
       try {
-        stops = await stopsAtHardLimit($, mem, limits);
+        stops = holdsTurn(mem) || stopsTurn(mem, await fillPercent($), limits, e.index);
       } catch (error) {
-        debug($, `hard-limit check failed: ${messageOf(error)}`);
+        debug($, `limit check failed: ${messageOf(error)}`);
       }
     }
 
