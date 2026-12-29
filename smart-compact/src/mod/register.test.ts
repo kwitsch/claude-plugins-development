@@ -4,7 +4,7 @@ import { WIDGET_TOOL } from "./widget.ts";
 
 const TOOL = "mcp__smart-compact__compact";
 
-type Fx = { widgetDenials?: number; percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; background?: boolean; skip?: boolean; lockAutoCompact?: boolean };
+type Fx = { widgetDenials?: number; percent?: number; ttl?: "5m" | "1h"; expiresAt?: number; autoCompact?: boolean; skip?: boolean; lockAutoCompact?: boolean };
 
 // WARNING: the kit answers a `$.session.compact` call from a `{ value }`, though the hook type says SessionCompactResult.
 const compacted = (value: SessionCompactResult) => Object.assign({ messages: [] }, { value });
@@ -57,8 +57,6 @@ function setup(on: On, fx: Fx = {}) {
 
   on("session.measure", (_$, e) => ({ changed: e.changed }));
 
-  on("agent.list", () => ({ value: (fx.background ? ["a1"] : []).map((id) => ({ id, description: "d", type: "general-purpose", status: "running" as const, kind: "local_agent" as const, taskStatus: "running" as const, label: "d", startTime: 0, cwd: "/p", tokenCount: 0, tokenSamples: [], hasRow: false, concurrent: 1, depth: 1 })) }));
-
   on("session.compact", (_$, e) => {
     state.compacts.push(e.instructions);
 
@@ -108,20 +106,12 @@ test("the weak limit compacts at a turn end without background work", async ($, 
   expect(state.compacts).toEqual([undefined]);
 });
 
-test("the weak limit waits while a background agent runs, the hard limit does not", async ($, on) => {
-  const { state, clock } = setup(on, { percent: 70, background: true });
+test("the weak limit compacts at a turn end while a background agent still runs", async ($, on) => {
+  const { state, clock } = setup(on, { percent: 70 });
 
   await $.session.start({ cwd: "/p", surface: "terminal", isInteractive: true });
 
   await $.session.append({ origin: { kind: "tool", tool: "Agent" }, door: "tool-result", uuid: "row-1", message: { type: "user", role: "user", content: [{ type: "tool_result", tool_use_id: "x", content: "Async agent launched successfully\nagentId: a1" }] } });
-
-  await $.turn.complete(END);
-
-  await clock.settle();
-
-  expect(state.compacts).toEqual([]);
-
-  state.percent = 95;
 
   await $.turn.complete(END);
 

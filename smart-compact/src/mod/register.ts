@@ -1,6 +1,4 @@
 import type { EngineInterface, On, PluginOptions } from "claude-code";
-import { dropEndedAgents, watchBackground } from "./background.js";
-import type { Background } from "./background.js";
 import { cacheText } from "./countdown.js";
 import type { Countdown } from "./countdown.js";
 import { limitsFrom } from "./limits.js";
@@ -16,7 +14,6 @@ const TOAST_MS = 10_000;
 const TICK_MS = 15_000;
 
 type Memory = WidgetState & {
-  background: Background;
   running: boolean;
   registered: boolean;
   queued: boolean;
@@ -29,7 +26,7 @@ type Memory = WidgetState & {
 };
 
 const freshMemory = () => {
-  const fresh: Memory = { background: new Map(), running: false, registered: false, queued: false, epoch: 0, requested: undefined, compactedFor: 0, countdown: undefined, ...freshWidgetState(), ticker: undefined, timer: undefined };
+  const fresh: Memory = { running: false, registered: false, queued: false, epoch: 0, requested: undefined, compactedFor: 0, countdown: undefined, ...freshWidgetState(), ticker: undefined, timer: undefined };
 
   return fresh;
 };
@@ -103,12 +100,6 @@ function compactNow($: EngineInterface, mem: Memory, why: string, instructions?:
   $.session.waitUntil(work, { label: "smart-compact" });
 }
 
-async function hasBackground($: EngineInterface, mem: Memory) {
-  dropEndedAgents(mem.background, await $.agent.list().catch(() => undefined));
-
-  return mem.background.size > 0;
-}
-
 async function atTurnEnd($: EngineInterface, mem: Memory, limits: Limits, reason: string) {
   const request = mem.requested;
 
@@ -124,7 +115,7 @@ async function atTurnEnd($: EngineInterface, mem: Memory, limits: Limits, reason
     return;
   }
 
-  const trigger = turnEndTrigger(await fillPercent($), await hasBackground($, mem), limits);
+  const trigger = turnEndTrigger(await fillPercent($), limits);
 
   if (trigger !== undefined) {
     compactNow($, mem, `${trigger} limit`);
@@ -244,8 +235,6 @@ export function register(on: On, options: PluginOptions) {
 
     mem.epoch = epoch;
   };
-
-  watchBackground(on, () => mem.background);
 
   on("session.start", async function onSessionStart($, e, next) {
     reset();
