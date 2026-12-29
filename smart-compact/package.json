@@ -50,7 +50,7 @@
       "hard_limit": {
         "type": "number",
         "title": "Forced mid-turn compaction from context fill (%)",
-        "description": "Also during a running turn: when the context is at least this full, the turn is stopped, the chat is compacted and then continues. Headless runs: at a turn end only. 0 turns it off.",
+        "description": "Also during a running turn: when the context is at least this full, the turn is stopped, the chat is compacted and then continues. No effect in headless runs. 0 turns it off.",
         "min": 0,
         "max": 100,
         "default": 95
