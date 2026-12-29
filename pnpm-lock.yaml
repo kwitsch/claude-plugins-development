@@ -193,14 +193,14 @@ catalogs:
       specifier: 0.4.0
       version: 0.4.0
     '@kwitsch/claude-code-plugin-cli':
-      specifier: 0.12.1
-      version: 0.12.1
+      specifier: 0.13.1
+      version: 0.13.1
     '@kwitsch/tsdown-preset-claude-code':
-      specifier: 0.14.0
-      version: 0.14.0
+      specifier: 0.16.1
+      version: 0.16.1
     '@kwitsch/vitest-plugin-claude-code-mod':
-      specifier: 0.53.2
-      version: 0.53.2
+      specifier: 0.54.1
+      version: 0.54.1
     '@modelcontextprotocol/server':
       specifier: 2.6.0
       version: 2.6.0
@@ -235,8 +235,8 @@ catalogs:
       specifier: 0.8.7
       version: 0.8.7
     tsdown:
-      specifier: 0.23.10
-      version: 0.23.10
+      specifier: 0.23.12
+      version: 0.23.12
     vitest:
       specifier: 5.1.2
       version: 5.1.2
@@ -256,7 +256,7 @@ importers:
         version: 0.4.0(oxlint@1.98.0(oxlint-tsgolint@7.1.2000))
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
+        version: 0.54.1(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -277,25 +277,25 @@ importers:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
+        version: 0.16.1(rolldown@1.6.0)(tsdown@0.23.12)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
+        version: 0.54.1(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.10
+        version: 0.23.12
 
   decide:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
+        version: 0.16.1(rolldown@1.6.0)(tsdown@0.23.12)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
+        version: 0.54.1(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.10
+        version: 0.23.12
 
   development/scripts: {}
 
@@ -309,19 +309,19 @@ importers:
     devDependencies:
       '@kwitsch/claude-code-plugin-cli':
         specifier: 'catalog:'
-        version: 0.12.1
+        version: 0.13.1
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
+        version: 0.16.1(rolldown@1.6.0)(tsdown@0.23.12)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
+        version: 0.54.1(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.6.0
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.10
+        version: 0.23.12
 
   jev-api:
     devDependencies:
@@ -330,7 +330,7 @@ importers:
         version: 3.0.59(zod@4.6.7)
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
+        version: 0.16.1(rolldown@1.6.0)(tsdown@0.23.12)
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.6.0
@@ -342,7 +342,7 @@ importers:
         version: 4.7.0(@anthropic-ai/sdk@1.18.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.10
+        version: 0.23.12
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -351,43 +351,43 @@ importers:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
+        version: 0.16.1(rolldown@1.6.0)(tsdown@0.23.12)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
+        version: 0.54.1(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.10
+        version: 0.23.12
 
   smart-compact:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
+        version: 0.16.1(rolldown@1.6.0)(tsdown@0.23.12)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
+        version: 0.54.1(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.10
+        version: 0.23.12
 
   taskflow:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
+        version: 0.16.1(rolldown@1.6.0)(tsdown@0.23.12)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
+        version: 0.54.1(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.10
+        version: 0.23.12
 
   universal-format:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
+        version: 0.16.1(rolldown@1.6.0)(tsdown@0.23.12)
       '@modelcontextprotocol/server':
         specifier: 'catalog:'
         version: 2.6.0
@@ -408,31 +408,31 @@ importers:
         version: 0.8.7
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.10
+        version: 0.23.12
 
   universal-lint:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
+        version: 0.16.1(rolldown@1.6.0)(tsdown@0.23.12)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
+        version: 0.54.1(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.10
+        version: 0.23.12
 
   widget-space:
     devDependencies:
       '@kwitsch/tsdown-preset-claude-code':
         specifier: 'catalog:'
-        version: 0.14.0(rolldown@1.5.0)(tsdown@0.23.10)
+        version: 0.16.1(rolldown@1.6.0)(tsdown@0.23.12)
       '@kwitsch/vitest-plugin-claude-code-mod':
         specifier: 'catalog:'
-        version: 0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
+        version: 0.54.1(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))
       tsdown:
         specifier: 'catalog:'
-        version: 0.23.10
+        version: 0.23.12
 
 packages:
 
@@ -600,33 +600,29 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@kwitsch/claude-code-plugin-cli@0.12.1':
-    resolution: {integrity: sha512-T5ZG2v8Nfd3AgmJUZe9gBUizAToxUBoTHi+8t/ZXnsmXxQMnUr+qNbtk96q4Qu1NYMzMThAUGthUR996KtI+uw==}
+  '@kwitsch/claude-code-plugin-cli@0.13.1':
+    resolution: {integrity: sha512-NZvfT/kFJ0hJN7NehAOUY04Cun31IWfYT8hdnUBq0v3VrfFbZrHLc1pl5VWKljpEuR+F899eGyL7/8W3IN85AQ==}
     engines: {node: '>=26'}
     hasBin: true
 
-  '@kwitsch/claude-code-plugin-core@0.18.0':
-    resolution: {integrity: sha512-+zEBvTDHCwcXUo2kdyQkP87xZVxU9gagsAb43COrRskePSqX/xS62DqbmnX6NMW8VCJV6CjZY8xnMDP4BMvcJA==}
+  '@kwitsch/claude-code-plugin-core@0.20.1':
+    resolution: {integrity: sha512-ok6qeSIpnRKQu914mvjcBnb9s/wNPq5VLWv/YaYPPnnoDRoN/M5R+uuM1LzisiFnGEN3iQCXt8Et+mHo/nfUPg==}
     engines: {node: '>=26'}
 
-  '@kwitsch/claude-code-plugin-core@0.19.0':
-    resolution: {integrity: sha512-Pw+qZBx5TWoTxUhnbez6h40+mVUg3KpGj9olPU3JS9nzPAcB5NH+zwPeDLeccmOPlt9nrEb/IeyYF31bZUr2Ag==}
-    engines: {node: '>=26'}
-
-  '@kwitsch/rolldown-plugin-claude-code@0.15.0':
-    resolution: {integrity: sha512-TorU+L7uewUlGXs5pXP1+owlO6DzwqHPCkVt3jMqtwEbuU4zQH3emcIGPmVpz6/H+nQ6aoy50m7UlcBsTtipWA==}
+  '@kwitsch/rolldown-plugin-claude-code@0.16.1':
+    resolution: {integrity: sha512-w7rDw4Wj2rdwuoEE3xnTimaiCsPsOP2y6vtWFQNkxJo2zonnk8Z7hxbvqLYzbRelsQTyWwEIICIo7xF2285jtQ==}
     engines: {node: '>=26'}
     peerDependencies:
       rolldown: ^1.3.0
 
-  '@kwitsch/tsdown-preset-claude-code@0.14.0':
-    resolution: {integrity: sha512-HMyQmghpf+UdIjZKtwKWy5PGMKn4+LdLB7kho83MVqwgFQlemqj5lR6zhRX+x5fUpbJHMxDuFcq61I44wUGbXg==}
+  '@kwitsch/tsdown-preset-claude-code@0.16.1':
+    resolution: {integrity: sha512-NXfITwot68v+VrdURtxdofu6tSIGS292gAEEVcnYZ5LU/J/Vu6Hkbdg+DQyVlBTohoEd2oWy8gNkmbjhUmnOLg==}
     engines: {node: '>=26'}
     peerDependencies:
       tsdown: ~0.23.7
 
-  '@kwitsch/vitest-plugin-claude-code-mod@0.53.2':
-    resolution: {integrity: sha512-KhiqM5A6yDpyQ9UBcJmK2asIICnQUbVJtaNyIAmL0La7OXKCVM/klB7Zk0mpCRp5U6rI05gz6OAJyusfJcZFYA==}
+  '@kwitsch/vitest-plugin-claude-code-mod@0.54.1':
+    resolution: {integrity: sha512-GWxQQoeXbw8jOygXnJbO7g4EFF0o0Zjt4UJ5F39Fogyk39vNHS3QJ8Lce5wU+G7l+SX9zK7FfgwEAkAvImrfdQ==}
     engines: {node: '>=26'}
     peerDependencies:
       vite: '>=6.4.0'
@@ -818,8 +814,8 @@ packages:
   '@oxc-project/types@0.161.0':
     resolution: {integrity: sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg==}
 
-  '@oxc-project/types@0.162.0':
-    resolution: {integrity: sha512-SVukuGasuFVkkizEZzNKauDslMfxkN7zxH/62XF81EBwOutSbuiR+ZfhUNB5ub3qPou2Wdr0Pho2Q5fGal2hLQ==}
+  '@oxc-project/types@0.164.0':
+    resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
 
   '@oxc-resolver/binding-android-arm-eabi@11.24.2':
     resolution: {integrity: sha512-y09e0L0SRI2OA2tUIrjBgoV3eH5hvUKXNkJqXmNo5V2WxIjyC7I7aJfRLMEVpA8yi95f90gFDvO0VMgrDw+vwA==}
@@ -1119,8 +1115,8 @@ packages:
     cpu: [arm]
     os: [android]
 
-  '@rolldown/binding-android-arm-eabi@1.5.0':
-    resolution: {integrity: sha512-mVGBvtgeA4lVt+S5Cpd9fz+E/bzJTCSZkI+LX+SEayvqIR9LtN8Ue2WccYM2AOx7t4ggsEUmMi/OQt+xmqmlew==}
+  '@rolldown/binding-android-arm-eabi@1.6.0':
+    resolution: {integrity: sha512-YMjMgmqf/nk+tzo2uKPmggduG4Ep9PU55Q9neFpo1b22ptLEl0+Ojww4pPh9uFaI7En7ylfX/RUh9WU6RBGq6w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [android]
@@ -1131,8 +1127,8 @@ packages:
     cpu: [arm64]
     os: [android]
 
-  '@rolldown/binding-android-arm64@1.5.0':
-    resolution: {integrity: sha512-TYYECfZutFXbiIMLROVB0p//ZZp6NiyCxLwdICKL1ePQjG5ruTCznQCJfy4YiM/dRnTntGKeCsawUGK5sJOyXw==}
+  '@rolldown/binding-android-arm64@1.6.0':
+    resolution: {integrity: sha512-Arp/Q73KCgnKzor/mYxJe7+Ev3d6aO+hdkK18DdILNRANJ+13MuE5GW6b1msPa56Glselr+WIIMIgvWswbGuMg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [android]
@@ -1143,8 +1139,8 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
-  '@rolldown/binding-darwin-arm64@1.5.0':
-    resolution: {integrity: sha512-/cjoSJ0hlNkhQXGFBLj1XYqBx8LuxSomWroAO4++ilW2hlq9kIwQuaipj2FZEqJEYNPFobDAYTdmKwPz3+lt0w==}
+  '@rolldown/binding-darwin-arm64@1.6.0':
+    resolution: {integrity: sha512-kUcrlr6013TFzjkM4tcZfPFRERTn2RsGgrOjdxCCPrp1Qnx1DXN3fwAQDAtfO7i2KzpzcnVc90YSeI3/8KHGhQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [darwin]
@@ -1155,8 +1151,8 @@ packages:
     cpu: [x64]
     os: [darwin]
 
-  '@rolldown/binding-darwin-x64@1.5.0':
-    resolution: {integrity: sha512-dPlXQVriHhueYf8+E4q9SpvRZx3lpYyCcMjjMhpOQUPwLS9s98RlrzAAUrS/9w2IjZV2lKpKVg7618Nij+Quyw==}
+  '@rolldown/binding-darwin-x64@1.6.0':
+    resolution: {integrity: sha512-3yNPT2FTwiEBdkevHdXKtP8a0Q6voIUrSQFPEoljKSPJYEUZybGKkWM1sOxbkpC7MxGKEfx7QjIZN0Fjd1KQWA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [darwin]
@@ -1167,8 +1163,8 @@ packages:
     cpu: [x64]
     os: [freebsd]
 
-  '@rolldown/binding-freebsd-x64@1.5.0':
-    resolution: {integrity: sha512-IqXtiHXyrlUj/pXRIJj4TQV3jQTAQp9OPD5axSTsRWXMwCxC6G73nQlPOGw6L9hVdoc7W6SmcBGlpufBdbL70Q==}
+  '@rolldown/binding-freebsd-x64@1.6.0':
+    resolution: {integrity: sha512-76kz89+iJAc5BsCB9/l1+uD0/OcTAEs2sfYD5chqZzYI8Ndpt8omRYrh5PkXfx7ZGtdLj/0QAPOSvMEKiTnVYA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [freebsd]
@@ -1179,8 +1175,8 @@ packages:
     cpu: [arm]
     os: [linux]
 
-  '@rolldown/binding-linux-arm-gnueabihf@1.5.0':
-    resolution: {integrity: sha512-osVxlPHDj4eazfX13w6ZFE258WhXjA6cvLX5gL+yoB+xg3dv1eSgO4fWywpCHbJBIuzKzbq6a53OsEBLsch9YA==}
+  '@rolldown/binding-linux-arm-gnueabihf@1.6.0':
+    resolution: {integrity: sha512-8cKhSRoBx+lZlsSC2wLmxFYRZTdhFL9i2nbmX7X87yV3q0684LJuV/BGLXfegeLq5UDY4I4aaEiMkx3hRaZhlw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [linux]
@@ -1192,8 +1188,8 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-arm64-gnu@1.5.0':
-    resolution: {integrity: sha512-pzi7JtsrlMqIX0n4QJkU5hkJbAGhr3LXkrZB6RmUvKdTZ7YS7Wwg7A/SC/fa7Frz/1iofd1RPl2U/u2SaoiPzw==}
+  '@rolldown/binding-linux-arm64-gnu@1.6.0':
+    resolution: {integrity: sha512-UqQU5+Sb1Pz69Owl0aOWPFy0d1n3HAKM5aVATw2nH3IpoZkfMi96p5vJRtjJxEPfPRaA3v5Kdku1ExbeM7lG0A==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
@@ -1206,8 +1202,8 @@ packages:
     os: [linux]
     libc: [musl]
 
-  '@rolldown/binding-linux-arm64-musl@1.5.0':
-    resolution: {integrity: sha512-e080M1+iChdjPXk+1wDjGu2M2D7tzr8v1K/JQQYiw/iWNhqACSLBRsiMlJtAEg4uuLvGrR4z+7A7p4EwtIEK4Q==}
+  '@rolldown/binding-linux-arm64-musl@1.6.0':
+    resolution: {integrity: sha512-i1FzHA/zY03Ri01exOVOjfDEGn2agbJFWcVjUdr13dGHfoLk6L4O/sN/3eyBBhtFJkPamKYols5Z2fIFk7GonA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
@@ -1220,8 +1216,8 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-ppc64-gnu@1.5.0':
-    resolution: {integrity: sha512-IGQJ85f2ektUMPYc7rIgSsDRjrW2J4bewSCEQR2YO8HIBoz+GSSHlhD57OlwclERsltLQ6UlzdmxsHnX1CqGvQ==}
+  '@rolldown/binding-linux-ppc64-gnu@1.6.0':
+    resolution: {integrity: sha512-2Yj9aJhXZUXjg832eLgdqx1MFqsLWLC0285bJOPDk8xywNaDMqUo+hDhglwDA0/sj25U0RzB7wGZBxbHGWKxug==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ppc64]
     os: [linux]
@@ -1234,8 +1230,8 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-s390x-gnu@1.5.0':
-    resolution: {integrity: sha512-PvqQAdEbiyKHgEiXbFrMBcSrbq0wpNcL4Iex4oPrMnm0eVTRIrTPVC8K5ddkaZd0xre3On/T5WlStSbQ/CRFfg==}
+  '@rolldown/binding-linux-s390x-gnu@1.6.0':
+    resolution: {integrity: sha512-t3ULUwmiMOnCY/g7FlqGJMbjiNZ0L0JcwD9LKQfo+UOVgC2EYStbptS7E0CkyquNAv1RuVISfLgjkLyNo9KIlw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [s390x]
     os: [linux]
@@ -1248,8 +1244,8 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-x64-gnu@1.5.0':
-    resolution: {integrity: sha512-5XRt2SsptsnJjGxudl25GNGj4+KQsnP3HuBiOnjspqwwwREz0kaYE5G1IbjrGp6KAWI7iV8AnwA73/Xaw5m5nw==}
+  '@rolldown/binding-linux-x64-gnu@1.6.0':
+    resolution: {integrity: sha512-Y9Re7e4aVfA/lfgVMbbMb9+D2d4kZzqnIz1EpfM38anIuz2fE1TkJt+143oXY7qvOk+lyVBxljBXWaWRdUZlCg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
@@ -1262,8 +1258,8 @@ packages:
     os: [linux]
     libc: [musl]
 
-  '@rolldown/binding-linux-x64-musl@1.5.0':
-    resolution: {integrity: sha512-j8wB+JsyOAE4XqaAxWTRPcISliktBN9BJAGNwt5uw1UNzJCGrxb0R24iqEiTbW7oH9pqSP5Q6R6y9Sz+es6mlA==}
+  '@rolldown/binding-linux-x64-musl@1.6.0':
+    resolution: {integrity: sha512-OxehJv+vK1JmD950aDJ60SdunzRWgXs3CEu0L7TSObEN9KLfK6ivszN2t7U+Yyd5oFK7ltkkfd3IAdio5triJw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
@@ -1275,14 +1271,14 @@ packages:
     cpu: [arm64]
     os: [openharmony]
 
-  '@rolldown/binding-openharmony-arm64@1.5.0':
-    resolution: {integrity: sha512-bKG7Fa7UMZ6krZf1Ax7mlfJkNoGJw1N8qaivPBJ8iCZ95wEshSeYSL1G3LCO5YwFCXNEy09NUh0gcmD2onJVZw==}
+  '@rolldown/binding-openharmony-arm64@1.6.0':
+    resolution: {integrity: sha512-RaxEZO6i52uiwpySyPtHtt+5piyxCGuK+3wKiR79rYpEa8S0/4ckQ4589m8yhRZuRWuZo8JsmfhT/LDF8GbLCA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [openharmony]
 
-  '@rolldown/binding-wasm32-wasi@1.5.0':
-    resolution: {integrity: sha512-s1/VxbWvRYVtP7VpkngKOENCl6XNEmEUGNiy0TmKWQAcSYdF7ZFv3i51JsSrDzlBGUXHQQTxe/1U9QH49WmlgQ==}
+  '@rolldown/binding-wasm32-wasi@1.6.0':
+    resolution: {integrity: sha512-YNbCfRtylAMEQkflmrQoUXmkmJ1lURu/Fm7SWHw3Pb3ZRhnFiOc4Ma+57/qHGF2tiQfOW/3J7gUk6xHpzw1Maw==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
     cpu: [wasm32]
 
@@ -1292,8 +1288,8 @@ packages:
     cpu: [arm64]
     os: [win32]
 
-  '@rolldown/binding-win32-arm64-msvc@1.5.0':
-    resolution: {integrity: sha512-fblbb5Su2SjbZTQgLkCNw3oqu8dxpE9jKCu9+6KMsx5cQMy/GFgr0GITysBId4WwkplyjwDDVOnEIVggxQINqg==}
+  '@rolldown/binding-win32-arm64-msvc@1.6.0':
+    resolution: {integrity: sha512-8sFFBSzh/1HOH31mK2lvjVKsWB/nWS8SpxV/WmaJEsvhr2xQ4umPknatY2vDVPlq/L8om65dGZyRDlnz5gwD1Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [win32]
@@ -1304,8 +1300,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@rolldown/binding-win32-x64-msvc@1.5.0':
-    resolution: {integrity: sha512-K4ETC5HlCFoQDsjSMSvOivUhOMT77y6AAj97kdFDfvNwZGhmtR2AUwib6ZaNtARMOTegEMfqLk7tjolf71F/Uw==}
+  '@rolldown/binding-win32-x64-msvc@1.6.0':
+    resolution: {integrity: sha512-LQWydeQypYkdXkFeOVqhzvqajAsiVGaUdwOSa4lojwYv17SNCpelIPhLeTiZt3suqe8SEk1toilbAw77g3pRAw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [win32]
@@ -1362,33 +1358,33 @@ packages:
   '@workflow/serde@4.1.0':
     resolution: {integrity: sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ==}
 
-  '@yuku-toolchain/darwin-arm64@0.30.1':
-    resolution: {integrity: sha512-Z5HPRP/iE8PX60dhwCchXBrlX8uHEVKQoBGt9kpJhy0e0iuA00B4vvMabbiL3/DH17wVJoasEFnXGdH30T0/Qw==}
+  '@yuku-toolchain/darwin-arm64@0.30.2':
+    resolution: {integrity: sha512-OiAT1wBr+OE73Z4Q95CysZUwMhKPxhdJ5HpdmsUSjtbttTxgjebQb7KJFp6o4Zw0tkSDXkKLjnu8PajmG5aUdg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@yuku-toolchain/darwin-x64@0.30.1':
-    resolution: {integrity: sha512-qs2pFbIkhfaGdeCdkZPFBJDH4grc0YM9xnudkfkl0bV4La3/C1Q1nCZcVp3xTauS09rhyf1pb8Xwepw+ExXmAQ==}
+  '@yuku-toolchain/darwin-x64@0.30.2':
+    resolution: {integrity: sha512-9rYAZjbKd0gPAI8nlEme03kKRfj7FcyeZVSpiEhFFipJlYD1vXekeHXvctzhTpAw9Hxz5WshKZrW9e/cwTEmNA==}
     cpu: [x64]
     os: [darwin]
 
-  '@yuku-toolchain/linux-arm64@0.30.1':
-    resolution: {integrity: sha512-T43uzyYx5D+6/6n8DKHsk+X9rjNPY1hI/K3Rekq7Z/qO/wcOxYetNXDJ7M6CRq9EbDzQ/O304hPkLAe5m7Jyqw==}
+  '@yuku-toolchain/linux-arm64@0.30.2':
+    resolution: {integrity: sha512-/IfXZZCM1Uu9+tjMpba1NUqYsOCXg+4C2L5P8ZurcXK5tsIfsVaHhK9dXStc89GFOHVzNjGuLG1so84kwdp7Mw==}
     cpu: [arm64]
     os: [linux]
 
-  '@yuku-toolchain/linux-x64@0.30.1':
-    resolution: {integrity: sha512-2kNICrZhijgyA2ms2rqwEErpH2QDy8XRMHKElsb5eev5y06JXo/PfOUZLfMzdgLxDRpvXxpOO07+Vqw3FVOM4w==}
+  '@yuku-toolchain/linux-x64@0.30.2':
+    resolution: {integrity: sha512-eBetIcKNwdauAAmTSX7NBvwip1xNHWRmtRUMZLJENYdtN/fTO9rjzcBj32gvgmRGN+H4U9CexafALqsIgLlznw==}
     cpu: [x64]
     os: [linux]
 
-  '@yuku-toolchain/win32-arm64@0.30.1':
-    resolution: {integrity: sha512-U5Zht4InuGgfCq3YUvJuEYg3oR6DdM8+vid3VkdS7ucR4Are24IRaqNZ++fQBwH9Zm/Xeq2r0slanMcnrZpPwg==}
+  '@yuku-toolchain/win32-arm64@0.30.2':
+    resolution: {integrity: sha512-eGg+ziV9CeHBKuXjfyMQcS6lmvbPiLMXuJ3u6qzqdgMchPWrIlnVFb4N7AZF5LiFLyO651SgL4yrbJ+jXzR+NQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@yuku-toolchain/win32-x64@0.30.1':
-    resolution: {integrity: sha512-jdpqcFEhvwdUEdHxxN80wBLjKpYDtIs3RzFb9vwOeLImKpGKrEvvDIybiziTtVXqFmccmIwVjz0hoM+mQiY2ng==}
+  '@yuku-toolchain/win32-x64@0.30.2':
+    resolution: {integrity: sha512-VFgy7LafoNyz55BG+7CK0fHTaplhimu4my0GZOKmHFO6p/J0t4KXPwh2dxUKgKsobzrUTANxzGCzyXLYyXjw7A==}
     cpu: [x64]
     os: [win32]
 
@@ -2071,15 +2067,15 @@ packages:
   resolve-pkg-maps@1.0.0:
     resolution: {integrity: sha512-seS2Tj26TBVOC2NIc2rOe2y2ZO7efxITtLZcGSOnHHNOQ7CkiUBfw0Iw2ck6xkIhPwLhKNLS8BO+hEpngQlqzw==}
 
-  rolldown-plugin-dts@0.31.0:
-    resolution: {integrity: sha512-SPVqnLmdRYVGBoKzMR2wr6sKGW5b5Ykt7tzWCzfypucTu2p8iAK0n3xZnIwdU89tF0qyX0UIUBmqz4cVAjHVOw==}
+  rolldown-plugin-dts@0.31.3:
+    resolution: {integrity: sha512-LpBw1Svo9yx/MTzo5zeFpnmsFCpmMm+3Iq+/lYVoV83XTpEtjElcoSdmcAVuXRYP4UU6MynvISdmPw5Fl6gQSg==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     peerDependencies:
       '@volar/typescript': ~2.4.0
       '@vue/language-core': ^3.2.0
       rolldown: ^1.5.0
-      tsrs: '*'
-      typescript: ^5.0.0 || ^6.0.0 || ~7.0.0 || ~7.1.0-0 || ~7.1.1-0
+      tsrs: ~7.1.0
+      typescript: ^5.0.0 || ^6.0.0 || ~7.0.0 || ~7.1.0
       vue-tsc: ^3.2.0
     peerDependenciesMeta:
       '@volar/typescript':
@@ -2098,8 +2094,8 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
-  rolldown@1.5.0:
-    resolution: {integrity: sha512-ez64VGV/ITbPaqBH6naHc571LGSRDXsEneQjnN1UrA/9JUjQloQCw6M4HVgfUsfI7pcTwwrOmfoIna9zdzBAPw==}
+  rolldown@1.6.0:
+    resolution: {integrity: sha512-H0C5vEUKNnSf+RE2ZAx4VHMOX8taWVXwTaQTXVvluKxJyew/IBeyK+WzAIobk4CkV7RGkxb43SVnggpsk4O3MQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
@@ -2196,14 +2192,14 @@ packages:
   ts-algebra@2.0.0:
     resolution: {integrity: sha512-FPAhNPFMrkwz76P7cdjdmiShwMynZYN6SgOujD1urY4oNm80Ou9oMdmbR45LotcKOXoy7wSmHkRFE6Mxbrhefw==}
 
-  tsdown@0.23.10:
-    resolution: {integrity: sha512-xNdB3cr1deeYZl6if1b4GUcRN+3wO6bJSUj04Fd0Qtm6jWjQX29oybtPGSgDSqjt8qCOW6/qSwweK0qovOJnCw==}
+  tsdown@0.23.12:
+    resolution: {integrity: sha512-WTzOcIIaQJtrJEgclNUz9pIzBrUZOtb5qjX+0cK+WibMETdwd5GybihvTJkWpqRwtRYB1E6vBs8jCCowKCMCIQ==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
       '@arethetypeswrong/core': ^0.18.1
-      '@tsdown/css': 0.23.10
-      '@tsdown/exe': 0.23.10
+      '@tsdown/css': 0.23.12
+      '@tsdown/exe': 0.23.12
       '@vitejs/devtools': '*'
       publint: ^0.3.8
       tsx: '*'
@@ -2363,11 +2359,11 @@ packages:
     resolution: {integrity: sha512-sqMMuL1rc0FmMBOzCpd0yuy9trqF2yTTVe+E9ogwCSWQCdDEtQUwrZPT6AxqtsFGRNxycgncbP/xmOOSPw5ZUw==}
     engines: {node: '>= 6.0'}
 
-  yuku@0.30.1:
-    resolution: {integrity: sha512-qOjSCZGybW2hHsUJCXIaPl7L9nzg1ZOhZ4aedL5AqvXNCHe1jlvqYdoOCajoKhDvUy92NE8p28bV+U99w0rk2A==}
+  yuku@0.30.2:
+    resolution: {integrity: sha512-kKeUUOX5Y8a0Yl21BVoNQKn0peozBH9TNmu2Y/8JR6ZaHwB4oMwhGq2MPbyvXt/ikIs0cSJo6BB8UATceEKW6A==}
     engines: {node: '>=16.4.0'}
     peerDependencies:
-      '@yuku-toolchain/wasm': 0.30.1
+      '@yuku-toolchain/wasm': 0.30.2
     peerDependenciesMeta:
       '@yuku-toolchain/wasm':
         optional: true
@@ -2537,34 +2533,30 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@kwitsch/claude-code-plugin-cli@0.12.1':
+  '@kwitsch/claude-code-plugin-cli@0.13.1':
     dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.18.0
+      '@kwitsch/claude-code-plugin-core': 0.20.1
 
-  '@kwitsch/claude-code-plugin-core@0.18.0':
+  '@kwitsch/claude-code-plugin-core@0.20.1':
     dependencies:
       oxc-parser: 0.161.0
 
-  '@kwitsch/claude-code-plugin-core@0.19.0':
+  '@kwitsch/rolldown-plugin-claude-code@0.16.1(rolldown@1.6.0)':
     dependencies:
-      oxc-parser: 0.161.0
+      '@kwitsch/claude-code-plugin-core': 0.20.1
+      rolldown: 1.6.0
 
-  '@kwitsch/rolldown-plugin-claude-code@0.15.0(rolldown@1.5.0)':
+  '@kwitsch/tsdown-preset-claude-code@0.16.1(rolldown@1.6.0)(tsdown@0.23.12)':
     dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.18.0
-      rolldown: 1.5.0
-
-  '@kwitsch/tsdown-preset-claude-code@0.14.0(rolldown@1.5.0)(tsdown@0.23.10)':
-    dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.18.0
-      '@kwitsch/rolldown-plugin-claude-code': 0.15.0(rolldown@1.5.0)
-      tsdown: 0.23.10
+      '@kwitsch/claude-code-plugin-core': 0.20.1
+      '@kwitsch/rolldown-plugin-claude-code': 0.16.1(rolldown@1.6.0)
+      tsdown: 0.23.12
     transitivePeerDependencies:
       - rolldown
 
-  '@kwitsch/vitest-plugin-claude-code-mod@0.53.2(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))':
+  '@kwitsch/vitest-plugin-claude-code-mod@0.54.1(vite@8.3.5(@types/node@26.6.12))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12)))':
     dependencies:
-      '@kwitsch/claude-code-plugin-core': 0.19.0
+      '@kwitsch/claude-code-plugin-core': 0.20.1
       vite: 8.3.5(@types/node@26.6.12)
       vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(vite@8.3.5(@types/node@26.6.12))
 
@@ -2683,7 +2675,7 @@ snapshots:
 
   '@oxc-project/types@0.161.0': {}
 
-  '@oxc-project/types@0.162.0': {}
+  '@oxc-project/types@0.164.0': {}
 
   '@oxc-resolver/binding-android-arm-eabi@11.24.2':
     optional: true
@@ -2855,96 +2847,96 @@ snapshots:
   '@rolldown/binding-android-arm-eabi@1.2.16':
     optional: true
 
-  '@rolldown/binding-android-arm-eabi@1.5.0':
+  '@rolldown/binding-android-arm-eabi@1.6.0':
     optional: true
 
   '@rolldown/binding-android-arm64@1.2.16':
     optional: true
 
-  '@rolldown/binding-android-arm64@1.5.0':
+  '@rolldown/binding-android-arm64@1.6.0':
     optional: true
 
   '@rolldown/binding-darwin-arm64@1.2.16':
     optional: true
 
-  '@rolldown/binding-darwin-arm64@1.5.0':
+  '@rolldown/binding-darwin-arm64@1.6.0':
     optional: true
 
   '@rolldown/binding-darwin-x64@1.2.16':
     optional: true
 
-  '@rolldown/binding-darwin-x64@1.5.0':
+  '@rolldown/binding-darwin-x64@1.6.0':
     optional: true
 
   '@rolldown/binding-freebsd-x64@1.2.16':
     optional: true
 
-  '@rolldown/binding-freebsd-x64@1.5.0':
+  '@rolldown/binding-freebsd-x64@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-arm-gnueabihf@1.2.16':
     optional: true
 
-  '@rolldown/binding-linux-arm-gnueabihf@1.5.0':
+  '@rolldown/binding-linux-arm-gnueabihf@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-arm64-gnu@1.2.16':
     optional: true
 
-  '@rolldown/binding-linux-arm64-gnu@1.5.0':
+  '@rolldown/binding-linux-arm64-gnu@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-arm64-musl@1.2.16':
     optional: true
 
-  '@rolldown/binding-linux-arm64-musl@1.5.0':
+  '@rolldown/binding-linux-arm64-musl@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-ppc64-gnu@1.2.16':
     optional: true
 
-  '@rolldown/binding-linux-ppc64-gnu@1.5.0':
+  '@rolldown/binding-linux-ppc64-gnu@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-s390x-gnu@1.2.16':
     optional: true
 
-  '@rolldown/binding-linux-s390x-gnu@1.5.0':
+  '@rolldown/binding-linux-s390x-gnu@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-x64-gnu@1.2.16':
     optional: true
 
-  '@rolldown/binding-linux-x64-gnu@1.5.0':
+  '@rolldown/binding-linux-x64-gnu@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-x64-musl@1.2.16':
     optional: true
 
-  '@rolldown/binding-linux-x64-musl@1.5.0':
+  '@rolldown/binding-linux-x64-musl@1.6.0':
     optional: true
 
   '@rolldown/binding-openharmony-arm64@1.2.16':
     optional: true
 
-  '@rolldown/binding-openharmony-arm64@1.5.0':
+  '@rolldown/binding-openharmony-arm64@1.6.0':
     optional: true
 
-  '@rolldown/binding-wasm32-wasi@1.5.0':
+  '@rolldown/binding-wasm32-wasi@1.6.0':
     dependencies:
-      '@oxc-project/types': 0.162.0
+      '@oxc-project/types': 0.164.0
     optional: true
 
   '@rolldown/binding-win32-arm64-msvc@1.2.16':
     optional: true
 
-  '@rolldown/binding-win32-arm64-msvc@1.5.0':
+  '@rolldown/binding-win32-arm64-msvc@1.6.0':
     optional: true
 
   '@rolldown/binding-win32-x64-msvc@1.2.16':
     optional: true
 
-  '@rolldown/binding-win32-x64-msvc@1.5.0':
+  '@rolldown/binding-win32-x64-msvc@1.6.0':
     optional: true
 
   '@rolldown/pluginutils@1.0.1': {}
@@ -2998,22 +2990,22 @@ snapshots:
 
   '@workflow/serde@4.1.0': {}
 
-  '@yuku-toolchain/darwin-arm64@0.30.1':
+  '@yuku-toolchain/darwin-arm64@0.30.2':
     optional: true
 
-  '@yuku-toolchain/darwin-x64@0.30.1':
+  '@yuku-toolchain/darwin-x64@0.30.2':
     optional: true
 
-  '@yuku-toolchain/linux-arm64@0.30.1':
+  '@yuku-toolchain/linux-arm64@0.30.2':
     optional: true
 
-  '@yuku-toolchain/linux-x64@0.30.1':
+  '@yuku-toolchain/linux-x64@0.30.2':
     optional: true
 
-  '@yuku-toolchain/win32-arm64@0.30.1':
+  '@yuku-toolchain/win32-arm64@0.30.2':
     optional: true
 
-  '@yuku-toolchain/win32-x64@0.30.1':
+  '@yuku-toolchain/win32-x64@0.30.2':
     optional: true
 
   accepts@2.0.0:
@@ -3555,12 +3547,12 @@ snapshots:
 
   resolve-pkg-maps@1.0.0: {}
 
-  rolldown-plugin-dts@0.31.0(rolldown@1.5.0):
+  rolldown-plugin-dts@0.31.3(rolldown@1.6.0):
     dependencies:
       get-tsconfig: 5.0.0-beta.7
       obug: 3.0.0
-      rolldown: 1.5.0
-      yuku: 0.30.1
+      rolldown: 1.6.0
+      yuku: 0.30.2
     transitivePeerDependencies:
       - '@yuku-toolchain/wasm'
 
@@ -3585,27 +3577,27 @@ snapshots:
       '@rolldown/binding-win32-arm64-msvc': 1.2.16
       '@rolldown/binding-win32-x64-msvc': 1.2.16
 
-  rolldown@1.5.0:
+  rolldown@1.6.0:
     dependencies:
-      '@oxc-project/types': 0.162.0
+      '@oxc-project/types': 0.164.0
       '@rolldown/pluginutils': 1.0.1
     optionalDependencies:
-      '@rolldown/binding-android-arm-eabi': 1.5.0
-      '@rolldown/binding-android-arm64': 1.5.0
-      '@rolldown/binding-darwin-arm64': 1.5.0
-      '@rolldown/binding-darwin-x64': 1.5.0
-      '@rolldown/binding-freebsd-x64': 1.5.0
-      '@rolldown/binding-linux-arm-gnueabihf': 1.5.0
-      '@rolldown/binding-linux-arm64-gnu': 1.5.0
-      '@rolldown/binding-linux-arm64-musl': 1.5.0
-      '@rolldown/binding-linux-ppc64-gnu': 1.5.0
-      '@rolldown/binding-linux-s390x-gnu': 1.5.0
-      '@rolldown/binding-linux-x64-gnu': 1.5.0
-      '@rolldown/binding-linux-x64-musl': 1.5.0
-      '@rolldown/binding-openharmony-arm64': 1.5.0
-      '@rolldown/binding-wasm32-wasi': 1.5.0
-      '@rolldown/binding-win32-arm64-msvc': 1.5.0
-      '@rolldown/binding-win32-x64-msvc': 1.5.0
+      '@rolldown/binding-android-arm-eabi': 1.6.0
+      '@rolldown/binding-android-arm64': 1.6.0
+      '@rolldown/binding-darwin-arm64': 1.6.0
+      '@rolldown/binding-darwin-x64': 1.6.0
+      '@rolldown/binding-freebsd-x64': 1.6.0
+      '@rolldown/binding-linux-arm-gnueabihf': 1.6.0
+      '@rolldown/binding-linux-arm64-gnu': 1.6.0
+      '@rolldown/binding-linux-arm64-musl': 1.6.0
+      '@rolldown/binding-linux-ppc64-gnu': 1.6.0
+      '@rolldown/binding-linux-s390x-gnu': 1.6.0
+      '@rolldown/binding-linux-x64-gnu': 1.6.0
+      '@rolldown/binding-linux-x64-musl': 1.6.0
+      '@rolldown/binding-openharmony-arm64': 1.6.0
+      '@rolldown/binding-wasm32-wasi': 1.6.0
+      '@rolldown/binding-win32-arm64-msvc': 1.6.0
+      '@rolldown/binding-win32-x64-msvc': 1.6.0
 
   router@2.3.0:
     dependencies:
@@ -3714,7 +3706,7 @@ snapshots:
 
   ts-algebra@2.0.0: {}
 
-  tsdown@0.23.10:
+  tsdown@0.23.12:
     dependencies:
       cac: 7.1.1
       defu: 6.1.7
@@ -3723,8 +3715,8 @@ snapshots:
       import-without-cache: 0.4.1
       obug: 3.0.0
       picomatch: 4.0.7
-      rolldown: 1.5.0
-      rolldown-plugin-dts: 0.31.0(rolldown@1.5.0)
+      rolldown: 1.6.0
+      rolldown-plugin-dts: 0.31.3(rolldown@1.6.0)
       tinyexec: 1.5.1
       tinyglobby: 0.2.17
       tinyps: 0.5.2
@@ -3810,14 +3802,14 @@ snapshots:
     dependencies:
       os-paths: 4.4.0
 
-  yuku@0.30.1:
+  yuku@0.30.2:
     optionalDependencies:
-      '@yuku-toolchain/darwin-arm64': 0.30.1
-      '@yuku-toolchain/darwin-x64': 0.30.1
-      '@yuku-toolchain/linux-arm64': 0.30.1
-      '@yuku-toolchain/linux-x64': 0.30.1
-      '@yuku-toolchain/win32-arm64': 0.30.1
-      '@yuku-toolchain/win32-x64': 0.30.1
+      '@yuku-toolchain/darwin-arm64': 0.30.2
+      '@yuku-toolchain/darwin-x64': 0.30.2
+      '@yuku-toolchain/linux-arm64': 0.30.2
+      '@yuku-toolchain/linux-x64': 0.30.2
+      '@yuku-toolchain/win32-arm64': 0.30.2
+      '@yuku-toolchain/win32-x64': 0.30.2
 
   zod-to-json-schema@3.25.2(zod@4.6.7):
     dependencies:
